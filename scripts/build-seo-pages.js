@@ -718,8 +718,22 @@ function injectHome({ dist, site, items, provs, lawIds, lawSlug, lawClean, lawSh
       <p class="actions" style="justify-content:flex-start"><a class="link-arrow" href="/jurisdiction/">เขตอำนาจศาลทุกจังหวัด</a><a class="link-arrow" href="/laws/">ข้อกฎหมายทั้งหมด</a><a class="link-arrow" href="/procedure/">ขั้นตอนฟ้องคดี</a><a class="link-arrow" href="/precedents/">ฎีกาทั้งหมด</a></p>
     </div>
   </section>`;
-  const title = 'LawCraft by PKT · ปรึกษาฟรี ปัญหามีทางออก และทุกทางออกเราออกแบบให้รอบคอบ';
-  const desc = 'สำนักงานกฎหมาย LawCraft by PKT ให้คำปรึกษากฎหมายฟรี ฟ้องคดี รับว่าความ คดีอาญา คดีแพ่ง และคดีออนไลน์ พร้อมฐานความรู้กฎหมายไทย ประมวลกฎหมาย เขตอำนาจศาล ขั้นตอนฟ้องคดี ฎีกา และระบบร่างคำฟ้องตามแบบพิมพ์ศาลยุติธรรม';
+  const title = 'LawCraft by PKT · ปรึกษากฎหมายฟรี ฟ้องคดี รับว่าความ';
+  const desc = 'สำนักงานกฎหมาย LawCraft by PKT ให้คำปรึกษากฎหมายฟรี ฟ้องคดีและรับว่าความ คดีอาญา คดีแพ่ง และคดีออนไลน์ พร้อมฐานความรู้กฎหมายไทย';
+  const orgLd = {
+    '@type': ['Organization', 'LegalService'],
+    '@id': `${site}/#organization`,
+    name: 'LawCraft by PKT',
+    alternateName: 'LawCraft',
+    url: `${site}/`,
+    logo: { '@type': 'ImageObject', url: `${site}/brand/logo/lawcraft-square-orange-512.png` },
+    image: `${site}/og-image.png`,
+    telephone: '+66-96-296-3999',
+    areaServed: { '@type': 'Country', name: 'TH' },
+    availableLanguage: ['th'],
+    slogan: 'ปรึกษาฟรี · ปัญหามีทางออก และทุกทางออกเราออกแบบให้รอบคอบ',
+  };
+  const siteLd = { '@type': 'WebSite', '@id': `${site}/#website`, name: 'LawCraft by PKT', alternateName: 'LawCraft', url: `${site}/`, inLanguage: 'th-TH', publisher: { '@id': `${site}/#organization` } };
   const head = `<link rel="canonical" href="${site}/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website">
@@ -736,7 +750,7 @@ function injectHome({ dist, site, items, provs, lawIds, lawSlug, lawClean, lawSh
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${site}/og-image.png">
-<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: 'LawCraft by PKT', alternateName: 'LawCraft', url: `${site}/`, inLanguage: 'th-TH' })}</script>`;
+<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [orgLd, siteLd] })}</script>`;
   const had = html.includes('<!--SEO-DIRECTORY-->') && html.includes('<!--SEO-HEAD-->');
   if (!had) console.warn('seo: public/index.html ไม่มีจุดแทรก <!--SEO-HEAD--> / <!--SEO-DIRECTORY-->');
   html = html.replace('<!--SEO-HEAD-->', () => head).replace('<!--SEO-DIRECTORY-->', () => directory);

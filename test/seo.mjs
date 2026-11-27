@@ -82,8 +82,40 @@ for (const p of seoDisk) {
   if (!/id="directory"/.test(h)) bad('หน้าแรกไม่มีสารบัญข้อมูลกฎหมาย');
   for (const l of ['/laws/', '/jurisdiction/', '/procedure/', '/precedents/']) if (!h.includes(`href="${l}"`)) bad(`หน้าแรกไม่ลิงก์ ${l}`);
   if (/<!--SEO-(HEAD|DIRECTORY)-->/.test(h)) bad('หน้าแรกยังมีจุดแทรกที่ไม่ได้แทนที่');
-  for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) { try { JSON.parse(m[1]); } catch { bad('หน้าแรก: JSON-LD parse ไม่ได้'); } }
+  const types = [];
+  for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) { try { const j = JSON.parse(m[1]); types.push(...(j['@graph'] || [j]).map((x) => x['@type'])); } catch { bad('หน้าแรก: JSON-LD parse ไม่ได้'); } }
+  const flat = types.flatMap((x) => Array.isArray(x) ? x : [x]);
+  if (!flat.includes('Organization') || !flat.includes('LegalService') || !flat.includes('WebSite')) bad('หน้าแรก: JSON-LD ต้องมี Organization, LegalService และ WebSite');
   if (!h.includes(`<link rel="canonical" href="${SITE}/">`)) bad('หน้าแรกไม่มี canonical');
+  const dec = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const t = (h.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
+  const d = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+  if (!t || dec(t).length > 60) bad(`หน้าแรก: title ยาว ${dec(t).length} (>60)`);
+  if (!d || dec(d).length > 155 || dec(d).length < 50) bad(`หน้าแรก: description ยาว ${dec(d).length} (50–155)`);
+  if (!fs.existsSync(path.join(dist, 'favicon.ico'))) bad('ไม่มี favicon.ico ใน dist/');
+}
+// หน้าสาธารณะที่ไม่ได้สร้างจากแม่แบบ SEO (บทความ/ติดต่อ/นโยบาย/ผลงาน)
+{
+  const dec = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  for (const [p, f] of [['/articles/', 'articles/index.html'], ['/contact/', 'contact/index.html'], ['/privacy/', 'privacy/index.html'], ['/portfolio/', 'portfolio/index.html']]) {
+    const h = read(f);
+    const t = (h.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
+    const d = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+    if (!t || dec(t).length > 60) bad(`${p}: title ยาว ${dec(t).length} (>60)`);
+    if (!d || dec(d).length > 155 || dec(d).length < 50) bad(`${p}: description ยาว ${dec(d).length} (50–155)`);
+    if (!h.includes(`<link rel="canonical" href="${SITE}${p}">`)) bad(`${p}: canonical ไม่ตรง`);
+    if (!/<html lang="th">/.test(h)) bad(`${p}: ไม่มี lang="th"`);
+    if (!/<meta name="robots" content="index,follow">/.test(h)) bad(`${p}: ไม่มี robots index,follow`);
+    for (const k of ['og:title', 'og:description', 'og:url', 'twitter:card', 'twitter:title', 'twitter:description']) if (!h.includes(`"${k}"`)) bad(`${p}: ไม่มี ${k}`);
+    const types = [];
+    for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+      try { const j = JSON.parse(m[1]); types.push(...(j['@graph'] || [j]).map((x) => x['@type'])); } catch (e) { bad(`${p}: JSON-LD parse ไม่ได้ (${e.message})`); }
+    }
+    if (!types.includes('BreadcrumbList') || !types.some((x) => x === 'WebPage' || x === 'CollectionPage' || x === 'ContactPage')) bad(`${p}: JSON-LD ไม่มีหน้าเว็บ + BreadcrumbList`);
+    if ((h.match(/<h1[\s>]/g) || []).length !== 1) bad(`${p}: มี H1 ${(h.match(/<h1[\s>]/g) || []).length} อัน`);
+  }
+  const arts = read('articles/index.html');
+  if (!/id="argrid-static"/.test(arts) || !/href="\/articles\/[a-z0-9-]+\//.test(arts)) bad('/articles/: ไม่มีรายการบทความสถิตให้เสิร์ชเอนจิน');
 }
 // เมนูหลักของทุกหน้าสาธารณะต้องลิงก์ฮับทั้ง 4
 for (const f of ['index.html', 'articles/index.html', 'contact/index.html', 'privacy/index.html']) {

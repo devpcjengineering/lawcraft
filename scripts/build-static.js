@@ -30,6 +30,22 @@ if (fs.existsSync(path.join(root, 'templates'))) cp('templates', 'templates');
 const SITE_URL = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
 const seo = await (await import('./build-seo-pages.js')).buildSeoPages({ root, dist, site: SITE_URL });
 
+// รายการบทความเป็น HTML สถิตใน /articles/ ให้เสิร์ชเอนจินเห็นลิงก์บทความโดยไม่ต้องรัน JS
+{
+  const { packArticles } = await import('../server/articles-pack.js');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hp = path.join(dist, 'articles/index.html');
+  let html = fs.readFileSync(hp, 'utf8');
+  const mark = '<div class="ar-grid" id="argrid-static" aria-label="รายการบทความ">';
+  if (!html.includes(mark)) console.warn('seo: ไม่พบกริดบทความสถิตใน articles/index.html');
+  else {
+    const cards = packArticles().index.map((a) => `<a class="ar-card" href="/articles/${encodeURIComponent(a.slug)}/"><span class="ar-top"><span class="ar-cat">${esc(a.category || '')}</span></span><h2>${esc(a.title)}</h2><p>${esc(a.subtitle || a.summary || '')}</p></a>`).join('');
+    html = html.replace(mark, `${mark}\n${cards}`);
+    fs.writeFileSync(hp, html);
+    console.log(`บทความสถิต: ${packArticles().index.length} รายการใน /articles/`);
+  }
+}
+
 // sitemap.xml + robots.txt สำหรับเสิร์ชเอนจิน: หน้าสาธารณะทั้งหมด + บทความทุกบท (หลังบ้าน /workspace/ ไม่ใส่)
 {
   const SITE = SITE_URL;
