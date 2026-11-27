@@ -50,11 +50,11 @@ const seo = await (await import('./build-seo-pages.js')).buildSeoPages({ root, d
 {
   const SITE = SITE_URL;
   const { packArticles } = await import('../server/articles-pack.js');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
   const urls = [
     ['/', today, 'weekly', '1.0'], ['/articles/', today, 'weekly', '0.8'], ['/portfolio/', today, 'weekly', '0.7'], ['/contact/', today, 'monthly', '0.6'], ['/privacy/', today, 'yearly', '0.3'], ['/service-fee/', today, 'monthly', '0.7'],
-    ...packArticles().index.map((a) => [`/articles/${encodeURIComponent(a.slug)}/`,/^\d{4}-\d{2}-\d{2}$/.test(a.updated || '') ? a.updated : today, 'monthly', '0.7']),
-    ...seo.urls.map((u) => [u.path, u.lastmod, 'monthly', u.priority]),
+    ...packArticles().index.map((a) => [`/articles/${encodeURIComponent(a.slug)}/`, today, 'monthly', '0.7']),
+    ...seo.urls.map((u) => [u.path, today, 'monthly', u.priority]),
   ];
   const x = (s) => s.replace(/&/g, '&amp;');
   // ปกติ /sitemap.xml มาจากฟังก์ชัน api/sitemap.js (รวมบทความที่แอดมินเพิ่มสด ๆ) — ตั้ง STATIC_SITEMAP=1 ถ้าต้องการไฟล์สถิตแทน

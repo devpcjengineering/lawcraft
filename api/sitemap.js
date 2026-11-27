@@ -16,6 +16,8 @@ const TIMEOUT = 4000;
 export const PRECEDENTS_PER_FILE = 10000; // ต่ำกว่าเพดาน 50,000 ของ sitemap มาก; 10,000 แถวอ่านจาก Aiven ~0.5–1 วินาที
 
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** วันที่ปัจจุบันตามเวลาไทย (YYYY-MM-DD) — ใช้เป็น lastmod ทุก URL ใน sitemap ทุกไฟล์ */
+const todayTH = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 const day = (s, fallback) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : fallback);
 const urlset = (rows) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.map(([p, m, f, pr]) => `  <url><loc>${xml(SITE + p)}</loc>${m ? `<lastmod>${m}</lastmod>` : ''}${f ? `<changefreq>${f}</changefreq>` : ''}${pr ? `<priority>${pr}</priority>` : ''}</url>`).join('\n')}\n</urlset>\n`;
 
@@ -53,21 +55,21 @@ async function livePortfolio() {
 
 /** หน้าสาธารณะ + บทความ + ผลงาน + หน้าข้อมูลกฎหมายสถิต */
 export async function pagesSitemap(host) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayTH();
   const urls = [['/', today, 'weekly', '1.0'], ['/articles/', today, 'weekly', '0.8'], ['/portfolio/', today, 'weekly', '0.7'], ['/contact/', today, 'monthly', '0.6'], ['/privacy/', today, 'yearly', '0.3'], ['/service-fee/', today, 'monthly', '0.7']];
   try {
     const [idx, live, pf, seo] = await Promise.all([staticIndex(host), liveArticles(), livePortfolio(), seoUrls(host).catch(() => [])]);
     for (const a of mergeIndex(idx, live)) {
-      if (a?.slug) urls.push([`/articles/${encodeURIComponent(a.slug)}/`, day(a.updated, today), 'monthly', '0.7']);
+      if (a?.slug) urls.push([`/articles/${encodeURIComponent(a.slug)}/`, today, 'monthly', '0.7']);
     }
-    // ผลงาน: เฉพาะ published && consent (publicItems คัดให้) — lastmod = วันที่แก้ล่าสุด
+    // ผลงาน: เฉพาะ published && consent (publicItems คัดให้) — lastmod = วันนี้ (เวลาไทย) เหมือนทุก URL ใน sitemap
     for (const it of publicItems(pf)) {
-      if (it?.slug) urls.push([`/portfolio/${encodeURIComponent(it.slug)}/`, day(String(it.updatedAt || '').slice(0, 10), today), 'monthly', '0.6']);
+      if (it?.slug) urls.push([`/portfolio/${encodeURIComponent(it.slug)}/`, today, 'monthly', '0.6']);
     }
     // หน้าสถิตจากชุดข้อมูลกฎหมาย: เรียงตามความสำคัญ (priority มากไปน้อย) ต่อท้ายหน้าหลัก/บทความ
     const have = new Set(urls.map((u) => u[0]));
     const extra = (Array.isArray(seo) ? seo : []).filter((u) => typeof u?.path === 'string' && u.path.startsWith('/') && !have.has(u.path))
-      .map((u) => [u.path, day(u.lastmod, today), 'monthly', /^[01](\.\d)?$/.test(String(u.priority)) ? String(u.priority) : '0.5'])
+      .map((u) => [u.path, today, 'monthly', /^[01](\.\d)?$/.test(String(u.priority)) ? String(u.priority) : '0.5'])
       .sort((a, b) => Number(b[3]) - Number(a[3]));
     urls.push(...extra);
   } catch { /* เหลือเฉพาะหน้าหลัก */ }
@@ -82,20 +84,21 @@ export async function precedentCount() {
   return r.rows[0]?.n || 0;
 }
 
-/** ไฟล์ย่อยฎีกาลำดับที่ n (เริ่ม 1): เรียงตาม id คงที่ จึงแบ่งหน้าได้แน่นอน; lastmod = วันที่นำเข้าฐาน — ฐานอ่านไม่ได้ = โยนข้อผิดพลาด (เหตุผลเดียวกับ precedentCount) */
+/** ไฟล์ย่อยฎีกาลำดับที่ n (เริ่ม 1): เรียงตาม id คงที่ จึงแบ่งหน้าได้แน่นอน; lastmod = วันนี้ตามเวลาไทย — ฐานอ่านไม่ได้ = โยนข้อผิดพลาด (เหตุผลเดียวกับ precedentCount) */
 export async function precedentsSitemap(n) {
   const rows = [];
   const p = getPool();
   if (p && n >= 1) {
     const r = await p.query('select source_doc_id, case_no, year, created_at::date::text as d from precedents_full where canonical order by id limit $1 offset $2', [PRECEDENTS_PER_FILE, (n - 1) * PRECEDENTS_PER_FILE]);
-    for (const x of r.rows) rows.push([precedentPath(x.case_no, x.year, x.source_doc_id), day(x.d, ''), '', '0.4']);
+    const today = todayTH();
+    for (const x of r.rows) rows.push([precedentPath(x.case_no, x.year, x.source_doc_id), today, '', '0.4']);
   }
   return urlset(rows);
 }
 
 /** ดัชนี sitemap: ไฟล์หน้า + ไฟล์ฎีกาตามจำนวนที่มี */
 export async function indexSitemap() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayTH();
   const n = await precedentCount();
   const files = ['/sitemap-pages.xml'];
   for (let i = 1; i <= Math.ceil(n / PRECEDENTS_PER_FILE); i++) files.push(`/sitemap-precedents-${i}.xml`);

@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
+const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 if (!fs.existsSync(path.join(dist, 'seo-urls.json'))) {
   console.log('seo: ยังไม่มี dist/seo-urls.json — รัน build ก่อน');
   execFileSync(process.execPath, [path.join(root, 'scripts/build-static.js')], { cwd: root, stdio: 'inherit' });
@@ -163,6 +164,11 @@ for (const [from, html] of linkSources) {
   {
     const idx = await run('/api/sitemap');
     if (!idx.includes('<sitemapindex') || !idx.includes(`<loc>${SITE}/sitemap-pages.xml</loc>`)) bad('sitemap.xml ต้องเป็นดัชนีที่ชี้ sitemap-pages.xml');
+    {
+      const mods = [...idx.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+      if (!mods.length) bad('sitemap.xml ไม่มี lastmod');
+      if (mods.some((d) => d !== TODAY)) bad(`sitemap.xml lastmod ต้องเป็นวันนี้ (${TODAY})`);
+    }
     const nFiles = (idx.match(/sitemap-precedents-\d+\.xml/g) || []).length;
     if (process.env.AIVEN_READER_URL) {
       if (nFiles < 1) bad('sitemap index ไม่มีไฟล์ฎีกาแม้มีฐาน Aiven');
@@ -170,6 +176,9 @@ for (const [from, html] of linkSources) {
       const n1 = (p1.match(/<loc>/g) || []).length;
       if (n1 < 1 || n1 > 50000) bad(`sitemap-precedents-1.xml มี ${n1} URL`);
       if (!/<loc>https?:\/\/[^<]+\/precedents\/[0-9-]+-\d+-[0-9a-z]+\/<\/loc>/.test(p1)) bad('URL ฎีกาใน sitemap ไม่ตรงรูปแบบ /precedents/<เลข>-<ปี>-<รหัส>/');
+      const pmods = [...p1.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+      if (pmods.length !== n1) bad(`sitemap-precedents-1.xml lastmod ไม่ครบ (${pmods.length}/${n1})`);
+      if (pmods.some((d) => d !== TODAY)) bad(`sitemap-precedents-1.xml lastmod ต้องเป็นวันนี้ (${TODAY})`);
       console.log(`sitemap: ฎีกา ${nFiles} ไฟล์ · ไฟล์แรก ${n1} URL`);
     } else console.log('sitemap: ไม่มี AIVEN_READER_URL — ข้ามตรวจไฟล์ฎีกา');
   }
@@ -182,6 +191,9 @@ for (const [from, html] of linkSources) {
   const ok = await run();
   for (const sample of ['/laws/pc-326/', '/jurisdiction/bangkok/', '/procedure/', '/precedents/']) if (!ok.includes(`<loc>${SITE}${sample}</loc>`)) bad(`sitemap ไม่มี ${sample}`);
   const locs = (ok.match(/<loc>/g) || []).length;
+  const pageMods = [...ok.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+  if (pageMods.length !== locs) bad(`sitemap-pages.xml lastmod ไม่ครบ (${pageMods.length}/${locs})`);
+  if (pageMods.some((d) => d !== TODAY)) bad(`sitemap-pages.xml lastmod ต้องเป็นวันนี้ (${TODAY})`);
   if (locs < urls.length) bad(`sitemap มี ${locs} URL น้อยกว่า seo-urls (${urls.length})`);
   if (locs > 50000) bad('sitemap เกิน 50,000 URL');
   globalThis.fetch = async () => { throw new Error('offline'); };
