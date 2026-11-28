@@ -65,3 +65,18 @@ export function resolveDistrictCourts(jp, distName, subName) {
   if (!picked.length) return { courts: null, split: false, key: null, keys: related };
   return { courts: mergeCourts(jp.districts, picked), split: false, key: picked[0].key, keys: picked };
 }
+
+/** รวมศาลทั้งหมดของจังหวัดจากรายการรายอำเภอและศาลหลัก — ไม่รวมศาลอุทธรณ์ */
+export function collectProvinceCourts(jp) {
+  const map = new Map();
+  const add = (c) => {
+    if (!c?.name) return;
+    if (c.scope === 'appeal' || c.type === 'appeal') return;
+    if (!map.has(c.name)) map.set(c.name, c);
+  };
+  for (const list of Object.values(jp?.districts || {})) {
+    if (Array.isArray(list)) list.forEach(add);
+  }
+  (jp?.default || []).forEach(add);
+  return [...map.values()];
+}

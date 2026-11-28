@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseDistrictKey, resolveDistrictCourts, isSplitDistrict } from '../shared/jurisdiction-match.js';
+import { parseDistrictKey, resolveDistrictCourts, isSplitDistrict, collectProvinceCourts } from '../shared/jurisdiction-match.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const jur = JSON.parse(fs.readFileSync(path.join(root, 'data', 'jurisdiction.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -78,7 +78,7 @@ for (const n of ['ศาลจังหวัดมีนบุรี', 'ศา�
 
 console.log('jurisdiction-match ok');
 
-import { BANGKOK_COURTS, bangkokCourtNames } from '../shared/courts-bkk.js';
+import { BANGKOK_COURTS, bangkokCourtNames, bangkokOverviewGroups } from '../shared/courts-bkk.js';
 const want24 = [
   'ศาลอาญา', 'ศาลแพ่ง', 'ศาลแพ่งธนบุรี', 'ศาลแพ่งกรุงเทพใต้', 'ศาลอาญาธนบุรี', 'ศาลอาญากรุงเทพใต้',
   'ศาลแรงงานกลาง', 'ศาลภาษีอากรกลาง', 'ศาลเยาวชนและครอบครัวกลาง', 'ศาลทรัพย์สินทางปัญญาและการค้าระหว่างประเทศกลาง', 'ศาลล้มละลายกลาง',
@@ -94,3 +94,24 @@ const g0 = (courts.groups || []).find((g) => g.group === 'ศาลชั้น�
 assert.ok(g0);
 assert.deepEqual(g0.courts.map((c) => c.name), want24);
 console.log('bangkok 24 courts ok');
+
+const ov = bangkokOverviewGroups();
+assert.equal(ov.names.length, 24);
+assert.equal(new Set(ov.names).size, 24);
+assert.deepEqual([...ov.names].sort(), [...want24].sort());
+assert.equal(ov.first.length, 12);
+assert.equal(ov.mag.length, 7);
+assert.equal(ov.spec.length, 5);
+assert.ok(ov.first.every((c) => c.area));
+assert.equal(ov.firstByArea.length, 6);
+assert.equal(ov.firstByArea.reduce((n, g) => n + g.courts.length, 0), 12);
+assert.ok(ov.spec.find((c) => c.name === 'ศาลเยาวชนและครอบครัวกลาง').tag.includes('มีนบุรี'));
+
+const cm = collectProvinceCourts(jur.provinces['เชียงใหม่']);
+const cmNames = cm.map((c) => c.name);
+assert.ok(cmNames.length > 3, 'จังหวัดอื่นต้องโชว์ศาลทั้งจังหวัด ไม่ใช่แค่ศาลหลัก');
+assert.ok(cmNames.includes('ศาลจังหวัดเชียงใหม่'));
+assert.ok(!cmNames.some((n) => /อุทธรณ์/.test(n)));
+const bkkAll = collectProvinceCourts(bkk).map((c) => c.name);
+assert.ok(!bkkAll.includes('ศาลจังหวัดมีนบุรี'));
+console.log('province overview groups ok');

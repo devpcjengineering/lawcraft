@@ -8,6 +8,7 @@
 //     reveal,          // ใส่คลาส .reveal ให้การ์ด (หน้าแรกใช้กับตัวสังเกตการเลื่อน) + onRender() เรียกหลังวาดส่วนที่มี .reveal
 //     rulesEl,         // (ไม่บังคับ) องค์ประกอบที่ให้วาดการ์ด "หลักเลือกศาล" ตามประเภทคดี
 //     courts,          // (ไม่บังคับ) ข้อมูลศาล {groups:[…]} ที่โหลดไว้แล้ว
+//     geo, jur,          // (ไม่บังคับ) ส่งข้อมูลจังหวัด/เขตอำนาจมาเอง — ไม่ดึงจากฐานข้อมูล
 //     dataUrl,         // (ไม่บังคับ) JSON สถิตเฉพาะจังหวัด {province, jur} (หน้า SEO) — ไม่ระบุ = โหลดทุกจังหวัดจากฐานข้อมูลเหมือนหน้าแรก
 //     courtsUrl,       // (ใช้คู่กับ dataUrl) JSON รายชื่อศาลทั้งประเทศ
 //     lazy,            // true = เริ่มโหลดข้อมูลเมื่อว่าง/เมื่อผู้ใช้แตะ (ลดน้ำหนักหน้าที่ข้อมูลใหญ่)
@@ -15,7 +16,8 @@
 //   })  →  { ready: Promise, set({jt, prov, dist, sub}) }
 // พฤติกรรมและข้อความผลลัพธ์เหมือนเดิมทุกประการกับที่เคยอยู่ใน site.js
 import { JURISDICTION_RULES as RULES } from './jurisdiction-rules.js';
-import { resolveDistrictCourts, isSplitDistrict, stripPlacePrefix } from '/shared/jurisdiction-match.js';
+import { resolveDistrictCourts, isSplitDistrict, stripPlacePrefix, collectProvinceCourts } from '/shared/jurisdiction-match.js';
+import { bangkokOverviewGroups } from '/shared/courts-bkk.js';
 
 const LS_J = 'th-law:jurisdiction:v1';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -88,6 +90,49 @@ function section(title, list, W, ctx) {
   const i = ctx.n++;
   return `<section class="jsec${ctx.minor ? ' minor' : ''}" style="--i:${i}"><h3>${esc(title)}</h3><div class="court-list">${list.map((c, k) => courtCard(c, k, W)).join('')}</div></section>`;
 }
+function dirList(items, extra = '') {
+  return `<ul class="court-dir${extra ? ` ${extra}` : ''}">${items.map((c) => `<li><span class="cn">${esc(c.name)}</span>${c.tag ? `<small>${esc(c.tag)}</small>` : ''}</li>`).join('')}</ul>`;
+}
+function areaDir(groups) {
+  return `<ul class="court-dir areas">${groups.map((g) => `<li><small>${esc(g.area)}</small><span>${g.courts.map((c) => `<span class="cn">${esc(c.name)}</span>`).join('')}</span></li>`).join('')}</ul>`;
+}
+function buildProvinceOverview({ jur, allCourts, p, W }) {
+  const prompt = p.kind === 'bkk'
+    ? `เลือก${W.d}เพื่อดูศาลที่รับฟ้องตามที่อยู่ บางเขตต้องระบุแขวงด้วย`
+    : `เลือก${W.d}เพื่อดูศาลที่รับฟ้องตามที่อยู่`;
+  let html = `<p class="jprompt">${prompt}</p>`;
+  let count = 0;
+  if (p.kind === 'bkk') {
+    const g = bangkokOverviewGroups();
+    html += `<section class="jsec" style="--i:0"><h3>ศาลแพ่งและศาลอาญาชั้นต้น</h3>${areaDir(g.firstByArea)}</section>`;
+    html += `<section class="jsec minor" style="--i:1"><h3>ศาลแขวง</h3>${dirList(g.mag)}</section>`;
+    const spec = g.spec.map((c) => ({ name: c.name, tag: /เยาวชน/.test(c.name) ? c.tag : '' }));
+    html += `<section class="jsec minor" style="--i:2"><h3>ศาลชำนัญพิเศษทั่วกรุงเทพฯ</h3>${dirList(spec, 'long')}</section>`;
+    return { html, count: g.names.length };
+  }
+  const { jp } = jurLists(jur, p, null, null);
+  const seen = new Set();
+  const list = [];
+  const add = (c) => {
+    if (!c?.name || seen.has(c.name) || c.scope === 'appeal' || c.type === 'appeal') return;
+    seen.add(c.name);
+    list.push({ ...c, cat: catOf(c) });
+  };
+  collectProvinceCourts(jp).forEach(add);
+  // รวมศาลจากรายชื่อทั้งประเทศที่ชื่อมีจังหวัดนี้ (ทั้งแพ่งและอาญา)
+  nameMatchCourts(allCourts, p, null, 'civil').forEach(add);
+  nameMatchCourts(allCourts, p, null, 'criminal').forEach(add);
+  const by = (cat) => list.filter((c) => c.cat === cat).map((c) => ({ name: c.name }));
+  const main = by('main'), mag = by('mag'), youth = by('youth'), sp = by('special');
+  count = list.length;
+  const where = p.kind === 'bkk' ? p.name : `จังหวัด${p.name}`;
+  if (main.length) html += `<section class="jsec" style="--i:0"><h3>ศาลชั้นต้นใน${esc(where)}</h3>${dirList(main)}</section>`;
+  if (mag.length) html += `<section class="jsec minor" style="--i:1"><h3>ศาลแขวง</h3>${dirList(mag)}</section>`;
+  if (youth.length) html += `<section class="jsec minor" style="--i:2"><h3>ศาลเยาวชนและครอบครัว</h3>${dirList(youth)}</section>`;
+  if (sp.length) html += `<section class="jsec minor" style="--i:3"><h3>ศาลชำนัญพิเศษ</h3>${dirList(sp)}</section>`;
+  if (!count) html += `<p class="fine" style="margin:14px 0 0">ยังไม่มีรายชื่อศาลของ${esc(where)} — เลือก${W.d}หรือตรวจสอบกับสำนักงานศาลยุติธรรม</p>`;
+  return { html, count };
+}
 function buildBody({ jur, allCourts, jt }, p, d, s) {
   const W = wording(p), where = p.kind === 'bkk' ? p.name : `จังหวัด${p.name}`;
   const caseTxt = jt === 'criminal' ? 'คดีอาญา' : 'คดีแพ่ง';
@@ -111,6 +156,8 @@ function buildBody({ jur, allCourts, jt }, p, d, s) {
     html += `<div class="jwarn">เขต${esc(d.name)}แบ่งเขตศาลตาม${W.s} กรุณาเลือก${W.s}ด้านบนเพื่อดูศาลที่รับฟ้อง${parts ? ` (แยกเป็น ${esc(parts)})` : ''}</div>`;
     return { html, count };
   }
+
+  if (!d) return buildProvinceOverview({ jur, allCourts, p, W });
 
   const jdAll = jd ? jd.map((c) => ({ ...c, cat: c.scope === 'appeal' || c.type === 'appeal' ? 'appeal' : catOf(c) })).filter((c) => c.cat === 'appeal' || compat(c, jt)) : [];
   if (jdAll.length) {
@@ -205,11 +252,14 @@ export function mountJurisdictionTool(root, opts = {}) {
     $('subLabel').textContent = 'ตำบล/แขวง';
     if (!p) setSel(distSel, 'เลือกจังหวัดก่อน', [], '', true);
     else setSel(distSel, `เลือก${W.d}…`, p.districts.map((x) => x.name), J.dist, false);
-    if (!d) setSel(subSel, p ? `เลือก${W.d}ก่อน` : 'เลือกอำเภอ / เขตก่อน', [], '', true);
-    else {
+    const hint = root.querySelector('[data-r="sub"]')?.closest('label')?.querySelector('small');
+    if (!d) {
+      $('subLabel').textContent = 'ตำบล/แขวง';
+      if (hint) hint.textContent = p ? `เลือก${W.d}ก่อน` : 'ไม่บังคับ — ใช้แสดงรหัสไปรษณีย์';
+      setSel(subSel, p ? `เลือก${W.d}ก่อน` : 'เลือกอำเภอ / เขตก่อน', [], '', true);
+    } else {
       const split = isSplitDistrict(jur?.provinces?.[p.name]?.districts, d.name);
       $('subLabel').textContent = split ? `ตำบล/แขวง (จำเป็น — ${W.d}นี้แบ่งเขตศาลตาม${W.s})` : 'ตำบล/แขวง';
-      const hint = root.querySelector('[data-r="sub"]')?.closest('label')?.querySelector('small');
       if (hint) hint.textContent = split ? `ต้องระบุ${W.s} เพราะ${W.d}นี้แบ่งเขตศาล` : 'ไม่บังคับ — ใช้แสดงรหัสไปรษณีย์';
       setSel(subSel, split ? `เลือก${W.s}…` : `ไม่ระบุ${W.s}`, d.subs.map((x) => x.name), J.sub, false);
     }
@@ -266,6 +316,9 @@ export function mountJurisdictionTool(root, opts = {}) {
 
   async function fetchJson(u) { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); }
   async function loadAll() {
+    if (o.geo && o.jur) {
+      return { geo: o.geo, jur: o.jur, courts: o.courts || { groups: [] } };
+    }
     if (o.dataUrl) {
       const [d, courts] = await Promise.all([fetchJson(o.dataUrl), o.courts ? o.courts : o.courtsUrl ? fetchJson(o.courtsUrl).catch(() => null) : null]);
       return { geo: { provinces: d.province ? [d.province] : [] }, jur: d.jur || null, courts };

@@ -47,3 +47,37 @@ export function bangkokGroupCourts() {
     return row;
   });
 }
+
+/** จัดกลุ่มศาลกรุงเทพ 24 แห่ง สำหรับแสดงเมื่อเลือกจังหวัดแต่ยังไม่เลือกเขต */
+export const BANGKOK_FIRST_AREAS = [
+  { area: 'รัชดาภิเษก', names: ['ศาลอาญา', 'ศาลแพ่ง'] },
+  { area: 'ธนบุรี', names: ['ศาลอาญาธนบุรี', 'ศาลแพ่งธนบุรี'] },
+  { area: 'กรุงเทพใต้', names: ['ศาลอาญากรุงเทพใต้', 'ศาลแพ่งกรุงเทพใต้'] },
+  { area: 'พระโขนง', names: ['ศาลอาญาพระโขนง', 'ศาลแพ่งพระโขนง'] },
+  { area: 'ตลิ่งชัน', names: ['ศาลอาญาตลิ่งชัน', 'ศาลแพ่งตลิ่งชัน'] },
+  { area: 'มีนบุรี', names: ['ศาลอาญามีนบุรี', 'ศาลแพ่งมีนบุรี'] },
+];
+
+export function bangkokOverviewGroups() {
+  const byName = new Map(BANGKOK_COURTS.map((c) => [c.name, c]));
+  const first = BANGKOK_FIRST_AREAS.flatMap(({ area, names }) => names.map((name) => {
+    const c = byName.get(name);
+    return { name, area, kind: 'first', type: c?.type, scope: c?.scope };
+  }));
+  const mag = BANGKOK_COURTS.filter((c) => c.type === 'ศาลแขวง').map((c) => ({
+    name: c.name, kind: 'mag', type: c.type, scope: c.scope,
+  }));
+  const spec = BANGKOK_COURTS.filter((c) => c.scope === 'special').map((c) => ({
+    name: c.name,
+    kind: 'spec',
+    type: c.type,
+    scope: c.scope,
+    tag: /เยาวชน/.test(c.name) ? 'ยกเว้นท้องที่ศาลมีนบุรี' : 'ทั่วกรุงเทพฯ',
+  }));
+  const firstByArea = BANGKOK_FIRST_AREAS.map(({ area, names: ns }) => ({
+    area,
+    courts: ns.map((name) => first.find((c) => c.name === name)).filter(Boolean),
+  }));
+  const names = [...first, ...mag, ...spec].map((c) => c.name);
+  return { first, firstByArea, mag, spec, names };
+}
