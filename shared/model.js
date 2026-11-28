@@ -1,5 +1,6 @@
 // โมเดลข้อมูลคดี + ตัวช่วยที่ใช้ร่วมกันทั้งหน้าเว็บและเซิร์ฟเวอร์
 import { todayParts, fullName, courtShort, sectionsJoin, validCitizenId, addressText, isBkk, toArabicDigits, toNum } from './thai.js';
+import { resolveDistrictCourts } from './jurisdiction-match.js';
 
 export function uid() {
   return Math.random().toString(36).slice(2, 10);
@@ -652,7 +653,10 @@ export function serviceAdvice(c, data) {
   const crim = c.type !== 'civil';
   const rows = df.map((d) => {
     const a = d.address || {};
-    const list = J[a.province]?.districts?.[a.district];
+    const jp = J[a.province];
+    const resolved = resolveDistrictCourts(jp, a.district, a.sub);
+    if (resolved.split) return { party: d, known: false, split: true };
+    const list = resolved.courts;
     if (!list) return { party: d, known: false };
     const firsts = list.filter((x) => x.type === 'first');
     const inside = firsts.some((x) => courtAlias(x.name, crim) === c.court);

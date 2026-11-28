@@ -15,6 +15,7 @@
 //   })  →  { ready: Promise, set({jt, prov, dist, sub}) }
 // พฤติกรรมและข้อความผลลัพธ์เหมือนเดิมทุกประการกับที่เคยอยู่ใน site.js
 import { JURISDICTION_RULES as RULES } from './jurisdiction-rules.js';
+import { resolveDistrictCourts, isSplitDistrict, stripPlacePrefix } from '/shared/jurisdiction-match.js';
 
 const LS_J = 'th-law:jurisdiction:v1';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,17 +54,17 @@ function nameMatchCourts(allCourts, p, d, jt) {
 }
 
 // ---- jurisdiction.json ----
-function jurLists(jur, p, d) {
-  if (!jur?.provinces || !p) return { jp: null, jd: null };
-  const key = Object.keys(jur.provinces).find((k) => stripPrefix(k) === stripPrefix(p.name));
+function jurLists(jur, p, d, s) {
+  if (!jur?.provinces || !p) return { jp: null, jd: null, split: false };
+  const key = Object.keys(jur.provinces).find((k) => stripPrefix(k) === stripPrefix(p.name) || stripPlacePrefix(k) === stripPlacePrefix(p.name));
   const jp = key ? jur.provinces[key] : null;
-  if (!jp) return { jp: null, jd: null };
-  let jd = null;
-  if (d && jp.districts) {
-    const dk = Object.keys(jp.districts).find((k) => stripPrefix(k) === stripPrefix(d.name));
-    if (dk && Array.isArray(jp.districts[dk]) && jp.districts[dk].length) jd = jp.districts[dk];
-  }
-  return { jp: Array.isArray(jp.default) && jp.default.length ? jp : { ...jp, default: [] }, jd };
+  if (!jp) return { jp: null, jd: null, split: false };
+  const ready = Array.isArray(jp.default) && jp.default.length ? jp : { ...jp, default: [] };
+  if (!d) return { jp: ready, jd: null, split: false };
+  const r = resolveDistrictCourts(jp, d.name, s?.name || '');
+  if (r.split) return { jp: ready, jd: null, split: true, splitKeys: r.keys };
+  const jd = Array.isArray(r.courts) && r.courts.length ? r.courts : null;
+  return { jp: ready, jd, split: false };
 }
 
 // ---- สร้างผลลัพธ์ ----
@@ -81,10 +82,10 @@ function section(title, list, W, ctx) {
   const i = ctx.n++;
   return `<section class="jsec${ctx.minor ? ' minor' : ''}" style="--i:${i}"><h3>${esc(title)}</h3><div class="court-list">${list.map((c, k) => courtCard(c, k, W)).join('')}</div></section>`;
 }
-function buildBody({ jur, allCourts, jt }, p, d) {
+function buildBody({ jur, allCourts, jt }, p, d, s) {
   const W = wording(p), where = p.kind === 'bkk' ? p.name : `จังหวัด${p.name}`;
   const caseTxt = jt === 'criminal' ? 'คดีอาญา' : 'คดีแพ่ง';
-  const { jp, jd } = jurLists(jur, p, d);
+  const { jp, jd, split, splitKeys } = jurLists(jur, p, d, s);
   const named = nameMatchCourts(allCourts, p, d, jt);
   const ctx = { n: 0, minor: false };
   let html = '', count = 0;
@@ -98,6 +99,12 @@ function buildBody({ jur, allCourts, jt }, p, d) {
     count += mag.length + youth.length + sp.length;
     return section(`ศาลแขวงใน${where}`, mag, W, ctx) + section('ศาลเยาวชนและครอบครัว', youth, W, ctx) + section('ศาลชำนัญพิเศษ', sp, W, ctx);
   };
+
+  if (split && d) {
+    const parts = (splitKeys || []).map((k) => k.key).join(', ');
+    html += `<div class="jwarn">เขต${esc(d.name)}แบ่งเขตศาลตาม${W.s} กรุณาเลือก${W.s}ด้านบนเพื่อดูศาลที่รับฟ้อง${parts ? ` (แยกเป็น ${esc(parts)})` : ''}</div>`;
+    return { html, count };
+  }
 
   const jdAll = jd ? jd.map((c) => ({ ...c, cat: c.scope === 'appeal' || c.type === 'appeal' ? 'appeal' : catOf(c) })).filter((c) => c.cat === 'appeal' || compat(c, jt)) : [];
   if (jdAll.length) {
@@ -193,7 +200,13 @@ export function mountJurisdictionTool(root, opts = {}) {
     if (!p) setSel(distSel, 'เลือกจังหวัดก่อน', [], '', true);
     else setSel(distSel, `เลือก${W.d}…`, p.districts.map((x) => x.name), J.dist, false);
     if (!d) setSel(subSel, p ? `เลือก${W.d}ก่อน` : 'เลือกอำเภอ / เขตก่อน', [], '', true);
-    else setSel(subSel, `ไม่ระบุ${W.s}`, d.subs.map((x) => x.name), J.sub, false);
+    else {
+      const split = isSplitDistrict(jur?.provinces?.[p.name]?.districts, d.name);
+      $('subLabel').textContent = split ? `ตำบล/แขวง (จำเป็น — ${W.d}นี้แบ่งเขตศาลตาม${W.s})` : 'ตำบล/แขวง';
+      const hint = root.querySelector('[data-r="sub"]')?.closest('label')?.querySelector('small');
+      if (hint) hint.textContent = split ? `ต้องระบุ${W.s} เพราะ${W.d}นี้แบ่งเขตศาล` : 'ไม่บังคับ — ใช้แสดงรหัสไปรษณีย์';
+      setSel(subSel, split ? `เลือก${W.s}…` : `ไม่ระบุ${W.s}`, d.subs.map((x) => x.name), J.sub, false);
+    }
     resetBtn.hidden = locked ? !J.dist : !J.prov;
   }
 
@@ -221,8 +234,8 @@ export function mountJurisdictionTool(root, opts = {}) {
     $('head').innerHTML = `<div><span class="k">ที่อยู่ที่เลือก · ${J.jt === 'criminal' ? 'คดีอาญา' : 'คดีแพ่ง'}</span>
     <p class="addr">${s ? `<span class="muted">${esc(W.s)}</span>${esc(s.name)} ` : ''}${d ? `<span class="muted">${esc(W.d)}</span>${esc(d.name)} ` : ''}${p.kind === 'bkk' ? '' : '<span class="muted">จังหวัด</span>'}${esc(p.name)}</p></div>${zip ? `<span class="zip">รหัสไปรษณีย์ <b>${esc(zip)}</b></span>` : ''}`;
 
-    const { html, count } = buildBody({ jur, allCourts, jt: J.jt }, p, d);
-    const key = `${J.jt}|${J.prov}|${J.dist}|${html}`;
+    const { html, count } = buildBody({ jur, allCourts, jt: J.jt }, p, d, s);
+    const key = `${J.jt}|${J.prov}|${J.dist}|${J.sub}|${html}`;
     if (key !== bodyKey) { bodyKey = key; $('body').innerHTML = html; }
     $('status').textContent = `${addr} — แสดงศาล ${count} รายการ`;
   }
