@@ -451,13 +451,13 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
       }).join('; ');
     };
     for (const p of provs) {
-      const mainN = p.dirList.filter((c) => c.cat === 'main'), magN = p.dirList.filter((c) => c.cat === 'mag'), juvN = p.dirList.filter((c) => c.cat === 'juv');
+      const mainN = p.dirList.filter((c) => c.cat === 'main'), magN = p.dirList.filter((c) => c.cat === 'mag'), juvN = p.dirList.filter((c) => c.cat === 'juv'), specN = p.dirList.filter((c) => c.cat === 'spec');
       const speci = p.dirList.filter((c) => c.cat === 'spec' || c.cat === 'appeal');
       const crimList = listCourts(p.dirList, p, 'criminal'), civList = listCourts(p.dirList, p, 'civil');
       const faq = [
         [`ฟ้องคดีอาญาที่เกิดเหตุใน${p.where} ต้องฟ้องที่ศาลใด?`, `${RULES.criminal[0][1]} (${RULES.criminal[0][2]}) สำหรับ${p.where} ตามข้อมูลของสำนักงานศาลยุติธรรม ศาลที่มีเขตอำนาจได้แก่ ${crimList || 'ดูตารางด้านบน'} ${RULES.criminal[1][1]}`],
         [`ฟ้องคดีแพ่งที่จำเลยอยู่ใน${p.where} ต้องฟ้องที่ศาลใด?`, `${RULES.civil[0][1]} (${RULES.civil[0][2]}) สำหรับ${p.where} ศาลที่มีเขตอำนาจได้แก่ ${civList || 'ดูตารางด้านบน'} ${RULES.civil[2][1]}`],
-        [`${p.where}มีศาลอะไรบ้าง?`, `ตามข้อมูลที่เว็บไซต์มี ${p.where}มีศาลชั้นต้น ${mainN.length} แห่ง${magN.length ? ` ศาลแขวง ${magN.length} แห่ง` : ''}${juvN.length ? ` ศาลเยาวชนและครอบครัว ${juvN.length} แห่ง` : ''}: ${[...mainN, ...magN, ...juvN].map((c) => c.name).join(', ')}`],
+        [`${p.where}มีศาลอะไรบ้าง?`, `ตามข้อมูลที่เว็บไซต์มี ${p.where}มีศาลชั้นต้น ${mainN.length} แห่ง${magN.length ? ` ศาลแขวง ${magN.length} แห่ง` : ''}${juvN.length ? ` ศาลเยาวชนและครอบครัว ${juvN.length} แห่ง` : ''}${specN.length ? ` ศาลชำนัญพิเศษ ${specN.length} แห่ง` : ''}: ${[...mainN, ...magN, ...juvN, ...specN].map((c) => c.name).join(', ')}`],
         ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
       ];
       const nbr = provs.filter((x) => x !== p && p.region && x.region === p.region);

@@ -21,6 +21,7 @@ import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/s
 import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
 import { officerFeeOf, suggestDeliver } from '/shared/model.js';
+import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabAttachments } from './attachments.js';
 
 const kindOf = () => (S.c.type === 'civil' ? 'civil' : 'criminal');
@@ -32,6 +33,8 @@ const emptyBox = (msg, ico = 'file') => `<div class="empty">${icon(ico, { size: 
 function courtOptions() {
   const ok = S.c.type === 'civil' ? ['civil', 'both', 'special'] : ['criminal', 'both', 'special'];
   const names = [];
+  // ศาลในกรุงเทพมหานครครบ 24 แห่งขึ้นก่อน เพื่อให้ตัวเลือกไม่ตกหล่นและค้นเจอง่าย
+  for (const n of bangkokCourtNames()) names.push(n);
   for (const g of S.data.courts.groups || []) {
     if (g.scope === 'appeal') continue;
     for (const ct of g.courts || []) if (!ct.scope || ok.includes(ct.scope)) names.push(ct.name);

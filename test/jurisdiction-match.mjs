@@ -77,3 +77,20 @@ for (const n of ['ศาลจังหวัดมีนบุรี', 'ศา�
 }
 
 console.log('jurisdiction-match ok');
+
+import { BANGKOK_COURTS, bangkokCourtNames } from '../shared/courts-bkk.js';
+const want24 = [
+  'ศาลอาญา', 'ศาลแพ่ง', 'ศาลแพ่งธนบุรี', 'ศาลแพ่งกรุงเทพใต้', 'ศาลอาญาธนบุรี', 'ศาลอาญากรุงเทพใต้',
+  'ศาลแรงงานกลาง', 'ศาลภาษีอากรกลาง', 'ศาลเยาวชนและครอบครัวกลาง', 'ศาลทรัพย์สินทางปัญญาและการค้าระหว่างประเทศกลาง', 'ศาลล้มละลายกลาง',
+  'ศาลแพ่งพระโขนง', 'ศาลอาญาพระโขนง', 'ศาลแพ่งตลิ่งชัน', 'ศาลอาญาตลิ่งชัน', 'ศาลแพ่งมีนบุรี', 'ศาลอาญามีนบุรี',
+  'ศาลแขวงดุสิต', 'ศาลแขวงธนบุรี', 'ศาลแขวงพระนครเหนือ', 'ศาลแขวงพระนครใต้', 'ศาลแขวงปทุมวัน', 'ศาลแขวงดอนเมือง', 'ศาลแขวงบางบอน',
+];
+assert.equal(BANGKOK_COURTS.length, 24);
+assert.deepEqual(BANGKOK_COURTS.map((c) => c.name), want24);
+assert.ok(bangkokCourtNames().includes('ศาลทรัพย์สินทางปัญญาและการค้าระหว่างประเทศ'));
+
+const courts = JSON.parse(fs.readFileSync(path.join(root, 'data', 'courts.json'), 'utf8').replace(/^\uFEFF/, ''));
+const g0 = (courts.groups || []).find((g) => g.group === 'ศาลชั้นต้น - กรุงเทพมหานคร');
+assert.ok(g0);
+assert.deepEqual(g0.courts.map((c) => c.name), want24);
+console.log('bangkok 24 courts ok');

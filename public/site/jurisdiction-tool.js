@@ -49,7 +49,13 @@ function nameMatchCourts(allCourts, p, d, jt) {
     const regions = new Set(allCourts.filter((c) => /^ศาลชั้นต้น/.test(c.group) && inProv(c)).map((c) => c.group));
     allCourts.forEach((c) => { if (!set.has(c) && compat(c, jt) && (regions.has(c.group) || /เพิ่มเติม/.test(c.group)) && districtMatches(c.name, d.name)) set.add(c); });
   }
-  const list = [...set].map((c) => ({ ...c, cat: catOf(c), hl: !!d && districtMatches(c.name, d.name) }));
+  const list = [];
+  const seen = new Set();
+  for (const c of set) {
+    if (seen.has(c.name)) continue;
+    seen.add(c.name);
+    list.push({ ...c, cat: catOf(c), hl: !!d && districtMatches(c.name, d.name) });
+  }
   return list.sort((a, b) => b.hl - a.hl);
 }
 
