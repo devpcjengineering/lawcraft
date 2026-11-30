@@ -6,6 +6,7 @@
 // หมายเหตุ: ข้อมูลเป็น “ย่อสั้น/ย่อยาว” ที่ศาลเผยแพร่ ไม่ใช่คำพิพากษาฉบับเต็ม — ตอบกลับพร้อมข้อสงวนทุกครั้ง
 import { getPool, NOTICE, precedentPath, isDbDown, STALE_IF_ERROR as SIE } from './_aiven.js';
 import { tokenize } from '../scripts/deka/precedent-map.mjs';
+import { limited } from './_ratelimit.js';
 
 const PER = 20;
 const CANDIDATES = 2000;   // ค้นด้วยคำที่พบบ่อยมาก (เช่น “จำเลย”) จะจัดอันดับเฉพาะ 2,000 รายการล่าสุดที่ตรงเงื่อนไข — กันช้า/เกินเวลา
@@ -44,6 +45,8 @@ export default async function handler(req, res) {
   const p = getPool();
   if (!p) return send(res, 503, { error: 'ระบบค้นหาฎีกายังไม่พร้อมใช้งาน (ยังไม่ได้ตั้งค่าฐานข้อมูล)' });
   const query = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+  // ค้นหาแบบไม่ซ้ำแคชยิงตรงถึงฐานข้อมูล — จำกัด 40 ครั้ง/นาที/ที่อยู่ (ต่อ instance)
+  if (limited(req, res, { scope: 'search', limit: 40, windowMs: 60_000 })) return send(res, 429, { error: 'ค้นหาถี่เกินไป กรุณารอสักครู่แล้วลองใหม่' });
   try {
     if (query.facets !== undefined) return send(res, 200, await facets(p), `public, s-maxage=3600, stale-while-revalidate=86400, ${SIE}`);
     if (query.id !== undefined || query.doc !== undefined) {

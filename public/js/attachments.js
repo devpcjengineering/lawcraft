@@ -9,8 +9,8 @@ import { backend } from './api.js';
 // Load pdf-lib and fontkit lazily
 async function loadPdfLib() {
   if (!window.PDFLib) {
-    await new Promise((r) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'; s.onload = r; document.head.appendChild(s); });
-    await new Promise((r) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@pdf-lib/fontkit@0.0.4/dist/fontkit.umd.js'; s.onload = r; document.head.appendChild(s); });
+    await new Promise((r) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'; s.integrity = 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'; s.crossOrigin = 'anonymous'; s.onload = r; document.head.appendChild(s); });
+    await new Promise((r) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/@pdf-lib/fontkit@0.0.4/dist/fontkit.umd.js'; s.integrity = 'sha384-OGID0IMQDRRpvkUGckxNJMKbBFGLFhuGKuBRIrFjwtRcBsT76BGq8THrrKvb+bng'; s.crossOrigin = 'anonymous'; s.onload = r; document.head.appendChild(s); });
   }
   return window.PDFLib;
 }
@@ -43,7 +43,7 @@ async function loadPdfJs() {
 export async function renderPdfToPageImages(pdfBytes) {
   try {
     const pdfjs = await loadPdfJs();
-    const loadingTask = pdfjs.getDocument({ data: pdfBytes });
+    const loadingTask = pdfjs.getDocument({ data: pdfBytes, isEvalSupported: false }); // กัน CVE-2024-4367 (pdf.js 3.x รันโค้ดจากฟอนต์ใน PDF ที่ถูกแก้)
     const doc = await loadingTask.promise;
     const numPages = doc.numPages;
     const imageUrls = [];

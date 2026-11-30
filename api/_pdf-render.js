@@ -41,6 +41,26 @@ const PAGE_SCRIPT = `async (c, title) => {
   return { sheets: document.querySelectorAll('section.sheet').length, docs: docs.map((d) => d.id) };
 }`;
 
+// กัน SSRF: Chrome บนเซิร์ฟเวอร์โหลดได้เฉพาะเว็บของเราเอง + Supabase ของเว็บ (ข้อมูลกฎหมาย) + data:/blob:/about:
+// ข้อมูลคดีมาจากผู้ใช้ — ถ้ามีลิงก์รูป/iframe ไปที่อื่น (เช่น ที่อยู่ภายในเครือข่ายของเซิร์ฟเวอร์) จะถูกบล็อก
+export function allowedRequest(url, origin, extra = []) {
+  if (/^(data|blob|about):/i.test(url)) return true;
+  let u; try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  const allow = [origin, ...extra].filter(Boolean).map((o) => { try { return new URL(o).origin; } catch { return ''; } });
+  return allow.includes(u.origin);
+}
+async function restrictRequests(page, origin) {
+  let sb = '';
+  try { sb = (await import('../public/js/config.js')).default?.supabase?.url || ''; } catch { /* ไม่มี config */ }
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    if (r.isInterceptResolutionHandled?.()) return;
+    if (allowedRequest(r.url(), origin, [sb, process.env.SUPABASE_URL])) r.continue().catch(() => {});
+    else r.abort('blockedbyclient').catch(() => {});
+  });
+}
+
 /**
  * สร้าง PDF ของคดี
  * @param {{ origin: string, caseData: object, title?: string, timeoutMs?: number }} o origin = ที่อยู่เว็บที่มีหน้า /print/ และโมดูล (เช่น https://www.law-craft.co)
@@ -52,6 +72,7 @@ export async function renderCasePdf({ origin, caseData, title = '', timeoutMs = 
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(timeoutMs);
+    await restrictRequests(page, origin);
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message || e)));
     const res = await page.goto(`${origin.replace(/\/$/, '')}/print/`, { waitUntil: 'networkidle0' });

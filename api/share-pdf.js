@@ -136,8 +136,9 @@ export default async function handler(req, res) {
     let headRes;
     try { headRes = await fetch(src, { method: 'HEAD', signal: AbortSignal.timeout(5000) }); } catch { headRes = null; }
     if (!headRes || headRes.status === 404) return send(res, 404, landing(token, { ok: false }));
-    const title = decodeURIComponent(headRes.headers.get('X-Case-Title') || '');
-    const date = decodeURIComponent(headRes.headers.get('X-Case-Updated') || '');
+    const dec = (v) => { try { return decodeURIComponent(v || ''); } catch { return ''; } }; // ค่าเสีย (%) ไม่ทำให้ฟังก์ชันล่ม
+    const title = dec(headRes.headers.get('X-Case-Title')).slice(0, 200);
+    const date = dec(headRes.headers.get('X-Case-Updated')).slice(0, 40);
     return send(res, 200, landing(token, { ok: true, title, date, isBot }));
   }
 

@@ -21,7 +21,7 @@ function loadPdfKit() {
   if (!pdfkitPromise) {
     pdfkitPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = PDFKIT_URL;
+      s.src = PDFKIT_URL; s.integrity = 'sha384-taHv4ywqMWi/K5ctKPzNsPhXb8vkr29pYmaBbmS3Mbt0wcgjF8bvT21VOOksA8hY'; s.crossOrigin = 'anonymous'; // SRI: ไฟล์จาก CDN ต้องตรงตามแฮช
       s.async = true;
       s.onload = () => (globalThis.PDFDocument ? resolve(globalThis.PDFDocument) : reject(new Error('PDFKit โหลดแล้วแต่ไม่พบ PDFDocument')));
       s.onerror = () => { pdfkitPromise = null; s.remove(); reject(new Error('โหลดตัวสร้าง PDF ไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต)')); };

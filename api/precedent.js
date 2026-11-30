@@ -6,7 +6,10 @@ import fs from 'node:fs';
 import { getPool, precedentSlug, precedentPath as precedentPathOf, docIdFromSlug, isDbDown, STALE_IF_ERROR as SIE } from './_aiven.js';
 
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
-const ALLOWED_HOST = /^(www\.law-craft\.co|law-craft\.co|[a-z0-9-]+\.vercel\.app|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/i; // กัน Host header ปลอมพา fetch ไปที่อื่น
+// กัน Host header ปลอมพา fetch ไปที่อื่น (SSRF/แคชแม่แบบปลอม): โดเมนจริง + พรีวิวของโปรเจกต์นี้บน vercel.app ; localhost เฉพาะตอนรันในเครื่อง (ไม่ใช่บน Vercel)
+const ALLOWED_HOST = process.env.VERCEL
+  ? /^(www\.law-craft\.co|law-craft\.co|(lawcraft|law-craft|court-doc-builder)[a-z0-9-]*\.vercel\.app)$/i
+  : /^(www\.law-craft\.co|law-craft\.co|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/i;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const para = (s) => String(s ?? '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');

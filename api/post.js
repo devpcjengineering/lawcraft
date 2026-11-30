@@ -15,7 +15,10 @@ import { articleSeo, portfolioSeo, renderArticleMain, renderPortfolioMain, artic
 const SB_URL = process.env.SUPABASE_URL || 'https://rertcaxuqeuytleaqqft.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcnRjYXh1cWV1eXRsZWFxcWZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTk2NjgsImV4cCI6MjEwNjY5NTY2OH0.CtIOkb9shagUgYXb2X5CkiZkRto-JZJpQz4xpcUpgbM';
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
-const ALLOWED_HOST = /^(www\.law-craft\.co|law-craft\.co|[a-z0-9-]+\.vercel\.app|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/i; // กัน Host header ปลอมพา fetch ไปที่อื่น
+// กัน Host header ปลอมพา fetch ไปที่อื่น (SSRF/แคชแม่แบบปลอม): โดเมนจริง + พรีวิวของโปรเจกต์นี้บน vercel.app ; localhost เฉพาะตอนรันในเครื่อง (ไม่ใช่บน Vercel)
+const ALLOWED_HOST = process.env.VERCEL
+  ? /^(www\.law-craft\.co|law-craft\.co|(lawcraft|law-craft|court-doc-builder)[a-z0-9-]*\.vercel\.app)$/i
+  : /^(www\.law-craft\.co|law-craft\.co|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/i;
 const TIMEOUT = 4000;
 const KINDS = { article: { base: '/articles/', label: 'บทความ', notFound: 'ไม่พบบทความนี้' }, portfolio: { base: '/portfolio/', label: 'ผลงาน', notFound: 'ไม่พบผลงานนี้' } };
 

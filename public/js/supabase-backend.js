@@ -1,7 +1,7 @@
 // Backend ของหลังบ้านที่ใช้ Supabase: ฐานข้อมูล Postgres (RLS) + Auth + Edge Function (ออกไฟล์ Word)
 import config from './config.js';
 import { caseListInfo } from '/shared/model.js';
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 
 const { url, anonKey } = config.supabase;
 // PKCE + detectSessionInUrl: จำเป็นสำหรับ Login ด้วย Google (Supabase ส่ง ?code=… กลับมาที่ /admin/ ซึ่งเป็นหน้าเด้งต่อไป /workspace/ พร้อม search+hash แล้ว client ที่หน้าใหม่แลกเป็น session)
