@@ -22,8 +22,8 @@ function raw() {
   const url = process.env.AIVEN_READER_URL;
   if (!url) return null;
   const u = new URL(url); u.searchParams.delete('sslmode');
-  // max 2 ต่อ instance (บทบาทมีโควตา 12 connection ร่วมกันทุก instance) · ว่าง 4 วิ ปล่อยคืน · allowExitOnIdle ไม่ค้าง event loop
-  pool = new pg.Pool({ connectionString: u.toString(), ssl: { ca: process.env.AIVEN_CA || CA, rejectUnauthorized: true }, max: 2, idleTimeoutMillis: 4000, connectionTimeoutMillis: 6000, statement_timeout: 8000, allowExitOnIdle: true, application_name: 'law-craft-web' });
+  // max 2 ต่อ instance (บทบาทมีโควตา 12 connection ร่วมกันทุก instance) · ว่าง 1.5 วิ ปล่อยคืน (คืนโควตาเร็ว กันบอทเข้าพร้อมกันหลาย instance แล้วได้ 500) · allowExitOnIdle ไม่ค้าง event loop
+  pool = new pg.Pool({ connectionString: u.toString(), ssl: { ca: process.env.AIVEN_CA || CA, rejectUnauthorized: true }, max: 2, idleTimeoutMillis: 1500, connectionTimeoutMillis: 6000, statement_timeout: 8000, allowExitOnIdle: true, application_name: 'law-craft-web' });
   pool.on('error', () => { /* client ว่างที่ถูกเซิร์ฟเวอร์ตัด — pg เอาออกจากพูลให้เอง พูลยังใช้ต่อได้ */ });
   return pool;
 }

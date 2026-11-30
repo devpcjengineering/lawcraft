@@ -60,18 +60,16 @@ export function pnHtml(prev, next) {
   return `<nav class="px-pn" aria-label="ฎีกาก่อนหน้าและถัดไป">${prev ? `<a rel="prev" href="${esc(pPath(prev))}">‹ ฎีกาที่ ${esc(prev.case_no)}/${esc(prev.year)}</a>` : '<span></span>'}${next ? `<a rel="next" href="${esc(pPath(next))}">ฎีกาที่ ${esc(next.case_no)}/${esc(next.year)} ›</a>` : ''}</nav>`;
 }
 
-/** ข้อมูลลิงก์ภายในของหน้าฎีกา — ล้มเหลว = คืนค่าว่าง (หน้าฎีกายังเปิดได้ตามปกติ) */
+/** ข้อมูลลิงก์ภายในของหน้าฎีกา (คำสั่งเดียว = ใช้ connection ครั้งเดียว ; โควตา connection ของบทบาทอ่านมีจำกัด) — ล้มเหลว = คืนค่าว่าง (หน้าฎีกายังเปิดได้ตามปกติ) */
 async function linksFor(p, it) {
   const secs = (it.sections || []).filter(Boolean).slice(0, 4);
-  const [rel, pn] = await Promise.all([
-    secs.length
-      ? p.query(`with m as (select id, source_doc_id, case_no, year, headnote from precedents_full where canonical and sections && $1::text[] and id <> $2 limit 300)
-                 select source_doc_id, case_no, year, left(headnote, 200) as snip from m order by year desc, id desc limit 8`, [secs, it.id]).then((r) => r.rows).catch(() => [])
-      : [],
-    p.query(`(select source_doc_id, case_no, year, 'prev' as k from precedents_full where canonical and year = $1 and id < $2 order by year desc, id desc limit 1)
-             union all (select source_doc_id, case_no, year, 'next' as k from precedents_full where canonical and year = $1 and id > $2 order by year asc, id asc limit 1)`, [it.year, it.id]).then((r) => r.rows).catch(() => []),
-  ]);
-  return { related: rel, prev: pn.find((x) => x.k === 'prev') || null, next: pn.find((x) => x.k === 'next') || null };
+  const r = await p.query(`
+    (select source_doc_id, case_no, year, 'prev' as k, null as snip from precedents_full where canonical and year = $1 and id < $2 order by year desc, id desc limit 1)
+    union all (select source_doc_id, case_no, year, 'next', null from precedents_full where canonical and year = $1 and id > $2 order by year asc, id asc limit 1)
+    union all (select source_doc_id, case_no, year, 'rel', snip from (
+      select source_doc_id, case_no, year, id, left(headnote, 200) as snip from (select id, source_doc_id, case_no, year, headnote from precedents_full where cardinality($3::text[]) > 0 and canonical and sections && $3::text[] and id <> $2 limit 200) m
+      order by year desc, id desc limit 8) rr)`, [it.year, it.id, secs]);
+  return { related: r.rows.filter((x) => x.k === 'rel'), prev: r.rows.find((x) => x.k === 'prev') || null, next: r.rows.find((x) => x.k === 'next') || null };
 }
 
 const LIST_PER = 100;
@@ -181,6 +179,7 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error('precedent page:', e.code || '', e.message);
     if (isDbDown(e)) return out(res, 503, plainPage('ปิดปรับปรุงชั่วคราว', 'ฐานข้อมูลฎีกาปิดปรับปรุงชั่วคราว ลองใหม่ภายหลัง'), 'no-store', { 'Retry-After': '3600' });
+    if (e.code === '53300') return out(res, 503, plainPage('ผู้ใช้งานหนาแน่น', 'มีผู้ใช้งานหนาแน่นชั่วคราว ลองใหม่อีกครั้งในอีกสักครู่'), 'no-store', { 'Retry-After': '120' });
     return out(res, e.code === '57014' ? 504 : 500, plainPage('เกิดข้อผิดพลาด', 'โหลดฎีกาไม่สำเร็จ ลองใหม่อีกครั้ง'), 'no-store');
   }
 }
