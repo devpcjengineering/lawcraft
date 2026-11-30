@@ -73,6 +73,14 @@ export async function pagesSitemap(host) {
       .sort((a, b) => Number(b[3]) - Number(a[3]));
     urls.push(...extra);
   } catch { /* เหลือเฉพาะหน้าหลัก */ }
+  // หน้าเรียกดูฎีกาตามปี (/precedents/year/ + หน้าแรกของแต่ละปี) — ลิงก์ภายในไปถึงหน้าฎีกาทุกเรื่อง ; ฐานอ่านไม่ได้ = ข้าม
+  try {
+    const p = getPool();
+    if (p) {
+      const r = await p.query('select distinct year from precedents_full where canonical order by 1 desc');
+      urls.push(['/precedents/year/', today, 'monthly', '0.6'], ...r.rows.map((x) => [`/precedents/year/${Number(x.year)}/`, today, 'monthly', '0.5']));
+    }
+  } catch { /* ข้าม */ }
   return urlset(urls);
 }
 

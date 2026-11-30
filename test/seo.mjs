@@ -131,6 +131,7 @@ const exists = (u) => {
   let p = decodeURIComponent(u.split('#')[0].split('?')[0]);
   if (p.startsWith('/workspace/') || p.startsWith('/admin/') || p === '/workspace' || p === '/admin') return true; // vercel rewrite → /workspace/index.html
   if (p === '/sitemap.xml') return true; // rewrite → /api/sitemap
+  if (/^\/precedents\/year\/(\d{4}\/(\d{1,3}\/)?)?$/.test(p)) return true; // rewrite → /api/precedent?list=… (เรียกดูฎีกาตามปี SSR)
   // หน้าโพสต์ SSR (rewrite → /api/post): บทความต้องมีไฟล์ข้อมูลตั้งต้น · ผลงานมาจาก Supabase ตอนรัน (ตรวจรูปแบบพาธอย่างเดียว)
   const post = /^\/(articles|portfolio)\/([a-z0-9][a-z0-9-]*)\/$/.exec(p);
   if (post) return post[1] === 'portfolio' || fs.existsSync(path.join(dist, 'articles-data', `${post[2]}.json`));

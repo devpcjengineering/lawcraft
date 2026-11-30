@@ -224,3 +224,11 @@
   .tw tbody th[data-label]::before { content: none; }
   .tw tbody th a { display: inline-block; padding: 6px 0; margin: -6px 0; } /* พื้นที่กดชื่อในการ์ดให้สูงพอ ไม่ดันเลย์เอาต์ */
 }
+/* หน้าฎีกา: ลิงก์ก่อนหน้า/ถัดไป · รายการปี · ตัวแบ่งหน้า (api/precedent.js) */
+.sp .px-pn { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 0; font-size: 15px; }
+.sp .px-rel { margin: 0 0 8px; }
+.sp .px-years { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; }
+.sp .px-years li { margin: 0; }
+.sp .px-pager { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; font-size: 15px; }
+.sp .px-pager a, .sp .px-pager span { min-width: 34px; text-align: center; padding: 4px 10px; border-radius: 99px; box-shadow: 0 0 0 1px var(--line) inset; text-decoration: none; }
+.sp .px-pager span[aria-current] { background: var(--ink); color: var(--card); box-shadow: none; }

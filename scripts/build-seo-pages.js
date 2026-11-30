@@ -412,7 +412,7 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
     <p class="sp-eyebrow">ฎีกา</p>
     <h1>ค้นหาและอ่านคำพิพากษาศาลฎีกา</h1>
     <p class="sp-lead">คลังคำพิพากษาศาลฎีกาจากศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา ค้นด้วยคำสำคัญ เลขฎีกา ปี ประเภทคดี หรือกฎหมายที่อ้าง และเปิดอ่านหน้าของแต่ละฎีกาได้ทุกคน ไม่ต้องสมัครสมาชิก</p>
-    <p class="sp-bar"><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a><a class="link-arrow" href="/articles/">บทความ</a></p>
+    <p class="sp-bar"><a class="link-arrow" href="/precedents/year/">เรียกดูฎีกาตามปี</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a><a class="link-arrow" href="/articles/">บทความ</a></p>
     <section class="px" id="pxSearch" aria-labelledby="pxT">
       <h2 id="pxT">ค้นหาฎีกาจากคลังคำพิพากษาศาลฎีกา</h2>
       <p class="fine">ค้นจากคำพิพากษาย่อที่ศาลเผยแพร่ ด้วยคำสำคัญ เลขฎีกา (เช่น 10029/2560) หรือกรองตามปี ประเภทคดี และกฎหมายที่อ้าง</p>

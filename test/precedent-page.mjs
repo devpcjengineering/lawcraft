@@ -35,6 +35,14 @@ assert.ok(main.includes('ฎีกาที่ 2942/2519') && main.includes('ป
 assert.ok(!main.includes('<b>x</b>') && !main.includes('<i>อัยการ</i>') && main.includes('&lt;b&gt;x&lt;/b&gt;'), 'เนื้อหาจากฐานต้อง escape');
 assert.ok(main.includes('ที่มาของข้อมูล') && main.includes('ศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา') && main.includes('tel:0962963999') && !main.includes('ไม่ใช่ข้อความคำพิพากษาฉบับเต็ม'), 'หน้าฎีกา: กล่องติดต่อทนายแทนคำเตือน');
 assert.match(titleOf(sample), /^ฎีกาที่ 2942\/2519 จำเลย/);
+// ลิงก์ภายใน HTML จริง: ฎีกาที่เกี่ยวข้อง · ก่อนหน้า/ถัดไป · ฎีกาทั้งปี (escape ค่าจากฐาน)
+{
+  const m2 = renderMain(sample, { related: [{ source_doc_id: '77', case_no: '12', year: 2520, snip: 'x <i>y</i>' }], prev: { source_doc_id: '5', case_no: '1', year: 2519 }, next: null });
+  assert.ok(m2.includes('href="/precedents/12-2520-77/"') && m2.includes('ฎีกาที่เกี่ยวข้อง') && !m2.includes('<i>y</i>'), 'ฎีกาที่เกี่ยวข้องต้องเป็นลิงก์จริงและ escape');
+  assert.ok(m2.includes('rel="prev" href="/precedents/1-2519-5/"') && !m2.includes('rel="next"'), 'ลิงก์ก่อนหน้า/ถัดไป');
+  assert.ok(m2.includes('href="/precedents/year/2519/"'), 'ลิงก์ฎีกาทั้งปี');
+  assert.ok(!renderMain(sample).includes('ฎีกาที่เกี่ยวข้อง'), 'ไม่มีข้อมูล = ไม่แสดงหัวข้อ');
+}
 
 if (!process.env.AIVEN_READER_URL) { console.log('precedent-page: ไม่มี AIVEN_READER_URL — ข้ามส่วนที่ใช้ฐาน'); console.log('precedent-page OK (offline)'); process.exit(0); }
 
