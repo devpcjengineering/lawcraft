@@ -3,7 +3,7 @@ import { S, esc, actions, hooks, setPath } from './store.js';
 import { NAV, TABS, postFilingState } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf } from '/shared/model.js';
-import { buildDocuments, isPostFilingDoc } from '/shared/docs.js';
+import { buildDocuments } from '/shared/docs.js';
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { docsHtml, docHtml, attachmentDocHtml } from './render-html.js';
 import { resolveCaseSigner, getParentLabel, getDefaultHeader } from './attachments.js';
@@ -756,16 +756,8 @@ function renderDocList() {
   const box = $('#doclist');
   if (!box) return;
   const all = currentDocs();
-  // คดีที่ฟ้องแล้ว: เอกสารหลังยื่นฟ้องแยกไปอยู่กลุ่มบน (#doclist-post) ; ยังไม่ฟ้อง = รายการเดียวเหมือนเดิม
-  const filed = isFiled(S.c) && !!$('#doclist-post');
-  const fill = (el, docs, emptyMsg) => {
-    el.innerHTML = docs.length ? docs.map((d, i) => `<div class="docrow"><span class="docrow-ico" aria-hidden="true">${ico2('file')}</span><span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
-      <button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>${emptyMsg}</span></div>`;
-  };
-  if (filed) {
-    fill($('#doclist-post'), all.filter(isPostFilingDoc), `ยังไม่มีเอกสารหลัง${sideOf(S.c) === 'defendant' ? 'รับฟ้อง' : 'ยื่นฟ้อง'} — เพิ่มพยาน คำร้อง หรือคำแถลง`);
-    fill(box, all.filter((d) => !isPostFilingDoc(d)), 'ยังไม่ได้เลือกเอกสาร');
-  } else fill(box, all, 'ยังไม่ได้เลือกเอกสาร');
+  box.innerHTML = all.length ? all.map((d, i) => `<div class="docrow"><span class="docrow-ico" aria-hidden="true">${ico2('file')}</span><span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
+      <button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
 }
 
 /** ตรวจก่อนออกเอกสาร: มีรายการผิดพลาด/เตือน → แสดง popup ให้เลือกกลับไปแก้หรือออกต่อ */
@@ -825,6 +817,12 @@ function handleBind(el) {
     const masked = maskCitizenId(v);
     if (masked !== v && (el.selectionStart ?? v.length) >= v.length) { el.value = masked; el.setSelectionRange?.(masked.length, masked.length); }
     v = masked;
+  }
+  // คำร้อง/คำแถลง/คำขอ: ครั้งแรกที่แก้วันที่รายฉบับ ให้คัดลอกวันที่ของคดีมาก่อน แล้วจึงทับค่าที่แก้ (ช่องที่ไม่ได้แตะยังครบ)
+  const md = /^motions\.(\d+)\.date\.(d|m|y)$/.exec(path || '');
+  if (md) {
+    const mot = S.c.motions?.[+md[1]];
+    if (mot && (!mot.date || typeof mot.date !== 'object')) mot.date = { ...(S.c.date || {}) };
   }
   setPath(S.c, path, v);
   // พยาน: หมายเหตุกับสวิตช์ “ขอให้ศาลออกหมายเรียก” ตรงกันเสมอ (หมายเหตุเป็นหลัก: นำ = ไม่ออกหมาย · หมายเรียก = ออกหมาย)

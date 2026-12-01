@@ -1,4 +1,5 @@
-// ลิงก์ดู PDF ชุดเอกสารแบบไม่ต้องล็อกอิน บนโดเมนของเว็บเอง:  GET /p/<token>  หรือ  /p/<token>.pdf  (vercel.json rewrite → /api/share-pdf?t=<token>)
+// ลิงก์ดู PDF ชุดเอกสารแบบไม่ต้องล็อกอิน บนโดเมนของเว็บเอง:  GET /p/<token>/  หรือ  /p/<token>.pdf  (vercel.json rewrite → /api/share-pdf?t=<token>)
+//   ต้องมี rewrite ทั้งแบบมี / ท้ายและไม่มี เพราะ trailingSlash: true เด้ง /p/<token> ไป /p/<token>/ — ถ้าไม่มีกฎท้าย / จะตกไปหน้าแรก
 //   • ลิงก์คงที่ต่อคดี — อัปโหลด PDF ทับแล้วลิงก์เดิมยังเปิดได้และได้ไฟล์ล่าสุดเสมอ (ปิดลิงก์/ออกลิงก์ใหม่จากหน้าออกเอกสาร → ลิงก์เดิม 404)
 //   • ไฟล์จริงอยู่ใน Supabase (Edge Function `pdf` → bucket ส่วนตัว case-pdfs) ฟังก์ชันนี้ดึงมาส่งต่อ ผู้รับไม่เห็นและไม่ต้องใช้ URL ของ Supabase
 //   • ตัวดึงภาพตัวอย่างของแอปแชต (LINE / Facebook / Messenger / X …) ได้หน้า HTML ที่มี og:image แทน เพราะบอทเหล่านั้นไม่เปิด PDF ; คนจริงได้ PDF ทันที
@@ -36,7 +37,7 @@ a{color:#64748b;text-decoration:none;font-size:14px;}
 <meta name="description" content="เปิดดูชุดเอกสารคดี (PDF) ที่แชร์จากระบบร่างคำฟ้องของ LawCraft by PKT — ดูได้โดยไม่ต้องล็อกอิน ไฟล์ล่าสุดเสมอ">
 <meta property="og:type" content="website"><meta property="og:site_name" content="LawCraft by PKT"><meta property="og:locale" content="th_TH">
 <meta property="og:title" content="${displayTitle} · LawCraft by PKT"><meta property="og:description" content="เอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม — แตะเพื่อเปิดดูไฟล์ล่าสุด (ไม่ต้องล็อกอิน)">
-<meta property="og:url" content="${SITE}/p/${token}"><meta property="og:image" content="${SITE}/og-pdf.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="${SITE}/p/${token}/"><meta property="og:image" content="${SITE}/og-pdf.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${displayTitle} · LawCraft by PKT"><meta name="twitter:image" content="${SITE}/og-pdf.png">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta http-equiv="refresh" content="0;url=${file}">
 </head><body></body></html>`;

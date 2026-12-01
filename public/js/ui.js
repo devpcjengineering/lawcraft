@@ -66,10 +66,16 @@ export function seg(path, options, o = {}) {
 export const monthOptions = THAI_MONTHS.map((m, i) => [String(i + 1), m]);
 
 export function dateFields(path, label, o = {}) {
+  const part = (k) => {
+    const v = getPath(S.c, path + '.' + k);
+    if (v != null && String(v).trim() !== '') return String(v);
+    return o.fallback ? String(getPath(S.c, o.fallback + '.' + k) ?? '') : '';
+  };
+  const d = part('d'), m = part('m'), y = part('y');
   return `<div class="f ${o.cls || 's12'}" role="group" aria-label="${esc(label)}"><span>${esc(label)}</span><div class="dt-row">
-    <input type="number" class="dt-d" min="1" max="31" data-bind="${path}.d" value="${esc(getPath(S.c, path + '.d'))}" aria-label="วัน" placeholder="วัน">
-    <select class="dt-m" data-bind="${path}.m" aria-label="เดือน">${monthOptions.map(([v, t]) => `<option value="${v}" ${String(getPath(S.c, path + '.m')) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <input type="number" class="dt-y" min="2400" max="2700" data-bind="${path}.y" value="${esc(getPath(S.c, path + '.y'))}" aria-label="พ.ศ." placeholder="พ.ศ."></div></div>`;
+    <input type="number" class="dt-d" min="1" max="31" data-bind="${path}.d" value="${esc(d)}" aria-label="วัน" placeholder="วัน">
+    <select class="dt-m" data-bind="${path}.m" aria-label="เดือน">${monthOptions.map(([v, t]) => `<option value="${v}" ${m === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    <input type="number" class="dt-y" min="2400" max="2700" data-bind="${path}.y" value="${esc(y)}" aria-label="พ.ศ." placeholder="พ.ศ."></div>${o.hint ? `<p class="hint">${esc(o.hint)}</p>` : ''}</div>`;
 }
 
 export function provinceList() {

@@ -87,6 +87,7 @@ details.item>.d-body { border-top: 1px solid var(--hair); padding: 24px 24px 24p
 .sum-title { font-weight: 600; white-space: nowrap; flex: none; }
 .sum-name { font-weight: 500; min-width: 0; white-space: normal; overflow-wrap: anywhere; flex: 1 1 12em; }
 .sum-name em { font-style: normal; color: #6b7280; font-weight: 400; }
+.sum-date { font-weight: 400; color: #6b7280; }
 .sum-meta { color: var(--muted); font-size: 13.5px; min-width: 0; white-space: normal; overflow-wrap: anywhere; flex: 0 1 auto; }
 .sum-badges { flex: none; }
 .sum-main.wrap { flex-wrap: wrap; }

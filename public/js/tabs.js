@@ -7,11 +7,11 @@ import {
   witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, APPEAL_AGAINST } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST } from '/shared/docs.js';
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
-import { validCitizenId, isBkk, toThaiDigits } from '/shared/thai.js';
+import { validCitizenId, isBkk, toThaiDigits, longDate } from '/shared/thai.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -790,7 +790,8 @@ actions.witFromParty = (el) => {
 
 // ===================== 8) คำร้อง =====================
 function motionSummary(x, i) {
-  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}</span>`;
+  const when = longDate(docDate(S.c, x.date));
+  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>`;
 }
 
 function tabMotions() {
@@ -807,6 +808,7 @@ function tabMotions() {
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
       <span class="sum-act"><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
     <div class="grid">${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
+    ${dateFields(`motions.${i}.date`, 'วันที่ในเอกสารฉบับนี้', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี · แก้เมื่อฉบับนี้ลงวันที่ต่างจากฉบับอื่น' })}
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
     ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}</div>
     <div class="snip-wrap">${snippetPicker(['motion'], 'snipMotion', 'แทรกข้อความสำเร็จรูปลงฉบับนี้').replace('data-act="snipMotion"', `data-act="snipMotion" data-i="${i}"`)}</div>`,
@@ -958,10 +960,10 @@ function docOrderPanel(c) {
   const { present, counts } = presentDocKinds(c);
   if (present.length < 2) return '';
   const custom = Array.isArray(c.docOrder) && c.docOrder.length > 0;
-  const short = (k) => (DOC_TYPES.find((d) => d.key === k)?.label || k).replace(/\s*\(.*$/, '');
+  const short = (k) => (k === 'witnessExtra' ? 'บัญชีพยาน (เพิ่มเติม)' : (DOC_TYPES.find((d) => d.key === k)?.label || k).replace(/\s*\(.*$/, ''));
   const name = (k) => (k === 'witness' && sideOf(c) === 'defendant' ? 'บัญชีพยานจำเลย' : short(k));
   return `<div class="panel doc-order"><h3>ลำดับเอกสารในชุด<span class="grow"></span>${custom ? '<button type="button" class="btn sm outline" data-act="docOrderReset">คืนลำดับมาตรฐาน</button>' : '<span class="pill">ลำดับมาตรฐาน</span>'}</h3>
-    <p class="hint panel-note">เลื่อนขึ้น/ลงเป็นชุดเอกสาร (เช่น คำร้องทุกฉบับเลื่อนไปด้วยกัน) — มีผลกับตัวอย่าง PDF ทั้งชุด ไฟล์ที่อัปโหลด และ Word${custom ? '' : ' · ลำดับมาตรฐาน: คดีที่ฟ้องแล้ว เอกสารหลังยื่นฟ้องมาก่อน'}</p>
+    <p class="hint panel-note">เลื่อนขึ้น/ลงเป็นชุดเอกสาร (คำร้องทุกฉบับเลื่อนไปด้วยกัน) — มีผลกับตัวอย่าง PDF ทั้งชุด ไฟล์ที่อัปโหลด และ Word</p>
     <ol class="do-list">${present.map((k, i) => `<li><span class="do-n">${i + 1}</span><span class="do-t">${esc(name(k))}${counts.get(k) > 1 ? ` <small>(${counts.get(k)} ฉบับ)</small>` : ''}</span>
       <span class="do-act"><button type="button" class="btn sm icon outline" data-act="docOrderMove" data-key="${k}" data-dir="-1" aria-label="เลื่อน ${esc(name(k))} ขึ้น"${i === 0 ? ' disabled' : ''}>${ix('arrowUp', { size: 15 })}</button><button type="button" class="btn sm icon outline" data-act="docOrderMove" data-key="${k}" data-dir="1" aria-label="เลื่อน ${esc(name(k))} ลง"${i === present.length - 1 ? ' disabled' : ''}>${ix('arrowDown', { size: 15 })}</button></span></li>`).join('')}</ol></div>`;
 }
@@ -989,7 +991,6 @@ function tabExport() {
       <span class="r-act"><button class="btn sm outline" data-act="goTab" data-tab="${esc(x.tab)}"><span>ไปที่${tabNames[x.tab] ? ' ' + tabNames[x.tab] : ''}</span>${ix('arrowRight')}</button></span></li>`;
   const issueGroup = (title, list) => list.length ? `<div class="iss-h">${title} <span class="pill ${title === 'ต้องแก้' ? 'err' : 'warn'}">${list.length}</span></div><ul class="rows">${list.map(issueRow).join('')}</ul>` : '';
   const filed = isFiled(c);
-  // คดีที่ฟ้องแล้ว: กลุ่ม “เอกสารหลังยื่นฟ้อง” อยู่บนสุด (ก่อนชุดคำฟ้อง) — ยังไม่ฟ้องคงลำดับเดิม
   const nSum = witnessSummonsPlan(c).length, nExtra = witnessList(c, 'extra').length, nMot = c.motions.length;
   const postRow = (label, note, n, tab, btn) => `<li><span class="st-ico ${n ? 'ok' : 'todo'}" aria-hidden="true">${n ? ix('check') : ix('circle')}</span>
       <span class="r-main">${esc(label)}<span class="r-note">${esc(note)}</span></span>
@@ -1001,9 +1002,7 @@ function tabExport() {
       ${postRow('บัญชีพยาน (เพิ่มเติม) ครั้งที่ …',nExtra ? `${nExtra} รายการ · อันดับต่อจากบัญชีเดิม` : 'ยังไม่มีพยานเพิ่มเติม', nExtra, 'witness', nExtra ? 'ดู/แก้พยาน' : 'เพิ่มพยาน')}
       ${postRow('คำร้อง / คำแถลง / คำขอ', nMot ? `${nMot} ฉบับ` : 'ยังไม่มีคำร้องหรือคำแถลง', nMot, 'motions', nMot ? 'ดู/แก้' : 'เพิ่มคำร้อง')}
     </ul>
-    <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div>
-    <div class="dl-sub">${sideOf(c) === 'defendant' ? 'เอกสารหลังรับฟ้อง' : 'เอกสารหลังยื่นฟ้อง'}ที่จะออก — แยกทีละฉบับ</div>
-    <div id="doclist-post"></div></div>` : '';
+    <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div></div>` : '';
   const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
   const packTypes = DOC_TYPES.filter((d) => (d.key !== 'summons' || c.type === 'criminal') && !(filed && POST_FILING_KEYS.includes(d.key)) && !(sideOf(c) === 'defendant' && DEF_NO.includes(d.key)));
   return `${pageHead('ออกเอกสาร', 'ตรวจความครบถ้วน เลือกชุดเอกสาร แล้วกด “ดู PDF” เพื่อตรวจหน้าตาเอกสารก่อน จากนั้นบันทึกเป็น PDF')}
@@ -1027,7 +1026,7 @@ function tabExport() {
     <div class="dl-main"><div class="btn-group"><button class="btn primary" data-act="printAll">${ix('print')}<span>ดู PDF ทั้งชุด</span></button>
       <button class="btn outline" data-act="dlJson">${ix('download')}<span>ข้อมูลคดี (.json)</span></button></div>
       <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
-    <div class="dl-sub">${sideOf(c) === 'defendant' ? 'เอกสารฝั่งจำเลย — แยกทีละฉบับ' : filed ? 'ชุดคำฟ้อง — แยกทีละฉบับ' : 'แยกทีละฉบับ'}</div>
+    <div class="dl-sub">แยกทีละฉบับ ตามลำดับในชุด</div>
     <div id="doclist"></div></div>
   ${sharePanel()}`;
 }

@@ -8,7 +8,7 @@ import {
   indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, chargeSectionsText, chargeNamesText,
   resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
-  caseNoParts, isFiled,
+  caseNoParts,
 } from './model.js';
 
 // ---------- runs ----------
@@ -86,8 +86,15 @@ function top(c, formNo, title, o = {}) {
   return { t: 'top', formNo: formNo ? `(${formNo})` : '', title, black: no.black, yearBlack: no.yearBlack, red: no.red, yearRed: no.yearRed, showRed: o.showRed !== false, courtUse: !!o.courtUse, noEmblem: !!o.noEmblem, kinds: o.kinds || null };
 }
 
-function courtBlock(c, kindOverride) {
-  const d = c.date;
+/** วันที่บนหัวเอกสาร: ใช้วันที่ของฉบับนั้นถ้ามีครบวัน/เดือน/ปี ไม่เช่นนั้นใช้วันที่ของคดี (c.date) — คดีเดิมที่ยังไม่มีวันที่รายฉบับจึงหน้าตาเหมือนเดิม */
+export function docDate(c, own) {
+  const d = own && typeof own === 'object' ? own : null;
+  if (d && String(d.d || '').trim() && String(d.m || '').trim() && String(d.y || '').trim()) return d;
+  return c.date || {};
+}
+
+function courtBlock(c, kindOverride, dateParts) {
+  const d = docDate(c, dateParts);
   return {
     t: 'court',
     court: courtShort(c.court),
@@ -311,7 +318,7 @@ function motionDoc(c, idx, m, n) {
   const items = textToItems(m.text);
   const blocks = [
     top(c, '๗', m.title || '', { courtUse: false, kinds: m.kind === 'คำบอกกล่าว' ? { all: ['คำบอกกล่าว'], on: 'คำบอกกล่าว' } : { all: MOTION_KINDS, on: MOTION_KINDS.includes(m.kind) ? m.kind : 'คำร้อง' } }),
-    courtBlock(c),
+    courtBlock(c, undefined, m.date),
     betweenBlock(c),
     ...sideIntro(c, filerRole(c)),
     p([t(ft('motion.intro'))], { indent: 0 }),
@@ -900,14 +907,15 @@ export const POST_FILING_KEYS = ['motions', 'witnessExtra', 'witnessRequest', 'w
 export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-)/.test(d.id) || /^witnessExtra(-|$)/.test(d.id) || d.id === 'witnessRequest';
 
 /**
- * ลำดับเอกสารและการแบ่งชั้น (ตามที่ผู้ใช้กำหนด)
- *  ชั้น 'pre'   = ก่อนฟ้อง / ไต่สวนมูลฟ้อง : คำฟ้อง → คำขอท้ายคำฟ้อง → เอกสารแนบท้าย → คำร้องส่งหมาย/ปิดหมาย → บัญชีพยาน → หมายนัดไต่สวนมูลฟ้อง → ใบแต่งทนาย → ใบมอบอำนาจ
- *  ชั้น 'trial' = พิจารณา (หลังฟ้อง)    : คำร้องอื่น ๆ → บัญชีพยานเพิ่มเติม → คำร้องขอให้ศาลออกหมายเรียกพยาน → หมายเรียกพยาน → คำให้การ → สัญญาประนีประนอม
- *  (คำร้องขอหมายเรียกพยาน/หมายเรียกพยานเป็นของเสริม — ผู้ฟ้องจะขอเมื่อไรก็ได้ จึงอยู่ลำดับท้ายสุดของชุดก่อนฟ้อง และจัดเป็นชั้นพิจารณา)
- * คดีที่ฟ้องแล้ว (มีเลขคดี) : ชั้นพิจารณามาก่อน แล้วตามด้วยชั้นก่อนฟ้อง
+ * ลำดับเอกสารมาตรฐานในชุด (ทั้งตัวอย่าง PDF ไฟล์ที่อัปโหลด และ Word) — ผู้ใช้จัดเองได้ที่ c.docOrder
+ *  คำฟ้อง → คำขอท้ายคำฟ้อง → เอกสารแนบท้ายคำฟ้อง → บัญชีพยาน → บัญชีพยานเพิ่มเติม → หมายนัดไต่สวนมูลฟ้อง
+ *  → คำร้องส่งหมายนอกเขต/ปิดหมาย → ใบแต่งทนาย → ใบมอบอำนาจ → คำร้องขอให้ศาลออกหมายเรียกพยาน
+ *  → หมายเรียกพยานบุคคล/เอกสาร/วัตถุ → คำร้อง/คำแถลง/คำขออื่น ๆ → คำให้การ → สัญญาประนีประนอม → อุทธรณ์
+ * เอกสารชนิดเดียวกันคงลำดับเดิม (เช่น คำร้องหลายฉบับ)
+ * ชั้น 'pre' / 'trial' ใช้จัดกลุ่มในเมนูและหน้าออกเอกสาร ไม่สลับลำดับมาตรฐานในชุดอีกต่อไป (คดีที่ฟ้องแล้วก็ใช้ลำดับเดียวกัน)
  */
-export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'service', 'witness', 'summons', 'attorney', 'proxy',
-  'motions', 'witnessExtra', 'witnessRequest', 'witnessSummons', 'answer', 'settlement', 'appeal'];
+export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'witness', 'witnessExtra', 'summons', 'service',
+  'attorney', 'proxy', 'witnessRequest', 'witnessSummons', 'motions', 'answer', 'settlement', 'appeal'];
 export const DOC_STAGE = {
   complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', attorney: 'pre', proxy: 'pre',
   motions: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial',
@@ -924,18 +932,14 @@ export function docKey(idOrDoc) {
 }
 /** ชั้นของเอกสาร: 'pre' (ก่อนฟ้อง/ไต่สวนมูลฟ้อง) | 'trial' (พิจารณา) — เอกสารกำหนดเองได้ด้วย d.stage (คำร้องขอหมายเรียกพยานชั้นไต่สวนมูลฟ้อง) ; ไม่รู้จัก = 'pre' */
 export const docStage = (idOrDoc) => (idOrDoc && idOrDoc.stage) || DOC_STAGE[docKey(idOrDoc)] || 'pre';
-const docRank = (d) => { const i = DOC_ORDER.indexOf(docKey(d)); return i < 0 ? DOC_ORDER.length : i; };
 /** ลำดับที่ผู้ใช้จัดเอง (c.docOrder) ครบทุกชนิด: ชนิดที่จัดไว้มาก่อนตามลำดับ ชนิดที่ไม่ได้จัดต่อท้ายตาม DOC_ORDER — null เมื่อไม่ได้จัด */
 export function customDocOrder(c) {
   const set = Array.isArray(c?.docOrder) ? c.docOrder.filter((k, i, a) => DOC_ORDER.includes(k) && a.indexOf(k) === i) : [];
   return set.length ? [...set, ...DOC_ORDER.filter((k) => !set.includes(k))] : null;
 }
-/** ลำดับชนิดเอกสารที่ใช้จริงในชุด (คีย์ครบทุกชนิด) สำหรับหน้าจัดลำดับ: จัดเอง หรือค่าปกติตามชั้น (คดีที่ฟ้องแล้ว ชั้นพิจารณาก่อน) */
+/** ลำดับชนิดเอกสารที่ใช้จริงในชุด (คีย์ครบทุกชนิด) สำหรับหน้าจัดลำดับ: จัดเอง หรือลำดับมาตรฐาน (คดีที่ฟ้องแล้วใช้ลำดับเดียวกัน) */
 export function docOrderKeys(c) {
-  const custom = customDocOrder(c);
-  if (custom) return custom;
-  const trial = DOC_ORDER.filter((k) => DOC_STAGE[k] === 'trial'), pre = DOC_ORDER.filter((k) => DOC_STAGE[k] !== 'trial');
-  return isFiled(c) ? [...trial, ...pre] : [...pre, ...trial];
+  return customDocOrder(c) || [...DOC_ORDER];
 }
 
 /** เลขไทยบังคับในเอกสารทุกชนิด (แบบพิมพ์ศาลใช้เลขไทย) : แปลงข้อความที่มองเห็นทั้งหมดที่จุดเดียวนี้ — เว้นอีเมล/ที่อยู่เว็บ ; ข้อมูลคดีที่เก็บไว้ไม่ถูกแก้ */
@@ -977,14 +981,10 @@ export function buildDocuments(c, data, only) {
   if (want('answer')) { const a = answerDoc(c, idx); if (a) docs.push(a); }
   if (want('settlement')) docs.push(settlementDoc(c, idx));
   if (want('appeal')) docs.push(...appealDocs(c, idx));
-  // เรียงตาม DOC_ORDER (คงลำดับเดิมของเอกสารชนิดเดียวกัน เช่น คำร้องหลายฉบับ/หมายเรียกหลายฉบับ) ;
-  // คดีที่ฟ้องแล้ว: ชั้นพิจารณา (เอกสารหลังยื่นฟ้อง) มาก่อนชั้นก่อนฟ้อง ตามกลุ่มบนหน้าออกเอกสาร ;
-  // ผู้ใช้จัดลำดับเองได้เป็นชุดเอกสาร (c.docOrder = รายการคีย์ชนิดเอกสาร) → ใช้ลำดับนั้นทั้งชุดแทนกติกาชั้น
-  const trialFirst = !only && isFiled(c);
-  const custom = customDocOrder(c);
-  const rank = custom
-    ? (d) => custom.indexOf(docKey(d))
-    : (d) => (docStage(d) === 'trial' ? (trialFirst ? 0 : 1) : (trialFirst ? 1 : 0)) * 100 + docRank(d);
+  // เรียงตามลำดับมาตรฐาน DOC_ORDER (คงลำดับเดิมของเอกสารชนิดเดียวกัน เช่น คำร้องหลายฉบับ/หมายเรียกหลายฉบับ) ;
+  // ผู้ใช้จัดลำดับเองได้เป็นชุดเอกสาร (c.docOrder = รายการคีย์ชนิดเอกสาร) → ใช้ลำดับนั้นทั้งชุด
+  const order = customDocOrder(c) || DOC_ORDER;
+  const rank = (d) => { const i = order.indexOf(docKey(d)); return i < 0 ? order.length : i; };
   docs.sort((a, b) => rank(a) - rank(b));
   const clean = docs.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.runs ? { ...b, runs: b.runs.filter(Boolean) } : b)) }));
   return clean.map(deepDigits);

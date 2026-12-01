@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import JSZip from 'jszip';
 import { newCase, newParty, newWitness, uid } from '../shared/model.js';
-import { buildDocuments, DOC_STAGE, DOC_ORDER, docStage, docKey, DOC_TYPES, docOrderKeys, customDocOrder } from '../shared/docs.js';
+import { buildDocuments, DOC_STAGE, DOC_ORDER, docStage, docKey, DOC_TYPES, docOrderKeys, customDocOrder, docDate } from '../shared/docs.js';
 import { renderDocx } from '../server/render-docx.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,49 +48,43 @@ assert.equal(docStage('witnessRequest'), 'trial');
 assert.equal(docKey('motion-xyz'), 'motions');
 assert.equal(docKey('witnessSummons-i-9'), 'witnessSummons');
 
-// ---------- ยังไม่ฟ้อง: ชั้นก่อนฟ้องก่อน → ชั้นพิจารณา ----------
+// ลำดับมาตรฐาน: คำฟ้อง → คำขอท้ายคำฟ้อง → บัญชีพยาน → หมายนัดไต่สวนมูลฟ้อง → คำร้องส่งหมาย → คำร้องขอหมายเรียกพยาน → หมายเรียกพยาน → คำร้อง/คำแถลง/คำขอ
+const STANDARD = ['complaint', 'prayer', 'witness', 'witnessExtra', 'summons', 'service', 'attorney', 'proxy', 'witnessRequest', 'witnessSummons', 'motions'];
+function assertStandard(keys, label) {
+  const pos = (k) => keys.indexOf(k);
+  STANDARD.forEach((k, i) => { assert.ok(pos(k) >= 0, `${label} ขาด ${k}`); if (i) assert.ok(pos(STANDARD[i - 1]) < pos(k), `${label}: ${STANDARD[i - 1]} ต้องมาก่อน ${k}`); });
+}
+
+// ---------- ยังไม่ฟ้อง: ลำดับมาตรฐาน ----------
 {
   const c = base('criminal');
   c.service.mode = 'post';
   const docs = buildDocuments(c, data);
   const keys = stripSuffix(ids(docs));
   console.log('unfiled', ids(docs).join(', '));
-  const pos = (k) => keys.indexOf(k);
-  // คำฟ้อง → คำขอท้ายคำฟ้อง → คำร้องปิดหมาย → บัญชีพยาน → หมายนัดไต่สวนมูลฟ้อง → ใบแต่งทนาย → ใบมอบอำนาจ
-  const pre = ['complaint', 'prayer', 'service', 'witness', 'summons', 'attorney', 'proxy'];
-  pre.forEach((k, i) => { assert.ok(pos(k) >= 0, `ขาด ${k}`); if (i) assert.ok(pos(pre[i - 1]) < pos(k), `${pre[i - 1]} ต้องมาก่อน ${k}`); });
-  // หลังฟ้อง: คำร้องอื่น ๆ → บัญชีพยานเพิ่มเติม → คำร้องขอหมายเรียกพยาน → หมายเรียกพยาน
-  const trial = ['motions', 'witnessExtra', 'witnessRequest', 'witnessSummons'];
-  trial.forEach((k, i) => { assert.ok(pos(k) >= 0, `ขาด ${k}`); if (i) assert.ok(pos(trial[i - 1]) < pos(k), `${trial[i - 1]} ต้องมาก่อน ${k}`); });
-  assert.ok(pos('proxy') < pos('motions'), 'ชั้นก่อนฟ้องมาก่อนชั้นพิจารณา');
-  // ภายในชนิดเดียวกันคงลำดับเดิม
-  assert.deepEqual(ids(docs).filter((x) => x.startsWith('motion-')), ['motion-m1', 'motion-m2']);
-  // ชั้นต้องไม่สลับกันเลย
-  const stages = keys.map(docStage);
-  assert.equal(stages.join(',').replace(/pre,/g, '').replace(/trial,?/g, ''), '', 'ไม่มีชั้นอื่น');
-  assert.ok(stages.lastIndexOf('pre') < stages.indexOf('trial'), 'pre ทั้งหมดอยู่ก่อน trial');
+  assertStandard(keys, 'ยังไม่ฟ้อง');
+  assert.deepEqual(ids(docs).filter((x) => x.startsWith('motion-')), ['motion-m1', 'motion-m2'], 'ภายในชนิดเดียวกันคงลำดับเดิม');
+  assert.deepEqual(docOrderKeys(c), [...DOC_ORDER]);
 }
 
-// ---------- ฟ้องแล้ว (มีเลขคดี): ชั้นพิจารณามาก่อน ----------
+// ---------- ฟ้องแล้ว (มีเลขคดี): ใช้ลำดับมาตรฐานเดียวกัน ไม่สลับชั้นพิจารณามาก่อน ----------
 {
   const c = base('criminal');
   c.caseNoBlack = 'อ.123'; c.caseYearBlack = '2569';
   const docs = buildDocuments(c, data);
   const keys = stripSuffix(ids(docs));
   console.log('filed', ids(docs).join(', '));
-  assert.deepEqual(keys.slice(0, 3), ['motions', 'motions', 'witnessExtra']);
-  const stages = keys.map(docStage);
-  assert.ok(stages.lastIndexOf('trial') < stages.indexOf('pre'), 'ชั้นพิจารณาทั้งหมดอยู่ก่อนชั้นก่อนฟ้อง');
-  const order = (a, b) => assert.ok(keys.indexOf(a) < keys.indexOf(b), `${a} ก่อน ${b}`);
-  order('motions', 'witnessExtra'); order('witnessExtra', 'witnessRequest'); order('witnessRequest', 'witnessSummons');
-  order('complaint', 'prayer'); order('prayer', 'service'); order('service', 'witness'); order('witness', 'summons'); order('summons', 'attorney'); order('attorney', 'proxy');
+  assertStandard(keys, 'ฟ้องแล้ว');
+  assert.deepEqual(keys.slice(0, 2), ['complaint', 'prayer']);
+  assert.deepEqual(docOrderKeys(c), [...DOC_ORDER], 'ฟ้องแล้ว: ค่าปกติเป็นลำดับมาตรฐานเดียวกัน');
+  assert.deepEqual(ids(docs).filter((x) => x.startsWith('motion-')), ['motion-m1', 'motion-m2']);
 }
 
 // ---------- ผู้ใช้จัดลำดับเองเป็นชุดเอกสาร (c.docOrder) ----------
 {
   const c = base('criminal');
   c.caseNoBlack = 'อ.123'; c.caseYearBlack = '2569';
-  assert.deepEqual(docOrderKeys(c).slice(0, 4), ['motions', 'witnessExtra', 'witnessRequest', 'witnessSummons'], 'ฟ้องแล้ว: ค่าปกติชั้นพิจารณาก่อน');
+  assert.deepEqual(docOrderKeys(c).slice(0, 4), ['complaint', 'prayer', 'attachment', 'witness'], 'ฟ้องแล้ว: ค่าปกติลำดับมาตรฐาน');
   assert.equal(customDocOrder(c), null);
   c.docOrder = ['witness', 'complaint', 'motions', 'ไม่รู้จัก', 'witness'];   // คีย์แปลก/ซ้ำถูกตัด ; ที่เหลือต่อท้ายตาม DOC_ORDER
   const full = customDocOrder(c);
@@ -102,8 +96,24 @@ assert.equal(docKey('witnessSummons-i-9'), 'witnessSummons');
   assert.ok(keys.indexOf('prayer') > keys.lastIndexOf('motions'), 'ชนิดที่ไม่ได้จัดต่อท้ายตามลำดับมาตรฐาน');
   assert.deepEqual(ids(buildDocuments(c, data)).filter((x) => x.startsWith('motion-')), ['motion-m1', 'motion-m2'], 'ภายในชนิดเดียวกันคงลำดับเดิม');
   c.docOrder = [];
-  assert.deepEqual(stripSuffix(ids(buildDocuments(c, data))).slice(0, 3), ['motions', 'motions', 'witnessExtra'], 'ล้างแล้วกลับเป็นค่าปกติ');
+  assert.deepEqual(stripSuffix(ids(buildDocuments(c, data))).slice(0, 3), ['complaint', 'prayer', 'witness'], 'ล้างแล้วกลับเป็นลำดับมาตรฐาน');
   assert.deepEqual(newCase('criminal').docOrder, []);
+}
+
+// ---------- วันที่คำร้อง/คำแถลง/คำขอ แยกฉบับได้ — ไม่มี date ของฉบับ = ใช้วันที่ของคดี ----------
+{
+  const c = base('criminal');
+  c.date = { d: '15', m: '6', y: '2569' };
+  assert.deepEqual(docDate(c, undefined), c.date);
+  assert.deepEqual(docDate(c, {}), c.date);
+  assert.deepEqual(docDate(c, { d: '2', m: '', y: '2570' }), c.date, 'วันที่ไม่ครบ = ใช้ของคดี');
+  assert.deepEqual(docDate(c, { d: '1', m: '1', y: '2570' }), { d: '1', m: '1', y: '2570' });
+  c.motions[0].date = { d: '3', m: '7', y: '2569' };
+  const docs = buildDocuments(c, data);
+  const courtOf = (id) => docs.find((d) => d.id === id).blocks.find((b) => b.t === 'court');
+  assert.deepEqual({ day: courtOf('motion-m1').day, month: courtOf('motion-m1').month, year: courtOf('motion-m1').year }, { day: '๓', month: 'กรกฎาคม', year: '๒๕๖๙' });
+  assert.deepEqual({ day: courtOf('motion-m2').day, month: courtOf('motion-m2').month, year: courtOf('motion-m2').year }, { day: '๑๕', month: 'มิถุนายน', year: '๒๕๖๙' }, 'ฉบับที่ไม่ได้ระบุวันที่ใช้วันที่ของคดี');
+  assert.equal(courtOf('complaint').day, '๑๕');
 }
 
 // ---------- ป้าย “ข้อ N.”: ตัวหนา ไม่ขีดเส้นใต้ทุกข้อ (ทั้งคำฟ้อง/คำร้อง — หน้าเอกสาร + HTML + Word) ----------

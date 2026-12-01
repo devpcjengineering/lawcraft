@@ -76,10 +76,12 @@ for (const type of ['criminal', 'civil']) {
   const sums = docs.filter((d) => d.id.startsWith('witnessSummons-'));
   assert.equal(sums.length, 2);
   assert.ok(sums.some((d) => /ลำดับที่ ๓/.test(d.title)), 'หมายเรียกพยานเพิ่มเติมเป็นลำดับที่ 3');
-  // คดีมีเลขคดี: เอกสารหลังยื่นฟ้องมาก่อนชุดคำฟ้อง
-  const firstNonPost = docs.findIndex((d) => !isPostFilingDoc(d));
-  assert.ok(docs.slice(0, firstNonPost).every(isPostFilingDoc) && docs.slice(firstNonPost).every((d) => !isPostFilingDoc(d)), 'เรียงกลุ่มหลังยื่นฟ้องก่อน');
-  assert.equal(docs[0].id.startsWith('witness'), true);
+  // คดีมีเลขคดี: ใช้ลำดับมาตรฐานเดียวกัน (คำฟ้องก่อน ไม่สลับกลุ่มหลังยื่นฟ้องขึ้นก่อน)
+  assert.equal(docs[0].id, 'complaint');
+  const iW = docs.findIndex((d) => d.id === 'witness');
+  const iX = docs.findIndex((d) => d.id === 'witnessExtra');
+  const iS = docs.findIndex((d) => d.id.startsWith('witnessSummons-'));
+  assert.ok(iW < iX && iX < iS, 'บัญชีพยาน → บัญชีเพิ่มเติม → หมายเรียกพยาน');
 }
 
 { // ไม่มีเลขคดี: ลำดับเอกสารเดิม ; ออกได้ทุกฉบับ ไม่เตือนเรื่องเลขคดี
