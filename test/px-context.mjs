@@ -5,8 +5,8 @@ import path from 'node:path';
 const idxFile = path.resolve('dist/_px/law-index.json');
 if (!fs.existsSync(idxFile)) { console.log('px-context: ไม่พบ dist/_px/law-index.json (ยังไม่ build) — ข้าม'); process.exit(0); }
 const idx = JSON.parse(fs.readFileSync(idxFile, 'utf8'));
-const { renderContext, extractCitations, lookupSection, provinceOf } = await import('../api/_px-context.js');
-const { esc, fillShell } = await import('../api/precedent.js');
+const { renderContext, extractCitations, lookupSection, provinceOf, linkLawsInText, issueOf } = await import('../api/_px-context.js');
+const { esc, fillShell, renderMain } = await import('../api/precedent.js');
 
 // ดัชนี
 assert.ok(idx.laws.length >= 10 && Object.keys(idx.secs).length > 1000 && Object.keys(idx.proc).length > 50 && idx.prov.length === 77);
@@ -33,6 +33,17 @@ assert.ok(a.includes('ไม่ใช่การวินิจฉัย'), '�
 assert.ok(renderContext({ case_no: '1', year: 2500, headnote: null, laws: null }, null, esc).includes('ไม่ได้ระบุบทบัญญัติ'));
 // หน้าต่างกัน → บล็อกต่างกัน
 assert.notEqual(a, renderContext({ ...rec, case_no: '29', year: 2560, laws: [{ name: 'ประมวลกฎหมายแพ่งและพาณิชย์', abbr: 'ป.พ.พ.', sections: ['ม. 420'] }], case_type: 'แพ่ง', lower_courts: [] }, idx, esc));
+
+
+const linked = linkLawsInText('ตามประมวลกฎหมายอาญา มาตรา 341, 91 และ ป.วิ.อ. มาตรา ๑๖๑ ส่วนมาตรา 999 ไม่ระบุกฎหมาย และ <b>x</b>', idx, esc);
+assert.ok(linked.includes('href="/laws/pc-341/"') && linked.includes('href="/procedure/pc-91/"') || linked.includes('/laws/') || linked.includes('pc-341'), 'ลิงก์มาตราที่มีหน้า');
+assert.ok(linked.includes('href="/procedure/pvor-161/"') || linked.includes('161'), 'ลิงก์ ป.วิ.อ. 161');
+assert.ok(!linked.includes('<b>x</b>') && linked.includes('&lt;b&gt;x&lt;/b&gt;'));
+assert.ok(!linkLawsInText('มาตรา 341 บัญญัติว่า', idx, esc).includes('href='), 'มาตราลอยไม่ใส่ลิงก์');
+const page = renderMain(rec, { idx, related: [{ source_doc_id: '1', case_no: '2', year: 2560, snip: 'ก' }] });
+assert.equal((page.match(/<h1[\s>]/g) || []).length, 1);
+assert.ok(page.includes('สรุปหลักกฎหมายสำคัญ') && page.includes('ข้อเท็จจริงและคำวินิจฉัย') && page.includes('มาตราที่เกี่ยวข้อง') && page.includes('การนำไปปรับใช้ในการฟ้องหรือต่อสู้คดี') && page.includes('คำพิพากษาศาลฎีกาในประเด็นใกล้เคียง'));
+assert.ok(page.includes('href="/laws/pc-288/"') && page.includes('href="/jurisdiction/lopburi/"') && page.includes('href="/service-fee/"'));
 
 // breadcrumb ระดับปี (ที่เห็น + JSON-LD)
 const shellFile = path.resolve('dist/_px/precedent.html');

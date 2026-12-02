@@ -210,7 +210,14 @@ for (const [from, html] of linkSources) {
         total += ni;
         if (ni < 1 || ni > 50000) bad(`sitemap-precedents-${i}.xml มี ${ni} URL`);
         if (!/<loc>https?:\/\/[^<]+\/precedents\/[0-9-]+-\d+-[0-9a-z]+\/<\/loc>/.test(pi)) bad('URL ฎีกาใน sitemap ไม่ตรงรูปแบบ /precedents/<เลข>-<ปี>-<รหัส>/');
-        if (/<lastmod>/.test(pi)) bad(`sitemap-precedents-${i}.xml ต้องไม่มี lastmod (ฐานไม่มีวันแก้ไขรายแถว ห้ามแต่ง)`);
+        const mods = [...pi.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
+        const niMods = mods.length;
+        if (ni && niMods === 0) bad(`sitemap-precedents-${i}.xml ไม่มี lastmod (ต้องใช้ retrieved_at รายแถว)`);
+        if (niMods && niMods !== ni) bad(`sitemap-precedents-${i}.xml lastmod ไม่ครบ (${niMods}/${ni})`);
+        if (mods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad(`sitemap-precedents-${i}.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต`);
+        if (mods.length && mods.every((d) => d === TODAY) && new Set(mods).size === 1) bad(`sitemap-precedents-${i}.xml lastmod เป็นวันนี้อันเดียว — น่าจะใช้วัน build แทน retrieved_at`);
+        // canonical ของหน้า = URL ใน sitemap (ท้าย / และเป็นพาธ ASCII ตาม precedentPath)
+        if ([...pi.matchAll(/<loc>([^<]+)<\/loc>/g)].some((m) => m[1] !== SITE + m[1].replace(SITE, '') || !m[1].endsWith('/') || /%/.test(m[1]))) bad(`sitemap-precedents-${i}.xml มี URL ที่ไม่ตรงรูปแบบ canonical (ท้าย / / ไม่ encode)`);
       }
       console.log(`sitemap: ฎีกา ${nFiles} ไฟล์ · รวม ${total} URL`);
     } else console.log('sitemap: ไม่มี AIVEN_READER_URL — ข้ามตรวจไฟล์ฎีกา');

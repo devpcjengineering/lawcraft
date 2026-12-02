@@ -130,3 +130,90 @@ export function renderContext(it, idx, es) {
     <p class="fine">สรุปนี้ประกอบอัตโนมัติจากข้อมูลในระเบียนฎีกาและข้อความย่อเท่านั้น ไม่ใช่การวินิจฉัยหรือความเห็นทางกฎหมาย${caseNote ? ` · ${es(caseNote)}` : ''}</p>
   </section>`;
 }
+
+
+/** ประเด็นหลักของหัวข้อ H1 — จากบทบัญญัติที่ระเบียนอ้าง หรือประโยคแรกของย่อสั้น (ตัดให้สั้น) ไม่แต่งข้อความใหม่ */
+export function issueOf(it, max = 48) {
+  const fromLaws = [];
+  for (const l of (it.laws || [])) {
+    const short = l.abbr || lawNameClean(l.name);
+    if (!short) continue;
+    for (const sec of (l.sections || [])) {
+      const lab = String(sec).replace(/^\s*ม\.?\s*/, 'ม.');
+      fromLaws.push(fromLaws.length && fromLaws[0].startsWith(short) ? lab : `${short} ${lab}`);
+    }
+  }
+  if (fromLaws.length) return fromLaws.slice(0, 3).join(', ');
+  const t = String(it.headnote || '').replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const sent = t.split(/[。.]\s/)[0] || t;
+  const cut = sent.length > max ? sent.slice(0, max - 1).trimEnd() + '…' : sent;
+  return cut;
+}
+
+/** ใส่ลิงก์ไปหน้า /laws/ หรือ /procedure/ ให้ข้อความ "ชื่อกฎหมาย มาตรา <เลข>" เฉพาะมาตราที่มีหน้าในดัชนี — ไม่เดาจากเลขลอย */
+export function linkLawsInText(text, idx, es) {
+  const raw = String(text ?? '');
+  if (!raw) return '';
+  if (!idx?.laws?.length) return es(raw).replace(/\n/g, '<br>');
+  const names = uniq(idx.laws.flatMap((l) => [l.short, l.name]).filter((x) => x && x.length >= 3)).sort((a, b) => b.length - a.length);
+  const byName = new Map(idx.laws.flatMap((l) => [[l.short, l], [l.name, l]]));
+  const NUM = '[0-9๐-๙]+(?:/[0-9๐-๙]+)?(?:\\s*\\([0-9๐-๙]+\\))?';
+  const re = new RegExp(`(${names.map((n) => escRe(n).replace(/\\s+/g, '\\s*')).join('|')})\\s*(?:\\(?ฉบับที่\\s*\\d+\\)?\\s*)?(?:พ\\.ศ\\.\\s*\\d+\\s*)?(?:และที่แก้ไขเพิ่มเติม\\s*)?มาตรา\\s*(${NUM}(?:\\s*(?:,|และ)\\s*${NUM})*)`, 'g');
+  let out = '', last = 0;
+  for (const m of raw.matchAll(re)) {
+    out += es(raw.slice(last, m.index)).replace(/\n/g, '<br>');
+    const law = byName.get(m[1].replace(/\s+/g, ' ')) || idx.laws.find((l) => l.short.replace(/\s+/g, '') === m[1].replace(/\s+/g, '') || l.name.replace(/\s+/g, '') === m[1].replace(/\s+/g, ''));
+    if (!law) { out += es(m[0]).replace(/\n/g, '<br>'); last = m.index + m[0].length; continue; }
+    const head = m[0].slice(0, m[0].indexOf(m[2]));
+    out += es(head);
+    const bits = m[2].split(/(\s*(?:,|และ)\s*)/);
+    for (const bit of bits) {
+      if (!bit || /^\s*(?:,|และ)\s*$/.test(bit)) { out += es(bit); continue; }
+      const href = lookupSection(idx, law.short, bit) || lookupProc(idx, law.short, bit);
+      out += href ? `<a href="${es(href[0])}">${es(bit)}</a>` : es(bit);
+    }
+    last = m.index + m[0].length;
+  }
+  out += es(raw.slice(last)).replace(/\n/g, '<br>');
+  return out;
+}
+
+/** รายการมาตราที่ไม่ซ้ำ จากระเบียน + ที่พบในข้อความ เฉพาะที่มีหน้าในเว็บหรือที่ระเบียนระบุ */
+export function statuteItems(it, idx) {
+  const items = [], seen = new Set();
+  for (const l of (it.laws || [])) {
+    const rl = resolveLaw(idx, l);
+    const lname = lawNameClean(l.name) || l.abbr || '';
+    const short = rl?.short || l.abbr || lname;
+    for (const s of (l.sections || [])) {
+      const key = `${short}|${secKey(s)}`;
+      if (seen.has(key) || seen.has(`${short}|${baseNo(secKey(s))}`)) continue;
+      seen.add(key); seen.add(`${short}|${baseNo(secKey(s))}`);
+      items.push({ short, lname, label: String(s).replace(/^\s*ม\.?\s*/, 'ม.'), law: rl ? lookupSection(idx, rl.short, s) : null, proc: lookupProc(idx, short, s) });
+    }
+  }
+  for (const c of extractCitations(`${it.headnote || ''}\n${it.full_text || ''}`, idx)) {
+    if (seen.has(`${c.short}|${c.sec}`) || seen.has(`${c.short}|${baseNo(c.sec)}`)) continue;
+    seen.add(`${c.short}|${c.sec}`);
+    const law = lookupSection(idx, c.short, c.sec), proc = lookupProc(idx, c.short, c.sec);
+    if (!law && !proc) continue;
+    items.push({ short: c.short, lname: c.short, label: `ม.${c.sec}`, law, proc });
+  }
+  return items;
+}
+
+export function applyHtml(it, idx, es) {
+  const courts = uniq((it.lower_courts || []).map((s) => String(s ?? '').split(' - ')[0].trim()).filter(Boolean));
+  const prov = provinceOf(idx, courts);
+  const items = [
+    prov ? `<a href="${es(prov.path)}">ตรวจสอบเขตอำนาจศาลจังหวัด${es(prov.name)}</a> (หรือดูทุกจังหวัดที่ <a href="/jurisdiction/">เขตอำนาจศาล</a>)` : `<a href="/jurisdiction/">ตรวจสอบเขตอำนาจศาล</a> ว่าจะยื่นฟ้องที่ศาลใด`,
+    `<a href="/service-fee/">เช็กอัตราค่านำหมาย</a> ของศาลทั่วประเทศ`,
+    `<a href="/procedure/">ขั้นตอนฟ้องคดีและวิธีพิจารณาความ</a>`,
+  ];
+  return `<section class="px-apply" aria-labelledby="px-apply">
+    <h2 id="px-apply">การนำไปปรับใช้ในการฟ้องหรือต่อสู้คดี</h2>
+    <p>ข้อความในหน้านี้เป็นคำพิพากษาย่อตามที่ศาลเผยแพร่ ใช้ประกอบการตรวจตัวบทและขั้นตอนได้จากเครื่องมือของเว็บนี้ ไม่ใช่คำแนะนำเฉพาะเรื่องของคุณและไม่ใช่การวินิจฉัยเพิ่มเติม</p>
+    <ul class="px-ctx-list">${items.map((x) => `<li>${x}</li>`).join('')}</ul>
+  </section>`;
+}

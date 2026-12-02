@@ -8,7 +8,8 @@ loadEnv();
 const SHELL = path.resolve('dist/_px/precedent.html');
 if (!fs.existsSync(SHELL)) { console.log('precedent-page: ไม่พบ dist/_px/precedent.html (ยังไม่ build) — ข้าม'); process.exit(0); }
 process.env.PX_SHELL_FILE = SHELL;
-const { default: handler, fillShell, renderMain, titleOf, isThin } = await import('../api/precedent.js');
+const { default: handler, fillShell, renderMain, titleOf, isThin, issueOf } = await import('../api/precedent.js');
+const { linkLawsInText } = await import('../api/_px-context.js');
 const { precedentSlug, docIdFromSlug } = await import('../api/_aiven.js');
 
 // ---- slug ----
@@ -31,20 +32,24 @@ assert.ok(html.includes('<h1>ok</h1>') && html.includes('class="nav"'), 'มี 
 
 const sample = { source_doc_id: '45962', case_no: '2942', year: 2519, case_type: 'อาญา', headnote: 'จำเลย <b>x</b>\n\nศาลฎีกาพิพากษายืน', full_text: null, laws: [{ name: 'ประมวลกฎหมายอาญา', abbr: 'ป.อ.', sections: ['ม. 288'] }], litigants: ['โจทก์ - <i>อัยการ</i>'], judges: ['ก'], lower_courts: [], primary_court_nos: [], departments: [] };
 const main = renderMain(sample);
-assert.ok(main.includes('ฎีกาที่ 2942/2519') && main.includes('ป.อ.') === false && main.includes('ประมวลกฎหมายอาญา — ม. 288'));
+assert.ok(main.includes('ฎีกาที่ 2942/2519') && (main.match(/<h1[\s>]/g) || []).length === 1, 'มี H1 เดียวและมีเลขฎีกา');
+assert.ok(main.includes('สรุปหลักกฎหมายสำคัญ') && main.includes('ข้อเท็จจริงและคำวินิจฉัย') && main.includes('มาตราที่เกี่ยวข้อง') && main.includes('การนำไปปรับใช้ในการฟ้องหรือต่อสู้คดี'));
+assert.ok(main.includes('href="/jurisdiction/"') && main.includes('href="/service-fee/"') && main.includes('href="/procedure/"'));
 assert.ok(!main.includes('<b>x</b>') && !main.includes('<i>อัยการ</i>') && main.includes('&lt;b&gt;x&lt;/b&gt;'), 'เนื้อหาจากฐานต้อง escape');
 assert.ok(main.includes('ที่มาของข้อมูล') && main.includes('ศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา') && main.includes('tel:0962963999') && !main.includes('ไม่ใช่ข้อความคำพิพากษาฉบับเต็ม'), 'หน้าฎีกา: กล่องติดต่อทนายแทนคำเตือน');
-assert.match(titleOf(sample), /^ฎีกาที่ 2942\/2519 จำเลย/);
+assert.ok(main.includes('ไม่ใช่คำแนะนำเฉพาะเรื่องของคุณ') || main.includes('ไม่ใช่การวินิจฉัยเพิ่มเติม'));
+assert.ok(issueOf(sample).includes('ป.อ.') && issueOf(sample).includes('288'));
+assert.match(titleOf(sample), /^ฎีกาที่ 2942\/2519 /);
 // หน้าบาง: ข้อความย่อสั้นรวมน้อยกว่า 300 ตัวอักษร = noindex
 assert.equal(isThin({ headnote: 'สั้น', full_text: null }), true); assert.equal(isThin({ headnote: null, full_text: null }), true);
 assert.equal(isThin({ headnote: 'ก'.repeat(200), full_text: 'ข'.repeat(150) }), false); assert.equal(isThin({ headnote: 'ก'.repeat(300) }), false);
 // ลิงก์ภายใน HTML จริง: ฎีกาที่เกี่ยวข้อง · ก่อนหน้า/ถัดไป · ฎีกาทั้งปี (escape ค่าจากฐาน)
 {
   const m2 = renderMain(sample, { related: [{ source_doc_id: '77', case_no: '12', year: 2520, snip: 'x <i>y</i>' }], prev: { source_doc_id: '5', case_no: '1', year: 2519 }, next: null });
-  assert.ok(m2.includes('href="/precedents/12-2520-77/"') && m2.includes('ฎีกาที่เกี่ยวข้อง') && !m2.includes('<i>y</i>'), 'ฎีกาที่เกี่ยวข้องต้องเป็นลิงก์จริงและ escape');
+  assert.ok(m2.includes('href="/precedents/12-2520-77/"') && m2.includes('คำพิพากษาศาลฎีกาในประเด็นใกล้เคียง') && !m2.includes('<i>y</i>'), 'ฎีกาใกล้เคียงต้องเป็นลิงก์จริงและ escape');
   assert.ok(m2.includes('rel="prev" href="/precedents/1-2519-5/"') && !m2.includes('rel="next"'), 'ลิงก์ก่อนหน้า/ถัดไป');
   assert.ok(m2.includes('href="/precedents/year/2519/"'), 'ลิงก์ฎีกาทั้งปี');
-  assert.ok(!renderMain(sample).includes('ฎีกาที่เกี่ยวข้อง'), 'ไม่มีข้อมูล = ไม่แสดงหัวข้อ');
+  assert.ok(!renderMain(sample).includes('คำพิพากษาศาลฎีกาในประเด็นใกล้เคียง'), 'ไม่มีข้อมูล = ไม่แสดงหัวข้อ');
 }
 
 if (!process.env.AIVEN_READER_URL) { console.log('precedent-page: ไม่มี AIVEN_READER_URL — ข้ามส่วนที่ใช้ฐาน'); console.log('precedent-page OK (offline)'); process.exit(0); }

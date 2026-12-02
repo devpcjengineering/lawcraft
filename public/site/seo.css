@@ -266,3 +266,11 @@
 .sp .px-ctx-list { margin: 0 0 6px; padding-left: 1.2em; }
 .sp .px-ctx-list li { margin: 0 0 3px; font-size: 15.5px; line-height: 1.55; }
 .sp .px-context > .fine { margin: 10px 0 4px; }
+
+/* โครงสร้างหน้าฎีกา (สรุปหลักกฎหมาย / ข้อเท็จจริง / มาตรา / นำไปปรับใช้) */
+.sp .px-principles, .sp .px-apply { margin: 22px 0 8px; padding: 16px 18px 10px; border-radius: 16px; background: var(--bg-alt); }
+.sp .px-principles > h2, .sp .px-apply > h2, .sp .px-statutes > h2, .sp .px-judgment > h2 { margin: 0 0 8px; font-size: clamp(18px, 2.4vw, 22px); }
+.sp .px-principles > p, .sp .px-apply > p { margin: 0 0 8px; font-size: 15.5px; line-height: 1.7; color: var(--ink-2); }
+.sp .px-judgment { margin: 28px 0 8px; }
+.sp .px-statutes { margin: 22px 0 8px; }
+.sp .px-judgment > h3 { margin: 16px 0 6px; font-size: 16px; }

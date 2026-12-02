@@ -4,7 +4,7 @@
 //                                  + ผลงาน /portfolio/<slug>/ (law_data 'content-portfolio' เฉพาะ published && consent) + หน้าข้อมูลกฎหมายสถิต (seo-urls.json)
 //   /sitemap-precedents-N.xml    → หน้าฎีกาแต่ละฉบับ (/precedents/<เลข>-<ปี>-<รหัส>/) จากฐาน Aiven ทีละ PER_FILE รายการ — ทุกฉบับที่ index ได้ (ระเบียนหลัก + ไม่บาง) ; ไฟล์หน้าหลักมาก่อนในดัชนีเสมอ
 // lastmod = วันที่แก้เนื้อหาจริงเท่านั้น: หน้าหลัก = วันที่ commit ล่าสุดของไฟล์ต้นทาง (data/lastmod.json จาก scripts/lastmod.js) · บทความ = ฟิลด์ updated · ผลงาน = updatedAt
-//   หน้าข้อมูลกฎหมาย = วันที่ตรวจข้อมูล (seo-urls.json) · ฎีกา/หน้ารายปี = ไม่ใส่ (ฐานฎีกาไม่มีวันแก้ไขรายแถว มีแต่ retrieved_at = วันที่ดึงจากศาล ไม่ใช่วันแก้เนื้อหา) — ไม่ใช้วัน build แทน
+//   หน้าข้อมูลกฎหมาย = วันที่ตรวจข้อมูล (seo-urls.json) · ฎีกา = retrieved_at ของแต่ละแถว (วันที่ดึงจากแหล่งศาล — ตารางนี้ไม่มี updated_at; created_at คือวันที่โหลดเข้าฐาน) · หน้ารายปีไม่ใส่ · ไม่ใช้วัน build/วันปัจจุบันแทน
 // หน้า/บทความอ่านไม่ได้ = คืนเท่าที่มี (หน้าหลักแบบตายตัว) ; ฐานฎีกาล่ม = 503 no-store ให้ CDN ใช้ฉบับเก่าในแคช (stale-if-error) แทน sitemap ที่ไม่มีฎีกา
 // ค่า Supabase ด้านล่างเป็นค่าสาธารณะเดียวกับ public/js/config.js (คีย์ anon อ่านอย่างเดียวผ่าน RLS) — ห้ามใส่ service_role key
 import { mergeIndex } from '../public/articles/merge.js';
@@ -136,8 +136,9 @@ export async function precedentsSitemap(n) {
   const total = await precedentTotal();
   if (n > Math.max(1, fileCount(total))) return null;
   const limit = CAP ? Math.max(0, Math.min(PER_FILE, CAP - (n - 1) * PER_FILE)) : PER_FILE;
-  const r = await p.query(`select source_doc_id, case_no, year from precedents_full where ${INDEXABLE} order by id limit $1 offset $2`, [limit, (n - 1) * PER_FILE]);
-  return urlset(r.rows.map((x) => [precedentPath(x.case_no, x.year, x.source_doc_id), '', '', '0.5']));
+  const r = await p.query(`select source_doc_id, case_no, year, retrieved_at from precedents_full where ${INDEXABLE} order by id limit $1 offset $2`, [limit, (n - 1) * PER_FILE]);
+  // lastmod = retrieved_at รายแถว (วันตามเวลาไทย) — ไม่มี updated_at; ไม่ใส่ถ้าแปลงวันที่ไม่ได้
+  return urlset(r.rows.map((x) => [precedentPath(x.case_no, x.year, x.source_doc_id), dayOf(x.retrieved_at), '', '0.5']));
 }
 
 /** ดัชนี sitemap: ไฟล์หน้าหลัก (มาก่อน) แล้วไฟล์ฎีกา 1..N — lastmod ของไฟล์หน้า = วันล่าสุดที่หน้าในไฟล์เปลี่ยนจริง ; ไฟล์ฎีกาไม่ใส่ */

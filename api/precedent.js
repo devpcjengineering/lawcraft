@@ -3,7 +3,7 @@
 // ค่าที่แทนในแม่แบบ: @@PX_TITLE@@ @@PX_DESC@@ @@PX_SLUG@@ @@PX_CRUMB@@ (escape ตามบริบท: HTML / JSON-LD) และ @@PX_MAIN@@ (HTML ที่ประกอบและ escape แล้วที่นี่)
 // ทดสอบในเครื่อง: PX_SHELL_FILE=<ไฟล์แม่แบบ> (อ่านไฟล์แทนการดึงจากเว็บ)
 import fs from 'node:fs';
-import { renderContext } from './_px-context.js';
+import { linkLawsInText, issueOf, statuteItems, applyHtml } from './_px-context.js';
 import { getPool, precedentSlug, precedentPath as precedentPathOf, docIdFromSlug, isDbDown, STALE_IF_ERROR as SIE } from './_aiven.js';
 
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
@@ -13,7 +13,7 @@ const ALLOWED_HOST = process.env.VERCEL
   : /^(www\.law-craft\.co|law-craft\.co|localhost(:\d+)?|127\.0\.0\.1(:\d+)?)$/i;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const para = (s) => String(s ?? '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
+const para = (s, idx) => String(s ?? '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${linkLawsInText(x, idx, esc)}</p>`).join('');
 export const MIN_BODY_CHARS = 300; // ข้อความคำพิพากษาย่อ (สั้น+ยาว) รวมต่ำกว่านี้ถือว่าบาง → noindex,follow (และไม่อยู่ใน sitemap: api/sitemap.js)
 export const isThin = (it) => String(it?.headnote ?? '').trim().length + String(it?.full_text ?? '').trim().length < MIN_BODY_CHARS;
 const trunc = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
@@ -49,38 +49,67 @@ export function fillShell(shell, v) {
 
 export function titleOf(it) {
   const no = `ฎีกาที่ ${it.case_no}/${it.year}`;
-  const hint = trunc((it.headnote || '').split(/\n/)[0], 38);
+  const hint = issueOf(it, 38);
   return hint ? `${no} ${hint} | LawCraft by PKT` : `${no} | LawCraft by PKT`;
 }
+export { issueOf };
 
-/** เนื้อหาหน้า (main) — ทุกค่าจากฐานผ่าน esc() */
+/** เนื้อหาหน้า (main) — ทุกค่าจากฐานผ่าน esc() / ลิงก์มาตราเฉพาะที่มีหน้าในดัชนี */
 export function renderMain(it, extra = {}) {
+  const idx = extra.idx || null;
   const typeTag = it.case_type ? `<span class="tag ${it.case_type === 'แพ่ง' ? 'civil' : 'crim'}">${esc(it.case_type)}</span>` : '';
-  const laws = (it.laws || []).map((l) => `${esc(l.name || l.abbr || '')}${l.sections?.length ? ` — ${l.sections.map(esc).join(', ')}` : ''}`);
+  const issue = issueOf(it);
+  const h1 = issue ? `ฎีกาที่ ${esc(it.case_no)}/${esc(it.year)} — ${esc(issue)}` : `ฎีกาที่ ${esc(it.case_no)}/${esc(it.year)}`;
+  const items = statuteItems(it, idx);
+  const li = (x) => `<li>${x.law ? `<a href="${esc(x.law[0])}">${esc(x.short)} ${esc(x.label)}</a>` : `${esc(x.short)} ${esc(x.label)}`}${x.law ? ` — ${esc(x.law[1])}` : ''}${x.proc ? ` · <a href="${esc(x.proc[0])}">ขั้นตอน: ${esc(x.proc[1])}</a>` : ''}</li>`;
   const fact = (k, arr) => (arr && arr.length ? `<dt>${k}</dt><dd>${arr.join('<br>')}</dd>` : '');
   const list = (a) => (a || []).map(esc);
+  const lawBits = [];
+  const seenLaw = new Set();
+  for (const x of items) {
+    if (seenLaw.has(x.short)) continue;
+    seenLaw.add(x.short);
+    const href = x.law?.[0] || x.proc?.[0] || '';
+    lawBits.push(href ? `<a href="${esc(href)}">${esc(x.lname || x.short)}</a>` : esc(x.lname || x.short));
+  }
+  const principles = `<section class="px-principles" aria-labelledby="px-law">
+    <h2 id="px-law">สรุปหลักกฎหมายสำคัญ</h2>
+    <p>จากระเบียนของศาล ฎีกาที่ ${esc(it.case_no)}/${esc(it.year)} เป็นคำพิพากษาศาลฎีกาปี พ.ศ. ${esc(it.year)}${it.case_type ? ` คดี${esc(it.case_type)}` : ''}${lawBits.length ? ` โดยอ้าง ${lawBits.join(' · ')} รวม ${items.length} มาตรา (ดูรายการพร้อมลิงก์ในหัวข้อมาตราที่เกี่ยวข้อง)` : ' โดยระเบียนไม่ได้ระบุบทบัญญัติที่อ้างไว้ในช่องกฎหมายที่อ้าง'} — สรุปนี้คัดจากข้อมูลในระเบียนเท่านั้น ไม่ใช่การวินิจฉัยเพิ่มเติม</p>
+    ${it.case_type ? '<p class="fine">ประเภทคดีจัดจากกฎหมายที่ระเบียนอ้าง ไม่ใช่ข้อมูลที่ศาลระบุ</p>' : ''}
+  </section>`;
+  const judgment = `<section class="px-judgment" aria-labelledby="px-facts">
+    <h2 id="px-facts">ข้อเท็จจริงและคำวินิจฉัย</h2>
+    ${it.headnote ? `<h3>คำพิพากษาย่อ (ย่อสั้น)</h3><div class="px-text">${para(it.headnote, idx)}</div>` : '<p class="fine">ไม่มีคำพิพากษาย่อสั้นในแหล่งข้อมูล</p>'}
+    ${it.full_text ? `<h3>คำพิพากษาย่อ (ย่อยาว)</h3><div class="px-text">${para(it.full_text, idx)}</div>` : ''}
+    <h3>ข้อมูลในระเบียน</h3>
+    <dl class="facts">${fact('คู่ความ', list(it.litigants))}${fact('องค์คณะ', list(it.judges))}${fact('ศาลชั้นต้น/อุทธรณ์', list(it.lower_courts))}${fact('หมายเลขคดี', list(it.primary_court_nos))}${fact('แผนก', list(it.departments))}</dl>
+  </section>`;
+  const relatedLaws = items.length ? `<section class="px-statutes" aria-labelledby="px-secs">
+    <h2 id="px-secs">มาตราที่เกี่ยวข้อง</h2>
+    <ul class="px-ctx-list">${items.map(li).join('')}</ul>
+  </section>` : '';
   return `
     <p class="sp-eyebrow"><span class="tag">ฎีกา</span> <span>ปี พ.ศ. ${esc(it.year)}</span> ${typeTag}</p>
-    <h1>ฎีกาที่ ${esc(it.case_no)}/${esc(it.year)}</h1>
-    ${it.headnote ? `<h2>คำพิพากษาย่อ (ย่อสั้น)</h2><div class="px-text">${para(it.headnote)}</div>` : '<p class="fine">ไม่มีคำพิพากษาย่อสั้นในแหล่งข้อมูล</p>'}
-    ${it.full_text ? `<h2>คำพิพากษาย่อ (ย่อยาว)</h2><div class="px-text">${para(it.full_text)}</div>` : ''}
-    <h2>ข้อมูลคดี</h2>
-    <dl class="facts">${fact('คู่ความ', list(it.litigants))}${fact('กฎหมายที่อ้าง', laws)}${fact('องค์คณะ', list(it.judges))}${fact('ศาลชั้นต้น/อุทธรณ์', list(it.lower_courts))}${fact('หมายเลขคดี', list(it.primary_court_nos))}${fact('แผนก', list(it.departments))}</dl>
+    <h1>${h1}</h1>
+    ${principles}
+    ${judgment}
+    ${relatedLaws}
+    ${applyHtml(it, idx, esc)}
     <div class="note src"><p><b>ที่มาของข้อมูล</b> — ศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา<br>ศาลฎีกา เลขที่ 6 ถนนราชดำเนินใน แขวงพระบรมมหาราชวัง เขตพระนคร กรุงเทพมหานคร 10200 <span class="tag ok">✓ ตรวจสอบแล้ว</span></p>
     <p class="fine"><a href="https://deka.supremecourt.or.th/" rel="noopener noreferrer" target="_blank">ระบบสืบค้นคำพิพากษาศาลฎีกา</a></p></div>
     <div class="note contact"><p><b>ปรึกษาทนายเพ็ช</b> — มีคำถามเกี่ยวกับเรื่องของคุณ ปรึกษาทนายความได้โดยตรง โทร <a href="tel:0962963999">096-296-3999</a></p></div>
-    ${extra.context || ''}
     ${relatedHtml(extra.related)}
     ${pnHtml(extra.prev, extra.next)}
-    <p class="sp-bar"><a class="link-arrow" href="/precedents/year/${esc(it.year)}/">ฎีกาปี พ.ศ. ${esc(it.year)} ทั้งหมด</a><a class="link-arrow" href="/precedents/">ค้นหาฎีกาอื่น</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a></p>`;
+    <p class="sp-bar"><a class="link-arrow" href="/precedents/year/${esc(it.year)}/">ฎีกาปี พ.ศ. ${esc(it.year)} ทั้งหมด</a><a class="link-arrow" href="/precedents/">ค้นหาฎีกาอื่น</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a><a class="link-arrow" href="/procedure/">ขั้นตอนฟ้องคดี</a><a class="link-arrow" href="/jurisdiction/">เขตอำนาจศาล</a><a class="link-arrow" href="/service-fee/">ค่านำหมาย</a></p>`;
 }
 
 const pPath = (x) => precedentPathOf(x.case_no, x.year, x.source_doc_id);
 /** ลิงก์ภายในแบบ HTML จริง (ไม่ต้องรัน JS) ให้บอทเดินถึงฎีกาอื่นได้: ฎีกาที่อ้างมาตราเดียวกัน */
 export function relatedHtml(rows) {
   if (!rows || !rows.length) return '';
-  return `<h2>ฎีกาที่เกี่ยวข้อง (อ้างมาตราเดียวกัน)</h2>
-    <ul class="px-list px-rel">${rows.map((x) => `<li class="px-item"><div class="px-head"><a class="px-link" href="${esc(pPath(x))}"><b>ฎีกาที่ ${esc(x.case_no)}/${esc(x.year)}</b></a></div>${x.snip ? `<p class="px-snip">${esc(trunc(x.snip, 150))}</p>` : ''}</li>`).join('')}</ul>`;
+  const list = rows.slice(0, 6);
+  return `<h2>คำพิพากษาศาลฎีกาในประเด็นใกล้เคียง</h2>
+    <ul class="px-list px-rel">${list.map((x) => `<li class="px-item"><div class="px-head"><a class="px-link" href="${esc(pPath(x))}"><b>ฎีกาที่ ${esc(x.case_no)}/${esc(x.year)}</b></a></div>${x.snip ? `<p class="px-snip">${esc(trunc(x.snip, 150))}</p>` : ''}</li>`).join('')}</ul>`;
 }
 export function pnHtml(prev, next) {
   if (!prev && !next) return '';
@@ -95,7 +124,7 @@ async function linksFor(p, it) {
     union all (select source_doc_id, case_no, year, 'next', null from precedents_full where canonical and year = $1 and id > $2 order by year asc, id asc limit 1)
     union all (select source_doc_id, case_no, year, 'rel', snip from (
       select source_doc_id, case_no, year, id, left(headnote, 200) as snip from (select id, source_doc_id, case_no, year, headnote from precedents_full where cardinality($3::text[]) > 0 and canonical and sections && $3::text[] and id <> $2 limit 200) m
-      order by year desc, id desc limit 8) rr)`, [it.year, it.id, secs]);
+      order by year desc, id desc limit 6) rr)`, [it.year, it.id, secs]);
   return { related: r.rows.filter((x) => x.k === 'rel'), prev: r.rows.find((x) => x.k === 'prev') || null, next: r.rows.find((x) => x.k === 'next') || null };
 }
 
@@ -217,7 +246,7 @@ export default async function handler(req, res) {
     if (slug !== canonical) return out(res, 301, '', `public, s-maxage=86400, ${SIE}`, { Location: `/precedents/${canonical}/` });
     const desc = trunc(it.headnote || `คำพิพากษาศาลฎีกาที่ ${it.case_no}/${it.year}`, 155);
     const extra = req.method === 'HEAD' ? {} : { ...(await linksFor(p, it).catch(() => ({}))) };
-    if (req.method !== 'HEAD') extra.context = renderContext(it, idx, esc); // บล็อกสรุปประเด็น: ประกอบจากระเบียนนี้ล้วน ๆ (ไม่เรียก API ภายนอก ไม่เขียนฐาน)
+    if (req.method !== 'HEAD') extra.idx = idx;
     let html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, mid: [['เรียกดูตามปี', '/precedents/year/'], [`ปี พ.ศ. ${it.year}`, `/precedents/year/${it.year}/`]], main: renderMain(it, extra) });
     if (isThin(it)) html = html.replace('content="index,follow"', 'content="noindex,follow"'); // หน้าบาง (ข้อความย่อสั้นมาก) ไม่ส่งให้ Google ทำดัชนี
     return out(res, 200, req.method === 'HEAD' ? '' : html, `public, s-maxage=86400, stale-while-revalidate=604800, ${SIE}`);
