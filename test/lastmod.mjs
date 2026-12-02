@@ -23,6 +23,7 @@ if (!isShallow()) {
 // ตัวช่วยของ sitemap: ไม่แต่งวันที่
 assert.equal(dayOf('2026-10-04'), '2026-10-04');
 assert.equal(dayOf('2026-10-04T18:30:00Z'), '2026-10-05', 'ISO UTC → วันตามเวลาไทย');
+assert.equal(dayOf(new Date('2024-03-15T20:00:00Z')), '2024-03-16', 'Date object จาก pg → วันตามเวลาไทย');
 assert.equal(dayOf(''), ''); assert.equal(dayOf(undefined), ''); assert.equal(dayOf('ไม่ใช่วันที่'), '');
 assert.equal(dayOf('2999-01-01'), '', 'อนาคต = ไม่ใส่');
 assert.equal(maxDay('2026-01-02', '', '2026-03-04', 'x'), '2026-03-04');

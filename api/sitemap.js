@@ -41,9 +41,13 @@ const staticIndex = (host) => staticList(host, 'articles-data/index.json');
 const TODAY = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 /** วันที่ (YYYY-MM-DD, เวลาไทย) จากสตริงวันที่/ISO — ผิดรูปแบบหรืออยู่ในอนาคต = '' (ไม่แต่งวันที่) */
 export function dayOf(v) {
-  const t = String(v || '').trim();
-  let d = /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '';
-  if (!d && /^\d{4}-\d{2}-\d{2}T/.test(t)) { const x = new Date(t); if (!isNaN(x)) d = x.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); }
+  let d = '';
+  if (v instanceof Date) { if (!isNaN(v)) d = v.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); }
+  else {
+    const t = String(v || '').trim();
+    d = /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '';
+    if (!d && /^\d{4}-\d{2}-\d{2}T/.test(t)) { const x = new Date(t); if (!isNaN(x)) d = x.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); }
+  }
   return d && d <= TODAY() ? d : '';
 }
 export const maxDay = (...ds) => ds.map(dayOf).filter(Boolean).sort().pop() || '';
