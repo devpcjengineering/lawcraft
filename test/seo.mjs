@@ -195,12 +195,19 @@ for (const [from, html] of linkSources) {
     const idx = await run('/api/sitemap');
     if (!idx.includes('<sitemapindex') || !idx.includes(`<loc>${SITE}/sitemap-pages.xml</loc>`)) bad('sitemap.xml ต้องเป็นดัชนีที่ชี้ sitemap-pages.xml');
     {
-      const mods = [...idx.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]); // lastmod = วันที่ build จริง (ถ้าอ่าน build-info ไม่ได้ = ไม่ใส่) ห้ามเป็นวันในอนาคต
+      const mods = [...idx.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
       if (mods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad('sitemap.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต');
+      const entries = [...idx.matchAll(/<sitemap><loc>([^<]+)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?<\/sitemap>/g)];
+      if (entries.some((m) => !m[2])) bad('ดัชนี sitemap ต้องมี lastmod ครบทุกไฟล์ย่อย (ห้ามว่าง)');
     }
     if (idx.indexOf('sitemap-pages.xml') > idx.indexOf('sitemap-precedents-')) if (idx.includes('sitemap-precedents-')) bad('ดัชนีต้องใส่ไฟล์หน้าหลัก (sitemap-pages.xml) ก่อนไฟล์ฎีกา');
-    if (/sitemap-precedents-\d+\.xml<\/loc><lastmod>/.test(idx)) bad('ไฟล์ฎีกาในดัชนีต้องไม่มี lastmod (ฐานไม่มีวันแก้ไขรายแถว)');
     const nFiles = (idx.match(/sitemap-precedents-\d+\.xml/g) || []).length;
+    if (process.env.AIVEN_READER_URL) {
+      const idxMods = Object.fromEntries([...idx.matchAll(/<loc>(https?:\/\/[^<]+\/sitemap-precedents-(\d+)\.xml)<\/loc><lastmod>([^<]+)<\/lastmod>/g)].map((m) => [m[2], m[3]]));
+      if (Object.keys(idxMods).length !== nFiles) bad('ดัชนีต้องมี lastmod ของทุกไฟล์ฎีกา');
+      // จะเทียบกับ max ในไฟล์ย่อยด้านล่างหลังดึงไฟล์
+      globalThis.__pxIndexLastmod = idxMods;
+    }
     if (process.env.AIVEN_READER_URL) {
       if (nFiles < 1) bad('sitemap index ไม่มีไฟล์ฎีกาแม้มีฐาน Aiven');
       let total = 0;
@@ -216,6 +223,11 @@ for (const [from, html] of linkSources) {
         if (niMods && niMods !== ni) bad(`sitemap-precedents-${i}.xml lastmod ไม่ครบ (${niMods}/${ni})`);
         if (mods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad(`sitemap-precedents-${i}.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต`);
         if (mods.length && mods.every((d) => d === TODAY) && new Set(mods).size === 1) bad(`sitemap-precedents-${i}.xml lastmod เป็นวันนี้อันเดียว — น่าจะใช้วัน build แทน retrieved_at`);
+        const idxMod = (globalThis.__pxIndexLastmod || {})[String(i)];
+        if (idxMod) {
+          const mx = mods.slice().sort().pop();
+          if (idxMod !== mx) bad(`ดัชนี lastmod ของ sitemap-precedents-${i}.xml คือ ${idxMod} ต้องเท่ากับ max(retrieved_at) ของชิ้นนี้ (${mx})`);
+        }
         // canonical ของหน้า = URL ใน sitemap (ท้าย / และเป็นพาธ ASCII ตาม precedentPath)
         if ([...pi.matchAll(/<loc>([^<]+)<\/loc>/g)].some((m) => m[1] !== SITE + m[1].replace(SITE, '') || !m[1].endsWith('/') || /%/.test(m[1]))) bad(`sitemap-precedents-${i}.xml มี URL ที่ไม่ตรงรูปแบบ canonical (ท้าย / / ไม่ encode)`);
       }

@@ -4,7 +4,8 @@
 //                                  + ผลงาน /portfolio/<slug>/ (law_data 'content-portfolio' เฉพาะ published && consent) + หน้าข้อมูลกฎหมายสถิต (seo-urls.json)
 //   /sitemap-precedents-N.xml    → หน้าฎีกาแต่ละฉบับ (/precedents/<เลข>-<ปี>-<รหัส>/) จากฐาน Aiven ทีละ PER_FILE รายการ — ทุกฉบับที่ index ได้ (ระเบียนหลัก + ไม่บาง) ; ไฟล์หน้าหลักมาก่อนในดัชนีเสมอ
 // lastmod = วันที่แก้เนื้อหาจริงเท่านั้น: หน้าหลัก = วันที่ commit ล่าสุดของไฟล์ต้นทาง (data/lastmod.json จาก scripts/lastmod.js) · บทความ = ฟิลด์ updated · ผลงาน = updatedAt
-//   หน้าข้อมูลกฎหมาย = วันที่ตรวจข้อมูล (seo-urls.json) · ฎีกา = retrieved_at ของแต่ละแถว (วันที่ดึงจากแหล่งศาล — ตารางนี้ไม่มี updated_at; created_at คือวันที่โหลดเข้าฐาน) · หน้ารายปีไม่ใส่ · ไม่ใช้วัน build/วันปัจจุบันแทน
+//   หน้าข้อมูลกฎหมาย = วันที่ตรวจข้อมูล (seo-urls.json) · ฎีกา = retrieved_at ของแต่ละแถว (วันที่ดึงจากแหล่งศาล — ตารางนี้ไม่มี updated_at; created_at คือวันที่โหลดเข้าฐาน)
+//   ดัชนี: lastmod ของ sitemap-pages.xml = วันล่าสุดในไฟล์หน้า ; ของ sitemap-precedents-N.xml = max(retrieved_at) ของชิ้นนั้น (คำสั่งเดียว) · หน้ารายปีไม่ใส่ · ไม่ใช้วัน build/วันปัจจุบันแทน และไม่ปล่อยว่างในดัชนี
 // หน้า/บทความอ่านไม่ได้ = คืนเท่าที่มี (หน้าหลักแบบตายตัว) ; ฐานฎีกาล่ม = 503 no-store ให้ CDN ใช้ฉบับเก่าในแคช (stale-if-error) แทน sitemap ที่ไม่มีฎีกา
 // ค่า Supabase ด้านล่างเป็นค่าสาธารณะเดียวกับ public/js/config.js (คีย์ anon อ่านอย่างเดียวผ่าน RLS) — ห้ามใส่ service_role key
 import { mergeIndex } from '../public/articles/merge.js';
@@ -133,7 +134,7 @@ export async function precedentTotal() {
   return r.rows[0]?.n || 0;
 }
 
-/** ไฟล์ฎีกาที่ n (1..N) — เรียงตาม id (คงที่ระหว่างรอบโหลด) ; ไม่ใส่ lastmod (ดูหัวไฟล์) ; เกินจำนวนไฟล์ = null (404) */
+/** ไฟล์ฎีกาที่ n (1..N) — เรียงตาม id (คงที่ระหว่างรอบโหลด) ; lastmod ราย URL = retrieved_at ; เกินจำนวนไฟล์ = null (404) */
 export async function precedentsSitemap(n) {
   const p = getPool();
   if (!p) return n === 1 ? urlset([]) : null;
@@ -145,12 +146,49 @@ export async function precedentsSitemap(n) {
   return urlset(r.rows.map((x) => [precedentPath(x.case_no, x.year, x.source_doc_id), dayOf(x.retrieved_at), '', '0.5']));
 }
 
-/** ดัชนี sitemap: ไฟล์หน้าหลัก (มาก่อน) แล้วไฟล์ฎีกา 1..N — lastmod ของไฟล์หน้า = วันล่าสุดที่หน้าในไฟล์เปลี่ยนจริง ; ไฟล์ฎีกาไม่ใส่ */
+/** max(retrieved_at) ของแต่ละไฟล์ฎีกา — ชุดเดียวกับ order by id แล้วแบ่งทีละ PER_FILE (คำสั่งเดียวทั้งชุด ใช้ในดัชนี) */
+export async function precedentChunkMods(total) {
+  const p = getPool();
+  const n = fileCount(total);
+  if (!p || n < 1) return [];
+  const cap = CAP ? Math.min(total, CAP) : total;
+  const r = await p.query(
+    `with ranked as (
+       select retrieved_at, row_number() over (order by id) as rn
+       from precedents_full where ${INDEXABLE}
+     )
+     select ((rn - 1) / $1)::int as chunk, max(retrieved_at) as m
+     from ranked
+     where rn <= $2
+     group by 1
+     order by 1`,
+    [PER_FILE, cap],
+  );
+  const mods = Array.from({ length: n }, () => '');
+  for (const row of r.rows) {
+    const i = Number(row.chunk);
+    if (i >= 0 && i < n) mods[i] = dayOf(row.m);
+  }
+  return mods;
+}
+
+/** ดัชนี sitemap: ไฟล์หน้าหลัก (มาก่อน) แล้วไฟล์ฎีกา 1..N — lastmod ครบทุกไฟล์จากวันที่จริงของชุดนั้น (ไฟล์หน้า = วันล่าสุดในไฟล์, ไฟล์ฎีกา = max(retrieved_at) ของชิ้นนั้น) ไม่ใช้วันปัจจุบันแทน และไม่ปล่อยว่าง */
 export async function indexSitemap(host) {
   const total = await precedentTotal();
-  const pagesMod = maxDay(...(await pageRows(host, { years: false })).map((r) => r[1]));
-  const files = [['/sitemap-pages.xml', pagesMod], ...Array.from({ length: fileCount(total) }, (_, i) => [`/sitemap-precedents-${i + 1}.xml`, ''])];
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map(([f, m]) => `  <sitemap><loc>${xml(SITE + f)}</loc>${m ? `<lastmod>${m}</lastmod>` : ''}</sitemap>`).join('\n')}\n</sitemapindex>\n`;
+  const [rows, chunkMods] = await Promise.all([
+    pageRows(host, { years: false }),
+    total ? precedentChunkMods(total) : Promise.resolve([]),
+  ]);
+  const pagesMod = maxDay(...rows.map((r) => r[1]));
+  if (!pagesMod) throw new Error('sitemap index: ไม่มี lastmod จริงของไฟล์หน้า');
+  const files = [['/sitemap-pages.xml', pagesMod]];
+  const n = fileCount(total);
+  for (let i = 0; i < n; i++) {
+    const m = chunkMods[i];
+    if (!m) throw new Error(`sitemap index: ไม่มี lastmod ของไฟล์ฎีกาที่ ${i + 1}`);
+    files.push([`/sitemap-precedents-${i + 1}.xml`, m]);
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map(([f, m]) => `  <sitemap><loc>${xml(SITE + f)}</loc><lastmod>${m}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`;
 }
 
 /** แยกว่าขอไฟล์ไหน: จาก query (?part=pages | ?part=precedents&n=3) หรือจากพาธเดิม (/sitemap-precedents-3.xml) */

@@ -31,22 +31,78 @@ if (fs.existsSync(shellFile)) {
   }
 } else console.log('sitemap-canonical: ไม่มีแม่แบบ — ข้ามตรวจ fillShell');
 
-// dayOf ของ retrieved_at (ISO) ไม่ใช่วันปัจจุบันเสมอ และไม่แต่งค่าที่ใช้ไม่ได้
+// dayOf ของ retrieved_at (ISO / Date) ไม่ใช่วันปัจจุบันเสมอ และไม่แต่งค่าที่ใช้ไม่ได้
 assert.match(dayOf('2024-03-15T10:00:00.000Z') || 'x', /^\d{4}-\d{2}-\d{2}$/);
+assert.equal(dayOf(new Date('2026-10-05T17:00:00.000Z')), '2026-10-06'); // 00:00 เวลาไทยวันถัดไป
 assert.equal(dayOf('2999-01-01T00:00:00Z'), '');
 assert.equal(dayOf(null), '');
 
-// เทียบทุก URL ใน sitemap-precedents ที่โหลดมาแล้ว (ถ้ารัน audit/เซิร์ฟเวอร์ดึงเก็บไว้) — รูปแบบต้องตรงตัวสร้างพาธ
-const samples = ['/tmp/sm-sitemap-precedents-1.xml', '/tmp/sm-sitemap-precedents-5.xml'].filter((f) => fs.existsSync(f));
-let n = 0;
-for (const f of samples) {
-  const xml = fs.readFileSync(f, 'utf8');
-  for (const m of xml.matchAll(/<loc>(https:\/\/www\.law-craft\.co\/precedents\/[^<]+)<\/loc>/g)) {
-    const loc = m[1];
-    const p = loc.slice(SITE.length);
-    assert.ok(/^\/precedents\/[0-9]+(?:-[0-9]+)*-\d+-[0-9a-z]+\/$/.test(p), 'URL นอกรูปแบบ: ' + loc);
-    assert.equal(loc, SITE + p);
+// เทียบทุก URL ใน sitemap-precedents ที่โหลดมาแล้ว — <loc> ต้องเป็น https://www.law-craft.co/... ท้าย / และมี lastmod ราย URL ที่ไม่ใช่วันปัจจุบันทั้งหมด
+const dir = process.env.SITEMAP_DUMP || '/tmp';
+const files = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => /^sm-sitemap-precedents-\d+\.xml$/.test(f)).sort();
+let n = 0, missing = 0, withMod = 0;
+const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+const fileMax = {};
+const stale = [];
+for (const f of files) {
+  const xml = fs.readFileSync(path.join(dir, f), 'utf8');
+  if (!xml.includes('<urlset')) continue;
+  const urls = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)];
+  const mods = [];
+  for (const block of urls) {
+    const loc = (block[1].match(/<loc>([^<]+)<\/loc>/) || [])[1] || '';
+    const lm = (block[1].match(/<lastmod>([^<]+)<\/lastmod>/) || [])[1] || '';
+    assert.ok(loc.startsWith(SITE + '/precedents/'), 'URL ไม่ใช้โดเมนหลัก: ' + loc);
+    assert.ok(loc.endsWith('/') && !/%/.test(loc), 'URL นอกรูปแบบ: ' + loc);
+    const pth = loc.slice(SITE.length);
+    assert.ok(/^\/precedents\/[0-9]+(?:-[0-9]+)*-\d+-[0-9a-z]+\/$/.test(pth), 'พาธนอกรูปแบบ: ' + loc);
+    if (!lm) missing++;
+    else {
+      assert.match(lm, /^\d{4}-\d{2}-\d{2}$/, 'lastmod ผิดรูปแบบ: ' + loc);
+      assert.ok(lm <= today, 'lastmod อนาคต: ' + loc + ' ' + lm);
+      mods.push(lm);
+      withMod++;
+    }
     n++;
   }
+  if (mods.length) fileMax[f] = mods.slice().sort().pop();
+  if (urls.length && !mods.length) stale.push(f);
 }
-console.log(`sitemap-canonical OK · ตัวอย่างใน sitemap ${n} URL ตรงรูปแบบและเท่ากับ SITE+path`);
+// ไฟล์ที่ดึงก่อนมี lastmod ถือว่าเก่า — ข้ามตรวจความครบ ไปตรวจใหม่ตอน verify บนเว็บจริง
+if (withMod && missing) assert.fail(`sitemap ฎีกา lastmod ไม่ครบ ${missing}/${n}`);
+if (stale.length) console.log('sitemap-canonical: ข้ามตรวจ lastmod ของไฟล์เก่าที่ยังไม่มีแท็ก: ' + stale.join(', '));
+if (withMod) {
+  const modsAll = [];
+  for (const f of Object.keys(fileMax)) {
+    const xml = fs.readFileSync(path.join(dir, f), 'utf8');
+    modsAll.push(...[...xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]));
+  }
+  assert.ok(!modsAll.length || !modsAll.every((d) => d === today), 'lastmod ของทุกไฟล์เป็นวันปัจจุบัน — น่าจะใช้วัน build');
+}
+
+const idxFile = path.join(dir, 'sm-sitemap.xml');
+if (fs.existsSync(idxFile)) {
+  const idx = fs.readFileSync(idxFile, 'utf8');
+  const entries = [...idx.matchAll(/<sitemap>([\s\S]*?)<\/sitemap>/g)].map((m) => [
+    (m[1].match(/<loc>([^<]+)<\/loc>/) || [])[1] || '',
+    (m[1].match(/<lastmod>([^<]+)<\/lastmod>/) || [])[1] || '',
+  ]);
+  assert.ok(entries.length >= 1, 'ดัชนีว่าง');
+  const incomplete = entries.filter(([, lm]) => !lm);
+  if (incomplete.length === entries.length || (incomplete.length && !Object.keys(fileMax).length)) {
+    console.log('sitemap-canonical: ข้ามตรวจ lastmod ของดัชนีที่ดึงไว้ก่อนมีแท็กครบ (' + incomplete.length + '/' + entries.length + ')');
+  } else {
+    for (const [loc, lm] of entries) {
+      assert.ok(loc.startsWith(SITE + '/sitemap'), 'ดัชนี loc ไม่ใช่โดเมนหลัก: ' + loc);
+      assert.match(lm, /^\d{4}-\d{2}-\d{2}$/, 'ดัชนีต้องมี lastmod ครบ: ' + loc);
+      assert.ok(lm <= today, 'ดัชนี lastmod อนาคต: ' + loc);
+    }
+    for (const [f, mx] of Object.entries(fileMax)) {
+      const i = /precedents-(\d+)/.exec(f)?.[1];
+      const hit = entries.find(([loc]) => loc.endsWith(`/sitemap-precedents-${i}.xml`));
+      if (hit && hit[1] !== mx) assert.fail(`ดัชนี lastmod ของไฟล์ ${i} คือ ${hit[1]} ต้องเท่ากับ max ในไฟล์ (${mx})`);
+    }
+  }
+}
+
+console.log('sitemap-canonical OK · ตรวจจากไฟล์ที่บันทึกไว้ ' + n + ' URL ตรงรูปแบบ SITE+path' + (withMod ? ' และมี lastmod ราย URL ครบ ' + withMod : ''));
