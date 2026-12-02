@@ -13,6 +13,8 @@ const SB_URL = process.env.SUPABASE_URL || 'https://rertcaxuqeuytleaqqft.supabas
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcnRjYXh1cWV1eXRsZWFxcWZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTk2NjgsImV4cCI6MjEwNjY5NTY2OH0.CtIOkb9shagUgYXb2X5CkiZkRto-JZJpQz4xpcUpgbM';
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, ''); // ให้ตรงกับ scripts/build-static.js
 const TIMEOUT = 4000;
+// ฎีกาที่ข้อความย่อบางมากไม่ลงดัชนี (หน้าเป็น noindex — api/precedent.js isThin) จึงไม่ใส่ใน sitemap ; ใช้ pg_column_size (ไม่ต้องคลายข้อมูลใหญ่) ≈ 900 ไบต์ = ~300 ตัวอักษรไทย
+export const NOT_THIN = 'coalesce(pg_column_size(headnote), 0) + coalesce(pg_column_size(full_text), 0) >= 900';
 export const PRECEDENTS_PER_FILE = 10000; // ต่ำกว่าเพดาน 50,000 ของ sitemap มาก; 10,000 แถวอ่านจาก Aiven ~0.5–1 วินาที
 
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -88,7 +90,7 @@ export async function pagesSitemap(host) {
 export async function precedentCount() {
   const p = getPool();
   if (!p) return 0;
-  const r = await p.query('select count(*)::int as n from precedents_full where canonical'); // เฉพาะระเบียนหลัก (คดีเดียวกันหลายเวอร์ชันของศาลไม่ลง sitemap)
+  const r = await p.query(`select count(*)::int as n from precedents_full where canonical and ${NOT_THIN}`); // เฉพาะระเบียนหลัก (คดีเดียวกันหลายเวอร์ชันของศาลไม่ลง sitemap)
   return r.rows[0]?.n || 0;
 }
 
@@ -97,7 +99,7 @@ export async function precedentsSitemap(n) {
   const rows = [];
   const p = getPool();
   if (p && n >= 1) {
-    const r = await p.query('select source_doc_id, case_no, year, created_at::date::text as d from precedents_full where canonical order by id limit $1 offset $2', [PRECEDENTS_PER_FILE, (n - 1) * PRECEDENTS_PER_FILE]);
+    const r = await p.query(`select source_doc_id, case_no, year, created_at::date::text as d from precedents_full where canonical and ${NOT_THIN} order by id limit $1 offset $2`, [PRECEDENTS_PER_FILE, (n - 1) * PRECEDENTS_PER_FILE]);
     const today = todayTH();
     for (const x of r.rows) rows.push([precedentPath(x.case_no, x.year, x.source_doc_id), today, '', '0.4']);
   }

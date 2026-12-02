@@ -13,6 +13,8 @@ const ALLOWED_HOST = process.env.VERCEL
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const para = (s) => String(s ?? '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
+export const MIN_BODY_CHARS = 300; // ข้อความคำพิพากษาย่อ (สั้น+ยาว) รวมต่ำกว่านี้ถือว่าบาง → noindex,follow (และไม่อยู่ใน sitemap: api/sitemap.js)
+export const isThin = (it) => String(it?.headnote ?? '').trim().length + String(it?.full_text ?? '').trim().length < MIN_BODY_CHARS;
 const trunc = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 
 /** แทนค่าในแม่แบบ: ข้อความล้วนที่ escape ตามบริบท (JSON-LD ใช้ JSON escape), main = HTML สำเร็จรูป */
@@ -177,7 +179,8 @@ export default async function handler(req, res) {
     if (slug !== canonical) return out(res, 301, '', `public, s-maxage=86400, ${SIE}`, { Location: `/precedents/${canonical}/` });
     const desc = trunc(it.headnote || `คำพิพากษาศาลฎีกาที่ ${it.case_no}/${it.year}`, 155);
     const extra = req.method === 'HEAD' ? {} : await linksFor(p, it).catch(() => ({}));
-    const html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, main: renderMain(it, extra) });
+    let html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, main: renderMain(it, extra) });
+    if (isThin(it)) html = html.replace('content="index,follow"', 'content="noindex,follow"'); // หน้าบาง (ข้อความย่อสั้นมาก) ไม่ส่งให้ Google ทำดัชนี
     return out(res, 200, req.method === 'HEAD' ? '' : html, `public, s-maxage=86400, stale-while-revalidate=604800, ${SIE}`);
   } catch (e) {
     console.error('precedent page:', e.code || '', e.message);

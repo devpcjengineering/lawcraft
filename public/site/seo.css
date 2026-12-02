@@ -232,3 +232,6 @@
 .sp .px-pager { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; font-size: 15px; }
 .sp .px-pager a, .sp .px-pager span { min-width: 34px; text-align: center; padding: 4px 10px; border-radius: 99px; box-shadow: 0 0 0 1px var(--line) inset; text-decoration: none; }
 .sp .px-pager span[aria-current] { background: var(--ink); color: var(--card); box-shadow: none; }
+
+.sp .px-years-inline { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.sp .px-years-inline a { text-decoration: none; display: inline-block; }

@@ -429,6 +429,11 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
       <div id="pxResults" aria-live="polite" aria-busy="true"><div class="px-skel" aria-hidden="true"><i></i><i></i><i></i></div><noscript><style>.px-skel{display:none}</style><p class="fine">การค้นหาฎีกาต้องเปิดใช้ JavaScript</p></noscript></div>
     </section>
     <script type="module" src="/site/precedent-search.js"></script>
+    <section aria-labelledby="pxYears">
+      <h2 id="pxYears">เรียกดูฎีกาตามปี พ.ศ.</h2>
+      <p>คลังนี้รวมคำพิพากษาศาลฎีกาแบบย่อ (คำพิพากษาย่อสั้นและย่อยาว) ที่ศาลเผยแพร่ ตั้งแต่ปี พ.ศ. 2519 ถึง 2569 กว่า 44,000 เรื่อง แต่ละเรื่องมีหน้าของตัวเอง ระบุเลขฎีกา ปี ประเภทคดี กฎหมายและมาตราที่อ้าง องค์คณะ และศาลชั้นต้น เลือกปีด้านล่างเพื่อดูรายการฎีกาทั้งหมดของปีนั้น หรือ <a href="/precedents/year/">ดูรายการปีทั้งหมด</a></p>
+      <p class="px-years-inline">${[2569,2568,2567,2566,2565,2564,2563,2562,2561,2560,2559,2558,2557,2556,2555,2554,2553,2552,2551,2550,2549,2548,2547,2546,2545,2544,2543,2542,2541,2540,2539,2538,2537,2536,2535,2534,2533,2529,2528,2527,2526,2524,2523,2522,2521,2519].map((y) => `<a class="px-chip" href="/precedents/year/${y}/">${y}</a>`).join(' ')}</p>
+    </section>
     <div class="note src"><p><b>ที่มาของข้อมูล</b> — ศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา<br>ศาลฎีกา เลขที่ 6 ถนนราชดำเนินใน แขวงพระบรมมหาราชวัง เขตพระนคร กรุงเทพมหานคร 10200 <span class="tag ok">✓ ตรวจสอบแล้ว</span></p></div>
     ${noteEdu}`;
       add({

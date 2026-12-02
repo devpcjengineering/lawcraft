@@ -8,7 +8,7 @@ loadEnv();
 const SHELL = path.resolve('dist/_px/precedent.html');
 if (!fs.existsSync(SHELL)) { console.log('precedent-page: ไม่พบ dist/_px/precedent.html (ยังไม่ build) — ข้าม'); process.exit(0); }
 process.env.PX_SHELL_FILE = SHELL;
-const { default: handler, fillShell, renderMain, titleOf } = await import('../api/precedent.js');
+const { default: handler, fillShell, renderMain, titleOf, isThin } = await import('../api/precedent.js');
 const { precedentSlug, docIdFromSlug } = await import('../api/_aiven.js');
 
 // ---- slug ----
@@ -35,6 +35,9 @@ assert.ok(main.includes('ฎีกาที่ 2942/2519') && main.includes('ป
 assert.ok(!main.includes('<b>x</b>') && !main.includes('<i>อัยการ</i>') && main.includes('&lt;b&gt;x&lt;/b&gt;'), 'เนื้อหาจากฐานต้อง escape');
 assert.ok(main.includes('ที่มาของข้อมูล') && main.includes('ศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา') && main.includes('tel:0962963999') && !main.includes('ไม่ใช่ข้อความคำพิพากษาฉบับเต็ม'), 'หน้าฎีกา: กล่องติดต่อทนายแทนคำเตือน');
 assert.match(titleOf(sample), /^ฎีกาที่ 2942\/2519 จำเลย/);
+// หน้าบาง: ข้อความย่อสั้นรวมน้อยกว่า 300 ตัวอักษร = noindex
+assert.equal(isThin({ headnote: 'สั้น', full_text: null }), true); assert.equal(isThin({ headnote: null, full_text: null }), true);
+assert.equal(isThin({ headnote: 'ก'.repeat(200), full_text: 'ข'.repeat(150) }), false); assert.equal(isThin({ headnote: 'ก'.repeat(300) }), false);
 // ลิงก์ภายใน HTML จริง: ฎีกาที่เกี่ยวข้อง · ก่อนหน้า/ถัดไป · ฎีกาทั้งปี (escape ค่าจากฐาน)
 {
   const m2 = renderMain(sample, { related: [{ source_doc_id: '77', case_no: '12', year: 2520, snip: 'x <i>y</i>' }], prev: { source_doc_id: '5', case_no: '1', year: 2519 }, next: null });
