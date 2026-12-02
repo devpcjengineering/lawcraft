@@ -15,11 +15,8 @@ const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/,
 const TIMEOUT = 4000;
 // ฎีกาที่ข้อความย่อบางมากไม่ลงดัชนี (หน้าเป็น noindex — api/precedent.js isThin) จึงไม่ใส่ใน sitemap ; ใช้ pg_column_size (ไม่ต้องคลายข้อมูลใหญ่) ≈ 900 ไบต์ = ~300 ตัวอักษรไทย
 export const NOT_THIN = 'coalesce(pg_column_size(headnote), 0) + coalesce(pg_column_size(full_text), 0) >= 900';
-export const PRECEDENTS_PER_FILE = 10000; // ต่ำกว่าเพดาน 50,000 ของ sitemap มาก; 10,000 แถวอ่านจาก Aiven ~0.5–1 วินาที
 
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-/** วันที่ปัจจุบันตามเวลาไทย (YYYY-MM-DD) — ใช้เป็น lastmod ทุก URL ใน sitemap ทุกไฟล์ */
-const todayTH = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 const day = (s, fallback) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : fallback);
 const urlset = (rows) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.map(([p, m, f, pr]) => `  <url><loc>${xml(SITE + p)}</loc>${m ? `<lastmod>${m}</lastmod>` : ''}${f ? `<changefreq>${f}</changefreq>` : ''}${pr ? `<priority>${pr}</priority>` : ''}</url>`).join('\n')}\n</urlset>\n`;
 
@@ -39,6 +36,13 @@ async function staticList(host, file) {
 }
 const staticIndex = (host) => staticList(host, 'articles-data/index.json');
 /** หน้าข้อมูลกฎหมายสถิต (เขตอำนาจศาล/ข้อกฎหมาย/ขั้นตอน/ฎีกา) จาก scripts/build-seo-pages.js: [{path,lastmod,priority}] */
+/** วันที่ deploy ล่าสุด (dist/build-info.json) — ไม่มี = ไม่ใส่ lastmod (ดีกว่าใส่วันที่ไม่จริง) */
+async function buildDate(host) {
+  for (const b of [...new Set([host ? `https://${host}` : '', SITE].filter(Boolean))]) {
+    try { const j = await getJson(`${b}/build-info.json`); if (/^\d{4}-\d{2}-\d{2}$/.test(j?.date || '')) return j.date; } catch { /* ลองที่ถัดไป */ }
+  }
+  return '';
+}
 const seoUrls = (host) => staticList(host, 'seo-urls.json');
 
 async function liveArticles() {
@@ -57,7 +61,7 @@ async function livePortfolio() {
 
 /** หน้าสาธารณะ + บทความ + ผลงาน + หน้าข้อมูลกฎหมายสถิต */
 export async function pagesSitemap(host) {
-  const today = todayTH();
+  const today = await buildDate(host); // lastmod = วันที่ deploy จริง (ไม่ใช่วันนี้ทุกวัน) ; ไม่มีข้อมูล = ไม่ใส่
   const urls = [['/', today, 'weekly', '1.0'], ['/articles/', today, 'weekly', '0.8'], ['/portfolio/', today, 'weekly', '0.7'], ['/contact/', today, 'monthly', '0.6'], ['/privacy/', today, 'yearly', '0.3'], ['/service-fee/', today, 'monthly', '0.7']];
   try {
     const [idx, live, pf, seo] = await Promise.all([staticIndex(host), liveArticles(), livePortfolio(), seoUrls(host).catch(() => [])]);
@@ -71,7 +75,7 @@ export async function pagesSitemap(host) {
     // หน้าสถิตจากชุดข้อมูลกฎหมาย: เรียงตามความสำคัญ (priority มากไปน้อย) ต่อท้ายหน้าหลัก/บทความ
     const have = new Set(urls.map((u) => u[0]));
     const extra = (Array.isArray(seo) ? seo : []).filter((u) => typeof u?.path === 'string' && u.path.startsWith('/') && !have.has(u.path))
-      .map((u) => [u.path, today, 'monthly', /^[01](\.\d)?$/.test(String(u.priority)) ? String(u.priority) : '0.5'])
+      .map((u) => [u.path, day(u.lastmod, today), 'monthly', /^[01](\.\d)?$/.test(String(u.priority)) ? String(u.priority) : '0.5'])
       .sort((a, b) => Number(b[3]) - Number(a[3]));
     urls.push(...extra);
   } catch { /* เหลือเฉพาะหน้าหลัก */ }
@@ -80,39 +84,43 @@ export async function pagesSitemap(host) {
     const p = getPool();
     if (p) {
       const r = await p.query('select distinct year from precedents_full where canonical order by 1 desc');
-      urls.push(['/precedents/year/', today, 'monthly', '0.6'], ...r.rows.map((x) => [`/precedents/year/${Number(x.year)}/`, today, 'monthly', '0.5']));
+      urls.push(['/precedents/year/', today, 'monthly', '0.6'], ...r.rows.map((x) => [`/precedents/year/${Number(x.year)}/`, '', 'monthly', '0.5']));
     }
   } catch { /* ข้าม */ }
   return urlset(urls);
 }
 
-/** จำนวนฎีกาทั้งหมดในฐาน (0 = ยังไม่ได้ตั้งค่าฐาน) — ฐานล่ม/อ่านไม่ได้ = โยนข้อผิดพลาด (handler ตอบ 503 ให้ CDN ใช้ฉบับเก่าในแคช แทนการส่ง sitemap ที่ไม่มีฎีกา) */
+/** ฎีกาคัดเด่นใน sitemap: เฉพาะระเบียนหลักที่มีย่อยาวและข้อความมาก เรียงปีใหม่สุดก่อน สูงสุด FEATURED_MAX เรื่อง
+ *  (ฎีกาที่เหลือ ~38,000 เรื่องยังเปิดอ่าน/ติดดัชนีได้และเข้าถึงจากหน้าเรียกดูตามปี แต่ไม่ดัน sitemap ให้ Google เสียงบ crawl) */
+export const FEATURED_MAX = 5000;
+const FEATURED = `canonical and full_text is not null and pg_column_size(full_text) >= 3000 and ${NOT_THIN}`;
+
+/** มีฎีกาคัดเด่นหรือไม่ (0 = ยังไม่ได้ตั้งค่าฐาน) — ฐานล่ม/อ่านไม่ได้ = โยนข้อผิดพลาด (handler ตอบ 503 ให้ CDN ใช้ฉบับเก่า) */
 export async function precedentCount() {
   const p = getPool();
   if (!p) return 0;
-  const r = await p.query(`select count(*)::int as n from precedents_full where canonical and ${NOT_THIN}`); // เฉพาะระเบียนหลัก (คดีเดียวกันหลายเวอร์ชันของศาลไม่ลง sitemap)
-  return r.rows[0]?.n || 0;
+  const r = await p.query(`select 1 as x from precedents_full where ${FEATURED} limit 1`);
+  return r.rowCount ? 1 : 0;
 }
 
-/** ไฟล์ย่อยฎีกาลำดับที่ n (เริ่ม 1): เรียงตาม id คงที่ จึงแบ่งหน้าได้แน่นอน; lastmod = วันนี้ตามเวลาไทย — ฐานอ่านไม่ได้ = โยนข้อผิดพลาด (เหตุผลเดียวกับ precedentCount) */
+/** ไฟล์ฎีกา: มีไฟล์เดียว (n=1) = ฎีกาคัดเด่น ; ไม่ใส่ lastmod เพราะเนื้อหาฎีกาไม่เปลี่ยน (วันที่ไม่จริงทำให้ Google เลิกเชื่อวันที่) */
 export async function precedentsSitemap(n) {
   const rows = [];
   const p = getPool();
-  if (p && n >= 1) {
-    const r = await p.query(`select source_doc_id, case_no, year, created_at::date::text as d from precedents_full where canonical and ${NOT_THIN} order by id limit $1 offset $2`, [PRECEDENTS_PER_FILE, (n - 1) * PRECEDENTS_PER_FILE]);
-    const today = todayTH();
-    for (const x of r.rows) rows.push([precedentPath(x.case_no, x.year, x.source_doc_id), today, '', '0.4']);
+  if (p && n === 1) {
+    const r = await p.query(`select source_doc_id, case_no, year from precedents_full where ${FEATURED} order by year desc, id desc limit $1`, [FEATURED_MAX]);
+    for (const x of r.rows) rows.push([precedentPath(x.case_no, x.year, x.source_doc_id), '', '', '0.5']);
   }
   return urlset(rows);
 }
 
-/** ดัชนี sitemap: ไฟล์หน้า + ไฟล์ฎีกาตามจำนวนที่มี */
-export async function indexSitemap() {
-  const today = todayTH();
+/** ดัชนี sitemap: ไฟล์หน้าหลัก (มาก่อน) + ไฟล์ฎีกาคัดเด่น */
+export async function indexSitemap(host) {
+  const today = await buildDate(host);
   const n = await precedentCount();
   const files = ['/sitemap-pages.xml'];
-  for (let i = 1; i <= Math.ceil(n / PRECEDENTS_PER_FILE); i++) files.push(`/sitemap-precedents-${i}.xml`);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map((f) => `  <sitemap><loc>${xml(SITE + f)}</loc><lastmod>${today}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`;
+  if (n) files.push('/sitemap-precedents-1.xml');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${files.map((f) => `  <sitemap><loc>${xml(SITE + f)}</loc>${today ? `<lastmod>${today}</lastmod>` : ''}</sitemap>`).join('\n')}\n</sitemapindex>\n`;
 }
 
 /** แยกว่าขอไฟล์ไหน: จาก query (?part=pages | ?part=precedents&n=3) หรือจากพาธเดิม (/sitemap-precedents-3.xml) */
@@ -133,7 +141,7 @@ export default async function handler(req, res) {
   try {
     if (part === 'pages') body = await pagesSitemap(host);
     else if (part === 'precedents') { body = await precedentsSitemap(n); cache = `s-maxage=86400, stale-while-revalidate=604800, ${STALE_IF_ERROR}`; } // ฎีกาเปลี่ยนไม่บ่อย
-    else { body = await indexSitemap(); cache = `s-maxage=3600, stale-while-revalidate=86400, ${STALE_IF_ERROR}`; }
+    else { body = await indexSitemap(host); cache = `s-maxage=3600, stale-while-revalidate=86400, ${STALE_IF_ERROR}`; }
   } catch (e) {
     // ฐานฎีกาล่ม: 503 + no-store → CDN ส่งฉบับเก่าที่แคชไว้ (stale-if-error) ; บอทค้นหาเข้าใจ 503 ว่าชั่วคราว ไม่ลบ URL ออกจากดัชนี
     console.error('sitemap:', e?.code || '', e?.message);

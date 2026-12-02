@@ -30,6 +30,9 @@ if (fs.existsSync(path.join(root, 'templates'))) cp('templates', 'templates');
 const SITE_URL = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
 const seo = await (await import('./build-seo-pages.js')).buildSeoPages({ root, dist, site: SITE_URL });
 
+// วันที่ build (เวลาไทย) — api/sitemap.js ใช้เป็น lastmod ของหน้าหลัก/บทความ (วันที่เปลี่ยนจริงตอน deploy ไม่ใช่ "วันนี้" ทุกวัน)
+fs.writeFileSync(path.join(dist, 'build-info.json'), JSON.stringify({ date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) }));
+
 // รายการบทความเป็น HTML สถิตใน /articles/ ให้เสิร์ชเอนจินเห็นลิงก์บทความโดยไม่ต้องรัน JS
 {
   const { packArticles } = await import('../server/articles-pack.js');

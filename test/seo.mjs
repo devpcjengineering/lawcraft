@@ -166,9 +166,8 @@ for (const [from, html] of linkSources) {
     const idx = await run('/api/sitemap');
     if (!idx.includes('<sitemapindex') || !idx.includes(`<loc>${SITE}/sitemap-pages.xml</loc>`)) bad('sitemap.xml ต้องเป็นดัชนีที่ชี้ sitemap-pages.xml');
     {
-      const mods = [...idx.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
-      if (!mods.length) bad('sitemap.xml ไม่มี lastmod');
-      if (mods.some((d) => d !== TODAY)) bad(`sitemap.xml lastmod ต้องเป็นวันนี้ (${TODAY})`);
+      const mods = [...idx.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]); // lastmod = วันที่ build จริง (ถ้าอ่าน build-info ไม่ได้ = ไม่ใส่) ห้ามเป็นวันในอนาคต
+      if (mods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad('sitemap.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต');
     }
     const nFiles = (idx.match(/sitemap-precedents-\d+\.xml/g) || []).length;
     if (process.env.AIVEN_READER_URL) {
@@ -177,9 +176,8 @@ for (const [from, html] of linkSources) {
       const n1 = (p1.match(/<loc>/g) || []).length;
       if (n1 < 1 || n1 > 50000) bad(`sitemap-precedents-1.xml มี ${n1} URL`);
       if (!/<loc>https?:\/\/[^<]+\/precedents\/[0-9-]+-\d+-[0-9a-z]+\/<\/loc>/.test(p1)) bad('URL ฎีกาใน sitemap ไม่ตรงรูปแบบ /precedents/<เลข>-<ปี>-<รหัส>/');
-      const pmods = [...p1.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
-      if (pmods.length !== n1) bad(`sitemap-precedents-1.xml lastmod ไม่ครบ (${pmods.length}/${n1})`);
-      if (pmods.some((d) => d !== TODAY)) bad(`sitemap-precedents-1.xml lastmod ต้องเป็นวันนี้ (${TODAY})`);
+      if (/<lastmod>/.test(p1)) bad('sitemap-precedents-1.xml ต้องไม่มี lastmod (เนื้อหาฎีกาไม่เปลี่ยน)');
+      if (n1 > 5000) bad(`sitemap-precedents-1.xml (ฎีกาคัดเด่น) เกิน 5,000: ${n1}`);
       console.log(`sitemap: ฎีกา ${nFiles} ไฟล์ · ไฟล์แรก ${n1} URL`);
     } else console.log('sitemap: ไม่มี AIVEN_READER_URL — ข้ามตรวจไฟล์ฎีกา');
   }
@@ -193,8 +191,8 @@ for (const [from, html] of linkSources) {
   for (const sample of ['/laws/pc-326/', '/jurisdiction/bangkok/', '/procedure/', '/precedents/']) if (!ok.includes(`<loc>${SITE}${sample}</loc>`)) bad(`sitemap ไม่มี ${sample}`);
   const locs = (ok.match(/<loc>/g) || []).length;
   const pageMods = [...ok.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
-  if (pageMods.length !== locs) bad(`sitemap-pages.xml lastmod ไม่ครบ (${pageMods.length}/${locs})`);
-  if (pageMods.some((d) => d !== TODAY)) bad(`sitemap-pages.xml lastmod ต้องเป็นวันนี้ (${TODAY})`);
+  if (pageMods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad('sitemap-pages.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต');
+  if (pageMods.length < urls.length) bad(`sitemap-pages.xml lastmod จากข้อมูลจริงหายไป (${pageMods.length}/${urls.length})`);
   if (locs < urls.length) bad(`sitemap มี ${locs} URL น้อยกว่า seo-urls (${urls.length})`);
   if (locs > 50000) bad('sitemap เกิน 50,000 URL');
   globalThis.fetch = async () => { throw new Error('offline'); };
