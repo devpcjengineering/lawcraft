@@ -180,8 +180,16 @@
       "destination": "/api/share-pdf?t=:token&f=pdf"
     },
     {
+      "source": "/workspace/:path*/",
+      "destination": "/workspace/index.html"
+    },
+    {
       "source": "/workspace/:path*",
       "destination": "/workspace/index.html"
+    },
+    {
+      "source": "/admin/:path+/",
+      "destination": "/admin/index.html"
     },
     {
       "source": "/admin/:path+",
