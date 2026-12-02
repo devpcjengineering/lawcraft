@@ -129,6 +129,7 @@ export async function buildSeoPages({ root, dist, site }) {
 
   const DATA_DATE = [D.procedure.meta?.checkedOn, D.courts.fetchedAt, D.jurisdiction?.fetchedAt].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '')).sort().pop() || new Date().toISOString().slice(0, 10);
   const JUR_DATE = /^\d{4}-\d{2}-\d{2}$/.test(D.jurisdiction?.fetchedAt || '') ? D.jurisdiction.fetchedAt : DATA_DATE;
+  const JUR_ROBOTS = 'index, follow, max-snippet:-1, max-image-preview:large';
 
   // ---------- เขตอำนาจศาล: เตรียมข้อมูลรายจังหวัด ----------
   const geo = JSON.parse(fs.readFileSync(path.join(root, 'data', 'geo.json'), 'utf8').replace(/^﻿/, ''));
@@ -495,7 +496,7 @@ ${p.dirList.map((c) => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(CAT_LAB
     ${noteEdu}`;
       const title = fit(60, `เขตอำนาจศาล${p.where} ศาลที่รับฟ้องคดีแพ่ง อาญา${BRAND}`, `เขตอำนาจศาล${p.where} ศาลที่รับฟ้องคดีแพ่ง อาญา`, `เขตอำนาจศาล${p.where} ฟ้องที่ศาลไหน`);
       const description = trunc(`ฟ้องคดีใน${p.where}ต้องฟ้องศาลไหน: ศาลชั้นต้น ศาลแขวง ศาลเยาวชนฯ ที่มีเขตอำนาจ ${fmt(p.nDist)} ${p.W.d} พร้อมเบอร์โทรศัพท์ศาลและวิธีเลือกศาล`, 155);
-      add({ type: 'prov', path: provPath(p), title, description, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], [p.name, provPath(p)]], nav: 'jurisdiction', main, faq, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.6' });
+      add({ type: 'prov', path: provPath(p), title, description, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], [p.name, provPath(p)]], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.6' });
     }
     {
       const byRegion = new Map();
@@ -526,6 +527,9 @@ ${p.dirList.map((c) => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(CAT_LAB
 ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}</th><td>${p.W.d}${esc(r.name)}</td><td>${esc(names(r.main, 3)) || '—'}</td><td>${esc(names(r.mag, 2)) || '—'}</td></tr>`).join('\n')}
 </tbody></table></div>`;
 
+      const provDetails = (p) => `<details class="jx" id="p-${esc(p.slug)}"><summary><span class="jx-n">${esc(p.name)}</span><small>${fmt(p.nDist)} ${p.W.d} · ${fmt(p.dirList.length)} ศาล</small></summary>
+<ul class="jx-c">${p.dirList.map((c) => `<li><b>${esc(c.name)}</b> <span class="s">${esc(CAT_LABEL[c.cat])}${scopeTag(c) ? ` · คดี${scopeTag(c)}` : ''}</span> <span class="ph">โทร ${esc(c.phone) || '—'}</span> <span class="cv">${c.districts.size === p.nDist ? `ทุก${p.W.d}` : `${fmt(c.districts.size)} ${p.W.d}`}</span></li>`).join('')}</ul>
+<p class="jx-m"><a href="${provPath(p)}">ดูตารางศาลรายอำเภอ/เขต ${esc(p.where)} →</a></p></details>`;
       const faq = [
         ['ฟ้องคดีแพ่งต้องฟ้องที่ศาลไหน?', `คำฟ้องคดีแพ่งเสนอต่อศาลที่จำเลยมีภูมิลำเนาอยู่ในเขตศาล หรือศาลที่มูลคดีเกิดขึ้นในเขตศาล (ป.วิ.พ. มาตรา 4) ถ้าเป็นคดีเกี่ยวกับอสังหาริมทรัพย์ ให้เสนอต่อศาลที่ทรัพย์ตั้งอยู่ในเขต หรือศาลที่จำเลยมีภูมิลำเนาในเขต (ป.วิ.พ. มาตรา 4 ทวิ) ส่วนจะเป็นศาลแขวงหรือศาลจังหวัด/ศาลแพ่ง ดูจากทุนทรัพย์และประเภทคดี`],
         ['ฟ้องคดีอาญาต้องฟ้องที่ศาลไหน?', `คดีอาญาให้ชำระที่ศาลที่ความผิดเกิดขึ้นในเขตอำนาจ แต่ถ้าจำเลยมีที่อยู่ ถูกจับ หรือมีการสอบสวนในท้องที่อื่น ก็ชำระที่ศาลของท้องที่นั้นได้ (ป.วิ.อ. มาตรา 22) และให้ยื่นฟ้องต่อศาลใดศาลหนึ่งที่มีอำนาจ (ป.วิ.อ. มาตรา 157)`],
@@ -600,26 +604,36 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <p>ตัวอย่างจากข้อมูลรายอำเภอ/เขต: ศาลที่มีเขตอำนาจต่างกันไปตามพื้นที่ แม้อยู่จังหวัดเดียวกัน เลือกจังหวัดเพื่อดูตารางครบทุกอำเภอ/เขต</p>
     ${exTbl}
 
-    <h2 id="provinces">เลือกจังหวัดเพื่อดูศาลรายอำเภอ/เขต (ครบ ${fmt(provs.length)} จังหวัด)</h2>
-    <p>แต่ละจังหวัดมีตารางศาลที่มีเขตอำนาจแยกตามอำเภอ/เขต และรายชื่อศาลพร้อมเบอร์โทรศัพท์ รายชื่อรวมศาลทั่วประเทศ ${fmt(nCourts)} แห่ง</p>
-    ${regs.map((r) => `<h3>${esc(r === 'กรุงเทพมหานคร' ? r : `ศาลชั้นต้น${r}`)}</h3><ul class="provgrid">${byRegion.get(r).map((p) => `<li><a href="${provPath(p)}"><span>${esc(p.name)}</span><small>${fmt(p.nDist)} ${p.W.d}</small></a></li>`).join('')}</ul>`).join('\n')}
+    <h2 id="provinces">ศาลและเบอร์โทรศัพท์ครบ ${fmt(provs.length)} จังหวัด (${fmt(nDistAll)} อำเภอ/เขต)</h2>
+    <p>กดชื่อจังหวัดเพื่อดูรายชื่อศาล เบอร์โทรศัพท์ และจำนวนอำเภอ/เขตที่ศาลนั้นรับผิดชอบ ตารางแยกรายอำเภอ/เขตอยู่ในหน้าของแต่ละจังหวัด รายชื่อรวมศาลทั่วประเทศ ${fmt(nCourts)} แห่ง</p>
+    ${regs.map((r) => `<h3>${esc(r === 'กรุงเทพมหานคร' ? r : `ศาลชั้นต้น${r}`)}</h3><div class="jx-list">${byRegion.get(r).map((p) => provDetails(p)).join('')}</div>`).join('\n')}
 
     <h2 id="faq">คำถามที่พบบ่อยเรื่องเขตอำนาจศาล</h2>
     ${qaHtml(faq)}
 
-    <h2>อ่านต่อและเครื่องมือที่เกี่ยวข้อง</h2>
-    <ul>
-      <li><a href="/procedure/">ขั้นตอนฟ้องคดีและวิธีพิจารณาความ</a> — จากยื่นฟ้องถึงคำพิพากษา</li>
+    <h2 id="related">บทความและเครื่องมือที่เกี่ยวข้อง</h2>
+    <ul class="jx-rel">
+      <li><a href="/procedure/">ขั้นตอนฟ้องคดีแพ่งและคดีอาญา</a> — จากยื่นฟ้องถึงคำพิพากษา พร้อมมาตราวิธีพิจารณาความ</li>
+      <li><a href="/service-fee/">เช็กอัตราค่านำหมายศาลทั่วประเทศ</a> — ค่านำส่งหมายและเอกสารของศาลที่เลือก</li>
       <li><a href="/laws/">ข้อกฎหมายและมาตรา</a> — ระวางโทษ อายุความ องค์ประกอบความผิด</li>
+      <li><a href="/precedents/">ค้นคำพิพากษาศาลฎีกา</a> — ฎีกาตามมาตราและประเภทคดี</li>
       ${arts.map((a) => `<li><a href="/articles/${esc(a.slug)}/">${esc(a.title)}</a></li>`).join('\n      ')}
     </ul>
     ${ctaBox('เลือกศาลแล้ว ร่างคำฟ้องต่อได้เลย', 'เตรียมคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรมในระบบร่างคำฟ้อง หรือส่งเรื่องให้เจ้าหน้าที่ตรวจสอบเบื้องต้นก่อน การส่งข้อความไม่ใช่การว่าจ้างทนายความ', `${btn('/workspace/', 'เข้าสู่ระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษากฎหมาย', 'ghost')}`)}
     <div class="note warn"><p><b>ข้อมูลรายอำเภอ/เขตยืนยันอัปเดตล่าสุด ${esc(asOf)}</b> — โปรดตรวจสอบกับศาลหรือสำนักงานศาลยุติธรรมก่อนยื่นฟ้องทุกครั้ง</p></div>
     ${noteEdu}`;
+      const hubTitle = `เขตอำนาจศาล: ฟ้องคดีแพ่ง คดีอาญา ศาลไหน? ค้นหา ${provs.length} จังหวัด`;
+      const hubDesc = `ค้นหาเขตอำนาจศาล ฟ้องคดีแพ่ง คดีอาญาที่ศาลไหน ครบ ${provs.length} จังหวัด ${fmt(nDistAll)} อำเภอ/เขต พร้อมเบอร์โทรศัพท์ศาลชั้นต้น ศาลแขวง และหลักเลือกศาลที่รับฟ้อง ใช้ฟรี`;
+      const hubApp = {
+        '@type': 'WebApplication', '@id': `${site}/jurisdiction/#tool`, name: 'เครื่องมือค้นหาเขตอำนาจศาล LawCraft', url: `${site}/jurisdiction/`,
+        description: `ค้นหาศาลที่รับฟ้องคดีแพ่งและคดีอาญาตามจังหวัดและอำเภอ/เขต ครอบคลุม ${provs.length} จังหวัด ${fmt(nDistAll)} อำเภอ/เขต พร้อมเบอร์โทรศัพท์ศาล`,
+        applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (web browser)', browserRequirements: 'Requires JavaScript', inLanguage: 'th-TH', isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' }, publisher: { '@type': 'Organization', name: 'LawCraft by PKT', url: `${site}/` },
+      };
       add({
-        type: 'hub', path: '/jurisdiction/', title: fit(60, `เขตอำนาจศาล ฟ้องคดีแพ่ง คดีอาญา ศาลไหน ค้นหาศาล${BRAND}`, 'เขตอำนาจศาล ฟ้องคดีแพ่ง คดีอาญา ศาลไหน ค้นหาศาล', 'เขตอำนาจศาล ฟ้องที่ศาลไหน ค้นหาศาล'),
-        description: trunc(`ฟ้องคดีแพ่ง คดีอาญาที่ศาลไหน? ค้นหาเขตอำนาจศาลรายอำเภอ/เขต ${provs.length} จังหวัด พร้อมหลักเลือกศาล ศาลแขวงต่างจากศาลจังหวัดอย่างไร และเบอร์โทรศัพท์ศาล`, 155),
-        crumbs: [['เขตอำนาจศาล', '/jurisdiction/']], nav: 'jurisdiction', main, faq, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.9'
+        type: 'hub', path: '/jurisdiction/', title: hubTitle,
+        description: hubDesc,
+        crumbs: [['เขตอำนาจศาล', '/jurisdiction/']], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, ldExtra: hubApp, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.9'
       });
     }
     return pages;

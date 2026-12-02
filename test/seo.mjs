@@ -62,7 +62,7 @@ for (const p of seoDisk) {
   const canon = (html.match(/<link rel="canonical" href="([^"]*)"/) || [])[1];
   if (canon !== SITE + p) bad(`${p}: canonical ไม่ตรง (${canon})`);
   if (!/<html lang="th">/.test(html)) bad(`${p}: ไม่มี lang="th"`);
-  if (!/<meta name="robots" content="index,follow">/.test(html)) bad(`${p}: ไม่มี robots index,follow`);
+  if (!/<meta name="robots" content="index, ?follow[^"]*">/.test(html)) bad(`${p}: ไม่มี robots index,follow`);
   for (const k of ['og:title', 'og:description', 'og:url', 'twitter:card']) if (!html.includes(`"${k}"`)) bad(`${p}: ไม่มี ${k}`);
   let types = [];
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
@@ -106,7 +106,7 @@ for (const p of seoDisk) {
     if (!d || dec(d).length > 155 || dec(d).length < 50) bad(`${p}: description ยาว ${dec(d).length} (50–155)`);
     if (!h.includes(`<link rel="canonical" href="${SITE}${p}">`)) bad(`${p}: canonical ไม่ตรง`);
     if (!/<html lang="th">/.test(h)) bad(`${p}: ไม่มี lang="th"`);
-    if (!/<meta name="robots" content="index,follow">/.test(h)) bad(`${p}: ไม่มี robots index,follow`);
+    if (!/<meta name="robots" content="index, ?follow[^"]*">/.test(h)) bad(`${p}: ไม่มี robots index,follow`);
     for (const k of ['og:title', 'og:description', 'og:url', 'twitter:card', 'twitter:title', 'twitter:description']) if (!h.includes(`"${k}"`)) bad(`${p}: ไม่มี ${k}`);
     const types = [];
     for (const m of h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
@@ -117,6 +117,24 @@ for (const p of seoDisk) {
   }
   const arts = read('articles/index.html');
   if (!/id="argrid-static"/.test(arts) || !/href="\/articles\/[a-z0-9-]+\//.test(arts)) bad('/articles/: ไม่มีรายการบทความสถิตให้เสิร์ชเอนจิน');
+}
+// ฮับเขตอำนาจศาล: head, JSON-LD, รายชื่อศาลรายจังหวัดใน HTML สถิต, FAQ ตรงกับข้อความที่เห็น
+{
+  const h = read('jurisdiction/index.html');
+  const dec2 = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const t = dec2((h.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || ''), d = dec2((h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '');
+  if (t.length > 60 || !/เขตอำนาจศาล/.test(t) || !/ฟ้องคดีแพ่ง/.test(t) || !/คดีอาญา/.test(t)) bad(`/jurisdiction/: title ไม่ตามสเปก (${t.length})`);
+  if (d.length < 140 || d.length > 155) bad(`/jurisdiction/: description ยาว ${d.length} (140–155)`);
+  if (!h.includes('content="index, follow, max-snippet:-1, max-image-preview:large"')) bad('/jurisdiction/: robots ไม่ครบ');
+  if ((h.match(/<details class="jx"/g) || []).length < 77) bad('/jurisdiction/: <details> รายจังหวัดไม่ครบ 77');
+  if (!/โทร 0 /.test(h)) bad('/jurisdiction/: ไม่มีเบอร์โทรศัพท์ศาลใน HTML');
+  if (!h.includes('<h2 id="related">บทความและเครื่องมือที่เกี่ยวข้อง</h2>')) bad('/jurisdiction/: ไม่มีส่วนบทความและเครื่องมือที่เกี่ยวข้อง');
+  for (const l of ['/procedure/', '/service-fee/', '/laws/']) if (!h.includes(`<a href="${l}">`)) bad(`/jurisdiction/: ไม่ลิงก์ ${l}`);
+  let g = [];
+  try { g = JSON.parse(h.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph']; } catch (e) { bad(`/jurisdiction/: JSON-LD parse ไม่ได้ (${e.message})`); }
+  for (const ty of ['BreadcrumbList', 'WebApplication', 'FAQPage']) if (!g.some((x) => x['@type'] === ty)) bad(`/jurisdiction/: JSON-LD ไม่มี ${ty}`);
+  const vis = dec2(h.replace(/<[^>]+>/g, ''));
+  for (const q of (g.find((x) => x['@type'] === 'FAQPage') || { mainEntity: [] }).mainEntity) if (!vis.includes(q.name) || !vis.includes(dec2(q.acceptedAnswer.text))) bad(`/jurisdiction/: FAQ ในสคีมาไม่ตรงข้อความที่เห็น — ${q.name}`);
 }
 // เมนูหลักของทุกหน้าสาธารณะต้องลิงก์ฮับทั้ง 4
 for (const f of ['index.html', 'articles/index.html', 'contact/index.html', 'privacy/index.html']) {
