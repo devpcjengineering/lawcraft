@@ -3,6 +3,7 @@
 // ค่าที่แทนในแม่แบบ: @@PX_TITLE@@ @@PX_DESC@@ @@PX_SLUG@@ @@PX_CRUMB@@ (escape ตามบริบท: HTML / JSON-LD) และ @@PX_MAIN@@ (HTML ที่ประกอบและ escape แล้วที่นี่)
 // ทดสอบในเครื่อง: PX_SHELL_FILE=<ไฟล์แม่แบบ> (อ่านไฟล์แทนการดึงจากเว็บ)
 import fs from 'node:fs';
+import { renderContext } from './_px-context.js';
 import { getPool, precedentSlug, precedentPath as precedentPathOf, docIdFromSlug, isDbDown, STALE_IF_ERROR as SIE } from './_aiven.js';
 
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
@@ -17,13 +18,33 @@ export const MIN_BODY_CHARS = 300; // ข้อความคำพิพาก
 export const isThin = (it) => String(it?.headnote ?? '').trim().length + String(it?.full_text ?? '').trim().length < MIN_BODY_CHARS;
 const trunc = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 
-/** แทนค่าในแม่แบบ: ข้อความล้วนที่ escape ตามบริบท (JSON-LD ใช้ JSON escape), main = HTML สำเร็จรูป */
+/** แทนค่าในแม่แบบ: ข้อความล้วนที่ escape ตามบริบท (JSON-LD ใช้ JSON escape), main = HTML สำเร็จรูป
+ *  v.mid = [[ชื่อ, พาธ], …] ระดับกลางของ breadcrumb (ต่อจาก "ฎีกา" ก่อนหน้าสุดท้าย) — ทั้งที่เห็นบนหน้าและใน BreadcrumbList JSON-LD (หน้าแรก › ฎีกา › … › หน้านี้) */
 export function fillShell(shell, v) {
-  return shell.split(/(<script type="application\/ld\+json">[\s\S]*?<\/script>)/).map((part, i) => part.replace(/@@PX_(SLUG|TITLE|DESC|CRUMB|MAIN)@@/g, (m, k) => {
-    const val = v[k.toLowerCase()] ?? '';
-    if (k === 'MAIN') return val;
-    return i % 2 ? JSON.stringify(String(val)).slice(1, -1).replace(/</g, '\\u003c') : esc(val);
-  })).join('');
+  const mid = Array.isArray(v.mid) ? v.mid : [];
+  return shell.split(/(<script type="application\/ld\+json">[\s\S]*?<\/script>)/).map((part, i) => {
+    let t = part.replace(/@@PX_(SLUG|TITLE|DESC|CRUMB|MAIN)@@/g, (m, k) => {
+      const val = v[k.toLowerCase()] ?? '';
+      if (k === 'MAIN') return val;
+      return i % 2 ? JSON.stringify(String(val)).slice(1, -1).replace(/</g, '\\u003c') : esc(val);
+    });
+    if (!mid.length) return t;
+    if (i % 2) { // JSON-LD: แทรกรายการ breadcrumb ต่อจาก "ฎีกา" แล้วเรียงลำดับใหม่
+      return t.replace(/^(<script type="application\/ld\+json">)([\s\S]*)(<\/script>)$/, (m, a, json, c) => {
+        try {
+          const j = JSON.parse(json);
+          const bl = (j['@graph'] || []).find((x) => x['@type'] === 'BreadcrumbList');
+          if (bl) {
+            const base = bl.itemListElement[0]?.item?.replace(/\/$/, '') || SITE;
+            bl.itemListElement.splice(2, 0, ...mid.map(([name, p]) => ({ '@type': 'ListItem', name, item: base + p })));
+            bl.itemListElement.forEach((x, k) => { x.position = k + 1; });
+          }
+          return a + JSON.stringify(j).replace(/</g, '\\u003c') + c;
+        } catch { return m; }
+      });
+    }
+    return t.replace('<li><a href="/precedents/">ฎีกา</a></li>', `<li><a href="/precedents/">ฎีกา</a></li>${mid.map(([name, p]) => `<li><a href="${esc(p)}">${esc(name)}</a></li>`).join('')}`);
+  }).join('');
 }
 
 export function titleOf(it) {
@@ -48,6 +69,7 @@ export function renderMain(it, extra = {}) {
     <div class="note src"><p><b>ที่มาของข้อมูล</b> — ศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา<br>ศาลฎีกา เลขที่ 6 ถนนราชดำเนินใน แขวงพระบรมมหาราชวัง เขตพระนคร กรุงเทพมหานคร 10200 <span class="tag ok">✓ ตรวจสอบแล้ว</span></p>
     <p class="fine"><a href="https://deka.supremecourt.or.th/" rel="noopener noreferrer" target="_blank">ระบบสืบค้นคำพิพากษาศาลฎีกา</a></p></div>
     <div class="note contact"><p><b>ปรึกษาทนายเพ็ช</b> — มีคำถามเกี่ยวกับเรื่องของคุณ ปรึกษาทนายความได้โดยตรง โทร <a href="tel:0962963999">096-296-3999</a></p></div>
+    ${extra.context || ''}
     ${relatedHtml(extra.related)}
     ${pnHtml(extra.prev, extra.next)}
     <p class="sp-bar"><a class="link-arrow" href="/precedents/year/${esc(it.year)}/">ฎีกาปี พ.ศ. ${esc(it.year)} ทั้งหมด</a><a class="link-arrow" href="/precedents/">ค้นหาฎีกาอื่น</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a></p>`;
@@ -121,7 +143,7 @@ async function listPage(req, res, p, q) {
   const slug = n === 1 ? `year/${y}` : `year/${y}/${n}`;
   const title = `ฎีกาปี พ.ศ. ${y}${pages > 1 ? ` หน้า ${n}` : ''} รายการคำพิพากษาศาลฎีกา | LawCraft by PKT`;
   const desc = `รายการคำพิพากษาศาลฎีกาปี พ.ศ. ${y} ทั้งหมด ${thNum(total)} เรื่อง${pages > 1 ? ` หน้า ${n} จาก ${pages}` : ''}: ${range} พร้อมคำพิพากษาย่อของแต่ละเรื่อง`;
-  return out(res, 200, req.method === 'HEAD' ? '' : fillShell(shell, { slug, title, desc, crumb: `ปี พ.ศ. ${y}${n > 1 ? ` หน้า ${n}` : ''}`, main }), cache);
+  return out(res, 200, req.method === 'HEAD' ? '' : fillShell(shell, { slug, title, desc, crumb: `ปี พ.ศ. ${y}${n > 1 ? ` หน้า ${n}` : ''}`, mid: [['เรียกดูตามปี', '/precedents/year/']], main }), cache);
 }
 
 let shellCache = null;
@@ -138,6 +160,22 @@ async function getShell(req) {
     } catch { /* ลองที่ถัดไป */ }
   }
   return null;
+}
+
+let indexCache = null;
+/** ดัชนีลิงก์ข้อกฎหมาย/ขั้นตอน (dist/_px/law-index.json จาก build) — แคช 10 นาที ; โหลดไม่ได้ = ใช้ฉบับเก่าหรือ null (หน้ายังเปิดได้ แค่ไม่มีลิงก์ในบล็อกบริบท) */
+async function getIndex(req) {
+  if (process.env.PX_INDEX_FILE) { try { return JSON.parse(fs.readFileSync(process.env.PX_INDEX_FILE, 'utf8')); } catch { return null; } }
+  if (indexCache && Date.now() - indexCache.at < 10 * 60_000) return indexCache.idx;
+  const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
+  const proto = /^(localhost|127\.)/.test(host) ? 'http' : 'https';
+  for (const b of [...new Set([ALLOWED_HOST.test(host) ? `${proto}://${host}` : '', SITE].filter(Boolean))]) {
+    try {
+      const r = await fetch(`${b}/_px/law-index.json`, { signal: AbortSignal.timeout(3000) });
+      if (r.ok) { const idx = await r.json(); if (Array.isArray(idx?.laws)) { indexCache = { idx, at: Date.now() }; return idx; } }
+    } catch { /* ลองที่ถัดไป */ }
+  }
+  return indexCache?.idx || null;
 }
 
 const out = (res, status, html, cache, extra = {}) => {
@@ -167,7 +205,7 @@ export default async function handler(req, res) {
   const p = getPool();
   if (!p) return out(res, 503, plainPage('ยังไม่พร้อมใช้งาน', 'ระบบอ่านฎีกายังไม่พร้อมใช้งาน (ยังไม่ได้ตั้งค่าฐานข้อมูล) ลองใหม่ภายหลัง'), 'no-store');
   try {
-    const [shell, r] = await Promise.all([getShell(req), p.query('select id, source_doc_id, case_no, year, case_type, headnote, full_text, sections, laws, litigants, judges, lower_courts, primary_court_nos, departments, canonical, canonical_doc_id from precedents_full where source_doc_id = $1', [docId])]);
+    const [shell, idx, r] = await Promise.all([getShell(req), req.method === 'HEAD' ? null : getIndex(req), p.query('select id, source_doc_id, case_no, year, case_type, headnote, full_text, sections, laws, litigants, judges, lower_courts, primary_court_nos, departments, canonical, canonical_doc_id from precedents_full where source_doc_id = $1', [docId])]);
     if (!shell) return out(res, 503, plainPage('ยังไม่พร้อมใช้งาน', 'โหลดแม่แบบหน้าไม่สำเร็จ ลองใหม่อีกครั้ง'), 'no-store');
     if (!r.rowCount) {
       const html = fillShell(shell, { slug, title: 'ไม่พบฎีกานี้ | LawCraft by PKT', desc: 'ไม่พบฎีกาที่ระบุ', crumb: 'ไม่พบฎีกา', main: '<h1>ไม่พบฎีกานี้</h1><p>ไม่พบฎีกาตามที่อยู่นี้ ลอง <a href="/precedents/">ค้นหาฎีกา</a> ใหม่อีกครั้ง</p>' }).replace('content="index,follow"', 'content="noindex,follow"');
@@ -178,8 +216,9 @@ export default async function handler(req, res) {
     const canonical = precedentSlug(it.case_no, it.year, it.canonical === false && it.canonical_doc_id ? it.canonical_doc_id : it.source_doc_id);
     if (slug !== canonical) return out(res, 301, '', `public, s-maxage=86400, ${SIE}`, { Location: `/precedents/${canonical}/` });
     const desc = trunc(it.headnote || `คำพิพากษาศาลฎีกาที่ ${it.case_no}/${it.year}`, 155);
-    const extra = req.method === 'HEAD' ? {} : await linksFor(p, it).catch(() => ({}));
-    let html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, main: renderMain(it, extra) });
+    const extra = req.method === 'HEAD' ? {} : { ...(await linksFor(p, it).catch(() => ({}))) };
+    if (req.method !== 'HEAD') extra.context = renderContext(it, idx, esc); // บล็อกสรุปประเด็น: ประกอบจากระเบียนนี้ล้วน ๆ (ไม่เรียก API ภายนอก ไม่เขียนฐาน)
+    let html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, mid: [['เรียกดูตามปี', '/precedents/year/'], [`ปี พ.ศ. ${it.year}`, `/precedents/year/${it.year}/`]], main: renderMain(it, extra) });
     if (isThin(it)) html = html.replace('content="index,follow"', 'content="noindex,follow"'); // หน้าบาง (ข้อความย่อสั้นมาก) ไม่ส่งให้ Google ทำดัชนี
     return out(res, 200, req.method === 'HEAD' ? '' : html, `public, s-maxage=86400, stale-while-revalidate=604800, ${SIE}`);
   } catch (e) {

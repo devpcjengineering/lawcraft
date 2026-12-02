@@ -23,6 +23,17 @@ button { -webkit-tap-highlight-color: transparent; }
 .skip { position: absolute; left: 12px; top: -64px; z-index: 100; background: var(--ink); color: var(--bg); padding: 8px 18px; border-radius: 99px; font-size: 14px; transition: top .2s var(--ease); }
 .skip:focus { top: 8px; }
 
+/* breadcrumb ที่มองเห็น (หน้าฮับ /articles/ /portfolio/ /contact/ /privacy/ และหน้าข้อมูลกฎหมาย) */
+.bc { margin: 4px 0 0; font-size: 13.5px; }
+.bc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 0; color: var(--ink-3); }
+.bc li { margin: 0; display: inline-flex; align-items: center; }
+.bc li:not(:last-child)::after { content: '›'; margin: 0 8px; color: var(--ink-3); }
+.bc a { color: var(--ink-2); }
+.bc [aria-current] { color: var(--ink); }
+@media (max-width: 700px) {
+  .bc a, .bc [aria-current] { padding: 9px 0; }
+}
+
 /* nav */
 .nav { position: sticky; top: 0; z-index: 50; background: var(--nav); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .nav-in { max-width: 1024px; margin: 0 auto; height: 48px; display: flex; align-items: center; gap: 28px; padding: 0 22px; }

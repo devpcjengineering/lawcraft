@@ -10,6 +10,7 @@ const main = $('#main');
 const BASE_TITLE = document.title;
 const BASE_DESC = $('meta[name=description]')?.content || '';
 const HERO = $('.pf-hero')?.outerHTML || '';
+const CRUMB = $('nav.bc')?.outerHTML || '<nav class="bc" aria-label="เส้นทางหน้า"><ol><li><a href="/">หน้าแรก</a></li><li><span aria-current="page">ผลงาน</span></li></ol></nav>';
 const DISCLAIMER = 'ผลงานที่แสดงเป็นตัวอย่างจากข้อเท็จจริงของแต่ละเรื่อง ผลของคดีขึ้นอยู่กับพยานหลักฐานและข้อเท็จจริงเฉพาะกรณี ไม่ใช่การรับประกันว่าเรื่องของคุณจะได้ผลเช่นเดียวกัน ข้อมูลผู้รับบริการถูกปกปิดและเผยแพร่โดยได้รับความยินยอมแล้ว';
 const itemHref = (slug) => `/portfolio/${esc(slug)}/`;
 
@@ -42,11 +43,11 @@ function cardHtml(it, i) {
 async function showList() {
   const my = navId;
   setMeta(BASE_TITLE, BASE_DESC);
-  main.innerHTML = `<div class="wrap">${HERO}<div class="pf-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`;
+  main.innerHTML = `<div class="wrap">${CRUMB}${HERO}<div class="pf-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`;
   const list = await getList();
   if (my !== navId) return;
   if (!list.length) {
-    main.innerHTML = `<div class="wrap">${HERO}
+    main.innerHTML = `<div class="wrap">${CRUMB}${HERO}
       <div class="pf-empty"><h2>กำลังรวบรวมผลงาน</h2><p>เรากำลังขอความยินยอมจากผู้รับบริการเพื่อนำเรื่องที่ผ่านมามาเล่าอย่างปกปิดข้อมูล ระหว่างนี้อ่านแนวทางได้จากบทความ หรือเล่าเรื่องของคุณให้เราตรวจสอบเบื้องต้น</p>
       <div class="pf-empty-acts"><a class="btn-pill primary" href="/contact/">ปรึกษาเรื่องของคุณ</a><a class="btn-pill ghost" href="/articles/">อ่านบทความ</a></div></div>
       ${ctaHtml()}</div>`;
@@ -54,7 +55,7 @@ async function showList() {
   }
   const cats = [...new Set(list.map((a) => a.category).filter(Boolean))];
   let cat = '';
-  main.innerHTML = `<div class="wrap">${HERO}
+  main.innerHTML = `<div class="wrap">${CRUMB}${HERO}
     <div class="chips pf-chips" id="pfcats" role="group" aria-label="กรองตามหมวด"></div>
     <p class="count" id="pfcount" role="status" aria-live="polite"></p>
     <div class="pf-grid" id="pfgrid"></div>

@@ -257,3 +257,12 @@
 .sp .jx-m { margin: 0; padding: 4px 16px 14px; font-size: 15px; }
 .sp .jx-rel li { margin-bottom: 6px; }
 @media (max-width: 700px) { .sp .jx-list { grid-template-columns: 1fr 1fr; gap: 8px; } .sp .jx-c { grid-template-columns: 1fr; } }
+
+/* บล็อกสรุปประเด็นของหน้าฎีกา (api/_px-context.js) — กระชับ ไม่ซ้อนกล่องซ้ำกับ .note */
+.sp .px-context { margin: 28px 0 8px; padding: 16px 18px 10px; border-radius: 16px; background: var(--bg-alt); }
+.sp .px-context > h2 { margin: 0 0 8px; font-size: clamp(18px, 2.4vw, 22px); }
+.sp .px-context > p { margin: 0 0 8px; font-size: 15.5px; line-height: 1.7; color: var(--ink-2); }
+.sp .px-context > h3 { margin: 14px 0 4px; font-size: 15.5px; font-weight: 650; }
+.sp .px-ctx-list { margin: 0 0 6px; padding-left: 1.2em; }
+.sp .px-ctx-list li { margin: 0 0 3px; font-size: 15.5px; line-height: 1.55; }
+.sp .px-context > .fine { margin: 10px 0 4px; }

@@ -61,10 +61,12 @@ const rvHtml = (status) => {
 const refsHtml = (a) => (a.refs?.length ? `<span class="ar-refs">${a.refs.map((r) => `<i>${esc(r)}</i>`).join('')}</span>` : '');
 const CAT_ORDER = ['ภาพรวม', 'พยานหลักฐาน', 'ซื้อขายออนไลน์', 'หมิ่นประมาท', 'คุกคาม', 'ภาพส่วนตัว', 'สิทธิเยียวยา'];
 
+const CRUMB = '<nav class="bc" aria-label="เส้นทางหน้า"><ol><li><a href="/">หน้าแรก</a></li><li><span aria-current="page">บทความ</span></li></ol></nav>';
+
 async function showList() {
   const my = navId;
   setMeta(BASE_TITLE, BASE_DESC);
-  main.innerHTML = '<div class="wrap"><div class="ar-skel" aria-busy="true"><i></i><i></i><i></i></div></div>';
+  main.innerHTML = `<div class="wrap">${CRUMB}<div class="ar-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`;
   let list, sIdx = null;
   try { sIdx = await getIndex(); } catch { /* ไฟล์ตั้งต้นโหลดไม่ได้ → ลองใช้เฉพาะบทความที่แอดมินสร้าง */ }
   if (my !== navId) return;
@@ -74,7 +76,7 @@ async function showList() {
   const catsOf = (l) => [...new Set(l.map((a) => a.category))].sort((a, b) => rank(a) - rank(b));
   let cats = catsOf(list);
   let cat = '', q = '';
-  main.innerHTML = `<div class="wrap">
+  main.innerHTML = `<div class="wrap">${CRUMB}
     <header class="ar-hero">
       <p class="eyebrow">บทความ</p>
       <h1>คดีออนไลน์ ฟ้องอย่างไร.<br><span class="grad">อธิบายเป็นภาษาคน.</span></h1>
@@ -122,7 +124,7 @@ async function showList() {
 }
 
 function fail() {
-  main.innerHTML = '<div class="wrap"><div class="ar-empty"><h1>โหลดบทความไม่สำเร็จ</h1><p>ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</p><button class="btn-pill primary" onclick="location.reload()">ลองใหม่</button></div></div>';
+  main.innerHTML = `<div class="wrap">${CRUMB}<div class="ar-empty"><h1>โหลดบทความไม่สำเร็จ</h1><p>ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</p><button class="btn-pill primary" onclick="location.reload()">ลองใหม่</button></div></div>`;
 }
 
 // ---------- เส้นทาง ----------

@@ -11,6 +11,7 @@ import { loadData, loadArticles } from '../server/load-data.js';
 import { esc, one, plain, trunc, fit, loadChrome, makeTemplate } from './seo-template.js';
 import { JURISDICTION_RULES as RULES } from '../public/site/jurisdiction-rules.js';
 import { applyProcedureEdits } from '../shared/procedure-merge.js';
+import { buildPxIndex } from './px-index.js';
 
 const BRAND = ' | LawCraft by PKT';
 const MIN_MAIN_TEXT = 300; // หน้าที่ข้อความหลักสั้นกว่านี้ถือว่าบาง → ไม่เผยแพร่
@@ -668,6 +669,10 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     fs.writeFileSync(path.join(dd, 'courts.json'), JSON.stringify(D.courts));
   }
 
+  // ---------- ดัชนีลิงก์ของบล็อกบริบทหน้าฎีกา (api/_px-context.js อ่านตอนมีคนเปิดหน้า) ----------
+  fs.mkdirSync(path.join(dist, '_px'), { recursive: true });
+  fs.writeFileSync(path.join(dist, '_px', 'law-index.json'), JSON.stringify(buildPxIndex({ items, lawIds, lawSlug, lawShort, lawName, cleanLaw, procSections, procLaws, lawById, provs, pathSet })));
+
   // ---------- เขียนไฟล์ ----------
   const urls = [];
   for (const p of pages) {
@@ -681,7 +686,7 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
 
   // ---------- แม่แบบหน้าเฉพาะต่อฎีกา (ไม่ใช่หน้าใน sitemap; api/precedent.js แทนค่า @@PX_*@@ ด้วยข้อมูลจาก Aiven ตอนมีคนเปิด) ----------
   {
-    const shell = T.layout({ path: '/precedents/@@PX_SLUG@@/', title: '@@PX_TITLE@@', description: '@@PX_DESC@@', crumbs: [['ฎีกา', '/precedents/'], ['@@PX_CRUMB@@', '/precedents/@@PX_SLUG@@/']], nav: 'precedents', main: '@@PX_MAIN@@', lastmod: DATA_DATE });
+    const shell = T.layout({ path: '/precedents/@@PX_SLUG@@/', title: '@@PX_TITLE@@', description: '@@PX_DESC@@', crumbs: [['ฎีกา', '/precedents/'], ['@@PX_CRUMB@@', '/precedents/@@PX_SLUG@@/']], nav: 'precedents', main: '@@PX_MAIN@@' }); // ไม่ใส่ dateModified: ฎีกาไม่มีวันแก้ไขที่เชื่อถือได้ (ไม่ใช้วันที่ข้อมูลกฎหมายแทน)
     fs.mkdirSync(path.join(dist, '_px'), { recursive: true });
     fs.writeFileSync(path.join(dist, '_px', 'precedent.html'), shell);
   }

@@ -144,6 +144,17 @@ for (const f of ['index.html', 'articles/index.html', 'contact/index.html', 'pri
   linkSources.push([`/${f.replace(/index\.html$/, '')}`, h]);
 }
 
+// ฮับสาธารณะต้องมี breadcrumb ที่มองเห็น (หน้าแรก › หมวด) ให้สอดคล้องกับ BreadcrumbList ใน JSON-LD
+for (const [f, label] of [['articles/index.html', 'บทความ'], ['portfolio/index.html', 'ผลงาน'], ['contact/index.html', 'ติดต่อ'], ['privacy/index.html', 'นโยบายความเป็นส่วนตัว'], ['service-fee/index.html', 'เช็กอัตราค่านำหมาย']]) {
+  const h = read(f);
+  const bc = (h.match(/<nav class="bc"[\s\S]*?<\/nav>/) || [''])[0];
+  if (!bc) bad(`${f}: ไม่มี breadcrumb ที่มองเห็น`);
+  else {
+    if (!bc.includes('href="/"') || !bc.includes(label)) bad(`${f}: breadcrumb ไม่ครบ (หน้าแรก › ${label})`);
+    if (!/aria-current="page"/.test(bc)) bad(`${f}: breadcrumb ไม่มี aria-current`);
+  }
+}
+
 // ---- ลิงก์ภายในต้องมีปลายทางจริง ----
 const exists = (u) => {
   let p = decodeURIComponent(u.split('#')[0].split('?')[0]);
@@ -187,21 +198,26 @@ for (const [from, html] of linkSources) {
       const mods = [...idx.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]); // lastmod = วันที่ build จริง (ถ้าอ่าน build-info ไม่ได้ = ไม่ใส่) ห้ามเป็นวันในอนาคต
       if (mods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad('sitemap.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต');
     }
+    if (idx.indexOf('sitemap-pages.xml') > idx.indexOf('sitemap-precedents-')) if (idx.includes('sitemap-precedents-')) bad('ดัชนีต้องใส่ไฟล์หน้าหลัก (sitemap-pages.xml) ก่อนไฟล์ฎีกา');
+    if (/sitemap-precedents-\d+\.xml<\/loc><lastmod>/.test(idx)) bad('ไฟล์ฎีกาในดัชนีต้องไม่มี lastmod (ฐานไม่มีวันแก้ไขรายแถว)');
     const nFiles = (idx.match(/sitemap-precedents-\d+\.xml/g) || []).length;
     if (process.env.AIVEN_READER_URL) {
       if (nFiles < 1) bad('sitemap index ไม่มีไฟล์ฎีกาแม้มีฐาน Aiven');
-      const p1 = await run('/sitemap-precedents-1.xml');
-      const n1 = (p1.match(/<loc>/g) || []).length;
-      if (n1 < 1 || n1 > 50000) bad(`sitemap-precedents-1.xml มี ${n1} URL`);
-      if (!/<loc>https?:\/\/[^<]+\/precedents\/[0-9-]+-\d+-[0-9a-z]+\/<\/loc>/.test(p1)) bad('URL ฎีกาใน sitemap ไม่ตรงรูปแบบ /precedents/<เลข>-<ปี>-<รหัส>/');
-      if (/<lastmod>/.test(p1)) bad('sitemap-precedents-1.xml ต้องไม่มี lastmod (เนื้อหาฎีกาไม่เปลี่ยน)');
-      if (n1 > 5000) bad(`sitemap-precedents-1.xml (ฎีกาคัดเด่น) เกิน 5,000: ${n1}`);
-      console.log(`sitemap: ฎีกา ${nFiles} ไฟล์ · ไฟล์แรก ${n1} URL`);
+      let total = 0;
+      for (let i = 1; i <= nFiles; i++) {
+        const pi = await run(`/sitemap-precedents-${i}.xml`);
+        const ni = (pi.match(/<loc>/g) || []).length;
+        total += ni;
+        if (ni < 1 || ni > 50000) bad(`sitemap-precedents-${i}.xml มี ${ni} URL`);
+        if (!/<loc>https?:\/\/[^<]+\/precedents\/[0-9-]+-\d+-[0-9a-z]+\/<\/loc>/.test(pi)) bad('URL ฎีกาใน sitemap ไม่ตรงรูปแบบ /precedents/<เลข>-<ปี>-<รหัส>/');
+        if (/<lastmod>/.test(pi)) bad(`sitemap-precedents-${i}.xml ต้องไม่มี lastmod (ฐานไม่มีวันแก้ไขรายแถว ห้ามแต่ง)`);
+      }
+      console.log(`sitemap: ฎีกา ${nFiles} ไฟล์ · รวม ${total} URL`);
     } else console.log('sitemap: ไม่มี AIVEN_READER_URL — ข้ามตรวจไฟล์ฎีกา');
   }
   globalThis.fetch = async (u) => {
     const s = String(u);
-    const m = s.match(/\/(seo-urls\.json|articles-data\/index\.json)$/);
+    const m = s.match(/\/(seo-urls\.json|articles-data\/index\.json|lastmod\.json)$/);
     if (m) return { ok: true, json: async () => JSON.parse(read(m[1])) };
     throw new Error('offline'); // Supabase ใช้ไม่ได้ → ต้องยังคืนผลได้
   };
@@ -213,6 +229,15 @@ for (const [from, html] of linkSources) {
   if (pageMods.length < urls.length) bad(`sitemap-pages.xml lastmod จากข้อมูลจริงหายไป (${pageMods.length}/${urls.length})`);
   if (locs < urls.length) bad(`sitemap มี ${locs} URL น้อยกว่า seo-urls (${urls.length})`);
   if (locs > 50000) bad('sitemap เกิน 50,000 URL');
+  {
+    const lm = JSON.parse(read('lastmod.json')).pages;
+    const modOf = (u) => (new RegExp(`<loc>${SITE}${u.replace(/[/]/g, '\\/')}</loc>(?:<lastmod>([^<]*)</lastmod>)?`).exec(ok) || [])[1] || '';
+    for (const u of ['/', '/contact/', '/privacy/', '/service-fee/']) if (modOf(u) !== lm[u]) bad(`lastmod ของ ${u} ต้องมาจาก data/lastmod.json (${lm[u]}) ไม่ใช่วัน build: ได้ "${modOf(u)}"`);
+    if (new Set(pageMods).size < 2) bad('lastmod ทุก URL เป็นวันเดียวกัน — น่าจะใช้วัน build แทนวันแก้ไขจริง');
+    if (/precedents\/year\/[^<]*<\/loc><lastmod>/.test(ok)) bad('หน้ารายปีต้องไม่มี lastmod');
+    const order = [...ok.matchAll(/<loc>[^<]*<\/loc>/g)].map((m) => m[0].replace(/<\/?loc>/g, '').replace(SITE, ''));
+    if (order[0] !== '/' || order.indexOf('/privacy/') > 12) bad('หน้าหลัก/ฮับ/เครื่องมือต้องอยู่หัวไฟล์ sitemap-pages.xml');
+  }
   globalThis.fetch = async () => { throw new Error('offline'); };
   const fb = await run();
   for (const base of ['/', '/articles/', '/contact/', '/privacy/']) if (!fb.includes(`<loc>${SITE}${base}</loc>`)) bad(`sitemap (ล้มเหลว) ไม่มี ${base}`);

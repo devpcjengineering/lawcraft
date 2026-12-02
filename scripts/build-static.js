@@ -33,6 +33,10 @@ const seo = await (await import('./build-seo-pages.js')).buildSeoPages({ root, d
 // วันที่ build (เวลาไทย) — api/sitemap.js ใช้เป็น lastmod ของหน้าหลัก/บทความ (วันที่เปลี่ยนจริงตอน deploy ไม่ใช่ "วันนี้" ทุกวัน)
 fs.writeFileSync(path.join(dist, 'build-info.json'), JSON.stringify({ date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) }));
 
+// lastmod ของหน้าหลัก (data/lastmod.json จาก `npm run lastmod`) → dist/lastmod.json ให้ api/sitemap.js — ไม่มีไฟล์ = sitemap ไม่ใส่ lastmod ให้หน้าหลัก (ไม่ใช้วัน build)
+if (fs.existsSync(path.join(root, 'data', 'lastmod.json'))) fs.copyFileSync(path.join(root, 'data', 'lastmod.json'), path.join(dist, 'lastmod.json'));
+else console.warn('lastmod: ไม่มี data/lastmod.json — รัน npm run lastmod');
+
 // รายการบทความเป็น HTML สถิตใน /articles/ ให้เสิร์ชเอนจินเห็นลิงก์บทความโดยไม่ต้องรัน JS
 {
   const { packArticles } = await import('../server/articles-pack.js');
