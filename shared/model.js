@@ -18,7 +18,7 @@ export function newParty(role = 'plaintiff') {
 
 /** ข้อมูลอุทธรณ์เริ่มต้น: partyIds = ผู้อุทธรณ์ที่เลือก (ว่าง = คู่ความฝั่งที่เปิดอยู่ทุกคน) · against = สิ่งที่คัดค้าน · decisionDate/readDate = ISO · toCourt = ศาลที่ยื่นต่อ (ว่างได้)
  *  ผู้เรียงและเขียนหรือพิมพ์ท้ายอุทธรณ์ = ทนายความ หรือ c.author (ช่องเดียว คนเดียวกัน — ไม่มีช่องผู้พิมพ์แยก) */
-export const newAppeal = () => ({ partyIds: [], against: 'คำพิพากษา', decisionDate: '', readDate: '', toCourt: '', text: '', copies: '', templateId: '' });
+export const newAppeal = () => ({ partyIds: [], against: 'คำพิพากษา', decisionDate: '', readDate: '', toCourt: '', text: '', copies: '', templateId: '', chargeText: '', amount: { baht: '', satang: '' } });
 
 export function newCase(type = 'criminal') {
   return {
@@ -34,7 +34,7 @@ export function newCase(type = 'criminal') {
     },
     incidentDate: '', knownDate: '',              // วันเกิดเหตุ / วันที่รู้เรื่องและรู้ตัวผู้กระทำผิด (ISO)
     charges: [],                                  // [{itemId, related:[ref], customName, customSection}]
-    chargeText: '',                               // ข้อความ “ข้อหาหรือฐานความผิด” ในคำฟ้อง (ว่าง = ใช้ชื่อข้อหาที่เลือก)
+    chargeText: '',                               // ข้อความ “ข้อหาหรือฐานความผิด” ในคำฟ้อง/อุทธรณ์ (ว่าง = ใช้ชื่อข้อหาที่เลือก หรือค่าของฉบับนั้นถ้ามี)
     summonKind: 'ออกหมายนัดไต่สวนมูลฟ้อง/หมายเรียก',  // ออกหมายนัดไต่สวนมูลฟ้อง/หมายเรียก | ออกหมายเรียก | ออกหมายจับ
     facts: [],                                    // [{id, text, src}]
     vars: {},                                     // ค่าตัวแปร {{ชื่อ}} ในเทมเพลต

@@ -253,4 +253,59 @@ assert.equal(appealDue(''), null);
   assert.ok(d[0].blocks.some((b) => b.t === 'lines'), 'ไม่มีข้อความ = เส้นให้เขียน');
   assert.ok(textOf(d[1]).includes('"kind":"dots"'), 'จำนวนสำเนาว่าง = จุดไข่ปลา');
 }
+
+// ---------- ข้อหาและทุนทรัพย์: ค่าว่าง = เส้นจุด · ค่าของคดี · แก้เฉพาะฉบับอุทธรณ์ · สตางค์สองหลัก ----------
+{
+  const e = newCaseFor('criminal', 'defendant');
+  e.court = 'ศาลอาญา';
+  e.docs.appeal = true;
+  e.parties = [person('plaintiff', 'นาย', 'โจทก์', 'สมมติ'), person('defendant', 'นาย', 'จำเลย', 'สมมติ')];
+  e.appeal = { ...newAppeal(), text: 'ข้อแรก' };
+  const d = buildDocuments(e, data).find((x) => x.id === 'appeal');
+  assert.ok(d.blocks.some((b) => b.t === 'leader' && b.label === 'ข้อหาหรือฐานความผิด'), 'ว่าง: ข้อหาเป็นเส้นจุด');
+  const amt0 = d.blocks.find((b) => b.t === 'amount');
+  assert.equal(amt0.baht, '');
+  assert.equal(amt0.satang, '');
+}
+
+{
+  const p = newCaseFor('civil', 'plaintiff');
+  p.court = 'ศาลจังหวัดสมมติ';
+  p.chargeText = 'ผิดสัญญากู้ยืมของคดี';
+  p.amount = { baht: '1000', satang: '5' };
+  p.facts = [{ id: 'f1', text: 'ข้อเท็จจริง' }];
+  p.docs.complaint = true;
+  p.docs.appeal = true;
+  p.parties = [person('plaintiff', 'นาย', 'โจทก์', 'สมมติ'), person('defendant', 'นาย', 'จำเลย', 'สมมติ')];
+  p.appeal = { ...newAppeal(), text: 'ข้ออุทธรณ์', chargeText: 'ฐานความผิดในอุทธรณ์', amount: { baht: '2500000', satang: '0' } };
+  const docs = buildDocuments(p, data);
+  const comp = docs.find((x) => x.id === 'complaint');
+  const apl = docs.find((x) => x.id === 'appeal');
+  const cAmt = comp.blocks.find((b) => b.t === 'amount');
+  const aAmt = apl.blocks.find((b) => b.t === 'amount');
+  assert.ok(textOf(comp).includes('ผิดสัญญากู้ยืมของคดี'), 'คำฟ้องใช้ข้อหาของคดี');
+  assert.ok(!textOf(comp).includes('ฐานความผิดในอุทธรณ์'), 'คำฟ้องไม่ใช้ข้อหาของอุทธรณ์');
+  assert.equal(cAmt.baht, '๑,๐๐๐');
+  assert.equal(cAmt.satang, '๐๕', 'สตางค์สองหลักจาก 5');
+  assert.ok(textOf(apl).includes('ฐานความผิดในอุทธรณ์'), 'อุทธรณ์ใช้ข้อหาของฉบับ');
+  assert.ok(!textOf(apl).includes('ผิดสัญญากู้ยืมของคดี'), 'อุทธรณ์ไม่ใช้ข้อหาของคดีเมื่อมีค่าของฉบับ');
+  assert.equal(aAmt.baht, '๒,๕๐๐,๐๐๐', 'ทุนทรัพย์อุทธรณ์คั่นหลักพัน');
+  assert.equal(aAmt.satang, '๐๐');
+}
+
+{
+  const dfd = newCaseFor('criminal', 'defendant');
+  dfd.court = 'ศาลอาญา';
+  dfd.chargeText = 'ยักยอกทรัพย์';
+  dfd.amount = { baht: '371529', satang: '97' };
+  dfd.docs.appeal = true;
+  dfd.parties = [person('plaintiff', 'นาย', 'โจทก์', 'สมมติ'), person('defendant', 'นาย', 'ขยานันท์', 'ศีแก้ว')];
+  dfd.appeal = { ...newAppeal(), text: 'ข้อ 1.' };
+  const apl = buildDocuments(dfd, data).find((x) => x.id === 'appeal');
+  assert.ok(textOf(apl).includes('ยักยอกทรัพย์'), 'อุทธรณ์ฝั่งจำเลยใช้ข้อหาของคดีเมื่อไม่ได้แก้ในฉบับ');
+  const amt = apl.blocks.find((b) => b.t === 'amount');
+  assert.equal(amt.baht, '๓๗๑,๕๒๙');
+  assert.equal(amt.satang, '๙๗');
+}
+
 console.log('appeal OK');

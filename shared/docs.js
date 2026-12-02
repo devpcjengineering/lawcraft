@@ -93,6 +93,41 @@ export function docDate(c, own) {
   return c.date || {};
 }
 
+/** ข้อความ “ข้อหาหรือฐานความผิด”: ของฉบับนั้นถ้ามี ไม่เช่นนั้นใช้ของคดี (chargeText / ชื่อข้อหาที่เลือก / มูลคดีแพ่ง) — ว่าง = ขีดจุดตามแบบพิมพ์ */
+export function docChargeText(c, idx, own) {
+  const local = own && typeof own.chargeText === 'string' ? own.chargeText.trim() : '';
+  if (local) return local;
+  return (c.chargeText || '').trim() || chargeNamesText(c, idx) || (c.civilCause || '').trim() || '';
+}
+
+/** ทุนทรัพย์ของฉบับนั้นถ้ากรอกบาทหรือสตางค์แล้ว ไม่เช่นนั้นใช้ของคดี */
+export function docAmount(c, own) {
+  const o = own && own.amount && typeof own.amount === 'object' ? own.amount : null;
+  const hasOwn = o && (String(o.baht ?? '').trim() !== '' || String(o.satang ?? '').trim() !== '');
+  return hasOwn ? o : (c.amount || { baht: '', satang: '' });
+}
+
+/** จัดรูปแบบทุนทรัพย์สำหรับพิมพ์: คั่นหลักพัน · สตางค์สองหลัก · ว่างทั้งคู่ = เส้นจุด */
+export function formatAmountParts(amount) {
+  const bahtRaw = amount && String(amount.baht ?? '').trim();
+  const sRaw = amount && String(amount.satang ?? '').trim();
+  if (!bahtRaw && !sRaw) return { baht: '', satang: '' };
+  const n = toNum(bahtRaw);
+  const baht = (bahtRaw === '' ? 0 : (Number.isFinite(n) ? n : 0)).toLocaleString('en-US');
+  const sn = toNum(sRaw);
+  const satang = sRaw === '' || !Number.isFinite(sn) ? '00' : String(Math.max(0, Math.min(99, Math.round(sn)))).padStart(2, '0');
+  return { baht, satang };
+}
+
+function chargeAmountBlocks(c, idx, own) {
+  const charges = docChargeText(c, idx, own);
+  const amt = formatAmountParts(docAmount(c, own));
+  return [
+    charges ? p([t('ข้อหาหรือฐานความผิด '), val(charges)], { gap: false }) : { t: 'leader', label: 'ข้อหาหรือฐานความผิด' },
+    { t: 'amount', baht: amt.baht, satang: amt.satang },
+  ];
+}
+
 function courtBlock(c, kindOverride, dateParts) {
   const d = docDate(c, dateParts);
   return {
@@ -254,17 +289,12 @@ function attachmentDoc(c) {
 function complaintDoc(c, idx) {
   const civil = c.type === 'civil';
   const pl = plaintiffs(c), df = defendants(c);
-  const charges = (c.chargeText || '').trim() || chargeNamesText(c, idx) || c.civilCause;
   const blocks = [
     top(c, '๔', 'คำฟ้อง'),
     courtBlock(c),
     betweenBlock(c),
-    charges ? p([t('ข้อหาหรือฐานความผิด '), val(charges)], { gap: false }) : { t: 'leader', label: 'ข้อหาหรือฐานความผิด' },
+    ...chargeAmountBlocks(c, idx),
   ];
-  {
-    // แบบ ๔ มีช่อง “จำนวนทุนทรัพย์” ทั้งคดีแพ่งและคดีอาญา — ไม่มีให้ขีดจุด
-    blocks.push({ t: 'amount', baht: c.amount.baht ? (toNum(c.amount.baht) || 0).toLocaleString('en-US') : '', satang: c.amount.baht ? String(c.amount.satang || '00') : '' });
-  }
   blocks.push(...sideIntro(c, 'plaintiff', true), ...sideIntro(c, 'defendant', true));
   blocks.push(p([t('มีข้อความตามที่จะกล่าวต่อไปนี้')], { indent: 0 }));
   // ข้อเท็จจริงแต่ละช่อง = หนึ่งข้อ ; ถ้าในช่องเดียวพิมพ์ “ข้อ ๒.” ขึ้นบรรทัดใหม่เอง ก็แยกเป็นข้อถัดไป เลขข้อเรียงต่อเนื่องทั้งคำฟ้อง
@@ -763,7 +793,6 @@ function appealDocs(c, idx) {
   if (!list.length) return [];
   const all = filers(c), word = filerWord(c);
   const civil = c.type === 'civil';
-  const charges = (c.chargeText || '').trim() || chargeNamesText(c, idx) || c.civilCause;
   const label = (x) => (all.length > 1 ? partyLabel(c, x) : word);
   const nameRuns = [];
   list.forEach((x, i) => { if (i) nameRuns.push(t(i === list.length - 1 ? ' และ' : ','), t(' ')); nameRuns.push(val(partyName(x)), t(' ' + label(x))); });
@@ -773,8 +802,7 @@ function appealDocs(c, idx) {
     top(c, '๓๒', 'อุทธรณ์'),
     courtBlock(c),
     betweenBlock(c),
-    charges ? p([t('ข้อหาหรือฐานความผิด '), val(charges)], { gap: false }) : { t: 'leader', label: 'ข้อหาหรือฐานความผิด' },
-    { t: 'amount', baht: c.amount?.baht ? (toNum(c.amount.baht) || 0).toLocaleString('en-US') : '', satang: c.amount?.baht ? String(c.amount.satang || '00') : '' },
+    ...chargeAmountBlocks(c, idx, a),
     // “ข้าพเจ้า <ผู้อุทธรณ์ทุกคน> ผู้อุทธรณ์ ขอยื่นอุทธรณ์คัดค้าน…” ต่อเนื่องเป็นย่อหน้าเดียว (ไม่ขึ้นย่อหน้าใหม่ที่ประโยคนำ)
     p([t('ข้าพเจ้า '), ...nameRuns, t(' ผู้อุทธรณ์ '), ...ftRuns('appeal.intro', {
       what: (a.against || '').trim() || 'คำพิพากษา',

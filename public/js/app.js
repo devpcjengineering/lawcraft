@@ -824,6 +824,17 @@ function handleBind(el) {
     const mot = S.c.motions?.[+md[1]];
     if (mot && (!mot.date || typeof mot.date !== 'object')) mot.date = { ...(S.c.date || {}) };
   }
+  // อุทธรณ์: ครั้งแรกที่แก้ข้อหา/ทุนทรัพย์ของฉบับ ให้คัดลอกค่าของคดีมาก่อน แล้วจึงทับค่าที่แก้ (ช่องว่างยังใช้ค่าของคดี)
+  if (/^appeal\.chargeText$/.test(path || '')) {
+    const a = S.c.appeal || (S.c.appeal = {});
+    if (a.chargeText == null || String(a.chargeText).trim() === '') a.chargeText = S.c.chargeText || '';
+  }
+  if (/^appeal\.amount\.(baht|satang)$/.test(path || '')) {
+    const a = S.c.appeal || (S.c.appeal = {});
+    if (!a.amount || typeof a.amount !== 'object') a.amount = { baht: '', satang: '' };
+    const hasOwn = String(a.amount.baht || '').trim() !== '' || String(a.amount.satang || '').trim() !== '';
+    if (!hasOwn) a.amount = { baht: S.c.amount?.baht || '', satang: S.c.amount?.satang || '' };
+  }
   setPath(S.c, path, v);
   // พยาน: หมายเหตุกับสวิตช์ “ขอให้ศาลออกหมายเรียก” ตรงกันเสมอ (หมายเหตุเป็นหลัก: นำ = ไม่ออกหมาย · หมายเรียก = ออกหมาย)
   const wm = /^witnesses\.(\d+)\.(note|summons)$/.exec(path || '');

@@ -8,7 +8,8 @@ const kbHint = (p) => (/\.(phone|fax)$/.test(p) ? 'tel' : /\.email$/.test(p) ? '
 
 /** ช่องกรอก: field('ชื่อ', 'parties.0.first', {cls:'s4'}) — ครอบด้วย <label> จึงผูกกับช่องกรอกโดยอัตโนมัติ */
 export function field(label, path, o = {}) {
-  const v = o.value !== undefined ? o.value : getPath(S.c, path);
+  const raw = o.value !== undefined ? o.value : getPath(S.c, path);
+  const v = (raw != null && String(raw).trim() !== '') ? raw : (o.fallback ? (getPath(S.c, o.fallback) ?? '') : (raw ?? ''));
   const attrs = [
     `data-bind="${esc(path)}"`,
     o.rerender ? 'data-rerender="1"' : '',

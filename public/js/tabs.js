@@ -78,11 +78,23 @@ function defNameFields(role, label) {
   return `${field('คำนำหน้า', `parties.${i}.prefix`, { cls: 's3', list: 'dl-prefix' })}${field('ชื่อ', `parties.${i}.first`, { cls: 's4' })}${field('นามสกุล', `parties.${i}.last`, { cls: 's5' })}`;
 }
 
-/** หน้าข้อมูลคดีของ “ฝั่งจำเลย”: ชื่อโจทก์-จำเลย · ศาล · เลขคดีดำ/แดง · วันที่รับฟ้อง (ไม่มีข้อหา/ทุนทรัพย์/นัดไต่สวนของฝั่งโจทก์) */
+
+/** ช่อง “ข้อหาหรือฐานความผิด” + “จำนวนทุนทรัพย์” — prefix ว่าง = ของคดี, 'appeal' = ของอุทธรณ์ (ช่องว่างแสดงค่าของคดี และเอกสารใช้ค่าของคดี) */
+function chargeAmountFields(prefix, o = {}) {
+  const pth = (k) => (prefix ? `${prefix}.${k}` : k);
+  const fb = !!prefix;
+  return group(o.title || 'ข้อหาและทุนทรัพย์', `
+    ${field('ข้อหาหรือฐานความผิด', pth('chargeText'), { cls: 's12', type: 'textarea', rows: 2, ph: 'เช่น ยักยอกทรัพย์ ตามประมวลกฎหมายอาญา มาตรา 352', fallback: fb ? 'chargeText' : undefined, hint: o.chargeHint })}
+    ${field('จำนวนทุนทรัพย์ (บาท)', pth('amount.baht'), { cls: 's6', inputmode: 'decimal', ph: '0', fallback: fb ? 'amount.baht' : undefined })}
+    ${field('สตางค์', pth('amount.satang'), { cls: 's6', inputmode: 'numeric', max: 2, ph: '00', fallback: fb ? 'amount.satang' : undefined, hint: o.amountHint })}
+  `);
+}
+
+/** หน้าข้อมูลคดีของ “ฝั่งจำเลย”: ชื่อโจทก์-จำเลย · ศาล · เลขคดีดำ/แดง · วันที่รับฟ้อง · ข้อหาและทุนทรัพย์ (ใช้ในอุทธรณ์และเอกสารที่มีบรรทัดนี้) */
 function tabCaseDefendant() {
   const c = S.c;
   return `
-  ${pageHead('ข้อมูลคดี — ฝั่งจำเลย', 'ข้อมูลหัวกระดาษของเอกสารฝั่งจำเลย (บัญชีพยานจำเลย คำร้อง คำแถลง คำให้การ หมายเรียกพยาน) แยกจากฝั่งโจทก์')}
+  ${pageHead('ข้อมูลคดี — ฝั่งจำเลย', 'ข้อมูลหัวกระดาษของเอกสารฝั่งจำเลย (บัญชีพยานจำเลย คำร้อง คำแถลง คำให้การ อุทธรณ์ หมายเรียกพยาน) แยกจากฝั่งโจทก์')}
   <div class="panel"><h3>โจทก์ — จำเลย</h3>
     ${group('ชื่อโจทก์', defNameFields('plaintiff', 'โจทก์'))}
     ${group('ชื่อจำเลย', defNameFields('defendant', 'จำเลย'))}
@@ -97,11 +109,14 @@ function tabCaseDefendant() {
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
     ${group('ประเภทคดี', `<div class="f s12">${seg('type', [['criminal', 'คดีอาญา'], ['civil', 'คดีแพ่ง']], { rerender: true, label: 'ประเภทคดี' })}</div>`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
+  <div class="panel"><h3>ข้อหาและทุนทรัพย์</h3>
+    ${chargeAmountFields('', { title: 'แสดงในอุทธรณ์และเอกสารที่มีบรรทัดนี้', amountHint: 'ว่างไว้ = ขีดจุดตามแบบพิมพ์ · สตางค์แสดงสองหลัก · แก้เฉพาะฉบับได้ที่หน้าอุทธรณ์' })}
+  </div>
   <div class="panel"><h3>ไปทำเอกสารฝั่งจำเลย</h3>
     <div class="toolbar tight pf-go">
       <button type="button" class="btn outline" data-act="goTab" data-tab="witness">${icon('user', { size: 16 })}บัญชีพยานจำเลย / หมายเรียกพยาน</button>
       <button type="button" class="btn outline" data-act="goTab" data-tab="motions">${icon('file', { size: 16 })}คำร้อง / คำแถลง / คำแถลงต่อสู้คดี</button>
-      <button type="button" class="btn outline" data-act="goTab" data-tab="extras">${icon('pen', { size: 16 })}คำให้การ</button>
+      <button type="button" class="btn outline" data-act="goTab" data-tab="extras">${icon('pen', { size: 16 })}คำให้การ / อุทธรณ์</button>
       <button type="button" class="btn outline" data-act="goTab" data-tab="export">${icon('download', { size: 16 })}ออกเอกสาร</button></div></div>`;
 }
 
@@ -872,6 +887,7 @@ function appealPanel(c) {
   const offNote = (ap.text || '').trim() ? 'มีข้อความอุทธรณ์อยู่แล้ว แต่ยังไม่ออกในชุด' : due ? `ยังไม่ได้ใช้ · ครบกำหนดยื่น ${thDateLong(due)}` : 'ยังไม่ได้ใช้';
   return docPanel(c, 'appeal', 'อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓)', offNote, `
     <p class="hint panel-note">ผู้อุทธรณ์คือ${side === 'defendant' ? 'จำเลย' : 'โจทก์'}ในคดีนี้ · ยื่นต่อศาลชั้นต้นภายในหนึ่งเดือนนับแต่วันอ่านคำพิพากษา/คำสั่ง (ป.วิ.พ. มาตรา 229)${due ? ` — <b>ครบกำหนด ${esc(thDateLong(due))}</b>${dueDays < 0 ? ` ${badge(`พ้นกำหนดแล้ว ${-dueDays} วัน`, 'err')}` : dueDays <= 7 ? ` ${badge(`เหลือ ${dueDays} วัน`, 'warn')}` : ` (เหลือ ${dueDays} วัน)`}` : ''}</p>
+    ${chargeAmountFields('appeal', { title: 'ข้อหาและทุนทรัพย์ในอุทธรณ์', amountHint: 'ว่างไว้ = ใช้ค่าจากหน้าข้อมูลคดี · สตางค์แสดงสองหลัก' })}
     ${group('คัดค้านอะไร', `
       ${field('คัดค้าน', 'appeal.against', { cls: 's6', list: 'dl-appeal-against', ph: 'คำพิพากษา / คำสั่ง' })}<datalist id="dl-appeal-against">${APPEAL_AGAINST.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       ${field('ลงวันที่ (วันที่คำพิพากษา/คำสั่ง)', 'appeal.decisionDate', { cls: 's3', type: 'date' })}
