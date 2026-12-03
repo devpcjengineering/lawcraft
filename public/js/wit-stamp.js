@@ -4,7 +4,7 @@
 import { S, esc, actions, hooks } from './store.js';
 import { disclose } from './ui.js';
 import { icon } from './icons.js';
-import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs } from '/shared/wit-stamp.js';
+import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, fitStampLines } from '/shared/wit-stamp.js';
 
 const PRESETS = { small: { label: 'เล็กที่สุด (อ่านออก)', dpi: 110, q: 0.5 }, balanced: { label: 'สมดุล (แนะนำ)', dpi: 150, q: 0.65 }, sharp: { label: 'คมชัด', dpi: 200, q: 0.8 } };
 const A4 = [595.28, 841.89];
@@ -19,7 +19,7 @@ const st = {
 };
 
 const caseLabel = () => (S.c ? caseFileLabel(S.c) : '');
-const autoName = () => stampFileName({ caseLabel: caseLabel(), number: st.number, name: st.name });
+const autoName = () => stampFileName({ caseLabel: caseLabel(), number: st.number });
 const prefix = () => prefixMem || (S.c ? defaultStampPrefix(S.c) : 'จ.');
 const freeResult = () => { if (st.result) { URL.revokeObjectURL(st.result.url); URL.revokeObjectURL(st.result.preview); st.result = null; } };
 
@@ -152,25 +152,16 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** วางแบบข้อความประทับ (หน่วยพิกเซล) — บรรทัดเดียวถ้าพอดี ไม่พอ = สองบรรทัด (หมายเลข / ชื่อพยาน ตัดด้วย …) */
 function layoutStamp(mctx, fam, wPt, scale) {
   const { head, tail } = stampParts(st.number, st.name);
-  let fs = clamp(18 * (wPt / A4[0]), 14, 30) * scale;
-  const maxW = (wPt - 24) * scale, padX = 0.6 * fs, padY = 0.2 * fs;
+  const pref = clamp(18 * (wPt / A4[0]), 14, 30) * scale, minFs = 6 * scale, maxBox = (wPt - 24) * scale;
   const font = (px) => `700 ${px}px ${fam}`;
   const meas = (t, px) => { mctx.font = font(px); return mctx.measureText(t).width; };
-  let lines = [`${head}   ${tail}`];
-  if (meas(lines[0], fs) + 2 * padX > maxW) {
-    lines = [head, tail];
-    const w2 = Math.max(meas(head, fs), meas(tail, fs)) + 2 * padX;
-    if (w2 > maxW) { // ยาวเกิน: ลดตัวอักษรได้ถึง 75% ก่อน แล้วค่อยตัดชื่อด้วย …
-      fs = Math.max(fs * 0.75, fs * maxW / w2);
-      const chars = Array.from(tail);
-      while (chars.length > 8 && meas(chars.join('') + '…', fs) + 2 * padX > maxW) chars.pop();
-      if (chars.join('') !== tail) lines[1] = chars.join('').trimEnd() + '…';
-    }
-  }
+  const { lines, fs } = fitStampLines(head, tail, maxBox, meas, { fs: pref, minFs });
+  const padX = 0.6 * fs, padY = 0.2 * fs;
   mctx.font = font(fs);
   const m = mctx.measureText('กิ้ฟญ'), asc = m.fontBoundingBoxAscent ?? fs * 0.95, desc = m.fontBoundingBoxDescent ?? fs * 0.3;
-  const lh = asc + desc, w = Math.max(...lines.map((t) => meas(t, fs))) + 2 * padX, h = lines.length * lh + 2 * padY + (lines.length - 1) * 0.05 * fs;
-  return { lines, fs, font: font(fs), asc, lh, w: Math.min(w, maxW), h, padX, padY, margin: 8 * scale };
+  const lh = asc + desc, w = Math.min(Math.max(...lines.map((t) => meas(t, fs))) + 2 * padX, maxBox);
+  const h = lines.length * lh + 2 * padY + (lines.length - 1) * 0.05 * fs;
+  return { lines, fs, font: font(fs), asc, lh, w, h, padX, padY, margin: 8 * scale };
 }
 function drawStamp(ctx, L, wPx, topPx) {
   const x = (wPx - L.w) / 2, y = topPx;

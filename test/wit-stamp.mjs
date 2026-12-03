@@ -1,7 +1,7 @@
 // ประทับหมายเลขพยานเอกสาร + ย่อไฟล์: ส่วนที่ทดสอบด้วย node (รายการเลือก ชื่อไฟล์ ตัวประกอบ PDF)
 import assert from 'node:assert/strict';
 import { newCase, newWitness } from '../shared/model.js';
-import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote } from '../shared/wit-stamp.js';
+import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote, fitStampLines, wrapToWidth, thaiClusters } from '../shared/wit-stamp.js';
 
 const d = (name, note = '', o = {}) => ({ ...newWitness('document'), name, note, ...o });
 const c = newCase('criminal'); c.side = 'defendant';
@@ -25,17 +25,38 @@ assert.equal(prefixOf('จ.ล.๗'), 'จ.ล.'); assert.equal(prefixOf('๗'),
 assert.deepEqual(stampParts('ล.๗', 'สำเนา'), { head: 'พยานเอกสารหมายเลข ล.๗', tail: 'ชื่อพยาน สำเนา' });
 assert.match(stampParts('', '').head, /……/);
 
-// ชื่อไฟล์
-assert.equal(stampFileName({ number: 'จ.ล.๗', name: 'สำเนารายการเดินบัญชี นายกันต์กร' }), 'พยานเอกสารหมายเลข จ.ล.๗ - สำเนารายการเดินบัญชี นายกันต์กร.pdf');
-assert.equal(stampFileName({ caseLabel: 'อ.๑๒๓-๒๕๖๙', number: 'ล.๑', name: 'ใบเสร็จ' }), 'อ.๑๒๓-๒๕๖๙ พยานเอกสารหมายเลข ล.๑ - ใบเสร็จ.pdf');
+// ชื่อไฟล์: เลขคดี + หมายเลขเท่านั้น (ไม่ใส่ชื่อพยาน)
+assert.equal(stampFileName({ number: 'จ.ล.๗', name: 'สำเนารายการเดินบัญชี นายกันต์กร' }), 'พยานเอกสารหมายเลข จ.ล.๗.pdf');
+assert.equal(stampFileName({ caseLabel: 'อ.๑๒๓-๒๕๖๙', number: 'ล.๑', name: 'ใบเสร็จ' }), 'อ.๑๒๓-๒๕๖๙ พยานเอกสารหมายเลข ล.๑.pdf');
+assert.equal(stampFileName({ caseLabel: 'คม๙๐-๒๕๖๙', number: 'ล.๒๘' }), 'คม๙๐-๒๕๖๙ พยานเอกสารหมายเลข ล.๒๘.pdf');
 assert.equal(stampFileName({ number: 'ล.๑', name: '' }), 'พยานเอกสารหมายเลข ล.๑.pdf');
 assert.equal(stampFileName({}), 'พยานเอกสารหมายเลข ไม่ระบุ.pdf');
 assert.equal(safeFileBase('ก/ข\\ค:ง*จ?ฉ"ช<ซ>ฌ|ญ'), 'ก-ข-ค ง จ ฉ ช ซ ฌ ญ', 'อักขระต้องห้ามของ Windows/macOS ถูกแทนที่');
 assert.equal(safeFileBase('ค ๒๙/๒๕๖๙'), 'ค ๒๙-๒๕๖๙', 'ทับ (/) ในเลขคดีเป็นขีด');
 assert.equal(safeFileBase('  ..ซ่อน\u200b\u0007  ชื่อ  '), 'ซ่อน ชื่อ');
 const long = stampFileName({ caseLabel: 'อ.๑-๒๕๖๙', number: 'ล.๑', name: 'สำเนารายการเดินบัญชีธนาคาร '.repeat(20) });
+assert.equal(long, 'อ.๑-๒๕๖๙ พยานเอกสารหมายเลข ล.๑.pdf', 'ชื่อพยานยาวไม่ถูกใส่ในชื่อไฟล์');
 assert.ok(new TextEncoder().encode(long).length <= 255, 'ชื่อไฟล์ ≤ 255 ไบต์ UTF-8');
-assert.ok(long.endsWith('….pdf')); assert.ok(!/[เแโใไ]…/.test(long), 'ไม่ตัดทิ้งท้ายด้วยสระนำ');
+assert.ok(safeFileBase('ก'.repeat(200)).endsWith('…')); assert.ok(!/[เแโใไ]…/.test(safeFileBase('ไข่'.repeat(80) + 'เ')), 'ไม่ตัดทิ้งท้ายด้วยสระนำ');
+
+// ตราประทับ: ชื่อยาวต้องครบ ไม่มี “…”
+assert.deepEqual(thaiClusters('แก้ว'), ['แก้', 'ว']);
+const meas = (t, fs = 10) => Array.from(t).length * fs; // กว้างประมาณตัวอักษรละ fs
+assert.deepEqual(wrapToWidth('AAA BBB CCC', 80, (t) => meas(t, 10)), ['AAA BBB', 'CCC']);
+const head = 'พยานเอกสารหมายเลข ล.๒๘', longName = 'สำเนารายการเดินบัญชี นายกันต์กร ตระกูลศรี ตั้งแต่เดือนกันยายน พุทธศักราชสองพันห้าร้อยหกสิบแปด จนถึงเดือนมกราคม พุทธศักราชสองพันห้าร้อยหกสิบเก้า พร้อมข้อมูลผู้โอนและผู้รับโอนของแต่ละรายการและเอกสารประกอบทั้งหมด';
+assert.ok(longName.length >= 120);
+const tail = `ชื่อพยาน ${longName}`;
+const one = fitStampLines(head, 'ชื่อพยาน สั้น', 2000, meas, { fs: 18, minFs: 6 });
+assert.deepEqual(one.lines, [`${head}   ชื่อพยาน สั้น`]); assert.equal(one.fs, 18);
+const two = fitStampLines(head, tail, 400, meas, { fs: 18, minFs: 6 });
+assert.ok(!two.lines.some((l) => l.includes('…')), 'ห้ามย่อด้วยจุด');
+assert.equal(two.lines.join('').replace(/\s/g, ''), (head + tail).replace(/\s/g, ''), 'ตัวอักษรครบ (ไม่นับช่องว่างที่ตัดท้ายบรรทัด)');
+assert.ok(two.lines.every((l) => meas(l, two.fs) <= 400 - 2 * 0.6 * two.fs + 1e-6), 'แต่ละบรรทัดไม่ล้นกรอบ');
+assert.equal(two.fs, 18, "ชื่อยาวขึ้นบรรทัดใหม่ที่ขนาดเดิม ไม่ต้องลดจนเล็กอ่านยาก");
+const tiny = fitStampLines(head, 'ชื่อพยาน ' + 'ก'.repeat(400), 80, meas, { fs: 18, minFs: 6 });
+assert.ok(tiny.lines.join('').includes('ก'.repeat(400)));
+assert.ok(!tiny.lines.some((l) => l.includes('…')));
+assert.ok(tiny.lines.length > 2); assert.equal(tiny.fs, 18);
 assert.equal(cleanTypedFileName('รายงาน.PDF'), 'รายงาน.pdf'); assert.equal(cleanTypedFileName('  '), 'พยานเอกสาร.pdf');
 assert.equal(fmtBytes(512), '512 ไบต์'); assert.equal(fmtBytes(2.3 * 1048576), '2.30 MB'); assert.equal(fmtBytes(150 * 1024), '150 KB');
 

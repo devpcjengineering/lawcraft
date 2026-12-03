@@ -27,8 +27,76 @@ export function prefixOf(numberText) {
   return m ? m[1].trim() : '';
 }
 
-/** ข้อความประทับ: บรรทัดเดียว (ยาวเกินจะถูกตัดเป็นสองบรรทัดตอนวาด) */
+/** ข้อความประทับ (หัว = หมายเลข · ท้าย = ชื่อพยาน) — ตอนวาดจะขึ้นบรรทัดใหม่และลดตัวอักษรให้ครบ ไม่ตัดเป็น “…” */
 export const stampParts = (number, name) => ({ head: `พยานเอกสารหมายเลข ${String(number ?? '').trim() || '……'}`, tail: `ชื่อพยาน ${String(name ?? '').trim() || '……'}` });
+
+const COMBINING = /[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/;
+const LEADING = /[เแโใไ]/;
+
+/** กลุ่มอักขระไทยที่ห้ามตัดกลาง (สระนำ + ตัวอักษร + สระ/วรรณยุกต์) */
+export function thaiClusters(s) {
+  const chars = Array.from(String(s ?? '')), out = [];
+  let i = 0;
+  while (i < chars.length) {
+    let g = '';
+    if (LEADING.test(chars[i])) g += chars[i++];
+    if (i < chars.length && !COMBINING.test(chars[i]) && !LEADING.test(chars[i])) g += chars[i++];
+    while (i < chars.length && COMBINING.test(chars[i])) g += chars[i++];
+    if (!g && i < chars.length) g = chars[i++];
+    out.push(g);
+  }
+  return out;
+}
+
+/** ตัดบรรทัดตามความกว้างที่วัดได้ — ขึ้นบรรทัดใหม่ที่ช่องว่างก่อน ถ้าคำเดียวยาวเกินจึงตัดตามกลุ่มอักขระ (ไม่ตัดข้อความทิ้ง) */
+export function wrapToWidth(text, maxW, meas) {
+  const lines = [];
+  const push = (s) => { lines.push(String(s).replace(/\s+$/g, '')); };
+  const tokens = String(text ?? '').split(/(\s+)/);
+  let line = '';
+  const flush = () => { if (line !== '') { push(line); line = ''; } };
+  for (const tok of tokens) {
+    if (tok === '') continue;
+    if (meas(line + tok) <= maxW) { line += tok; continue; }
+    if (/^\s+$/.test(tok)) { flush(); continue; }
+    if (line && !/^\s+$/.test(line)) flush();
+    if (meas(tok) <= maxW) { line = tok; continue; }
+    let chunk = '';
+    for (const g of thaiClusters(tok)) {
+      if (chunk && meas(chunk + g) > maxW) { push(chunk); chunk = g; }
+      else chunk += g;
+    }
+    line = chunk;
+  }
+  if (line !== '') push(line);
+  return lines.length ? lines : [''];
+}
+
+/**
+ * จัดบรรทัดตราประทับ: แสดงข้อความครบเสมอ ไม่ใส่ “…”
+ * ขึ้นบรรทัดใหม่ที่ขนาดตัวอักษรเดิมก่อน (อ่านออก) ลดขนาดเฉพาะเมื่อกลุ่มอักขระเดียวยาวเกินกรอบ ต่ำสุดประมาณ 6 จุด
+ * maxBox = ความกว้างกรอบ (รวมขอบใน), meas(text, fs) = ความกว้างข้อความ
+ */
+export function fitStampLines(head, tail, maxBox, meas, { fs, minFs, padXRatio = 0.6 } = {}) {
+  const inner = (s) => Math.max(8, maxBox - 2 * padXRatio * s);
+  const layoutAt = (s) => {
+    const w = inner(s);
+    if (meas(`${head}   ${tail}`, s) <= w) return { lines: [`${head}   ${tail}`], fs: s, overflow: false };
+    const lines = [
+      ...(meas(head, s) <= w ? [head] : wrapToWidth(head, w, (t) => meas(t, s))),
+      ...wrapToWidth(tail, w, (t) => meas(t, s)),
+    ];
+    return { lines, fs: s, overflow: lines.some((l) => meas(l, s) > w + 0.05) };
+  };
+  const pref = layoutAt(fs);
+  if (!pref.overflow) return pref;
+  let lo = minFs, hi = fs, best = null;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2, r = layoutAt(mid);
+    if (!r.overflow) { best = r; lo = mid; } else hi = mid;
+  }
+  return best || layoutAt(minFs);
+}
 
 const ILLEGAL = /[\\/:*?"<>|\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\ufeff]/g;
 const utf8Len = (s) => new TextEncoder().encode(s).length;
@@ -58,11 +126,10 @@ export function caseFileLabel(c) {
   return toThaiDigits([String(no).trim(), String(yr || '').trim()].filter(Boolean).join('-'));
 }
 
-/** ชื่อไฟล์ PDF อัตโนมัติ: “[เลขคดี ]พยานเอกสารหมายเลข ล.๗ - ชื่อพยาน.pdf” */
-export function stampFileName({ caseLabel = '', number = '', name = '' } = {}) {
+/** ชื่อไฟล์ PDF อัตโนมัติ: “[เลขคดี ]พยานเอกสารหมายเลข ล.๒๘.pdf” — ไม่ใส่ชื่อพยาน (ผู้ใช้แก้เองได้) */
+export function stampFileName({ caseLabel = '', number = '' } = {}) {
   const head = `พยานเอกสารหมายเลข ${String(number).trim() || 'ไม่ระบุ'}`;
-  const nm = safeFileBase(name, 110);
-  const base = safeFileBase([caseLabel, nm ? `${head} - ${nm}` : head].filter(Boolean).join(' '), 180);
+  const base = safeFileBase([caseLabel, head].filter(Boolean).join(' '), 180);
   return `${base || 'พยานเอกสาร'}.pdf`;
 }
 
