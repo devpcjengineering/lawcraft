@@ -1,0 +1,58 @@
+// ประทับหมายเลขพยานเอกสาร + ย่อไฟล์: ส่วนที่ทดสอบด้วย node (รายการเลือก ชื่อไฟล์ ตัวประกอบ PDF)
+import assert from 'node:assert/strict';
+import { newCase, newWitness } from '../shared/model.js';
+import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote } from '../shared/wit-stamp.js';
+
+const d = (name, note = '', o = {}) => ({ ...newWitness('document'), name, note, ...o });
+const c = newCase('criminal'); c.side = 'defendant';
+c.options = { ...c.options, selfWitness: false };
+c.witnesses = [
+  { ...newWitness('person'), name: 'นายพยาน บุคคล' },
+  d('สำเนาหมายค้น', 'หมายเรียก'),
+  d('สำเนารายการเดินบัญชี นายกันต์กร', 'อ้างส่ง'),
+  { ...newWitness('object'), name: 'โทรศัพท์' },
+  d('ภาพถ่ายห้องพัก', 'นำ'),
+  d('', 'อ้างส่ง'), // ไม่มีชื่อ = ไม่อยู่ในบัญชี
+];
+const rows = stampDocRows(c);
+assert.deepEqual(rows.map((r) => [r.no, r.name, r.submit]), [[3, 'สำเนารายการเดินบัญชี นายกันต์กร', true], [5, 'ภาพถ่ายห้องพัก', true], [2, 'สำเนาหมายค้น', false]], 'อ้างส่ง/นำ ขึ้นก่อน ตามด้วยเอกสารอื่น และคงเลขอันดับจริงของบัญชี (พยานบุคคล/วัตถุไม่ปน)');
+assert.equal(isSubmitNote('อ้างส่ง'), true); assert.equal(isSubmitNote(' นำสืบ'), true); assert.equal(isSubmitNote('หมายเรียก'), false); assert.equal(isSubmitNote(''), false);
+
+// หมายเลข: อักษรนำตามฝั่ง + เลขไทย · จำอักษรนำที่ผู้ใช้พิมพ์เอง
+assert.equal(defaultStampPrefix(c), 'ล.'); assert.equal(defaultStampPrefix(newCase('criminal')), 'จ.');
+assert.equal(stampNumber('ล.', 7), 'ล.๗'); assert.equal(stampNumber('', 12), '๑๒');
+assert.equal(prefixOf('จ.ล.๗'), 'จ.ล.'); assert.equal(prefixOf('๗'), ''); assert.equal(prefixOf('abc'), '');
+assert.deepEqual(stampParts('ล.๗', 'สำเนา'), { head: 'พยานเอกสารหมายเลข ล.๗', tail: 'ชื่อพยาน สำเนา' });
+assert.match(stampParts('', '').head, /……/);
+
+// ชื่อไฟล์
+assert.equal(stampFileName({ number: 'จ.ล.๗', name: 'สำเนารายการเดินบัญชี นายกันต์กร' }), 'พยานเอกสารหมายเลข จ.ล.๗ - สำเนารายการเดินบัญชี นายกันต์กร.pdf');
+assert.equal(stampFileName({ caseLabel: 'อ.๑๒๓-๒๕๖๙', number: 'ล.๑', name: 'ใบเสร็จ' }), 'อ.๑๒๓-๒๕๖๙ พยานเอกสารหมายเลข ล.๑ - ใบเสร็จ.pdf');
+assert.equal(stampFileName({ number: 'ล.๑', name: '' }), 'พยานเอกสารหมายเลข ล.๑.pdf');
+assert.equal(stampFileName({}), 'พยานเอกสารหมายเลข ไม่ระบุ.pdf');
+assert.equal(safeFileBase('ก/ข\\ค:ง*จ?ฉ"ช<ซ>ฌ|ญ'), 'ก-ข-ค ง จ ฉ ช ซ ฌ ญ', 'อักขระต้องห้ามของ Windows/macOS ถูกแทนที่');
+assert.equal(safeFileBase('ค ๒๙/๒๕๖๙'), 'ค ๒๙-๒๕๖๙', 'ทับ (/) ในเลขคดีเป็นขีด');
+assert.equal(safeFileBase('  ..ซ่อน\u200b\u0007  ชื่อ  '), 'ซ่อน ชื่อ');
+const long = stampFileName({ caseLabel: 'อ.๑-๒๕๖๙', number: 'ล.๑', name: 'สำเนารายการเดินบัญชีธนาคาร '.repeat(20) });
+assert.ok(new TextEncoder().encode(long).length <= 255, 'ชื่อไฟล์ ≤ 255 ไบต์ UTF-8');
+assert.ok(long.endsWith('….pdf')); assert.ok(!/[เแโใไ]…/.test(long), 'ไม่ตัดทิ้งท้ายด้วยสระนำ');
+assert.equal(cleanTypedFileName('รายงาน.PDF'), 'รายงาน.pdf'); assert.equal(cleanTypedFileName('  '), 'พยานเอกสาร.pdf');
+assert.equal(fmtBytes(512), '512 ไบต์'); assert.equal(fmtBytes(2.3 * 1048576), '2.30 MB'); assert.equal(fmtBytes(150 * 1024), '150 KB');
+
+// เลขคดี: เลขแดงมาก่อนเลขดำ · ไม่มี = ว่าง
+const k = newCase('criminal'); assert.equal(caseFileLabel(k), '');
+k.caseNoBlack = 'อ.123'; k.caseYearBlack = '2569'; assert.equal(caseFileLabel(k), 'อ.๑๒๓-๒๕๖๙');
+k.caseNoRed = 'อ.456'; k.caseYearRed = '2570'; assert.equal(caseFileLabel(k), 'อ.๔๕๖-๒๕๗๐');
+k.caseNoBlack = 'อ.123/2569'; k.caseNoRed = ''; k.caseYearBlack = ''; assert.equal(caseFileLabel(k), 'อ.๑๒๓-๒๕๖๙', 'พิมพ์ปีติดเลขก็แยกให้');
+
+// ตัวประกอบ PDF: โครงสร้างถูกต้อง xref ตรง ชื่อเรื่อง UTF-16
+const jpg = (n) => new Uint8Array([0xff, 0xd8, ...Array(n).fill(7), 0xff, 0xd9]);
+const pdf = buildPdfFromJpegs([{ w: 595.28, h: 841.89, jpeg: jpg(10), iw: 100, ih: 141 }, { w: 300, h: 200, jpeg: jpg(20), iw: 50, ih: 33 }], { title: 'พยาน 𝒜' });
+const txt = Buffer.from(pdf).toString('latin1');
+assert.ok(txt.startsWith('%PDF-1.4')); assert.ok(txt.trimEnd().endsWith('%%EOF'));
+assert.match(txt, /\/Count 2/); assert.match(txt, /\/Filter \/DCTDecode \/Length 14/); assert.match(txt, /\/Filter \/DCTDecode \/Length 24/);
+const xr = +/startxref\n(\d+)/.exec(txt)[1]; assert.equal(txt.slice(xr, xr + 4), 'xref');
+const ents = [...txt.slice(xr).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => +m[1]);
+ents.forEach((off, i) => assert.equal(txt.slice(off, off + String(i + 1).length + 6), `${i + 1} 0 obj`, `xref ชี้ถูกที่ object ${i + 1}`));
+assert.match(txt, /\/Title <FEFF[0-9A-F]+>/);
+console.log('wit-stamp: ok');
