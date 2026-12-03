@@ -1,10 +1,11 @@
 // แท็บต่าง ๆ ของฟอร์มกรอกข้อมูลคดี
 import { S, esc, actions, hooks } from './store.js';
-import { idField, field, select, check, seg, dateFields, addressFields, badge, pageHead, group, disclose, more } from './ui.js';
+import { idField, field, select, check, seg, dateFields, addressFields, refreshGeo, badge, pageHead, group, disclose, more } from './ui.js';
 import {
   newParty, uid, plaintiffs, defendants, partyLabel, partyName, collectVars, validateCase, chargeItem, chargeSectionsText, chargeNamesText, serviceAdvice, ensureBasePrayer, tailFacts, resolveRuns, serviceFeeInfo,
   WITNESS_KINDS, newWitness, emptyAddress, witnessKind, witnessSummonsPlan, witnessWantsSummons, witnessAddrText, witnessWho,
   witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
+  applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
 import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST } from '/shared/docs.js';
@@ -737,6 +738,9 @@ function witnessRequestPanel() {
   </div>`;
 }
 
+/** ช่องชื่อผู้รับหมาย: รายการแนะนำชื่อที่เคยกรอกในคดีนี้ + ผูกให้เติมที่อยู่อัตโนมัติเมื่อชื่อตรงกัน */
+const whoOpt = (i) => ({ attrs: `data-wwho="${i}"`, ...(witnessWhoOptions(S.c).length ? { list: 'dl-wwho' } : {}) });
+
 function witnessFields(x, i) {
   const k = witnessKind(x), person = k === 'person', base = `witnesses.${i}`;
   const posHint = 'พิมพ์ในหมายเรียกเป็นบรรทัดใต้ชื่อ · ไม่บังคับ (เว้นว่าง = ไม่พิมพ์บรรทัดนี้)';
@@ -744,10 +748,10 @@ function witnessFields(x, i) {
   return `<div class="grid">
       <div class="f s12 wit-kind" role="group" aria-label="ประเภทพยาน"><span>ประเภทพยาน</span>${seg(`${base}.kind`, [['person', 'พยานบุคคล'], ['document', 'พยานเอกสาร'], ['object', 'พยานวัตถุ']], { rerender: true, label: 'ประเภทพยาน' })}</div>
       ${person
-    ? `${field('ชื่อและสกุลพยาน (ยศ/คำนำหน้า ถ้ามี)', `${base}.name`, { cls: 's6', required: true, ph: 'เช่น ร.ต.อ. ศุภชัย แช่มช้อย' })}
+    ? `${field('ชื่อและสกุลพยาน (ยศ/คำนำหน้า ถ้ามี)', `${base}.name`, { cls: 's6', required: true, ph: 'เช่น ร.ต.อ. ศุภชัย แช่มช้อย', ...whoOpt(i) })}
       ${field('ตำแหน่ง', `${base}.position`, { cls: 's6', ph: 'เช่น พนักงานสอบสวน สถานีตำรวจภูธร…', hint: posHint })}`
     : `${field(k === 'document' ? 'รายการเอกสาร (ชื่อ/ลักษณะเอกสาร)' : 'รายการวัตถุ (ชื่อ/ลักษณะวัตถุ)', `${base}.name`, { cls: 's12', required: true, ph: k === 'document' ? 'เช่น สัญญาเช่าฉบับลงวันที่ …' : 'เช่น โทรศัพท์มือถือ 1 เครื่อง' })}
-      ${field('ผู้ครอบครอง (ผู้รับหมาย)', `${base}.holder`, { cls: 's6', ph: 'ชื่อบุคคล/หน่วยงานที่เก็บรักษา', hint: 'รายการที่ผู้ครอบครอง ตำแหน่ง และที่อยู่ตรงกัน ระบบรวมเป็นหมายฉบับเดียว' })}
+      ${field('ผู้ครอบครอง (ผู้รับหมาย)', `${base}.holder`, { cls: 's6', ph: 'ชื่อบุคคล/หน่วยงานที่เก็บรักษา', hint: 'รายการที่ผู้ครอบครอง ตำแหน่ง และที่อยู่ตรงกัน ระบบรวมเป็นหมายฉบับเดียว · ชื่อซ้ำกับรายการอื่น ระบบเติมที่อยู่ให้เมื่อช่องที่อยู่ยังว่าง', ...whoOpt(i) })}
       ${field('ตำแหน่งของผู้ครอบครอง', `${base}.holderPos`, { cls: 's6', ph: 'เช่น ผู้จัดการ บริษัท …', hint: posHint })}`}
     </div>
     <section class="grp wit-addr">${addressFields(`${base}.addr`, { title: person ? 'ที่อยู่พยาน (ใช้ในหมายเรียก)' : 'ที่อยู่ผู้ครอบครอง / ที่เก็บรักษา (ใช้ในหมายเรียก)', building: false })}
@@ -772,8 +776,9 @@ function tabWitness() {
   for (const x of w) { if (x.summons === undefined) x.summons = witnessNoteKeyword(x) !== 'นำ'; if (x.deliver !== 'officer' && x.deliver !== 'self') x.deliver = 'ems'; if (x.outside === undefined) x.outside = false; x.addr = { ...emptyAddress(), ...x.addr }; } // ข้อมูลเดิมไม่มีช่องใหม่ → เติมค่าเริ่มต้น
   const nPerson = w.filter((x) => witnessKind(x) === 'person').length;
   const unnamed = w.filter((x) => !(x.name || '').trim()).length;
-  const filed = isFiled(S.c), nExtra = w.filter((x) => x.extra).length;
+  const filed = isFiled(S.c), nExtra = w.filter((x) => x.extra).length, nFill = witnessAutofillRows(S.c).length;
   return `${pageHead(sideOf(S.c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน', 'แบบ ๑๕ — พยานบุคคลลงตาราง พยานเอกสาร/วัตถุแยกตาราง · พยานเพิ่มเติมหลังยื่นฟ้องใช้แบบเดียวกันเป็น “บัญชีพยาน (เพิ่มเติม) ครั้งที่ …” ·ระบบสร้างหมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘) ให้อัตโนมัติ')}
+  <datalist id="dl-wwho">${witnessWhoOptions(S.c).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
   <datalist id="dl-wnote"><option value="นำ"><option value="หมายเรียก"><option value="เด็กอายุไม่เกิน 18 ปี"></datalist>
   <datalist id="dl-court-w">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
   <div class="panel compact">${check(sideOf(S.c) === 'defendant' ? 'จำเลยอ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อจำเลยเป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)' : 'โจทก์อ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อโจทก์เป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)', 'options.selfWitness', { rerender: true, sw: true })}</div>
@@ -781,6 +786,7 @@ function tabWitness() {
   ${witnessSummonsPanel()}
   ${witnessRequestPanel()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
+  ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}
   ${w.length ? w.map((x, i) => disclose(`w:${x.id || i}`, `<span class="sum-main">${witSummary(x)}</span>
       <span class="sum-act"><button class="btn sm danger" data-act="delWit" data-i="${i}" aria-label="ลบพยานลำดับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`,
     witnessFields(x, i), { cls: 'item', open: !(x.name || '').trim(), attrs: `data-sum="wit" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีพยานที่เพิ่มเอง — กดปุ่มด้านล่างเพื่อเพิ่มพยานบุคคล เอกสาร หรือวัตถุ แล้วระบบจะสร้างหมายเรียกให้', 'users')}
@@ -795,6 +801,34 @@ function tabWitness() {
 actions.viewPdf = (el) => window.open(el.getAttribute('href'), '_blank');
 // คดีที่ฟ้องแล้ว: พยานที่เพิ่มใหม่ถือเป็น “เพิ่มเติม” (บัญชีพยานเดิมยื่นไปแล้ว) · ยังไม่ฟ้อง: ปุ่ม “เพิ่มพยานเพิ่มเติม” ติดธงให้
 actions.addWit = (el) => { S.c.witnesses.push(newWitness(el.dataset.kind, isFiled(S.c) || el.dataset.extra === '1')); rerender(); hooks.changed(); };
+/** เติมช่องในหน้าจอโดยตรง (ไม่วาดหน้าใหม่ — โฟกัสที่ช่องกรอกไม่หลุด) */
+function paintWitness(i) {
+  const w = S.c.witnesses[i], q = (p) => document.querySelector(`[data-bind="witnesses.${i}.${p}"]`);
+  if (!w) return;
+  const set = (p, v) => { const e = q(p); if (e && e.value !== String(v ?? '')) e.value = v ?? ''; };
+  for (const [k, v] of Object.entries(w.addr || {})) set('addr.' + k, v);
+  set('phone', w.phone); set('position', w.position); set('holderPos', w.holderPos);
+  const bkk = isBkk(w.addr?.province);
+  const lab = (k, t) => { const sp = q('addr.' + k)?.closest('.f')?.querySelector(':scope > span'); if (sp) sp.textContent = t; };
+  lab('district', bkk ? 'เขต' : 'อำเภอ'); lab('sub', bkk ? 'แขวง' : 'ตำบล');
+  refreshGeo(`witnesses.${i}.addr`);
+}
+const fromTxt = (f) => `เติมที่อยู่/ข้อมูลจาก${f.from}แล้ว` + (f.differs ? ' (ชื่อนี้มีที่อยู่ต่างกันหลายแห่ง — โปรดตรวจสอบ)' : '');
+/** พิมพ์/เลือกชื่อผู้รับหมายเสร็จ (change) → ถ้าชื่อตรงกับรายการอื่นและที่อยู่ยังว่าง เติมให้ ; ไม่ทับช่องที่กรอกไว้แล้ว */
+actions.witAutofill = (el) => {
+  const i = +el.dataset.wwho, f = applyWitnessAutofill(S.c, i);
+  if (!f) return false;
+  if (f.address) { rerender(); } else paintWitness(i);
+  hooks.changed();
+  hooks.toast(fromTxt(f), { type: f.differs ? 'warn' : 'success', duration: 5000 });
+  return true;
+};
+actions.witAutofillAll = () => {
+  const rows = witnessAutofillRows(S.c); let n = 0, diff = 0;
+  for (const i of rows) { const f = applyWitnessAutofill(S.c, i); if (f) { n++; if (f.differs) diff++; } }
+  rerender(); hooks.changed();
+  hooks.toast(`เติมข้อมูลจากรายการชื่อเดียวกัน ${n} รายการ` + (diff ? ` · ${diff} รายการมีชื่อที่ที่อยู่ต่างกันหลายแห่ง โปรดตรวจสอบ` : ''), { type: diff ? 'warn' : 'success', duration: 6000 });
+};
 actions.delWit = (el) => { S.c.witnesses.splice(+el.dataset.i, 1); rerender(); hooks.changed(); };
 actions.witFromParty = (el) => {
   const p = S.c.parties.find((x) => x.id === el.value);

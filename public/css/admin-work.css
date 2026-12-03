@@ -84,6 +84,9 @@
 .main code { font-size: 13px; }
 .hint.flush { margin: 0; }
 .list-count { margin: 0 0 8px; }
+/* ปุ่มเติมที่อยู่จากรายการชื่อเดียวกัน (บัญชีพยาน) — แสดงเฉพาะเมื่อมีแถวที่เติมได้ */
+.wit-autofill { margin: 0 0 12px; }
+.wit-autofill .btn { height: auto; min-height: 36px; padding-block: 6px; text-align: left; white-space: normal; line-height: 1.35; }
 .src-line { margin-top: 16px; }
 
 /* ---------- ช่องกรอก ---------- */

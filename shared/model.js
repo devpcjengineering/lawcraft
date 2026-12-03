@@ -181,6 +181,73 @@ export function witnessAddrText(w) {
   const a = witnessAddr(w);
   return witnessHasAddr(w) ? addressText(a, isBkk(a.province)) : String(w?.address || '').trim();
 }
+// ---------- เติมที่อยู่ผู้รับหมายจากรายการชื่อเดียวกัน ----------
+/** คีย์เทียบชื่อผู้รับหมาย: ตัดช่องว่างซ้ำ/อักขระล่องหน และคำนำหน้าสามัญ (นาย นาง นางสาว น.ส. ด.ช. ด.ญ. คุณ) — ยศ/ตำแหน่งไม่ตัด */
+export function whoKey(name) {
+  return String(name ?? '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim()
+    .replace(/^(นางสาว|น\.ส\.|น\.ส|นาง|นาย|ด\.ช\.|ด\.ญ\.|คุณ)\s*/, '').replace(/\s+/g, '');
+}
+const short = (v) => { const t = String(v ?? '').trim(); return t.length > 36 ? t.slice(0, 35) + '…' : t; };
+const addrSig = (a) => Object.values(a).map((v) => String(v ?? '').trim()).join('|');
+/** ผู้รับหมายของแถว i เทียบกับแถวอื่นของคดีเดียวกัน (พยานรายอื่นก่อน แล้วคู่ความ) → ข้อมูลที่เติมได้ หรือ null */
+export function witnessAutofillFor(c, i) {
+  const ws = c.witnesses || [], t = ws[i];
+  if (!t) return null;
+  const key = whoKey(witnessWho(t).name);
+  if (!key) return null;
+  const person = witnessKind(t) === 'person';
+  const cands = [];
+  ws.forEach((w, j) => {
+    if (j === i || w.self || whoKey(witnessWho(w).name) !== key) return;
+    const addr = witnessAddr(w), legacy = String(w.address || '').trim();
+    cands.push({ j, label: `รายการ “${short(w.name || witnessWho(w).name)}”`, addr: witnessHasAddr(w) ? addr : null, legacy: witnessHasAddr(w) ? '' : legacy,
+      phone: String(w.phone || '').trim(), pos: witnessWho(w).pos, order: [j < i ? 0 : 1, Math.abs(i - j)] });
+  });
+  (c.parties || []).forEach((p) => {
+    if (whoKey(partyName(p)) !== key) return;
+    const addr = { ...emptyAddress(), ...(p.address || {}) };
+    cands.push({ j: -1, label: `คู่ความ ${partyName(p)}`, addr: Object.values(addr).some(wFilled) ? addr : null, legacy: '', phone: String(p.phone || '').trim(), pos: '', order: [2, 0] });
+  });
+  cands.sort((a, b) => a.order[0] - b.order[0] || a.order[1] - b.order[1]);
+  const out = { from: '', addr: null, address: '', phone: '', pos: '', differs: false };
+  const tAddr = witnessAddr(t);
+  const needAddr = !Object.values(tAddr).some(wFilled) && !String(t.address || '').trim();
+  const posOf = person ? t.position : t.holderPos;
+  if (needAddr) {
+    const src = cands.find((x) => x.addr || x.legacy);
+    if (src) {
+      out.from = src.label; if (src.addr) out.addr = { ...src.addr }; else out.address = src.legacy;
+      const sig = (x) => (x.addr ? addrSig(x.addr) : x.legacy);
+      out.differs = cands.some((x) => (x.addr || x.legacy) && sig(x) !== sig(src));
+    }
+  }
+  if (!String(t.phone || '').trim()) { const src = cands.find((x) => x.phone); if (src) { out.phone = src.phone; out.from = out.from || src.label; } }
+  if (!String(posOf || '').trim()) { const src = cands.find((x) => x.pos); if (src) { out.pos = src.pos; out.from = out.from || src.label; } }
+  return (out.addr || out.address || out.phone || out.pos) ? out : null;
+}
+/** เติมเฉพาะช่องที่ยังว่าง (ที่อยู่เติมทั้งชุดเมื่อช่องที่อยู่ว่างทั้งหมดเท่านั้น — ไม่ผสมที่อยู่สองแหล่ง) ; คืนข้อมูลที่เติม หรือ null */
+export function applyWitnessAutofill(c, i) {
+  const f = witnessAutofillFor(c, i);
+  if (!f) return null;
+  const t = c.witnesses[i];
+  if (f.addr) t.addr = { ...emptyAddress(), ...f.addr };
+  else if (f.address) t.address = f.address;
+  if (f.phone) t.phone = f.phone;
+  if (f.pos) { if (witnessKind(t) === 'person') t.position = f.pos; else t.holderPos = f.pos; }
+  return f;
+}
+/** แถวที่เติมได้ตอนนี้ (ใช้แสดงปุ่ม “เติมทั้งหมด”) */
+export const witnessAutofillRows = (c) => (c.witnesses || []).map((_, i) => i).filter((i) => witnessAutofillFor(c, i));
+/** ชื่อผู้รับหมายที่มีข้อมูลที่อยู่/โทรศัพท์/ตำแหน่งแล้ว (ใช้เป็นรายการแนะนำในช่องชื่อ/ผู้ครอบครอง) — ไม่ซ้ำกันตามคีย์เทียบชื่อ */
+export function witnessWhoOptions(c) {
+  const seen = new Set(), out = [];
+  for (const w of c.witnesses || []) {
+    const { name } = witnessWho(w), k = whoKey(name);
+    if (!k || seen.has(k) || w.self || !(witnessHasAddr(w) || String(w.address || '').trim() || String(w.phone || '').trim())) continue;
+    seen.add(k); out.push(name);
+  }
+  return out;
+}
 /** ระบบจะออกหมายเรียกให้พยานรายนี้หรือไม่ (ปิดรายตัวได้ หรือหมายเหตุขึ้นต้น “นำ” = โจทก์นำมาเอง) */
 /**
  * คำสั่งในช่อง “หมายเหตุ” ของพยาน (หมายเหตุเป็นหลัก): ขึ้นต้น “นำ” = โจทก์นำพยานมาเอง (ไม่ออกหมาย) · ขึ้นต้น “หมายเรียก” = ขอให้ศาลออกหมาย · อย่างอื่น/ว่าง = ''

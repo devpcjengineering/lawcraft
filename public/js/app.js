@@ -879,6 +879,7 @@ document.addEventListener('change', (e) => {
     const ageEl = document.querySelector(`[data-bind="${scope}.age"]`); if (ageEl) ageEl.value = age;
   }
   if (el.dataset.geo) geoChanged(el);
+  if (el.dataset.wwho !== undefined && actions.witAutofill) { actions.witAutofill(el); } // ชื่อผู้รับหมายซ้ำรายการอื่น → เติมที่อยู่
   hooks.changed();
   if (el.dataset.rerender) hooks.rerender();
 });
