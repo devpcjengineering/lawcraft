@@ -32,7 +32,7 @@ async function load(force = false) {
     Object.assign(st, { files, meta, stamped: new Map(stamped.map((x) => [x.key.slice(id.length + 1), x])), loaded: true });
   } catch (e) { st.err = e?.message || 'เปิดคลังไฟล์ในเครื่องไม่ได้'; st.loaded = true; }
   finally { st.loading = false; }
-  if (S.tab === 'files') rerender();
+  if (['files', 'witness', 'export'].includes(S.tab)) rerender(); // หน้าบัญชีพยาน/ออกเอกสารแสดงสรุปไฟล์ด้วย
 }
 const saveMeta = () => store.putMeta(st.meta).catch(() => {});
 
@@ -177,6 +177,7 @@ export function tabFiles() {
     <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ดาวน์โหลดทั้งหมด (zip)</span></button>
     ${st.busy ? '<button type="button" class="btn ghost" data-act="lfCancel">หยุด</button>' : ''}</div>
     <p class="hint lf-msg" role="status" aria-live="polite">${esc(st.busy)}</p>
+    ${(() => { const miss = evidenceRows(S.c).filter((r) => !slotFiles(`w:${r.id}`).length); return miss.length ? `<p class="lf-missing">ยังไม่มีไฟล์: ${miss.map((r) => esc(evidenceNumber(prefix(), r.no))).join(', ')} — zip จะลงรายการไว้ในสารบัญ</p>` : ''; })()}
     ${settingsHtml()}</div>`;
 }
 

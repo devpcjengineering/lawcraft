@@ -7,7 +7,7 @@
 //   · เส้นขอบ (ทึบ/จุด/ประ) เส้นใต้/เส้นขีดฆ่า วงกลม ปีกกา (SVG path) และตราครุฑ (ฝังภาพครั้งเดียวใช้ซ้ำทุกจุด)
 //   · พื้นหลัง (ไฮไลต์ .ph สีเหลือง) ไม่วาด เหมือนตอนพิมพ์
 // ไม่มีผลข้างเคียงตอน import: PDFKit (ไฟล์ UMD ขนาดใหญ่) โหลดจาก CDN เมื่อเรียก buildPdf ครั้งแรกเท่านั้น
-const PDFKIT_URL = 'https://cdn.jsdelivr.net/npm/pdfkit@0.15.2/js/pdfkit.standalone.js';
+const PDFKIT_URL = '/js/vendor/pdfkit.standalone.js'; // pdfkit 0.15.2 เก็บในเว็บเอง (แฮชเดียวกับไฟล์บน CDN เดิม)
 const FONT_URLS = { regular: '/THSarabunIT9.ttf', bold: '/THSarabunIT9-Bold.ttf' };
 const PT = 0.75; // 1 css px = 0.75 pt
 const PAGE_W = 595.28, PAGE_H = 841.89; // A4 (pt)
@@ -21,7 +21,7 @@ function loadPdfKit() {
   if (!pdfkitPromise) {
     pdfkitPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
-      s.src = PDFKIT_URL; s.integrity = 'sha384-taHv4ywqMWi/K5ctKPzNsPhXb8vkr29pYmaBbmS3Mbt0wcgjF8bvT21VOOksA8hY'; s.crossOrigin = 'anonymous'; // SRI: ไฟล์จาก CDN ต้องตรงตามแฮช
+      s.src = PDFKIT_URL; s.integrity = 'sha384-taHv4ywqMWi/K5ctKPzNsPhXb8vkr29pYmaBbmS3Mbt0wcgjF8bvT21VOOksA8hY'; // SRI: ไฟล์ต้องตรงตามแฮช
       s.async = true;
       s.onload = () => (globalThis.PDFDocument ? resolve(globalThis.PDFDocument) : reject(new Error('PDFKit โหลดแล้วแต่ไม่พบ PDFDocument')));
       s.onerror = () => { pdfkitPromise = null; s.remove(); reject(new Error('โหลดตัวสร้าง PDF ไม่สำเร็จ (ตรวจสอบอินเทอร์เน็ต)')); };

@@ -726,7 +726,7 @@ function renderDocList() {
   if (!box) return;
   const all = currentDocs();
   box.innerHTML = all.length ? all.map((d, i) => `<div class="docrow"><span class="docrow-ico" aria-hidden="true">${ico2('file')}</span><span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
-      <button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
+      <span class="docrow-act"><button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button><button class="btn sm outline" data-act="dlWord" data-id="${esc(d.id)}" aria-label="ดาวน์โหลด Word: ${esc(d.title)}">${ico2('fileText')}<span>Word</span></button></span></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
 }
 
 /** ตรวจก่อนออกเอกสาร: มีรายการผิดพลาด/เตือน → แสดง popup ให้เลือกกลับไปแก้หรือออกต่อ */
@@ -761,6 +761,18 @@ share.bind({
 });
 actions.printAll = async () => { if (await guardExport()) viewDocs(currentDocs(), 'ชุดเอกสารทั้งหมด'); };
 actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id === el.dataset.id); if (d.length && await guardExport()) viewDocs(d, d[0].title); };
+/** ดาวน์โหลด Word (.docx) — ทีละฉบับ หรือทั้งชุดในไฟล์เดียว */
+async function dlWord(docId, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { blob, filename } = await backend.docx(S.c, docId);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { hooks.toast?.(`สร้าง Word ไม่สำเร็จ — ${e?.message || 'ลองใหม่อีกครั้ง'}`, { type: 'error' }); }
+  finally { if (btn) btn.disabled = false; }
+}
+actions.dlWord = (el) => dlWord(el.dataset.id, el);
+actions.dlWordAll = (el) => dlWord(undefined, el);
 actions.dlJson = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(slimCase(S.c), null, 2)], { type: 'application/json' }));

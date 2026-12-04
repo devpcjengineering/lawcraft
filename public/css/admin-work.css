@@ -208,7 +208,7 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .wiz-btns > :first-child { justify-self: start; }
 .wiz-btns > :last-child { justify-self: end; }
 .wiz-btns .btn { max-width: 100%; }
-.wiz-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wiz-t { min-width: 0; overflow-wrap: anywhere; } /* ข้อความยาวขึ้นบรรทัดใหม่ ไม่ตัดเป็น … */
 .wiz-btns .btn.primary.is-locked { background: #f8c7a6; border-color: #f8c7a6; box-shadow: none; opacity: 1; cursor: not-allowed; }
 .wiz-btns .btn.primary.is-locked:hover { background: #f8c7a6; border-color: #f8c7a6; }
 .wiz-prog { display: grid; gap: 6px; justify-items: center; min-width: 120px; }
@@ -302,8 +302,8 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .nav-filed { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--ok-bg); color: var(--ok); font-size: 14px; font-weight: 700; line-height: 1.35; }
 .nav-filed .ico { flex: none; }
 .nav-filed span { min-width: 0; overflow-wrap: anywhere; }
-.panel.post-filing { border-color: var(--hair-2); border-left: 4px solid #c9ced8; }
-.panel.post-filing.is-filed, .panel.post-docs { border-left: 4px solid var(--ok); }
+.panel.post-filing { border-color: var(--hair-2); }
+.panel.post-filing.is-filed, .panel.post-docs { border-color: var(--hair-2); }
 .panel.post-filing > h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .panel.post-filing .pf-go { margin-top: 16px; gap: 8px; flex-wrap: wrap; }
 .panel.post-docs > h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -600,3 +600,39 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
   .lf-acts > .btn { flex: 1 1 0; min-width: 0; }
   .lf-cf input[type="date"] { width: 100%; }
 }
+
+/* ---------- รอบ 3: บัญชีพยาน · วันนัด · คำร้อง · ดาวน์โหลด ---------- */
+.wit-panel .hint, .ev-panel .hint { max-width: 72ch; }
+.wit-off { margin: 8px 0 0; }
+.wit-gen { margin: 20px 0 0; }
+.wit-gen > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.wit-gen .more-n { color: var(--muted); font-size: 13.5px; font-weight: 500; }
+.wit-gen > .d-body > .panel:first-child { margin-top: 12px; }
+.ev-panel h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.ev-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.ev-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--hair-2); }
+.ev-row:first-child { border-top: 0; }
+.ev-row.ev-edit { display: block; padding: 0; }
+.ev-row.past .ev-main, .ev-row.past input { color: var(--muted); }
+.ev-main { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.ev-when { font-weight: 600; white-space: nowrap; }
+.ev-t { overflow-wrap: anywhere; }
+.panel .ev-item { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+.panel .ev-item > summary { min-height: 52px; padding: 6px 0; }
+.panel .ev-item > .d-body { padding: 4px 0 12px; }
+.ev-item > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.motion-sort { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 4px 0 8px; }
+.motion-sort .hint { margin: 0; }
+.sum-act { display: inline-flex; gap: 6px; }
+.docrow-act { display: inline-flex; flex: none; gap: 6px; }
+.dl-json { margin: 12px 0 0; }
+.lf-missing { margin: 10px 0 0; color: var(--warn); font-size: 14px; }
+@media (max-width: 560px) {
+  .docrow { flex-wrap: wrap; }
+  .docrow-act { width: 100%; }
+  .docrow-act > .btn { flex: 1 1 0; min-width: 0; }
+  .motion-sort > .btn { flex: 1 1 100%; }
+}
+
+.panel-note, .lf-missing, .main .sub { text-wrap: pretty; }
+.panel-note { max-width: 72ch; }
