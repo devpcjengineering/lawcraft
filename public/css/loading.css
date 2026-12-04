@@ -22,6 +22,8 @@
 }
 .lcl-text { margin: 0; font-size: 15px; color: var(--lcl-muted); }
 .lcl-text b { font-weight: 600; color: var(--lcl-ink); }
+/* หน้าโหลดของหน้าเว็บสาธารณะ: คำว่า “กำลังโหลด…” ใส่ด้วย CSS (ไม่อยู่ใน HTML ให้เสิร์ชเอนจินอ่านเป็นเนื้อหาหน้า) */
+.splash .lcl-text::before { content: 'กำลังโหลด…'; }
 @keyframes lcl-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(280%); } }
 /* ตัวโหลดเป็นสัญญาณสถานะ ไม่ใช่ลูกเล่น: แม้เครื่องตั้งลดการเคลื่อนไหว (กฎส่วนกลางใน app.css ปิดทุกแอนิเมชันด้วย !important) แถบก็ยังต้องวิ่งซ้ายไปขวา — แค่ช้าลงและนุ่มลง */
 @media (prefers-reduced-motion: reduce) {

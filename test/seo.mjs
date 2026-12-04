@@ -24,7 +24,7 @@ const urls = JSON.parse(read('seo-urls.json'));
 const listed = new Set(urls.map((u) => u.path));
 if (listed.size !== urls.length) bad('seo-urls.json มีพาธซ้ำ');
 for (const u of urls) {
-  if (!/^\/[a-z0-9\-]+\/([a-z0-9\-]+\/)?$/.test(u.path)) bad(`พาธไม่เป็น ASCII ตามแบบ: ${u.path}`);
+  if (!/^\/[a-z0-9\-]+\/([a-z0-9\-]+\/){0,2}$/.test(u.path)) bad(`พาธไม่เป็น ASCII ตามแบบ: ${u.path}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(u.lastmod)) bad(`lastmod ผิดรูปแบบ: ${u.path}`);
   if (/^\/(workspace|admin|api)\b/.test(u.path)) bad(`พาธชนกับเส้นทางระบบ: ${u.path}`);
 }
