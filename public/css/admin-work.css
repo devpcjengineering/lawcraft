@@ -448,6 +448,16 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .row.motion-add > select { grid-column: 1 / -1; width: 100%; max-width: none; min-width: 0; flex: none; }
 .row.motion-add > .btn { width: 100%; min-width: 0; justify-content: center; text-align: center; }
 
+/* ร่างคำร้องด้วย Typhoon: ฟอร์มในหน้า ไม่ใช้หน้าต่างลอย · มือถือปุ่มเต็มแถว */
+.ai-draft .ai-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ai-draft .ai-actions > .btn { min-height: 44px; }
+.ai-draft .ai-result { margin-top: 12px; }
+.ai-draft .ai-preview, .ai-draft .ai-check { white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--line, #e4e0d8); border-radius: 10px; background: var(--paper, #faf9f6); font: inherit; font-size: 14px; line-height: 1.65; max-height: 360px; overflow: auto; }
+.ai-draft .ai-check { max-height: 200px; font-size: 13px; color: var(--muted, #5c574e); background: transparent; }
+@media (max-width: 640px) {
+  .ai-draft .ai-actions > .btn { width: 100%; justify-content: center; }
+}
+
 /* ช่องวันที่/เวลา: ตัวเลขชิดซ้ายและอยู่กลางช่องในแนวตั้งเหมือนช่องข้อความ (กัน Safari/มือถือที่ค่าวันที่ลอยกลางหรือสูงต่ำกว่าช่องอื่น) */
 input[type=date], input[type=time] { line-height: 1.4; text-align: left; font-variant-numeric: tabular-nums; }
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.4em; }

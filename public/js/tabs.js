@@ -2,7 +2,7 @@
 import { S, esc, actions, hooks } from './store.js';
 import { idField, field, select, check, seg, dateFields, addressFields, refreshGeo, badge, pageHead, group, disclose, more } from './ui.js';
 import {
-  newParty, uid, plaintiffs, defendants, partyLabel, partyName, collectVars, validateCase, chargeItem, chargeSectionsText, chargeNamesText, serviceAdvice, ensureBasePrayer, tailFacts, resolveRuns, serviceFeeInfo,
+  newParty, uid, plaintiffs, defendants, partyLabel, partyName, slimCase, collectVars, validateCase, chargeItem, chargeSectionsText, chargeNamesText, serviceAdvice, ensureBasePrayer, tailFacts, resolveRuns, serviceFeeInfo,
   WITNESS_KINDS, newWitness, emptyAddress, witnessKind, witnessSummonsPlan, witnessWantsSummons, witnessAddrText, witnessWho,
   witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
   applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
@@ -12,7 +12,7 @@ import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILIN
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
-import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong } from '/shared/thai.js';
+import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
@@ -25,6 +25,7 @@ setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว�
 import { officerFeeOf, suggestDeliver } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
+import { backend } from './api.js';
 
 const kindOf = () => (S.c.type === 'civil' ? 'civil' : 'criminal');
 const rerender = () => hooks.rerender();
@@ -879,6 +880,86 @@ function motionSummary(x, i) {
   return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>`;
 }
 
+
+const aiSt = { type: '', note: '', busy: false, err: '', result: null };
+function syncAiDraftFields() {
+  const typ = document.getElementById('ai-draft-type');
+  const note = document.getElementById('ai-draft-note');
+  if (typ) aiSt.type = typ.value;
+  if (note) aiSt.note = note.value;
+}
+function aiDraftPanel() {
+  const types = [...new Set([
+    'คำร้องวางเงินค่านำหมาย',
+    'คำร้องขอถอนฟ้อง',
+    'คำร้องขอเลื่อนนัด',
+    'คำร้องขอตั้งทนายความ',
+    'คำร้องขอถอนทนายความ',
+    ...tplMotions().map((x) => x.title),
+  ])].slice(0, 40);
+  const r = aiSt.result;
+  return `<div class="panel ai-draft">
+    <h3>ร่างคำร้องด้วย Typhoon</h3>
+    <p class="hint">ระบบอ่านข้อความในสำนวนนี้ (คำฟ้อง คำร้องที่มีอยู่ บัญชีพยาน คู่ความ) แล้วให้ Typhoon ร่างคำร้องใหม่เป็นเอกสารแยกในชุดเดียวกัน ตรวจชื่อ ที่อยู่ และเลขมาตราก่อนยื่นทุกครั้ง ข้อความจะถูกส่งไปยัง OpenTyphoon</p>
+    <div class="grid">
+      <label class="f s12"><span>ประเภทหรือเรื่องคำร้อง</span>
+        <input id="ai-draft-type" list="ai-draft-types" value="${esc(aiSt.type)}" placeholder="เช่น คำร้องวางเงินค่านำหมาย EMS" autocomplete="off" ${aiSt.busy ? 'disabled' : ''}>
+        <datalist id="ai-draft-types">${types.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist></label>
+      <label class="f s12"><span>ข้อเท็จจริงหรือขอบเขตเพิ่มเติม</span>
+        <textarea id="ai-draft-note" rows="4" placeholder="เช่น วางเงินค่านำหมาย EMS แห่งละ ๘๐ บาท รวม ๙ แห่ง เป็นเงิน ๗๒๐ บาท และรายชื่อผู้รับ…" ${aiSt.busy ? 'disabled' : ''}>${esc(aiSt.note)}</textarea>
+        <small class="hint">ระบุรายการที่ต้องการให้ครบ และรายการที่ต้องตัดออก ระบบจะไม่ใส่หัวเอกสารให้เอง เพราะแบบพิมพ์มีอยู่แล้ว</small></label>
+    </div>
+    <div class="ai-actions"><button type="button" class="btn" data-act="draftPetitionAi" ${aiSt.busy ? 'disabled' : ''}>${aiSt.busy ? 'กำลังร่าง…' : 'ร่างคำร้อง'}</button></div>
+    ${aiSt.busy ? '<p class="hint">กำลังอ่านเอกสารในสำนวนและร่างคำร้อง อาจใช้เวลาสักครู่</p>' : ''}
+    ${aiSt.err ? `<div class="caution">${icon('alert', { size: 18 })}<div>${esc(aiSt.err)}</div></div>` : ''}
+    ${r ? `<div class="ai-result">
+      <p class="hint">เรื่อง: ${esc(r.title || '—')} · ประเภท: ${esc(r.kind || 'คำร้อง')}${r.sources?.length ? ` · อ้างจากเอกสาร ${r.sources.length} ฉบับในสำนวน` : ''}</p>
+      <pre class="ai-preview" tabindex="0">${esc(r.text || '')}</pre>
+      ${r.checklist ? `<pre class="ai-check">${esc(r.checklist)}</pre>` : ''}
+      <div class="ai-actions">
+        <button type="button" class="btn" data-act="applyPetitionAi">ใส่เป็นคำร้องในสำนวน</button>
+        <button type="button" class="btn outline" data-act="clearPetitionAi">ล้างฉบับร่าง</button>
+      </div>
+    </div>` : ''}</div>`;
+}
+actions.draftPetitionAi = async () => {
+  if (aiSt.busy) return;
+  syncAiDraftFields();
+  const type = String(aiSt.type || '').trim();
+  if (!type) return hooks.toast('กรอกประเภทหรือเรื่องคำร้องก่อน');
+  const token = await backend.accessToken();
+  if (!token && backend.mode !== 'local') return hooks.toast('เข้าสู่ระบบก่อนจึงจะให้ Typhoon ร่างคำร้องได้');
+  aiSt.busy = true; aiSt.err = ''; aiSt.result = null; rerender();
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch('/api/draft-petition', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ case: slimCase(S.c), type, note: String(aiSt.note || '').trim() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { aiSt.err = data.error || 'ร่างคำร้องไม่สำเร็จ'; hooks.toast(aiSt.err); return; }
+    aiSt.result = data;
+    hooks.toast('ร่างคำร้องแล้ว — ตรวจแล้วค่อยใส่ในสำนวน');
+  } catch {
+    aiSt.err = 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่';
+    hooks.toast(aiSt.err);
+  } finally {
+    aiSt.busy = false; rerender();
+  }
+};
+actions.applyPetitionAi = () => {
+  const r = aiSt.result;
+  if (!r?.text) return hooks.toast('ยังไม่มีฉบับร่าง');
+  S.c.motions.push({ id: uid(), kind: r.kind || 'คำร้อง', title: r.title || aiSt.type, text: r.text, date: todayParts() });
+  if (S.c.docs) S.c.docs.motions = true;
+  aiSt.result = null;
+  rerender(); hooks.changed();
+  hooks.toast('ใส่คำร้องในสำนวนแล้ว — ตรวจชื่อกับที่อยู่ก่อนยื่น');
+};
+actions.clearPetitionAi = () => { aiSt.result = null; aiSt.err = ''; rerender(); };
+
 function tabMotions() {
   const m = S.c.motions;
   return `${pageHead('คำร้อง / คำแถลง / คำขอ', 'นอกเหนือจากคำร้องส่งหมาย — แต่ละฉบับออกเป็นเอกสารแยก')}
@@ -890,6 +971,7 @@ function tabMotions() {
     <div class="caution">${icon('alert', { size: 18 })}<div>แม่แบบเขียนขึ้นเองตามโครงเอกสารทั่วไป เลขมาตราที่อ้างยังไม่ผ่านการตรวจกับแหล่งทางการ ตรวจก่อนยื่นทุกครั้ง</div></div>
     ${S.c.counsel?.enabled ? `<p class="hint panel-foot">ผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้อง = ทนายความ (${esc([S.c.counsel.prefix, S.c.counsel.first].filter(Boolean).join('') + (S.c.counsel.last ? ' ' + S.c.counsel.last : ''))}) — แก้ที่หน้า “ผู้เรียงพิมพ์ / ทนายความ”</p>`
     : group('ผู้เรียงและเขียนหรือพิมพ์', field(`ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้องทุกฉบับ (ว่าง = ${sideOf(S.c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก)`, 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: 'ใช้ร่วมกับคำฟ้อง คำให้การ และท้ายอุทธรณ์ด้วย (ช่องเดียวกับหน้า “ผู้เรียงพิมพ์ / ทนายความ”)' }))}</div>
+  ${aiDraftPanel()}
   ${m.length > 1 ? `<div class="motion-sort"><p class="hint">${m.length} ฉบับ · ออกเอกสารตามลำดับนี้</p><button type="button" class="btn sm outline" data-act="sortMotions">${icon('calendar', { size: 15 })}<span>เรียงตามวันที่</span></button></div>` : ''}
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
       <span class="sum-act"><button class="btn sm outline" data-act="dupMotion" data-i="${i}" aria-label="ทำสำเนาคำร้องฉบับที่ ${i + 1}">${icon('copy', { size: 15 })}ทำสำเนา</button><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `

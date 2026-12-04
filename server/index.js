@@ -226,6 +226,37 @@ app.post('/api/pdf', async (req, res) => {
   }
 });
 
+
+// ----- ร่างคำร้องด้วย OpenTyphoon จากข้อมูลสำนวน (คีย์อยู่ที่เซิร์ฟเวอร์เท่านั้น; ในเครื่องไม่ต้องล็อกอิน) -----
+app.get('/api/draft-petition', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!('health' in (req.query || {}))) return res.status(405).json({ error: 'POST เท่านั้น' });
+  return res.status(200).json({ ok: true, configured: !!(process.env.TYPHOON_API_KEY || '').trim() });
+});
+app.post('/api/draft-petition', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { type, note, texts, case: raw } = req.body || {};
+    const kind = String(type || '').trim().slice(0, 200);
+    if (!kind) return res.status(400).json({ error: 'กรอกประเภทหรือเรื่องคำร้องก่อน' });
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.parties)) return res.status(400).json({ error: 'ไม่มีข้อมูลคดี' });
+    const { slimCase } = await import('../shared/model.js');
+    const { draftPetition } = await import('../shared/petition-ai.js');
+    const extra = Array.isArray(texts)
+      ? texts.slice(0, 40).map((x) => ({ name: String(x?.name || 'เอกสารแนบ').slice(0, 200), text: String(x?.text || '').slice(0, 80_000) })).filter((x) => x.text.trim())
+      : [];
+    const out = await draftPetition({ case: slimCase(raw), type: kind, note: String(note || '').slice(0, 8000), texts: extra });
+    return res.status(200).json({ title: out.title, kind: out.kind, text: out.text, checklist: out.checklist, header: out.header, sources: out.sources });
+  } catch (e) {
+    const code = e?.code || '';
+    if (code === 'NO_KEY') return res.status(503).json({ error: 'ยังไม่ได้ตั้งค่า Typhoon บนเซิร์ฟเวอร์' });
+    if (code === 'BAD_KEY') return res.status(503).json({ error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' });
+    if (e?.name === 'AbortError') return res.status(504).json({ error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' });
+    console.error('draft-petition', code || e?.name || 'error');
+    return res.status(500).json({ error: 'ร่างคำร้องไม่สำเร็จ' });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 // HOST=0.0.0.0 เพื่อให้เครื่องอื่นในเครือข่ายเข้าได้ (ควรตั้ง ADMIN_PASSWORD คู่กันเสมอ)
 const HOST = process.env.HOST || '127.0.0.1';

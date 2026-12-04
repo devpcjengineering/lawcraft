@@ -20,6 +20,9 @@
     },
     "api/share-pdf.js": {
       "maxDuration": 20
+    },
+    "api/draft-petition.js": {
+      "maxDuration": 120
     }
   },
   "redirects": [
