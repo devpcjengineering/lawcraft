@@ -48,7 +48,10 @@ export default async function handler(req, res) {
     const c = body?.case;
     if (!c || typeof c !== 'object' || !Array.isArray(c.parties)) return res.status(400).json({ error: 'ไม่มีข้อมูลคดี' });
     const title = String(body.title || c.title || 'ชุดเอกสาร').slice(0, 200);
-    const out = await renderCasePdf({ origin: SITE, caseData: c, title });
+    // split = ขอแยกรายฉบับ (ไฟล์ zip): ไม่เติมแผ่นเปล่าคั่น และบอกจำนวนแผ่นของแต่ละฉบับใน X-Pdf-Docs ให้เบราว์เซอร์ตัดเป็นไฟล์ย่อย
+    const split = body.split === true;
+    const out = await renderCasePdf({ origin: SITE, caseData: split ? { ...c, options: { ...(c.options || {}), duplex: false } } : c, title });
+    if (split) res.setHeader('X-Pdf-Docs', encodeURIComponent(JSON.stringify(out.parts)));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('X-Pdf-Pages', String(out.sheets));
     res.setHeader('X-Pdf-Ms', String(out.ms));

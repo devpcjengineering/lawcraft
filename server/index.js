@@ -212,11 +212,13 @@ app.post('/api/docx', async (req, res) => {
 // ----- ออกไฟล์ PDF ด้วย Chrome บนเซิร์ฟเวอร์ (เหมือน /api/pdf บน Vercel; ในเครื่องใช้ Edge/Chrome ที่ติดตั้งไว้ ไม่ต้องล็อกอิน) -----
 app.post('/api/pdf', async (req, res) => {
   try {
-    const { case: c, title } = req.body || {};
+    const { case: c, title, split } = req.body || {};
     if (!c || !Array.isArray(c.parties)) return res.status(400).json({ error: 'ไม่มีข้อมูลคดี' });
     const { renderCasePdf } = await import('../api/_pdf-render.js');
-    const out = await renderCasePdf({ origin: `http://127.0.0.1:${PORT}`, caseData: c, title: title || c.title || 'ชุดเอกสาร' });
+    const caseData = split === true ? { ...c, options: { ...(c.options || {}), duplex: false } } : c;
+    const out = await renderCasePdf({ origin: `http://127.0.0.1:${PORT}`, caseData, title: title || c.title || 'ชุดเอกสาร' });
     res.set({ 'Content-Type': 'application/pdf', 'X-Pdf-Pages': String(out.sheets), 'X-Pdf-Ms': String(out.ms) });
+    if (split === true) res.set('X-Pdf-Docs', encodeURIComponent(JSON.stringify(out.parts)));
     res.send(out.pdf);
   } catch (e) {
     console.error(e);

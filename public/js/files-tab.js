@@ -1,0 +1,392 @@
+// แฟ้มเอกสาร — ที่เดียวสำหรับไฟล์ของคดี: พยานเอกสาร · เอกสารแนบท้าย · หมายและคำสั่งศาล
+// ลากไฟล์มาวางทีละหลายไฟล์ → ระบบจับคู่กับหมายเลขในบัญชีพยาน → ตรวจ → ประทับทั้งหมด → ดาวน์โหลดทั้งชุดเป็น zip
+// ไฟล์อยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น (IndexedDB) — ไม่ส่งขึ้นเซิร์ฟเวอร์ ไม่อยู่ในข้อมูลคดี
+import { S, esc, actions, hooks } from './store.js';
+import { pageHead, disclose } from './ui.js';
+import { icon } from './icons.js';
+import { backend } from './api.js';
+import { sideOf, slimCase } from '/shared/model.js';
+import { toThaiDigits } from '/shared/thai.js';
+import { stampLine, fmtBytes, safeFileBase, buildPdfFromJpegs } from '/shared/wit-stamp.js';
+import { evidenceRows, evidenceNumber, matchFiles, evidenceFileBase, defaultEvidencePrefix, padNo, isoThaiDate, zipRoot, ZIP_DIRS, generatedDocNames } from '/shared/case-files.js';
+import { buildDocuments } from '/shared/docs.js';
+import { buildZip } from '/shared/zip.js';
+import * as store from './file-store.js';
+import { stampToPdf, measureStamp, PRESETS, loadFont, A4 } from './stamp-engine.js';
+
+const LIMITS = [['0', 'ไม่ตรวจ'], ['1', '1 MB'], ['10', '10 MB'], ['30', '30 MB']];
+const DEF_OPTS = { every: true, preset: 'balanced', gray: false, pos: 'auto', certify: true, signer: '', limitMb: '0' };
+const st = { caseId: '', loaded: false, loading: false, files: [], meta: null, stamped: new Map(), review: null, busy: '', err: '', fit: new Map() };
+const T = (n) => toThaiDigits(String(n));
+const opts = () => ({ ...DEF_OPTS, ...(st.meta?.opts || {}) });
+const prefix = () => st.meta?.prefix || defaultEvidencePrefix(S.c);
+const rerender = () => hooks.rerender?.();
+
+async function load(force = false) {
+  const id = S.c?.id;
+  if (!id || st.loading || (st.loaded && st.caseId === id && !force)) return;
+  st.loading = true;
+  try {
+    if (st.caseId !== id) Object.assign(st, { caseId: id, review: null, err: '', fit: new Map() });
+    const [files, meta, stamped] = await Promise.all([store.listFiles(id), store.getMeta(id), store.listStamped(id)]);
+    Object.assign(st, { files, meta, stamped: new Map(stamped.map((x) => [x.key.slice(id.length + 1), x])), loaded: true });
+  } catch (e) { st.err = e?.message || 'เปิดคลังไฟล์ในเครื่องไม่ได้'; st.loaded = true; }
+  finally { st.loading = false; }
+  if (S.tab === 'files') rerender();
+}
+const saveMeta = () => store.putMeta(st.meta).catch(() => {});
+
+// ---------- ชิ้นงานที่ต้องประทับ ----------
+const motionLabel = (m) => { const k = (m.kind || 'คำร้อง').trim(); const t = String(m.title || '').trim().replace(/^(คำร้อง|คำแถลง|คำขอ)\s*[:\-–]?\s*/, ''); return t ? `${k}${t.startsWith('ขอ') && k === 'คำขอ' ? t.slice(2) : t}` : k; };
+export function attachParents(c) {
+  return [['complaint', sideOf(c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง'], ...(c.motions || []).map((m) => [`motion:${m.id}`, motionLabel(m)])];
+}
+const slotFiles = (slot) => st.files.filter((f) => f.slot === slot);
+/** รายการไฟล์ที่ต้องได้หลังประทับ (ชิ้นละไฟล์ PDF) พร้อมข้อความตราและชื่อไฟล์ */
+function jobs() {
+  const c = S.c, o = opts(), out = [];
+  for (const r of evidenceRows(c)) {
+    const fl = slotFiles(`w:${r.id}`);
+    if (!fl.length) continue;
+    const name = (st.meta?.stampName?.[r.id] || '').trim() || r.name;
+    const split = st.meta?.split?.[r.id] && fl.length > 1;
+    const parts = split ? fl.map((f, i) => [[f], i + 1]) : [[fl, 0]];
+    for (const [files, sub] of parts) out.push({ key: `w:${r.id}${sub ? '#' + sub : ''}`, group: 'evidence', row: r, files, text: stampLine(evidenceNumber(prefix(), r.no, sub), name), certify: null, dir: ZIP_DIRS.evidence, base: evidenceFileBase(prefix(), r.no, sub) });
+  }
+  for (const [pid, label] of attachParents(c)) {
+    slotFiles(`a:${pid}`).forEach((f, i) => {
+      const head = `เอกสารแนบท้าย${label} หมายเลข ${T(i + 1)}`;
+      out.push({ key: `a:${pid}#${f.id}`, group: 'attach', files: [f], text: head, certify: o.certify ? (o.signer || '').trim() : null, dir: `${ZIP_DIRS.attach}/${safeFileBase(label, 80)}`, base: safeFileBase(`${padNo(i + 1)}_${head}`) });
+    });
+  }
+  return out;
+}
+const sigOf = (j) => { const o = opts(); return JSON.stringify([j.text, j.certify, j.files.map((f) => `${f.id}:${f.size}`), o.every, o.preset, o.gray, o.pos]); };
+const stateOf = (j) => { const s = st.stamped.get(j.key); return !s ? 'todo' : s.sig === sigOf(j) ? 'done' : 'stale'; };
+
+async function runJob(j, say) {
+  const o = opts();
+  const res = await stampToPdf(j.files.map((f) => new File([f.blob], f.name, { type: f.type })), { text: j.text, certify: j.certify, every: o.every, preset: o.preset, gray: o.gray, pos: o.pos, onProgress: say, cancelled: () => st.cancel });
+  const rec = { key: `${S.c.id}|${j.key}`, caseId: S.c.id, sig: sigOf(j), blob: res.blob, pages: res.pages, size: res.size, small: res.small };
+  await store.putStamped(rec);
+  st.stamped.set(j.key, rec);
+  return rec;
+}
+
+// ---------- หน้าจอ ----------
+const fileChip = (f, list, i) => `<li class="lf-file"><span class="lf-fn">${esc(f.name)}</span><span class="lf-fs">${fmtBytes(f.size)}</span>
+  <span class="lf-fa">${list.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อน ${esc(f.name)} ขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`;
+const addBtn = (slot, label = 'เพิ่มไฟล์') => `<label class="btn sm outline lf-add">${icon('plus', { size: 15 })}<span>${label}</span><input type="file" multiple accept="application/pdf,image/*,.pdf,.heic,.heif" class="vh" data-onchange="lfAddTo" data-slot="${esc(slot)}"></label>`;
+const pill = (s) => (s === 'done' ? `<span class="pill ok">ประทับแล้ว</span>` : s === 'stale' ? `<span class="pill warn">ต้องประทับใหม่</span>` : `<span class="pill">ยังไม่ประทับ</span>`);
+function tooBig(size) { const mb = +opts().limitMb; return mb > 0 && size > mb * 1048576; }
+
+function evidenceHtml(all) {
+  const rows = evidenceRows(S.c);
+  if (!rows.length) return `<div class="panel"><h3>พยานเอกสาร</h3><p class="hint">ยังไม่มีพยานเอกสารในบัญชีพยาน — เพิ่มที่หน้า <a href="#" data-act="goTab" data-tab="witness">บัญชีพยาน</a> ก่อน เลขบนตราจะตามลำดับในบัญชี</p></div>`;
+  const have = rows.filter((r) => slotFiles(`w:${r.id}`).length).length;
+  const li = rows.map((r) => {
+    const fl = slotFiles(`w:${r.id}`), js = all.filter((j) => j.row?.id === r.id);
+    const states = js.map(stateOf), s = !fl.length ? '' : states.every((x) => x === 'done') ? 'done' : states.some((x) => x === 'stale') ? 'stale' : 'todo';
+    const big = js.some((j) => st.stamped.get(j.key) && tooBig(st.stamped.get(j.key).size));
+    const fit = st.fit.get(r.id);
+    const dl = s === 'done' ? `<button type="button" class="btn sm outline" data-act="lfDl" data-key="${esc(js[0].key)}">${icon('download', { size: 15 })}<span>ดาวน์โหลด${js.length > 1 ? ` (${T(js.length)} ไฟล์)` : ''}</span></button>` : '';
+    const showMore = fl.length > 1 || !!st.meta?.stampName?.[r.id] || !!fit?.small;
+    const more = fl.length ? disclose(`lf:o:${r.id}`, `<span class="more-t">${fl.length > 1 ? 'ชื่อบนตรา · แยกเลขย่อย' : 'ย่อชื่อบนตรา'}</span>`, `<div class="grid">
+        <label class="f s8"><span>ชื่อบนตรา (เว้นว่าง = ชื่อในบัญชีพยาน)</span><input type="text" value="${esc(st.meta?.stampName?.[r.id] || '')}" data-onchange="lfStampName" data-id="${esc(r.id)}" placeholder="${esc(r.name)}" autocomplete="off"></label>
+        ${fl.length > 1 ? `<label class="chk s12"><input type="checkbox" data-onchange="lfSplit" data-id="${esc(r.id)}" ${st.meta?.split?.[r.id] ? 'checked' : ''}><span>แยกเลขย่อยทีละไฟล์ (${esc(evidenceNumber(prefix(), r.no, 1))}, ${esc(evidenceNumber(prefix(), r.no, 2))} …)</span></label>` : ''}</div>`, { cls: 'more lf-more', attrs: `data-more="${esc(r.id)}"${showMore ? '' : ' hidden'}` }) : '';
+    return `<li class="lf-row${fl.length ? '' : ' lf-none'}" data-drop-slot="w:${esc(r.id)}">
+      <div class="lf-head"><span class="lf-no">${esc(evidenceNumber(prefix(), r.no))}</span><span class="lf-name">${esc(r.name || 'ไม่มีชื่อ')}</span>${s ? pill(s) : '<span class="pill warn">ยังไม่มีไฟล์</span>'}${big ? '<span class="pill err">ไฟล์ใหญ่เกิน</span>' : ''}</div>
+      <p class="lf-warn" data-fit="${esc(r.id)}"${fit?.small ? '' : ' hidden'}>${fit?.small ? fitMsg(fit.fs) : ''}</p>
+      ${fl.length ? `<ol class="lf-files">${fl.map((f, i) => fileChip(f, fl, i)).join('')}</ol>` : ''}
+      <div class="lf-acts">${addBtn(`w:${r.id}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${dl}</div>${more}</li>`;
+  }).join('');
+  return `<div class="panel lf-panel"><h3>พยานเอกสาร<span class="pill ${have === rows.length ? 'ok' : ''}">มีไฟล์ ${T(have)}/${T(rows.length)}</span><span class="grow"></span>
+    <label class="lf-prefix"><span>อักษรนำ</span><input type="text" value="${esc(prefix())}" data-onchange="lfPrefix" maxlength="6" aria-label="อักษรนำหมายเลขพยานเอกสาร" autocomplete="off"></label></h3>
+    <p class="hint panel-note">เลขตามลำดับในบัญชีพยาน · ไฟล์หลายไฟล์ในเลขเดียวรวมเป็น PDF เดียวตามลำดับ</p><ol class="lf-list">${li}</ol></div>`;
+}
+
+function attachHtml(all) {
+  const parents = attachParents(S.c);
+  const used = parents.filter(([pid]) => slotFiles(`a:${pid}`).length);
+  const groups = used.map(([pid, label]) => {
+    const fl = slotFiles(`a:${pid}`);
+    return `<li class="lf-row" data-drop-slot="a:${esc(pid)}"><div class="lf-head"><span class="lf-name">แนบท้าย${esc(label)}</span><span class="pill">${T(fl.length)} ฉบับ</span></div>
+      <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa">${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : ''}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>
+      <div class="lf-acts">${addBtn(`a:${pid}`)}</div></li>`;
+  }).join('');
+  return `<div class="panel lf-panel"><h3>เอกสารแนบท้าย</h3>
+    <p class="hint panel-note">หัวกระดาษ “เอกสารแนบท้าย… หมายเลข …” เรียงเลขตามลำดับไฟล์${opts().certify ? ' · หน้าแรกมี “สำเนาถูกต้อง” และช่องลงชื่อ' : ''}</p>
+    ${groups ? `<ol class="lf-list">${groups}</ol>` : ''}
+    <div class="lf-attach-add"><label class="f"><span>แนบท้าย</span><select id="lf-parent" aria-label="เลือกเอกสารที่จะแนบท้าย">${parents.map(([pid, l]) => `<option value="${esc(pid)}">${esc(l)}</option>`).join('')}</select></label>
+      <label class="btn outline lf-add">${icon('plus', { size: 16 })}<span>เลือกไฟล์</span><input type="file" multiple accept="application/pdf,image/*,.pdf,.heic,.heif" class="vh" data-onchange="lfAddAttach"></label></div></div>`;
+}
+
+function courtHtml() {
+  const fl = slotFiles('c:court').map((f) => ({ f, m: st.meta?.court?.[f.id] || {} })).sort((a, b) => String(a.m.date || '').localeCompare(String(b.m.date || '')));
+  return `<div class="panel lf-panel" data-drop-slot="c:court"><h3>หมายและคำสั่งศาล</h3>
+    <p class="hint panel-note">เอกสารที่ได้รับจากศาล เก็บตามวันที่ ไม่ประทับ</p>
+    ${fl.length ? `<ol class="lf-files lf-court">${fl.map(({ f, m }) => `<li class="lf-file lf-cf"><input type="date" value="${esc(m.date || '')}" data-onchange="lfCourt" data-id="${esc(f.id)}" data-k="date" aria-label="วันที่ของ ${esc(f.name)}">
+      <input type="text" value="${esc(m.title || '')}" placeholder="${esc(f.name.replace(/\.[^.]+$/, ''))}" data-onchange="lfCourt" data-id="${esc(f.id)}" data-k="title" aria-label="ชื่อเอกสาร" autocomplete="off">
+      <span class="lf-fa"><button type="button" class="btn sm icon ghost" data-act="lfOpen" data-id="${esc(f.id)}" aria-label="เปิด ${esc(f.name)}">${icon('eye', { size: 15 })}</button><button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`).join('')}</ol>` : ''}
+    <div class="lf-acts">${addBtn('c:court', 'เพิ่มหมาย / คำสั่ง')}</div></div>`;
+}
+
+function targetOptions(sel) {
+  const ev = evidenceRows(S.c).map((r) => [`w:${r.id}`, `${evidenceNumber(prefix(), r.no)} ${r.name}`]);
+  const at = attachParents(S.c).map(([pid, l]) => [`a:${pid}`, `แนบท้าย${l}`]);
+  const o = (v, t) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`;
+  return `${o('', 'ยังไม่ใส่ (ข้าม)')}${ev.length ? `<optgroup label="พยานเอกสาร">${ev.map(([v, t]) => o(v, t)).join('')}</optgroup>` : ''}<optgroup label="เอกสารแนบท้าย">${at.map(([v, t]) => o(v, t)).join('')}</optgroup><optgroup label="อื่น ๆ">${o('c:court', 'หมายและคำสั่งศาล')}</optgroup>`;
+}
+const WHY = { number: 'เลขในชื่อไฟล์', name: 'ชื่อคล้ายกัน', order: 'ตามลำดับ' };
+function reviewHtml() {
+  const r = st.review; if (!r) return '';
+  const n = r.items.filter((x) => x.slot).length;
+  return `<div class="panel lf-review" role="region" aria-label="ตรวจการจับคู่ไฟล์"><h3>ตรวจการจับคู่ <span class="pill">${T(r.items.length)} ไฟล์</span></h3>
+    <ol class="lf-rv">${r.items.map((x, i) => `<li><span class="lf-fn">${esc(x.file.name)}<small>${fmtBytes(x.file.size)}${x.why ? ` · ${WHY[x.why]}` : ''}</small></span>
+      <select data-onchange="lfReviewSet" data-i="${i}" aria-label="ใส่ ${esc(x.file.name)} ที่">${targetOptions(x.slot)}</select></li>`).join('')}</ol>
+    <div class="toolbar lf-rv-acts"><button type="button" class="btn outline" data-act="lfReviewCancel">ยกเลิก</button><button type="button" class="btn primary" data-act="lfReviewApply"${n ? '' : ' disabled'}>${icon('check', { size: 16 })}<span>ใส่ ${T(n)} ไฟล์</span></button></div></div>`;
+}
+
+function settingsHtml() {
+  const o = opts(), sel = (k, list) => `<select data-onchange="lfOpt" data-k="${k}">${list.map(([v, l]) => `<option value="${v}" ${String(o[k]) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return disclose('lf:set', '<span class="more-t">ตั้งค่าการประทับ</span>', `<div class="grid lf-set">
+    <label class="f s6"><span>ประทับ</span>${sel('every', [['true', 'ทุกหน้า'], ['false', 'หน้าแรกหน้าเดียว']])}</label>
+    <label class="f s6"><span>ขนาดไฟล์ / ความคมชัด</span>${sel('preset', Object.entries(PRESETS).map(([k, v]) => [k, v.label]))}</label>
+    <label class="f s6"><span>ตำแหน่งตรา</span>${sel('pos', [['auto', 'อัตโนมัติ (เพิ่มแถบเมื่อจะทับเนื้อหา)'], ['over', 'ทับขอบบนของหน้า'], ['strip', 'เพิ่มแถบว่างเหนือทุกหน้า']])}</label>
+    <label class="f s6"><span>เตือนเมื่อไฟล์ใหญ่เกิน (ตามที่ระบบศาลรับ)</span>${sel('limitMb', LIMITS)}</label>
+    <label class="chk s12"><input type="checkbox" data-onchange="lfOpt" data-k="gray" ${o.gray ? 'checked' : ''}><span>ขาวดำ (ไฟล์เล็กลง)</span></label>
+    <label class="chk s12"><input type="checkbox" data-onchange="lfOpt" data-k="certify" ${o.certify ? 'checked' : ''}><span>เอกสารแนบท้าย: เพิ่ม “สำเนาถูกต้อง” และช่องลงชื่อที่หน้าแรก</span></label>
+    ${o.certify ? `<label class="f s12"><span>ชื่อผู้ลงนามรับรองสำเนา</span><input type="text" value="${esc(o.signer)}" data-onchange="lfOpt" data-k="signer" autocomplete="off" placeholder="เว้นว่าง = จุดไข่ปลา"></label>` : ''}</div>`, { cls: 'more lf-more' });
+}
+
+export function tabFiles() {
+  if (!S.c) return '';
+  if (!st.loaded || st.caseId !== S.c.id) { load(); return `${pageHead('แฟ้มเอกสาร')}<div class="panel"><p class="hint" role="status">กำลังเปิดแฟ้ม…</p></div>`; }
+  const all = jobs(), todo = all.filter((j) => stateOf(j) !== 'done').length;
+  queueFit();
+  return `${pageHead('แฟ้มเอกสาร', 'ไฟล์เก็บในเครื่องนี้เท่านั้น ไม่ส่งขึ้นเซิร์ฟเวอร์ — เปิดจากเครื่องอื่นจะไม่เห็นไฟล์')}
+  ${st.err ? `<p class="ws-err" role="alert">${esc(st.err)}</p>` : ''}
+  <label class="lf-drop" id="lf-drop" data-drop-slot="*"><input type="file" multiple accept="application/pdf,image/*,.pdf,.heic,.heif" class="vh" data-onchange="lfPick">
+    <span class="lf-drop-i">${icon('upload', { size: 22 })}</span><b>ลากไฟล์มาวาง หรือกดเลือกไฟล์</b><span class="hint">ใส่ได้หลายไฟล์พร้อมกัน ระบบจับคู่กับหมายเลขให้ แล้วให้ตรวจก่อน</span></label>
+  ${reviewHtml()}
+  ${evidenceHtml(all)}
+  ${attachHtml(all)}
+  ${courtHtml()}
+  <div class="panel lf-run"><div class="toolbar lf-run-acts">
+    <button type="button" class="btn primary" data-act="lfStampAll"${st.busy || !todo ? ' disabled' : ''}>${icon('check', { size: 16 })}<span>${todo ? `ประทับทั้งหมด (${T(todo)})` : 'ประทับครบแล้ว'}</span></button>
+    <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ดาวน์โหลดทั้งหมด (zip)</span></button>
+    ${st.busy ? '<button type="button" class="btn ghost" data-act="lfCancel">หยุด</button>' : ''}</div>
+    <p class="hint lf-msg" role="status" aria-live="polite">${esc(st.busy)}</p>
+    ${settingsHtml()}</div>`;
+}
+
+const fitMsg = (fs) => `ชื่อยาวมาก ตัวอักษรบนตราเหลือ ${T(Math.round(fs * 10) / 10)} พอยต์ — ใส่ชื่อบนตราให้สั้นลงได้`;
+let fitTimer = 0;
+function queueFit() { // วัดขนาดตัวอักษรบนตราจริง เพื่อเตือนชื่อยาวมาก (ทำทีหลัง ไม่ถ่วงการวาดหน้า)
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(async () => {
+    for (const j of jobs().filter((x) => x.group === 'evidence')) {
+      const prev = st.fit.get(j.row.id); if (prev?.text === j.text) continue;
+      const m = await measureStamp(j.text, A4[0], A4[1]); st.fit.set(j.row.id, { text: j.text, fs: m.fs, small: m.small });
+      const el = document.querySelector(`.lf-warn[data-fit="${CSS.escape(j.row.id)}"]`); // แก้เฉพาะบรรทัดเตือน ไม่วาดทั้งหน้าใหม่ (กันปุ่มหายใต้นิ้ว)
+      if (el) { el.hidden = !m.small; el.textContent = m.small ? fitMsg(m.fs) : ''; }
+      const mo = document.querySelector(`[data-more="${CSS.escape(j.row.id)}"]`);
+      if (mo && m.small) mo.hidden = false;
+    }
+  }, 50);
+}
+
+// ---------- ใส่ไฟล์ ----------
+function startReview(fileList) {
+  const files = [...fileList].filter((f) => f && f.size >= 0);
+  if (!files.length) return;
+  const rows = evidenceRows(S.c), filled = new Set(rows.filter((r) => slotFiles(`w:${r.id}`).length).map((r) => r.id));
+  const m = matchFiles(files.map((f) => f.name), rows, filled);
+  st.review = { items: m.map((x) => ({ file: files[x.index], slot: x.rowId ? `w:${x.rowId}` : 'a:complaint', why: x.rowId ? x.why : null })) };
+  rerender();
+  requestAnimationFrame(() => document.querySelector('.lf-review')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+}
+async function addTo(slot, fileList) {
+  const files = [...fileList]; if (!files.length || !S.c) return;
+  await store.addFiles(S.c.id, files.map((file) => ({ file, slot })));
+  await load(true);
+  hooks.toast?.(`ใส่ ${T(files.length)} ไฟล์แล้ว`, { type: 'success' });
+}
+actions.lfPick = (el) => { const f = [...el.files]; el.value = ''; startReview(f); };
+actions.lfAddTo = (el) => { const f = [...el.files]; el.value = ''; addTo(el.dataset.slot, f); };
+actions.lfAddAttach = (el) => { const f = [...el.files]; el.value = ''; addTo(`a:${document.getElementById('lf-parent')?.value || 'complaint'}`, f); };
+actions.lfReviewSet = (el) => { st.review.items[+el.dataset.i].slot = el.value; rerender(); };
+actions.lfReviewCancel = () => { st.review = null; rerender(); };
+actions.lfReviewApply = async () => {
+  const items = st.review?.items.filter((x) => x.slot) || []; st.review = null;
+  if (!items.length) return rerender();
+  await store.addFiles(S.c.id, items.map((x) => ({ file: x.file, slot: x.slot })));
+  await load(true);
+  hooks.toast?.(`ใส่ ${T(items.length)} ไฟล์แล้ว`, { type: 'success' });
+};
+actions.lfDel = async (el) => { await store.deleteFile(el.dataset.id); await load(true); };
+actions.lfMove = async (el) => {
+  const f = st.files.find((x) => x.id === el.dataset.id); if (!f) return;
+  const list = slotFiles(f.slot), i = list.indexOf(f), j = i + (+el.dataset.dir); if (j < 0 || j >= list.length) return;
+  await store.updateFile(f.id, { order: list[j].order }); await store.updateFile(list[j].id, { order: f.order }); await load(true);
+};
+actions.lfOpen = (el) => { const f = st.files.find((x) => x.id === el.dataset.id); if (f) window.open(URL.createObjectURL(f.blob), '_blank', 'noopener'); };
+actions.lfPrefix = (el) => { st.meta.prefix = el.value.trim(); saveMeta(); rerender(); };
+actions.lfStampName = (el) => { (st.meta.stampName ||= {})[el.dataset.id] = el.value.trim(); saveMeta(); rerender(); };
+actions.lfSplit = (el) => { (st.meta.split ||= {})[el.dataset.id] = el.checked; saveMeta(); rerender(); };
+actions.lfOpt = (el) => { const k = el.dataset.k; const v = el.type === 'checkbox' ? el.checked : k === 'every' ? el.value === 'true' : el.value; st.meta.opts = { ...opts(), [k]: v }; saveMeta(); rerender(); };
+actions.lfCourt = (el) => { const c = (st.meta.court ||= {}); c[el.dataset.id] = { ...(c[el.dataset.id] || {}), [el.dataset.k]: el.value.trim() }; saveMeta(); };
+actions.lfCancel = () => { st.cancel = true; };
+
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+actions.lfDl = (el) => {
+  const key = el.dataset.key, base = key.replace(/#\d+$/, '');
+  const list = jobs().filter((j) => j.key === key || (key.startsWith('w:') && j.key.replace(/#\d+$/, '') === base));
+  for (const j of list) { const s = st.stamped.get(j.key); if (s) saveBlob(s.blob, `${j.base}.pdf`); }
+};
+
+const setBusy = (m) => { st.busy = m; const e = document.querySelector('.lf-msg'); if (e) e.textContent = m; };
+async function stampPending(list) {
+  let n = 0;
+  for (const j of list) {
+    if (st.cancel) throw new Error('หยุดแล้ว');
+    n++; await runJob(j, (m) => setBusy(`ประทับ ${T(n)}/${T(list.length)} · ${m}`));
+  }
+}
+actions.lfStampAll = async () => {
+  if (st.busy) return;
+  const list = jobs().filter((j) => stateOf(j) !== 'done'); if (!list.length) return;
+  st.cancel = false; setBusy('เริ่มประทับ…'); rerender();
+  try { await stampPending(list); hooks.toast?.(`ประทับแล้ว ${T(list.length)} ไฟล์`, { type: 'success' }); }
+  catch (e) { st.err = e?.message || 'ประทับไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
+
+// ---------- zip ----------
+let pdfLibP = null;
+const loadPdfLib = () => (window.PDFLib ? Promise.resolve(window.PDFLib) : (pdfLibP ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/js/vendor/pdf-lib.min.js'; s.onload = () => res(window.PDFLib); s.onerror = () => { pdfLibP = null; rej(new Error('โหลดตัวแยก PDF ไม่สำเร็จ')); }; document.head.appendChild(s); })));
+
+/** PDF เอกสารที่ระบบสร้าง แยกรายฉบับ: ให้เซิร์ฟเวอร์สร้างทั้งชุดครั้งเดียว (Chrome) แล้วตัดเป็นไฟล์ตามจำนวนแผ่นของแต่ละฉบับ */
+async function generatedPdfs(docs) {
+  const token = await backend.accessToken?.();
+  const res = await fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ case: slimCase(S.c), title: S.c.title || 'ชุดเอกสาร', split: true }) });
+  if (!res.ok) throw new Error(`สร้าง PDF ไม่สำเร็จ (${res.status})`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let parts = []; try { parts = JSON.parse(decodeURIComponent(res.headers.get('X-Pdf-Docs') || '')); } catch { /* ไม่มีข้อมูลแยก */ }
+  const { PDFDocument } = await loadPdfLib();
+  const src = await PDFDocument.load(bytes);
+  const total = src.getPageCount();
+  if (!parts.length || parts.reduce((a, p) => a + p.sheets, 0) !== total || parts.length !== docs.length) return { whole: bytes };
+  const out = new Map(); let at = 0;
+  for (const p of parts) {
+    const d = await PDFDocument.create();
+    (await d.copyPages(src, Array.from({ length: p.sheets }, (_, i) => at + i))).forEach((pg) => d.addPage(pg));
+    at += p.sheets; out.set(p.id, await d.save());
+  }
+  return { byId: out };
+}
+
+function wrapText(ctx, t, maxW) {
+  const seg = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(t)].map((x) => x.segment) : [...t];
+  const out = []; let cur = '';
+  for (const w of seg) {
+    if (cur && ctx.measureText(cur + w).width > maxW) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur += w;
+    while (ctx.measureText(cur).width > maxW && cur.length > 1) { let k = cur.length; while (k > 1 && ctx.measureText(cur.slice(0, k)).width > maxW) k--; out.push(cur.slice(0, k)); cur = cur.slice(k); }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+/** สารบัญ: วาดลงหน้า A4 ด้วยฟอนต์ไทยของเว็บ แล้วประกอบเป็น PDF */
+async function tocPdf(title, lines) {
+  const fam = await loadFont(), sc = 2, W = Math.round(A4[0] * sc), H = Math.round(A4[1] * sc), m = 56 * sc, lh = 21 * sc;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const ctx = cv.getContext('2d');
+  const pages = []; let y = 0;
+  const flush = async () => { pages.push({ w: A4[0], h: A4[1], iw: W, ih: H, jpeg: await new Promise((r) => cv.toBlob(async (b) => r(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', 0.85)) }); };
+  const start = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#000'; y = m; };
+  start();
+  ctx.font = `700 ${20 * sc}px ${fam}`; ctx.fillText(title, m, y + 20 * sc); y += 40 * sc;
+  for (const [t, bold] of lines) {
+    if (y + lh > H - m) { await flush(); start(); }
+    ctx.font = `${bold ? 700 : 400} ${15 * sc}px ${fam}`;
+    const x = m + (bold ? 0 : 14 * sc), maxW = W - m - x;
+    for (const ln of wrapText(ctx, t, maxW)) { // บรรทัดยาวขึ้นบรรทัดใหม่ ไม่ตัดทิ้ง
+      if (y + lh > H - m) { await flush(); start(); ctx.font = `${bold ? 700 : 400} ${15 * sc}px ${fam}`; }
+      ctx.fillText(ln, x, y + 15 * sc); y += lh;
+    }
+    if (bold) y += lh * 0.15;
+  }
+  await flush();
+  return buildPdfFromJpegs(pages, { title });
+}
+
+const coll = new Intl.Collator('th', { numeric: true });
+actions.lfZip = async () => {
+  if (st.busy) return;
+  st.cancel = false; st.err = ''; setBusy('กำลังเตรียม…'); rerender();
+  const c = S.c, root = zipRoot(c), entries = [], toc = [], notes = [];
+  const add = (dir, name, data) => entries.push({ name: `${root}/${dir}/${name}`, data });
+  try {
+    // ๑) พยานเอกสาร + เอกสารแนบท้าย (ประทับที่ยังไม่ได้ทำ/ไม่ตรงก่อน)
+    const all = jobs(), pend = all.filter((j) => stateOf(j) !== 'done');
+    if (pend.length) await stampPending(pend);
+    // ๒) เอกสารที่ระบบสร้าง: PDF รายฉบับ + Word
+    const docs = buildDocuments(c, S.data), names = generatedDocNames(c, docs);
+    if (docs.length) {
+      setBusy('กำลังสร้าง PDF เอกสารในชุด… (ครั้งแรกอาจใช้เวลา 10–20 วินาที)');
+      try {
+        const g = await generatedPdfs(docs);
+        if (g.whole) { add(ZIP_DIRS.set, '๐๐_ชุดเอกสารทั้งหมด.pdf', g.whole); notes.push('แยกรายฉบับไม่ได้ จึงใส่เป็นไฟล์รวมไฟล์เดียว'); }
+        else names.forEach((n) => add(n.dir, `${n.base}.pdf`, g.byId.get(n.id)));
+      } catch (e) { notes.push(`PDF เอกสารในชุด: ${e.message}`); }
+      for (let i = 0; i < names.length; i++) {
+        if (st.cancel) throw new Error('หยุดแล้ว');
+        setBusy(`กำลังสร้าง Word ${T(i + 1)}/${T(names.length)}`);
+        try { const w = await backend.docx(slimCase(c), names[i].id); add(ZIP_DIRS.word, `${names[i].base}.docx`, new Uint8Array(await w.blob.arrayBuffer())); }
+        catch (e) { notes.push(`Word “${names[i].base}”: สร้างไม่สำเร็จ`); }
+      }
+    }
+    setBusy('กำลังรวมไฟล์…');
+    const groups = [[ZIP_DIRS.set, 'ชุดคำฟ้อง'], [ZIP_DIRS.motions, 'คำร้อง คำแถลง คำขอ']];
+    for (const j of jobs()) { const s = st.stamped.get(j.key); if (s) add(j.dir, `${j.base}.pdf`, new Uint8Array(await s.blob.arrayBuffer())); }
+    for (const j of jobs()) for (const f of j.files) add(`${ZIP_DIRS.orig}/${j.base}`, f.name, new Uint8Array(await f.blob.arrayBuffer()));
+    for (const f of slotFiles('c:court')) { const m = st.meta?.court?.[f.id] || {}; const d = m.date ? toThaiDigits(m.date.replace(/^(\d{4})/, (y) => String(+y + 543))) : ''; add(ZIP_DIRS.court, `${d ? d + '_' : ''}${safeFileBase(m.title || f.name.replace(/\.[^.]+$/, ''), 120)}${(/\.[a-z0-9]{1,5}$/i.exec(f.name) || [''])[0]}`, new Uint8Array(await f.blob.arrayBuffer())); }
+    // ๓) สารบัญ (ตามโฟลเดอร์)
+    const dirs = [...groups.map((x) => x[0]), ZIP_DIRS.evidence, ZIP_DIRS.attach, ZIP_DIRS.court, ZIP_DIRS.word, ZIP_DIRS.orig];
+    for (const d of dirs) {
+      const inDir = entries.filter((e) => e.name.startsWith(`${root}/${d}/`)).sort((x, y) => coll.compare(x.name, y.name));
+      if (!inDir.length) continue;
+      toc.push([d, true]); inDir.forEach((e) => toc.push([e.name.slice(root.length + d.length + 2), false]));
+    }
+    const missing = evidenceRows(c).filter((r) => !slotFiles(`w:${r.id}`).length);
+    if (missing.length) { toc.push(['ยังไม่มีไฟล์', true]); missing.forEach((r) => toc.push([`${evidenceNumber(prefix(), r.no)} ${r.name}`, false])); }
+    if (notes.length) { toc.push(['หมายเหตุ', true]); notes.forEach((n) => toc.push([n, false])); }
+    entries.unshift({ name: `${root}/${ZIP_DIRS.toc}.pdf`, data: await tocPdf(`สารบัญ ${root}`, toc) });
+    const zip = buildZip(entries);
+    saveBlob(new Blob([zip], { type: 'application/zip' }), `${root}.zip`);
+    setBusy(''); hooks.toast?.(`ดาวน์โหลด zip แล้ว (${T(entries.length)} ไฟล์ · ${fmtBytes(zip.length)})${notes.length ? ' — ดูหมายเหตุในสารบัญ' : ''}`, { type: notes.length ? 'warn' : 'success', duration: 6000 });
+  } catch (e) { st.err = e?.message || 'ทำ zip ไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
+
+// ลากไฟล์มาวาง: ที่กล่องใหญ่ = ให้ระบบจับคู่ · ที่แถวพยาน/กลุ่ม = ใส่ที่นั้นเลย
+const slotAt = (t) => t?.closest?.('[data-drop-slot]');
+document.addEventListener('dragover', (e) => { const z = slotAt(e.target); if (!z || S.tab !== 'files') return; e.preventDefault(); document.querySelectorAll('.drag-over').forEach((x) => x !== z && x.classList.remove('drag-over')); z.classList.add('drag-over'); });
+document.addEventListener('dragleave', (e) => { const z = slotAt(e.target); if (z && !z.contains(e.relatedTarget)) z.classList.remove('drag-over'); });
+document.addEventListener('drop', (e) => {
+  const z = slotAt(e.target); if (!z || S.tab !== 'files') return;
+  e.preventDefault(); z.classList.remove('drag-over');
+  const files = [...(e.dataTransfer?.files || [])]; if (!files.length) return;
+  if (z.dataset.dropSlot === '*') startReview(files); else addTo(z.dataset.dropSlot, files);
+});
+
+/** สรุปให้หน้าอื่น (ออกเอกสาร/บัญชีพยาน): จำนวนพยานเอกสารที่ยังไม่มีไฟล์ — null = ยังไม่ได้โหลด */
+export function filesSummary() {
+  if (!S.c || !st.loaded || st.caseId !== S.c.id) { if (S.c) load(); return null; }
+  const rows = evidenceRows(S.c);
+  return { rows: rows.length, missing: rows.filter((r) => !slotFiles(`w:${r.id}`).length), count: (id) => slotFiles(`w:${id}`).length, unstamped: jobs().filter((j) => stateOf(j) !== 'done').length };
+}
+// ทดสอบ
+export const _st = st;

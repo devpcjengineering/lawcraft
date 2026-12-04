@@ -11,9 +11,9 @@ try {
   const long = 'สำเนารายการเดินบัญชีธนาคาร นายกันต์กร ตระกูลศรี ตั้งแต่เดือนกันยายน พุทธศักราชสองพันห้าร้อยหกสิบแปด จนถึงเดือนมกราคม พุทธศักราชสองพันห้าร้อยหกสิบเก้า พร้อมข้อมูลผู้โอนและผู้รับโอนของแต่ละรายการ';
   const cases = [['ล.๗', 'สั้น'], ['จ.๑๒', long], ['จ.๑๒๓', long + ' ' + long + ' ' + long], ['จ.ล.๙๙', 'ก'.repeat(300)]];
   const res = await p.evaluate(async (cases) => {
-    const m = await import('/js/wit-stamp.js');
+    const m = await import('/js/stamp-engine.js'), sh = await import('/shared/wit-stamp.js');
     const out = [];
-    for (const [no, name] of cases) for (const wPt of [595.28, 841.89]) out.push({ no, len: name.length, wPt, ...(await m._measureStamp(no, name, wPt)) });
+    for (const [no, name] of cases) for (const wPt of [595.28, 841.89]) out.push({ no, len: name.length, wPt, ...(await m.measureStamp(sh.stampLine(no, name), wPt)) });
     return out;
   }, cases);
   for (const r of res) {

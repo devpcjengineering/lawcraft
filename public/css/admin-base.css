@@ -42,7 +42,7 @@ h1, h2, h3 { letter-spacing: -.02em; line-height: 1.32; text-wrap: balance; } /*
 
 /* ---------- ข้อความช่วย / ป้ายหัวข้อกลุ่ม ---------- */
 small { font-size: max(13px, .85em); }
-.hint { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.hint { font-size: 13.5px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
 p.hint { margin: 8px 0 0; }
 
 /* ============================================================

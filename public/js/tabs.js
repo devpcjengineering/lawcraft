@@ -23,8 +23,7 @@ import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
 import { officerFeeOf, suggestDeliver } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
-import { tabAttachments } from './attachments.js';
-import { witStampPanel } from './wit-stamp.js';
+import { tabFiles, filesSummary } from './files-tab.js';
 
 const kindOf = () => (S.c.type === 'civil' ? 'civil' : 'criminal');
 const rerender = () => hooks.rerender();
@@ -772,6 +771,13 @@ function witnessFields(x, i) {
     </div></section>`;
 }
 
+/** บัญชีพยาน: ไฟล์พยานเอกสารอยู่ที่หน้าแฟ้มเอกสาร — ที่นี่แสดงแค่สรุปและลิงก์ */
+function witFilesLink() {
+  const f = filesSummary();
+  if (!f || !f.rows) return '';
+  const n = f.rows - f.missing.length;
+  return `<div class="panel compact wit-files"><p><b>ไฟล์พยานเอกสาร</b> มีแล้ว ${n}/${f.rows}${f.missing.length ? ` · ยังไม่มี ${f.missing.length}` : ''}</p><a class="btn sm outline" href="#" data-act="goTab" data-tab="files">${icon('folder', { size: 15 })}<span>เปิดแฟ้มเอกสาร</span></a></div>`;
+}
 function tabWitness() {
   const w = S.c.witnesses;
   for (const x of w) { if (x.summons === undefined) x.summons = witnessNoteKeyword(x) !== 'นำ'; if (x.deliver !== 'officer' && x.deliver !== 'self') x.deliver = 'ems'; if (x.outside === undefined) x.outside = false; x.addr = { ...emptyAddress(), ...x.addr }; } // ข้อมูลเดิมไม่มีช่องใหม่ → เติมค่าเริ่มต้น
@@ -786,7 +792,7 @@ function tabWitness() {
   ${witnessExtraPanel()}
   ${witnessSummonsPanel()}
   ${witnessRequestPanel()}
-  ${witStampPanel()}
+  ${witFilesLink()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
   ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}
   ${w.length ? w.map((x, i) => disclose(`w:${x.id || i}`, `<span class="sum-main">${witSummary(x)}</span>
@@ -1444,8 +1450,8 @@ export const NAV = [
     { key: 'extras', label: 'คำให้การ · สัญญา · อุทธรณ์', ico: 'pen', render: tabExtras, doc: 'answer', status: () => (S.c.docs.appeal && !(S.c.appeal?.text || '').trim() ? 'todo' : undefined) },
   ] },
   { group: 'ออกเอกสาร', items: [
+    { key: 'files', label: 'แฟ้มเอกสาร', ico: 'folder', render: tabFiles, status: () => { const f = filesSummary(); return !f || !f.rows ? undefined : f.missing.length ? 'todo' : 'ok'; } },
     { key: 'export', label: 'ออกเอกสาร', ico: 'download', render: tabExport },
-    { key: 'attachments', label: 'เอกสารแนบ', ico: 'paperclip', render: tabAttachments },
     { key: 'ref', label: 'ตำรากฎหมาย', ico: 'book', render: tabRef },
   ] },
   { group: 'ตั้งค่า', items: [

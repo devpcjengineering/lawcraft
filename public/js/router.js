@@ -12,10 +12,10 @@ export const BASE = '/workspace';
 export const TAB_NAMES = {
   case: 'ข้อมูลคดี', parties: 'คู่ความ', counsel: 'ทนายความ', complaint: 'คำฟ้อง', prayer: 'คำขอท้ายคำฟ้อง', service: 'คำร้องส่งหมาย',
   witness: 'บัญชีพยาน', summons: 'หมายนัดไต่สวน', motions: 'คำร้อง / คำแถลง', extras: 'คำให้การ · สัญญา · อุทธรณ์', export: 'ออกเอกสาร',
-  ref: 'ตำรากฎหมาย', formtext: 'ข้อความในแบบฟอร์ม', layout: 'ตำแหน่ง & ตราครุฑ', forms: 'แบบพิมพ์ศาล', attachments: 'เอกสารแนบ',
+  ref: 'ตำรากฎหมาย', formtext: 'ข้อความในแบบฟอร์ม', layout: 'ตำแหน่ง & ตราครุฑ', forms: 'แบบพิมพ์ศาล', files: 'แฟ้มเอกสาร',
 };
 export const CASE_TABS = Object.keys(TAB_NAMES);
-const TAB_ALIAS = { charges: 'complaint', facts: 'complaint' };
+const TAB_ALIAS = { charges: 'complaint', facts: 'complaint', attachments: 'files' };
 export const CONTENT_TABS = ['articles', 'laws', 'procedure', 'pages', 'portfolio'];
 const CONTENT_NAMES = { articles: 'บทความ', laws: 'ข้อกฎหมาย', procedure: 'ขั้นตอนฟ้องคดี', pages: 'ข้อความหน้าเว็บ', portfolio: 'ผลงาน' };
 const CONTENT_WITH_SLUG = new Set(['articles', 'portfolio']); // แท็บที่มีหน้าแก้รายการ /content/<tab>/<slug|id>

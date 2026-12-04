@@ -550,29 +550,53 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
   .main :is(.toolbar:has(> [data-act="addParty"]), .toolbar.wit-add, .row.motion-add) > .btn { flex: initial; }
   .main .toolbar.wit-add:not(.n3) > .btn { min-height: 48px; }
 }
-/* ---------- ย่อไฟล์ + ประทับหมายเลขพยานเอกสาร (บัญชีพยาน) ---------- */
-.ws-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 16px 0 0; }
-.ws-file { position: relative; cursor: pointer; }
-.ws-file input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 16px; }
-.ws-files { font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; min-width: 0; }
-.ws-files i { font-style: normal; color: var(--muted); }
-.ws-opts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-top: 16px; }
-.ws-opts .f { min-width: 160px; }
-.ws-sample { margin: 16px 0 0; padding: 8px 12px; border: 1px solid var(--hair-2); border-radius: 8px; text-align: center; font-size: 15px; background: #fff; overflow-wrap: anywhere; }
-.ws-fit { margin: 6px 0 0; text-align: center; }
-.ws-fit.warn { color: var(--warn); font-weight: 600; }
-.toolbar.ws-run { margin: 16px 0 0; align-items: center; }
-p.ws-note { margin: 0 0 16px; }
-.ws-msg { font-size: 14px; color: var(--ink-2); }
-.ws-err { margin: 12px 0 0; color: #b42318; font-size: 14.5px; }
-.ws-warn { margin: 6px 0 0; color: #92400e; font-size: 13.5px; }
-.ws-res { display: flex; gap: 16px; align-items: flex-start; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--hair-2); }
-.ws-res.stale .ws-prev { opacity: .5; }
-.ws-prev { width: 150px; max-width: 38%; border: 1px solid var(--hair-2); border-radius: 6px; flex: none; background: #fff; }
-.ws-info { flex: 1; min-width: 0; display: grid; gap: 10px; }
-.ws-size { margin: 0; font-size: 15px; }
+/* ---------- แฟ้มเอกสาร ---------- */
+.ws-err { margin: 0 0 16px; color: #b42318; font-size: 14.5px; }
+.lf-drop { position: relative; display: grid; justify-items: center; gap: 4px; margin: 0 0 20px; padding: 24px 16px; border: 1.5px dashed var(--hair-2); border-radius: 12px; background: var(--surface-2); text-align: center; cursor: pointer; }
+.lf-drop b { font-size: 16px; }
+.lf-drop .hint { margin: 0; }
+.lf-drop-i { color: var(--muted); }
+.lf-drop:focus-within { outline: 2px solid var(--focus, #2563eb); outline-offset: 2px; }
+.drag-over { background: var(--info-bg) !important; border-color: #174e8a !important; }
+.lf-panel h3, .lf-review h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.lf-panel h3 .grow { flex: 1; }
+.panel-note { margin: -4px 0 12px; }
+.lf-prefix { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--ink-2); }
+.lf-prefix input { width: 64px; min-height: 36px; padding: 0 8px; text-align: center; }
+.lf-list { list-style: none; margin: 0; padding: 0; }
+.lf-row { padding: 14px 0; border-top: 1px solid var(--hair-2); border-radius: 0; }
+.lf-row:first-child { border-top: 0; padding-top: 4px; }
+.lf-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
+.lf-no { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 28px; padding: 0 8px; border-radius: 6px; background: var(--surface-3); font-weight: 700; font-size: 14.5px; white-space: nowrap; }
+.lf-no.sm { min-width: 28px; min-height: 24px; font-size: 13px; }
+.lf-name { flex: 1 1 200px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.lf-warn { margin: 6px 0 0; color: var(--warn); font-size: 14px; }
+.lf-files { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.lf-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 36px; padding: 2px 0 2px 2px; font-size: 14.5px; }
+.lf-fn { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); }
+.lf-fn small { display: block; color: var(--muted); font-size: 13px; }
+.lf-fs { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.lf-fa { display: inline-flex; gap: 2px; margin-left: auto; }
+.lf-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lf-add { position: relative; cursor: pointer; }
+.lf-more { margin-top: 8px; }
+.lf-attach-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin-top: 12px; }
+.lf-attach-add .f { flex: 1 1 240px; margin: 0; }
+.lf-cf input[type="date"] { width: 160px; min-height: 36px; }
+.lf-cf input[type="text"] { flex: 1 1 180px; min-width: 0; min-height: 36px; }
+.lf-rv { list-style: none; margin: 0; padding: 0; }
+.lf-rv li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 6px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--hair-2); }
+.lf-rv li:first-child { border-top: 0; }
+.lf-rv select { width: 100%; min-width: 0; }
+.lf-rv-acts, .lf-run-acts { margin-top: 14px; justify-content: flex-end; }
+.lf-run-acts { margin-top: 0; justify-content: flex-start; }
+.lf-msg { margin: 8px 0 0; min-height: 1em; }
+.lf-msg:empty { display: none; }
+.wit-files { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.wit-files p { margin: 0; }
 @media (max-width: 560px) {
-  .ws-res { flex-direction: column; }
-  .ws-prev { width: 140px; max-width: 60%; }
-  .ws-opts .f { flex: 1 1 100%; }
+  .lf-rv li { grid-template-columns: minmax(0, 1fr); }
+  .lf-run-acts > .btn, .lf-rv-acts > .btn { flex: 1 1 0; min-width: 0; }
+  .lf-acts > .btn { flex: 1 1 0; min-width: 0; }
+  .lf-cf input[type="date"] { width: 100%; }
 }
