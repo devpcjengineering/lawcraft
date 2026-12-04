@@ -50,7 +50,7 @@ async function showList() {
     main.innerHTML = `<div class="wrap">${CRUMB}${HERO}
       <div class="pf-empty"><h2>กำลังรวบรวมผลงาน</h2><p>เรากำลังขอความยินยอมจากผู้รับบริการเพื่อนำเรื่องที่ผ่านมามาเล่าอย่างปกปิดข้อมูล ระหว่างนี้อ่านแนวทางได้จากบทความ หรือเล่าเรื่องของคุณให้เราตรวจสอบเบื้องต้น</p>
       <div class="pf-empty-acts"><a class="btn-pill primary" href="/contact/">ปรึกษาเรื่องของคุณ</a><a class="btn-pill ghost" href="/articles/">อ่านบทความ</a></div></div>
-      ${ctaHtml()}</div>`;
+</div>`;
     return;
   }
   const cats = [...new Set(list.map((a) => a.category).filter(Boolean))];

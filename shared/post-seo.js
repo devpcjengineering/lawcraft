@@ -279,8 +279,7 @@ export function renderPortfolioList(list) {
   list = arr(list);
   if (!list.length) {
     return `<div class="pf-empty"><h2>กำลังรวบรวมผลงาน</h2><p>เรากำลังขอความยินยอมจากผู้รับบริการเพื่อนำเรื่องที่ผ่านมามาเล่าอย่างปกปิดข้อมูล ระหว่างนี้อ่านแนวทางได้จากบทความ หรือเล่าเรื่องของคุณให้เราตรวจสอบเบื้องต้น</p>
-      <div class="pf-empty-acts"><a class="btn-pill primary" href="/contact/">ปรึกษาเรื่องของคุณ</a><a class="btn-pill ghost" href="/articles/">อ่านบทความ</a></div></div>
-      ${pfCta()}`;
+      <div class="pf-empty-acts"><a class="btn-pill primary" href="/contact/">ปรึกษาเรื่องของคุณ</a><a class="btn-pill ghost" href="/articles/">อ่านบทความ</a></div></div>`;
   }
   const card = (it) => `<a class="pf-card${it.featured ? ' feat' : ''}" href="${portfolioPath(it.slug)}">
     ${arr(it.images)[0] && isHttp(it.images[0]) ? `<img class="pf-img" src="${esc(it.images[0])}" alt="" loading="lazy">` : ''}
