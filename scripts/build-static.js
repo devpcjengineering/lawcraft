@@ -37,21 +37,8 @@ fs.writeFileSync(path.join(dist, 'build-info.json'), JSON.stringify({ date: new 
 if (fs.existsSync(path.join(root, 'data', 'lastmod.json'))) fs.copyFileSync(path.join(root, 'data', 'lastmod.json'), path.join(dist, 'lastmod.json'));
 else console.warn('lastmod: ไม่มี data/lastmod.json — รัน npm run lastmod');
 
-// รายการบทความเป็น HTML สถิตใน /articles/ ให้เสิร์ชเอนจินเห็นลิงก์บทความโดยไม่ต้องรัน JS
-{
-  const { packArticles } = await import('../server/articles-pack.js');
-  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const hp = path.join(dist, 'articles/index.html');
-  let html = fs.readFileSync(hp, 'utf8');
-  const mark = '<div class="ar-grid" id="argrid-static" aria-label="รายการบทความ">';
-  if (!html.includes(mark)) console.warn('seo: ไม่พบกริดบทความสถิตใน articles/index.html');
-  else {
-    const cards = packArticles().index.map((a) => `<a class="ar-card" href="/articles/${encodeURIComponent(a.slug)}/"><span class="ar-top"><span class="ar-cat">${esc(a.category || '')}</span></span><h2>${esc(a.title)}</h2><p>${esc(a.subtitle || a.summary || '')}</p></a>`).join('');
-    html = html.replace(mark, `${mark}\n${cards}`);
-    fs.writeFileSync(hp, html);
-    console.log(`บทความสถิต: ${packArticles().index.length} รายการใน /articles/`);
-  }
-}
+// รายการผลงาน/บทความเป็น HTML จริงใน /portfolio/ และ /articles/ (อ่านข้อมูลสดตอน build แบบอ่านอย่างเดียว; อ่านไม่ได้ = ใช้ผลเดิม) — ดู scripts/build-listings.js
+const listings = await (await import('./build-listings.js')).buildListings({ dist, site: SITE_URL });
 
 // sitemap.xml + robots.txt สำหรับเสิร์ชเอนจิน: หน้าสาธารณะทั้งหมด + บทความทุกบท (หลังบ้าน /workspace/ ไม่ใส่)
 {
@@ -60,7 +47,8 @@ else console.warn('lastmod: ไม่มี data/lastmod.json — รัน npm 
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
   const urls = [
     ['/', today, 'weekly', '1.0'], ['/articles/', today, 'weekly', '0.8'], ['/portfolio/', today, 'weekly', '0.7'], ['/contact/', today, 'monthly', '0.6'], ['/privacy/', today, 'yearly', '0.3'], ['/service-fee/', today, 'monthly', '0.7'],
-    ...packArticles().index.map((a) => [`/articles/${encodeURIComponent(a.slug)}/`, today, 'monthly', '0.7']),
+    ...listings.articles.map((a) => [`/articles/${encodeURIComponent(a.slug)}/`, today, 'monthly', '0.7']),
+    ...Array.from({ length: listings.pages - 1 }, (_, i) => [`/articles/page/${i + 2}/`, today, 'weekly', '0.5']),
     ...seo.urls.map((u) => [u.path, today, 'monthly', u.priority]),
   ];
   const x = (s) => s.replace(/&/g, '&amp;');
@@ -279,6 +267,12 @@ if (key) {
   if (key.startsWith('sb_secret_')) throw new Error('พบ secret key ใน config.js — ห้ามนำขึ้นเว็บ');
 }
 if (/sbp_[a-f0-9]{20,}/.test(cfg)) throw new Error('พบโทเค็นจัดการบัญชี (sbp_…) ใน config.js — ห้ามนำขึ้นเว็บ');
+
+// หน้าแบ่งหน้าบทความ /articles/page/N/ (เฉพาะเมื่อมีเกิน 12 บทความ) — สร้างหลังรวม CSS เพื่อใช้ไฟล์รวมเดียวกัน
+{
+  const made = (await import('./build-listings.js')).buildArticlePages({ dist, site: SITE_URL, articles: listings.articles, pages: listings.pages });
+  if (made.length) console.log(`หน้าแบ่งหน้าบทความ: ${made.join(' ')}`);
+}
 
 // กันแคชค้างของ CDN: ใส่ ?v=<แฮชเนื้อหา> ให้ลิงก์ .js/.css/.ttf/.json ทุกตัว (ดู scripts/version-assets.js)
 {

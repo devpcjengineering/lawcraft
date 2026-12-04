@@ -43,14 +43,14 @@ function cardHtml(it, i) {
 async function showList() {
   const my = navId;
   setMeta(BASE_TITLE, BASE_DESC);
-  main.innerHTML = `<div class="wrap">${CRUMB}${HERO}<div class="pf-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`;
+  if (!$('#pfStatic')) main.innerHTML = `<div class="wrap">${CRUMB}${HERO}<div class="pf-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`; // มีรายการที่ build ไว้แล้ว = ไม่กะพริบ รอข้อมูลสดมาแทนที่
   const list = await getList();
   if (my !== navId) return;
   if (!list.length) {
     main.innerHTML = `<div class="wrap">${CRUMB}${HERO}
       <div class="pf-empty"><h2>กำลังรวบรวมผลงาน</h2><p>เรากำลังขอความยินยอมจากผู้รับบริการเพื่อนำเรื่องที่ผ่านมามาเล่าอย่างปกปิดข้อมูล ระหว่างนี้อ่านแนวทางได้จากบทความ หรือเล่าเรื่องของคุณให้เราตรวจสอบเบื้องต้น</p>
       <div class="pf-empty-acts"><a class="btn-pill primary" href="/contact/">ปรึกษาเรื่องของคุณ</a><a class="btn-pill ghost" href="/articles/">อ่านบทความ</a></div></div>
-      ${ctaHtml()}</div>`;
+</div>`;
     return;
   }
   const cats = [...new Set(list.map((a) => a.category).filter(Boolean))];

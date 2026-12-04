@@ -134,6 +134,9 @@
 .jt-mount { margin: 18px 0 20px; min-height: 340px; }
 .jt-mount.jt-mounted { min-height: 0; }
 .jt-mount noscript p, .jt-mount .jt-nojs { margin: 0; }
+.jt-ssr { gap: 12px; }
+.jt-ssr .jt-ssr-t, .jt-ssr .jt-ssr-p { margin: 0; }
+.jt-ssr .provgrid { margin: 0; }
 .sp .finder { margin: 0; }
 .sp .finder p { margin: 0; }
 .sp .finder .addr { margin: 2px 0 0; }

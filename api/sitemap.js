@@ -102,6 +102,8 @@ export async function pageRows(host, { years = true } = {}) {
     push(p, m, CORE_META[p][0], CORE_META[p][1]);
   }
   for (const a of arts) push(`/articles/${encodeURIComponent(a.slug)}/`, artMod(a), 'monthly', '0.7');
+  // หน้าแบ่งหน้าบทความ (/articles/page/N/ สร้างตอน build เมื่อมีเกิน 12 บทความ) — ใส่ตามจำนวนบทความที่แสดงจริงตอนนี้
+  for (let n = 2; n <= Math.ceil(arts.length / 12); n++) push(`/articles/page/${n}/`, maxDay(...arts.map(artMod)), 'weekly', '0.5');
   for (const it of pubs) if (it?.slug) push(`/portfolio/${encodeURIComponent(it.slug)}/`, pfMod(it), 'monthly', '0.6');
   // หน้าข้อมูลกฎหมายสถิต: เรียงตามความสำคัญ (priority มากไปน้อย) lastmod = วันที่ตรวจข้อมูลของชุดข้อมูลนั้น (seo-urls.json)
   for (const u of [...seoList].sort((x, y) => Number(y.priority) - Number(x.priority))) push(u.path, dayOf(u.lastmod), 'monthly', /^[01](\.\d)?$/.test(String(u.priority)) ? String(u.priority) : '0.5');

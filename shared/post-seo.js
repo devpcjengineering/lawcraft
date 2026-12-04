@@ -272,3 +272,38 @@ export function renderPortfolioMain(it, opts = {}) {
       </nav>` : ''}
     </article>`;
 }
+
+
+/** รายการผลงานสำหรับหน้า /portfolio/ ที่สร้างตอน build — list = publicItems() (published && consent) ; ว่าง = ข้อความ “กำลังรวบรวมผลงาน” (ไม่แต่งรายการ) */
+export function renderPortfolioList(list) {
+  list = arr(list);
+  if (!list.length) {
+    return `<div class="pf-empty"><h2>กำลังรวบรวมผลงาน</h2><p>เรากำลังขอความยินยอมจากผู้รับบริการเพื่อนำเรื่องที่ผ่านมามาเล่าอย่างปกปิดข้อมูล ระหว่างนี้อ่านแนวทางได้จากบทความ หรือเล่าเรื่องของคุณให้เราตรวจสอบเบื้องต้น</p>
+      <div class="pf-empty-acts"><a class="btn-pill primary" href="/contact/">ปรึกษาเรื่องของคุณ</a><a class="btn-pill ghost" href="/articles/">อ่านบทความ</a></div></div>`;
+  }
+  const card = (it) => `<a class="pf-card${it.featured ? ' feat' : ''}" href="${portfolioPath(it.slug)}">
+    ${arr(it.images)[0] && isHttp(it.images[0]) ? `<img class="pf-img" src="${esc(it.images[0])}" alt="" loading="lazy">` : ''}
+    <span class="pf-top"><span class="pf-cat">${esc(it.category || 'ผลงาน')}</span>${it.featured ? '<span class="pf-feat">ผลงานแนะนำ</span>' : ''}</span>
+    <h2>${esc(it.title)}</h2>
+    <p>${esc(it.summary)}</p>
+    ${it.outcome ? `<p class="pf-out"><b>ผลลัพธ์</b> ${esc(it.outcome)}</p>` : ''}
+    <span class="pf-meta">${[it.role, it.court, yearLabel(it.year)].filter(Boolean).map(esc).join(' · ')}</span>
+    ${pfAnon(it)}
+  </a>`;
+  return `<p class="count">${list.length} ผลงาน</p>
+    <div class="pf-grid">${list.map(card).join('')}</div>
+    <aside class="pf-note" role="note"><b>หมายเหตุ</b><p>${esc(PF_DISCLAIMER)}</p></aside>
+    ${pfCta()}`;
+}
+
+/** การ์ดบทความในรายการ /articles/ (ตอน build) */
+export const renderArticleCards = (list) => arr(list).map((a) => `<a class="ar-card" href="${articlePath(a.slug)}"><span class="ar-top"><span class="ar-cat">${esc(a.category || '')}</span></span><h2>${esc(a.title)}</h2><p>${esc(a.subtitle || a.summary || '')}</p></a>`).join('');
+
+export const ARTICLES_PAGE_SIZE = 12;
+/** ตัวเลขหน้า /articles/ , /articles/page/N/ (หน้า 1 = /articles/) */
+export const articlesPagePath = (n) => (n <= 1 ? '/articles/' : `/articles/page/${n}/`);
+export function renderArticlePager(page, pages) {
+  if (pages < 2) return '';
+  const item = (n) => (n === page ? `<span aria-current="page">${n}</span>` : `<a href="${articlesPagePath(n)}">${n}</a>`);
+  return `<nav class="ar-pager" aria-label="หน้ารายการบทความ">${page > 1 ? `<a rel="prev" href="${articlesPagePath(page - 1)}">‹ ก่อนหน้า</a>` : ''}${Array.from({ length: pages }, (_, i) => item(i + 1)).join('')}${page < pages ? `<a rel="next" href="${articlesPagePath(page + 1)}">ถัดไป ›</a>` : ''}</nav>`;
+}
