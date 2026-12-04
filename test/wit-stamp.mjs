@@ -1,7 +1,7 @@
 // ประทับหมายเลขพยานเอกสาร + ย่อไฟล์: ส่วนที่ทดสอบด้วย node (รายการเลือก ชื่อไฟล์ ตัวประกอบ PDF)
 import assert from 'node:assert/strict';
 import { newCase, newWitness } from '../shared/model.js';
-import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote, fitStampLines, wrapToWidth, thaiClusters } from '../shared/wit-stamp.js';
+import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote, fitStampLine, stampLine, STAMP_SMALL_PT } from '../shared/wit-stamp.js';
 
 const d = (name, note = '', o = {}) => ({ ...newWitness('document'), name, note, ...o });
 const c = newCase('criminal'); c.side = 'defendant';
@@ -39,24 +39,29 @@ assert.equal(long, 'อ.๑-๒๕๖๙ พยานเอกสารหมา
 assert.ok(new TextEncoder().encode(long).length <= 255, 'ชื่อไฟล์ ≤ 255 ไบต์ UTF-8');
 assert.ok(safeFileBase('ก'.repeat(200)).endsWith('…')); assert.ok(!/[เแโใไ]…/.test(safeFileBase('ไข่'.repeat(80) + 'เ')), 'ไม่ตัดทิ้งท้ายด้วยสระนำ');
 
-// ตราประทับ: ชื่อยาวต้องครบ ไม่มี “…”
-assert.deepEqual(thaiClusters('แก้ว'), ['แก้', 'ว']);
-const meas = (t, fs = 10) => Array.from(t).length * fs; // กว้างประมาณตัวอักษรละ fs
-assert.deepEqual(wrapToWidth('AAA BBB CCC', 80, (t) => meas(t, 10)), ['AAA BBB', 'CCC']);
-const head = 'พยานเอกสารหมายเลข ล.๒๘', longName = 'สำเนารายการเดินบัญชี นายกันต์กร ตระกูลศรี ตั้งแต่เดือนกันยายน พุทธศักราชสองพันห้าร้อยหกสิบแปด จนถึงเดือนมกราคม พุทธศักราชสองพันห้าร้อยหกสิบเก้า พร้อมข้อมูลผู้โอนและผู้รับโอนของแต่ละรายการและเอกสารประกอบทั้งหมด';
+// ตราประทับ: บรรทัดเดียวเสมอ ข้อความครบ ไม่มี “…” · สั้น = ขนาดปกติ · ยาว = ลดขนาดจนพอดีกรอบ
+const meas = (t, fs = 10) => Array.from(t).length * fs * 0.5; // กว้างประมาณครึ่งหนึ่งของขนาดตัวอักษรต่ออักขระ
+const longName = 'สำเนารายการเดินบัญชี นายกันต์กร ตระกูลศรี ตั้งแต่เดือนกันยายน พุทธศักราชสองพันห้าร้อยหกสิบแปด จนถึงเดือนมกราคม พุทธศักราชสองพันห้าร้อยหกสิบเก้า พร้อมข้อมูลผู้โอนและผู้รับโอนของแต่ละรายการและเอกสารประกอบทั้งหมด';
 assert.ok(longName.length >= 120);
-const tail = `ชื่อพยาน ${longName}`;
-const one = fitStampLines(head, 'ชื่อพยาน สั้น', 2000, meas, { fs: 18, minFs: 6 });
-assert.deepEqual(one.lines, [`${head}   ชื่อพยาน สั้น`]); assert.equal(one.fs, 18);
-const two = fitStampLines(head, tail, 400, meas, { fs: 18, minFs: 6 });
-assert.ok(!two.lines.some((l) => l.includes('…')), 'ห้ามย่อด้วยจุด');
-assert.equal(two.lines.join('').replace(/\s/g, ''), (head + tail).replace(/\s/g, ''), 'ตัวอักษรครบ (ไม่นับช่องว่างที่ตัดท้ายบรรทัด)');
-assert.ok(two.lines.every((l) => meas(l, two.fs) <= 400 - 2 * 0.6 * two.fs + 1e-6), 'แต่ละบรรทัดไม่ล้นกรอบ');
-assert.equal(two.fs, 18, "ชื่อยาวขึ้นบรรทัดใหม่ที่ขนาดเดิม ไม่ต้องลดจนเล็กอ่านยาก");
-const tiny = fitStampLines(head, 'ชื่อพยาน ' + 'ก'.repeat(400), 80, meas, { fs: 18, minFs: 6 });
-assert.ok(tiny.lines.join('').includes('ก'.repeat(400)));
-assert.ok(!tiny.lines.some((l) => l.includes('…')));
-assert.ok(tiny.lines.length > 2); assert.equal(tiny.fs, 18);
+assert.equal(stampLine('ล.๗', 'สำเนา'), 'พยานเอกสารหมายเลข ล.๗  ชื่อพยาน สำเนา');
+const fitsBox = (r, box) => meas(r.lines[0], r.fs) + 2 * 0.6 * r.fs <= box + 1e-9;
+const shortR = fitStampLine(stampLine('ล.๗', 'สั้น'), 2000, meas, { fs: 18 });
+assert.deepEqual(shortR.lines, [stampLine('ล.๗', 'สั้น')]); assert.equal(shortR.fs, 18, 'ข้อความสั้นใช้ขนาดปกติ ไม่ขยาย');
+// กรอบแนวตั้ง (A4 595pt − ขอบ) และแนวนอน (842pt − ขอบ) · ชื่อยาว 1×–6×
+for (const box of [571, 818, 300]) {
+  for (const rep of [1, 2, 6]) {
+    const text = stampLine('จ.๑๒๓', Array(rep).fill(longName).join(' '));
+    const r = fitStampLine(text, box, meas, { fs: 18, smallFs: STAMP_SMALL_PT });
+    assert.equal(r.lines.length, 1, 'บรรทัดเดียวเสมอ');
+    assert.equal(r.lines[0], text, 'ข้อความครบทุกตัว ไม่ตัด ไม่ใส่ “…”');
+    assert.ok(fitsBox(r, box), `ไม่ล้นกรอบ ${box}`);
+    assert.ok(r.fs < 18, 'ยาวเกิน = ลดขนาด');
+    assert.ok(fitStampLine(text, box, meas, { fs: r.fs * 1.03 }).fs < r.fs * 1.03, 'ใหญ่กว่านี้อีกนิดก็ล้น = ใช้ความกว้างเกือบเต็มกรอบ');
+    assert.equal(r.small, r.fs < STAMP_SMALL_PT);
+  }
+}
+const land = fitStampLine(stampLine('จ.๑', longName), 818, meas, { fs: 18 }), port = fitStampLine(stampLine('จ.๑', longName), 571, meas, { fs: 18 });
+assert.ok(land.fs > port.fs, 'หน้าแนวนอนกว้างกว่า ตัวอักษรใหญ่กว่า');
 assert.equal(cleanTypedFileName('รายงาน.PDF'), 'รายงาน.pdf'); assert.equal(cleanTypedFileName('  '), 'พยานเอกสาร.pdf');
 assert.equal(fmtBytes(512), '512 ไบต์'); assert.equal(fmtBytes(2.3 * 1048576), '2.30 MB'); assert.equal(fmtBytes(150 * 1024), '150 KB');
 

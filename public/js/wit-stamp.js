@@ -4,7 +4,7 @@
 import { S, esc, actions, hooks } from './store.js';
 import { disclose } from './ui.js';
 import { icon } from './icons.js';
-import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, fitStampLines } from '/shared/wit-stamp.js';
+import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, stampLine, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, fitStampLine, STAMP_SMALL_PT } from '/shared/wit-stamp.js';
 
 const PRESETS = { small: { label: 'เล็กที่สุด (อ่านออก)', dpi: 110, q: 0.5 }, balanced: { label: 'สมดุล (แนะนำ)', dpi: 150, q: 0.65 }, sharp: { label: 'คมชัด', dpi: 200, q: 0.8 } };
 const A4 = [595.28, 841.89];
@@ -50,7 +50,7 @@ function body() {
     <label class="chk"><input type="checkbox" data-onchange="stampOpt" data-k="gray" ${st.gray ? 'checked' : ''}><span>ขาวดำ (ไฟล์เล็กลง)</span></label>
     <label class="f"><span>ตำแหน่งตรา</span><select data-onchange="stampOpt" data-k="pos">${[['auto', 'อัตโนมัติ — เพิ่มแถบเมื่อจะทับเนื้อหา'], ['over', 'ทับขอบบนของหน้าเสมอ'], ['strip', 'เพิ่มแถบว่างเหนือทุกหน้า']].map(([k, l]) => `<option value="${k}" ${k === st.pos ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
   </div>
-  <p class="ws-sample" aria-label="ตัวอย่างข้อความที่ประทับ"><b>${esc(p.head)}</b> ${esc(p.tail)}</p>
+  <p class="ws-sample" aria-label="ตัวอย่างข้อความที่ประทับ"><b>${esc(p.head)}</b> ${esc(p.tail)}</p><p class="hint ws-fit" aria-live="polite"></p>
   <div class="toolbar tight ws-run"><button type="button" class="btn primary" data-act="stampRun" ${st.busy || !st.files.length ? 'disabled' : ''}>${icon('check', { size: 16 })}<span>${st.busy ? 'กำลังทำ…' : 'ย่อไฟล์และประทับหมายเลข'}</span></button>${st.busy ? `<button type="button" class="btn outline" data-act="stampCancel">ยกเลิก</button>` : ''}<span class="ws-msg" role="status" aria-live="polite">${esc(st.msg)}</span></div>
   ${st.err ? `<p class="ws-err" role="alert">${esc(st.err)}</p>` : ''}
   ${r ? `<div class="ws-res${st.stale ? ' stale' : ''}">
@@ -70,14 +70,28 @@ export function witStampPanel() {
     freeResult(); Object.assign(st, { caseId: S.c?.id, rowId: '', number: '', name: '', files: [], msg: '', err: '', fileName: '', nameEdited: false, stale: false });
   }
   if (!st.fileName) st.fileName = autoName();
+  setTimeout(fitSample, 0);
   return disclose('wstamp', `<span class="sum-main"><span class="pill info">เครื่องมือ</span><span class="sum-name">ย่อไฟล์ + ประทับหมายเลขพยานเอกสาร</span></span>`,
     `<div data-wstamp>${body()}</div>`, { cls: 'item', open: false });
 }
 
 function repaint() {
   const box = document.querySelector('[data-wstamp]');
-  if (box) box.innerHTML = body();
+  if (box) { box.innerHTML = body(); fitSample(); }
 }
+/** ใต้ตัวอย่าง: บอกขนาดตัวอักษรจริงบนหน้า A4 (ตราเป็นบรรทัดเดียวเสมอ ยาว = ตัวเล็กลง) */
+let fitSeq = 0;
+async function fitSample() {
+  const el = document.querySelector('[data-wstamp] .ws-fit');
+  if (!el) return;
+  const seq = ++fitSeq;
+  const r = await _measureStamp(st.number, st.name, A4[0], A4[1]);
+  if (seq !== fitSeq) return;
+  const pt = toThai(String(Math.round(r.fs * 10) / 10));
+  el.classList.toggle('warn', r.small);
+  el.textContent = r.small ? `บนเอกสารเป็นบรรทัดเดียว ตัวอักษรเล็กมาก (${pt} พอยต์) ควรย่อชื่อพยานบนตรา` : `บนเอกสารเป็นบรรทัดเดียว ขนาดตัวอักษร ${pt} พอยต์`;
+}
+const toThai = (t) => t.replace(/[0-9]/g, (d) => '๐๑๒๓๔๕๖๗๘๙'[d]);
 const setMsg = (m) => { st.msg = m; const e = document.querySelector('[data-wstamp] .ws-msg'); if (e) e.textContent = m; };
 function markStale() {
   if (!st.result || st.stale) return;
@@ -86,6 +100,9 @@ function markStale() {
   const info = document.querySelector('[data-wstamp] .ws-info .ws-size');
   if (info && !document.querySelector('[data-wstamp] [data-stale]')) info.insertAdjacentHTML('afterend', '<p class="ws-warn" data-stale>แก้หมายเลข/ชื่อแล้ว — กด “ย่อไฟล์และประทับหมายเลข” อีกครั้งเพื่อให้ไฟล์ตรงกับที่แก้</p>');
 }
+
+document.addEventListener('toggle', (e) => { if (e.target?.querySelector?.('[data-wstamp]')) fitSample(); }, true);
+window.addEventListener('resize', () => fitSample());
 
 // ---------- action ----------
 actions.stampPick = (el) => {
@@ -100,7 +117,7 @@ actions.stampIn = (el) => {
   st[k] = el.value;
   if (k === 'number') { const pf = prefixOf(el.value); if (pf && /[0-9๐-๙]/.test(el.value)) { prefixMem = pf; try { localStorage.setItem('lc.stampPrefix', pf); } catch { /* ข้าม */ } } }
   if (!st.nameEdited) { st.fileName = autoName(); const fi = document.querySelector('[data-wstamp] [data-k="fileName"]'); if (fi) fi.value = st.fileName; }
-  const sm = document.querySelector('[data-wstamp] .ws-sample'); if (sm) { const p = stampParts(st.number, st.name); sm.innerHTML = `<b>${esc(p.head)}</b> ${esc(p.tail)}`; }
+  const sm = document.querySelector('[data-wstamp] .ws-sample'); if (sm) { const p = stampParts(st.number, st.name); sm.innerHTML = `<b>${esc(p.head)}</b> ${esc(p.tail)}`; fitSample(); }
   markStale();
 };
 actions.stampFiles = (el) => {
@@ -149,19 +166,20 @@ function loadFont() {
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-/** วางแบบข้อความประทับ (หน่วยพิกเซล) — บรรทัดเดียวถ้าพอดี ไม่พอ = สองบรรทัด (หมายเลข / ชื่อพยาน ตัดด้วย …) */
-function layoutStamp(mctx, fam, wPt, scale) {
-  const { head, tail } = stampParts(st.number, st.name);
-  const pref = clamp(18 * (wPt / A4[0]), 14, 30) * scale, minFs = 6 * scale, maxBox = (wPt - 24) * scale;
+/** วางแบบข้อความประทับ (หน่วยพิกเซล) — บรรทัดเดียวเสมอ ยาวเกินกรอบ = ลดขนาดตัวอักษรจนพอดี */
+function layoutStamp(mctx, fam, wPt, scale, hPt = wPt * 1.414) {
+  const text = stampLine(st.number, st.name);
+  const pref = clamp(18 * (Math.min(wPt, hPt) / A4[0]), 14, 30) * scale, // ขนาดปกติตามด้านสั้นของหน้า: A4 แนวนอนก็ 18 เท่าแนวตั้ง
+    maxBox = (wPt - 24) * scale;
   const font = (px) => `700 ${px}px ${fam}`;
   const meas = (t, px) => { mctx.font = font(px); return mctx.measureText(t).width; };
-  const { lines, fs } = fitStampLines(head, tail, maxBox, meas, { fs: pref, minFs });
+  const { lines, fs, small } = fitStampLine(text, maxBox, meas, { fs: pref, smallFs: STAMP_SMALL_PT * scale });
   const padX = 0.6 * fs, padY = 0.2 * fs;
   mctx.font = font(fs);
   const m = mctx.measureText('กิ้ฟญ'), asc = m.fontBoundingBoxAscent ?? fs * 0.95, desc = m.fontBoundingBoxDescent ?? fs * 0.3;
-  const lh = asc + desc, w = Math.min(Math.max(...lines.map((t) => meas(t, fs))) + 2 * padX, maxBox);
-  const h = lines.length * lh + 2 * padY + (lines.length - 1) * 0.05 * fs;
-  return { lines, fs, font: font(fs), asc, lh, w, h, padX, padY, margin: 8 * scale };
+  const lh = asc + desc, w = Math.min(meas(lines[0], fs) + 2 * padX, maxBox);
+  const h = lh + 2 * padY;
+  return { lines, fs, small, font: font(fs), asc, lh, w, h, padX, padY, margin: 8 * scale };
 }
 function drawStamp(ctx, L, wPx, topPx) {
   const x = (wPx - L.w) / 2, y = topPx;
@@ -169,7 +187,7 @@ function drawStamp(ctx, L, wPx, topPx) {
   ctx.fillStyle = '#fff'; ctx.fillRect(x, y, L.w, L.h);
   ctx.lineWidth = Math.max(1, L.fs / 20); ctx.strokeStyle = '#222'; ctx.strokeRect(x, y, L.w, L.h);
   ctx.fillStyle = '#000'; ctx.font = L.font; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  L.lines.forEach((t, i) => ctx.fillText(t, wPx / 2, y + L.padY + L.asc + i * (L.lh + 0.05 * L.fs), L.w - 2 * L.padX + 1));
+  ctx.fillText(L.lines[0], wPx / 2, y + L.padY + L.asc);
   ctx.restore();
 }
 function toGray(ctx, w, h) {
@@ -184,7 +202,7 @@ const isPdf = (f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 actions.stampRun = async () => {
   if (st.busy || !st.files.length) return;
   st.busy = true; st.cancel = false; st.err = ''; st.msg = 'เริ่มทำงาน…'; freeResult(); st.stale = false; repaint();
-  const out = []; let first = null, done = 0; st.padded = 0;
+  const out = []; let first = null, done = 0; st.padded = 0; st.small = false;
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
   const mctx = document.createElement('canvas').getContext('2d');
   const { dpi, q } = PRESETS[st.preset] || PRESETS.balanced;
@@ -196,7 +214,7 @@ actions.stampRun = async () => {
       const emit = async (renderInto, wPt, hPt) => { // วาดหน้าหนึ่ง: คืนค่าไบต์ JPEG
         const willStamp = st.every || out.length === 0; // “หน้าแรก” = หน้าแรกของไฟล์แรกเท่านั้น
         const base = dpi / 72;
-        const probe = layoutStamp(mctx, fam, wPt, base);
+        const probe = layoutStamp(mctx, fam, wPt, base, hPt);
         const stripFull = (probe.h + 2 * probe.margin) / base; // ความสูงแถบ (pt) คิดจากข้อความจริง
         const paint = async (withStrip) => {
           const stripPt = withStrip ? stripFull : 0, totalH = renderInto.forceStrip ? hPt : hPt + stripPt; // รูปภาพ: แถบอยู่ในหน้า A4 (ไม่ขยายหน้า)
@@ -209,12 +227,13 @@ actions.stampRun = async () => {
         };
         const forced = renderInto.forceStrip || st.pos === 'strip';
         let g = await paint(willStamp && forced);
-        let L = layoutStamp(mctx, fam, wPt, g.scale);
+        let L = layoutStamp(mctx, fam, wPt, g.scale, hPt);
         if (willStamp && !g.stripPt && st.pos === 'auto') { // อัตโนมัติ: ถ้าบริเวณตรามีเนื้อหาอยู่แล้ว (เช่นสแกนชิดขอบบน) ให้เพิ่มแถบแทนการทับ
           const x0 = Math.max(0, Math.floor((g.W - L.w) / 2)), y0 = Math.floor(L.margin), px = ctx.getImageData(x0, y0, Math.min(Math.ceil(L.w), g.W - x0), Math.min(Math.ceil(L.h), g.H - y0)).data;
           let dark = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 480) dark++;
-          if (dark > 20) { g = await paint(true); L = layoutStamp(mctx, fam, wPt, g.scale); st.padded = (st.padded || 0) + 1; }
+          if (dark > 20) { g = await paint(true); L = layoutStamp(mctx, fam, wPt, g.scale, hPt); st.padded = (st.padded || 0) + 1; }
         }
+        if (willStamp && L.small) st.small = true;
         if (st.gray) toGray(ctx, g.W, g.H);
         if (willStamp) drawStamp(ctx, L, g.W, g.stripPt ? Math.round((g.top - L.h) / 2) : Math.round(L.margin));
         const jpeg = await jpegOf(canvas, q);
@@ -248,15 +267,25 @@ actions.stampRun = async () => {
       }
     }
     setMsg('กำลังประกอบไฟล์ PDF…'); await tick();
-    const title = `${stampParts(st.number, st.name).head} ${stampParts(st.number, st.name).tail}`;
+    const title = stampLine(st.number, st.name);
     const pdf = buildPdfFromJpegs(out, { title });
     const blob = new Blob([pdf], { type: 'application/pdf' });
     st.result = { blob, url: URL.createObjectURL(blob), preview: URL.createObjectURL(new Blob([first], { type: 'image/jpeg' })), size: blob.size, orig: st.files.reduce((a, f) => a + f.size, 0), pages: out.length };
     if (!st.nameEdited) st.fileName = autoName();
-    st.msg = 'เสร็จแล้ว' + (st.padded ? ` · เพิ่มแถบด้านบน ${st.padded} หน้าที่ตราจะทับเนื้อหา` : '');
+    st.msg = 'เสร็จแล้ว' + (st.padded ? ` · เพิ่มแถบด้านบน ${st.padded} หน้าที่ตราจะทับเนื้อหา` : '') + (st.small ? ' · ชื่อยาวมาก ตัวอักษรบนตราเล็กกว่า ๗ พอยต์ ย่อชื่อในช่อง “ชื่อพยาน” แล้วทำใหม่ได้' : '');
   } catch (e) { st.err = e?.message || 'ทำไม่สำเร็จ'; st.msg = ''; }
   finally { canvas.width = canvas.height = 0; st.busy = false; repaint(); }
 };
 
 // ให้ทดสอบ/ตรวจจากภายนอกได้ (ไม่มีผลต่อผู้ใช้)
 export const _state = st;
+/** ทดสอบในเบราว์เซอร์: วางแบบตราด้วยฟอนต์จริง (หน่วย pt) — ใช้ตรวจว่าตราเป็นบรรทัดเดียวและไม่ล้นหน้า */
+export async function _measureStamp(number, name, wPt, hPt = wPt > 700 ? 595.28 : 841.89) {
+  const fam = await loadFont(), mctx = document.createElement('canvas').getContext('2d');
+  const keep = [st.number, st.name]; st.number = number; st.name = name;
+  try {
+    const L = layoutStamp(mctx, fam, wPt, 1, hPt);
+    mctx.font = L.font;
+    return { lines: L.lines, fs: L.fs, small: L.small, boxW: L.w, textW: mctx.measureText(L.lines[0]).width, maxBox: wPt - 24, padX: L.padX };
+  } finally { [st.number, st.name] = keep; }
+}

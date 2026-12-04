@@ -27,75 +27,29 @@ export function prefixOf(numberText) {
   return m ? m[1].trim() : '';
 }
 
-/** ข้อความประทับ (หัว = หมายเลข · ท้าย = ชื่อพยาน) — ตอนวาดจะขึ้นบรรทัดใหม่และลดตัวอักษรให้ครบ ไม่ตัดเป็น “…” */
+/** ข้อความประทับ (หัว = หมายเลข · ท้าย = ชื่อพยาน) */
 export const stampParts = (number, name) => ({ head: `พยานเอกสารหมายเลข ${String(number ?? '').trim() || '……'}`, tail: `ชื่อพยาน ${String(name ?? '').trim() || '……'}` });
+/** ข้อความประทับบรรทัดเดียว (หัวกับท้ายคั่นด้วยช่องว่างสองช่อง) */
+export const stampLine = (number, name) => { const p = stampParts(number, name); return `${p.head}  ${p.tail}`; };
 
-const COMBINING = /[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/;
-const LEADING = /[เแโใไ]/;
-
-/** กลุ่มอักขระไทยที่ห้ามตัดกลาง (สระนำ + ตัวอักษร + สระ/วรรณยุกต์) */
-export function thaiClusters(s) {
-  const chars = Array.from(String(s ?? '')), out = [];
-  let i = 0;
-  while (i < chars.length) {
-    let g = '';
-    if (LEADING.test(chars[i])) g += chars[i++];
-    if (i < chars.length && !COMBINING.test(chars[i]) && !LEADING.test(chars[i])) g += chars[i++];
-    while (i < chars.length && COMBINING.test(chars[i])) g += chars[i++];
-    if (!g && i < chars.length) g = chars[i++];
-    out.push(g);
-  }
-  return out;
-}
-
-/** ตัดบรรทัดตามความกว้างที่วัดได้ — ขึ้นบรรทัดใหม่ที่ช่องว่างก่อน ถ้าคำเดียวยาวเกินจึงตัดตามกลุ่มอักขระ (ไม่ตัดข้อความทิ้ง) */
-export function wrapToWidth(text, maxW, meas) {
-  const lines = [];
-  const push = (s) => { lines.push(String(s).replace(/\s+$/g, '')); };
-  const tokens = String(text ?? '').split(/(\s+)/);
-  let line = '';
-  const flush = () => { if (line !== '') { push(line); line = ''; } };
-  for (const tok of tokens) {
-    if (tok === '') continue;
-    if (meas(line + tok) <= maxW) { line += tok; continue; }
-    if (/^\s+$/.test(tok)) { flush(); continue; }
-    if (line && !/^\s+$/.test(line)) flush();
-    if (meas(tok) <= maxW) { line = tok; continue; }
-    let chunk = '';
-    for (const g of thaiClusters(tok)) {
-      if (chunk && meas(chunk + g) > maxW) { push(chunk); chunk = g; }
-      else chunk += g;
-    }
-    line = chunk;
-  }
-  if (line !== '') push(line);
-  return lines.length ? lines : [''];
-}
+/** ขนาดตัวอักษรต่ำกว่านี้ (pt) ถือว่าเล็กเกินอ่านสบายเมื่อพิมพ์ — ยังประทับครบบรรทัดเดียว แต่เตือนให้ย่อชื่อบนตรา */
+export const STAMP_SMALL_PT = 7;
 
 /**
- * จัดบรรทัดตราประทับ: แสดงข้อความครบเสมอ ไม่ใส่ “…”
- * ขึ้นบรรทัดใหม่ที่ขนาดตัวอักษรเดิมก่อน (อ่านออก) ลดขนาดเฉพาะเมื่อกลุ่มอักขระเดียวยาวเกินกรอบ ต่ำสุดประมาณ 6 จุด
- * maxBox = ความกว้างกรอบ (รวมขอบใน), meas(text, fs) = ความกว้างข้อความ
+ * ตราประทับบรรทัดเดียวเสมอ: ข้อความสั้นใช้ขนาดปกติ (fs) · ยาวเกินกรอบ = ลดขนาดจนพอดีกรอบ
+ * ไม่ขึ้นบรรทัดใหม่ ไม่ตัดคำ ไม่ใส่ “…” และไม่ขยายข้อความสั้นให้ใหญ่กว่าขนาดปกติ
+ * maxBox = ความกว้างกรอบสูงสุด (รวมขอบในซ้าย-ขวา padXRatio × ขนาดตัวอักษร) · meas(text, size) = ความกว้างข้อความ
+ * คืน { lines: [text], fs, small } — small = เล็กกว่า smallFs (หน่วยเดียวกับ fs)
  */
-export function fitStampLines(head, tail, maxBox, meas, { fs, minFs, padXRatio = 0.6 } = {}) {
-  const inner = (s) => Math.max(8, maxBox - 2 * padXRatio * s);
-  const layoutAt = (s) => {
-    const w = inner(s);
-    if (meas(`${head}   ${tail}`, s) <= w) return { lines: [`${head}   ${tail}`], fs: s, overflow: false };
-    const lines = [
-      ...(meas(head, s) <= w ? [head] : wrapToWidth(head, w, (t) => meas(t, s))),
-      ...wrapToWidth(tail, w, (t) => meas(t, s)),
-    ];
-    return { lines, fs: s, overflow: lines.some((l) => meas(l, s) > w + 0.05) };
-  };
-  const pref = layoutAt(fs);
-  if (!pref.overflow) return pref;
-  let lo = minFs, hi = fs, best = null;
-  for (let i = 0; i < 18; i++) {
-    const mid = (lo + hi) / 2, r = layoutAt(mid);
-    if (!r.overflow) { best = r; lo = mid; } else hi = mid;
+export function fitStampLine(text, maxBox, meas, { fs, padXRatio = 0.6, smallFs = 0 } = {}) {
+  const t = String(text ?? '');
+  const need = (s) => meas(t, s) + 2 * padXRatio * s;
+  let size = fs;
+  if (need(size) > maxBox) {
+    size = fs * (maxBox / need(fs)); // ความกว้างแปรตามขนาดตัวอักษรโดยประมาณ → ประมาณครั้งเดียวแล้วเก็บรายละเอียดด้วยการลดทีละน้อย
+    for (let i = 0; i < 60 && need(size) > maxBox; i++) size *= 0.99;
   }
-  return best || layoutAt(minFs);
+  return { lines: [t], fs: size, small: size < smallFs };
 }
 
 const ILLEGAL = /[\\/:*?"<>|\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\ufeff]/g;

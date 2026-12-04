@@ -5,6 +5,7 @@ import { sideOf, partyLabel, partyName, plaintiffs, defendants } from '/shared/m
 import { toThaiDigits } from '/shared/thai.js';
 import { modal, confirmBox } from './modal.js';
 import { backend } from './api.js';
+import { fitStampLine } from '/shared/wit-stamp.js';
 
 // Load pdf-lib and fontkit lazily
 async function loadPdfLib() {
@@ -1153,7 +1154,9 @@ export async function updateAttachPreview(file) {
           const color = PDFLib.rgb(0, 0, 0);
 
           const marginR = 40;
-          const hw = customFont.widthOfTextAtSize(headerText, textSize);
+          // หัวเอกสารบรรทัดเดียวเสมอ: ยาวเกินความกว้างหน้า (เว้นขอบ 20pt สองข้าง) = ลดขนาดตัวอักษรจนพอดี
+          const headSize = fitStampLine(headerText, width - 40, (t, s) => customFont.widthOfTextAtSize(t, s), { fs: textSize, padXRatio: 0 }).fs;
+          const hw = customFont.widthOfTextAtSize(headerText, headSize);
           const line1 = 'สำเนาถูกต้อง';
           const line2 = 'ลงชื่อ ..........................................';
           const line3 = name ? `( ${name} )` : '( .......................................... )';
@@ -1171,7 +1174,7 @@ export async function updateAttachPreview(file) {
           }
           if (hX < 20) hX = 20;
 
-          firstPage.drawText(headerText, { x: hX, y: hY, size: textSize, font: customFont, color });
+          firstPage.drawText(headerText, { x: hX, y: hY, size: headSize, font: customFont, color });
 
           let signBaseX;
           if (signPos === 'center') {
@@ -1352,7 +1355,9 @@ actions.stampAttachment = async (el) => {
     const color = PDFLib.rgb(0, 0, 0);
 
     const marginR = 40;
-    const hw = customFont.widthOfTextAtSize(headerText, textSize);
+    // หัวเอกสารบรรทัดเดียวเสมอ: ยาวเกินความกว้างหน้า (เว้นขอบ 20pt สองข้าง) = ลดขนาดตัวอักษรจนพอดี
+    const headSize = fitStampLine(headerText, width - 40, (t, s) => customFont.widthOfTextAtSize(t, s), { fs: textSize, padXRatio: 0 }).fs;
+    const hw = customFont.widthOfTextAtSize(headerText, headSize);
     const line1 = 'สำเนาถูกต้อง';
     const line2 = 'ลงชื่อ ..........................................';
     const line3 = name ? `( ${name} )` : '( .......................................... )';
@@ -1370,7 +1375,7 @@ actions.stampAttachment = async (el) => {
     }
     if (hX < 20) hX = 20;
 
-    firstPage.drawText(headerText, { x: hX, y: hY, size: textSize, font: customFont, color });
+    firstPage.drawText(headerText, { x: hX, y: hY, size: headSize, font: customFont, color });
 
     let signBaseX;
     if (signPos === 'center') {
