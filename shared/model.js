@@ -63,6 +63,17 @@ export function newCase(type = 'criminal') {
 // ---------- ฝั่งโจทก์ / ฝั่งจำเลย ในคดีเดียวกัน ----------
 // ช่องข้อมูลที่แยกตามฝั่ง: ฝั่งที่เปิดอยู่ (c.side) อยู่ในช่องปกติของคดี (c.court, c.parties, c.witnesses …) ทำให้แท็บ/เอกสารเดิมทำงานได้ทุกอย่างโดยไม่ต้องแก้
 // ส่วนอีกฝั่งเก็บพักไว้ที่ c.stash แล้วสลับกันด้วย switchSide — ฝั่งจำเลยมีข้อมูลคดี คู่ความ ทนาย พยาน คำร้อง คำให้การ ชุดเอกสารของตัวเอง
+/**
+ * ข้อมูลคดีสำหรับส่งออกจากเบราว์เซอร์ (บันทึก / สร้าง PDF / Word / ไฟล์ .json):
+ * ตัดภาพหน้าเอกสารแนบ (pageImages เป็นรูป JPEG ทุกหน้า) และลิงก์ blob: ที่ใช้ได้เฉพาะในหน้าต่างนั้นออก
+ * — ไฟล์ของผู้ใช้ไม่ควรไปอยู่ในข้อมูลคดี (ทำให้คดีหนัก บันทึกช้า และเกินขนาดที่เซิร์ฟเวอร์รับ) ; ข้อมูลในหน่วยความจำไม่ถูกแก้
+ */
+export function slimCase(c) {
+  const list = c?.attachments;
+  if (!Array.isArray(list) || !list.some((a) => a && ('pageImages' in a || 'blobUrl' in a))) return c;
+  return { ...c, attachments: list.map((a) => { if (!a || typeof a !== 'object') return a; const { pageImages, blobUrl, ...rest } = a; return rest; }) };
+}
+
 export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'options', 'vars', 'copies', 'proxy', 'powers', 'attachments'];
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');

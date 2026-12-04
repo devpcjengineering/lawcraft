@@ -26,7 +26,7 @@ async function launch() {
 const PAGE_SCRIPT = `async (c, title) => {
   const { buildDocuments } = await import('/shared/docs.js');
   const { docHtml } = await import('/js/render-html.js');
-  const { paginateHtml, joinSheets, documentFontsReady } = await import('/js/paginate.js');
+  const { paginateHtml, joinSheets, documentFontsReady, countSheets } = await import('/js/paginate.js');
   const { loadLawData } = await import('/js/public-data.js');
   const data = await loadLawData();
   const docs = buildDocuments(c, data);
@@ -35,10 +35,12 @@ const PAGE_SCRIPT = `async (c, title) => {
   await documentFontsReady();
   document.title = title || 'ชุดเอกสาร';
   // เอกสารหน้าคี่เติมแผ่นเปล่าปิดท้าย (ยกเว้นฉบับสุดท้าย) ให้พิมพ์หน้า-หลังทั้งชุดแล้วทุกฉบับเริ่มหน้าใหม่ — ปิดได้ที่ options.duplex
-  document.body.innerHTML = (joinSheets || ((l) => l.join('')))(docs.map((d) => paginateHtml(docHtml(d, data.layout))), c.options?.duplex !== false);
+  const parts = docs.map((d) => paginateHtml(docHtml(d, data.layout)));
+  document.body.innerHTML = (joinSheets || ((l) => l.join('')))(parts, c.options?.duplex !== false);
   await document.fonts.ready;
   await Promise.all([...document.images].map((im) => (im.decode ? im.decode().catch(() => {}) : null)));
-  return { sheets: document.querySelectorAll('section.sheet').length, docs: docs.map((d) => d.id) };
+  // parts = จำนวนแผ่นของแต่ละฉบับตามลำดับในไฟล์ (ใช้แยกไฟล์รายฉบับเมื่อสั่ง split — ไม่มีแผ่นเปล่าคั่น)
+  return { sheets: document.querySelectorAll('section.sheet').length, docs: docs.map((d) => d.id), parts: docs.map((d, i) => ({ id: d.id, title: d.title, sheets: countSheets ? countSheets(parts[i]) : 0 })) };
 }`;
 
 // กัน SSRF: Chrome บนเซิร์ฟเวอร์โหลดได้เฉพาะเว็บของเราเอง + Supabase ของเว็บ (ข้อมูลกฎหมาย) + data:/blob:/about:
@@ -64,7 +66,7 @@ async function restrictRequests(page, origin) {
 /**
  * สร้าง PDF ของคดี
  * @param {{ origin: string, caseData: object, title?: string, timeoutMs?: number }} o origin = ที่อยู่เว็บที่มีหน้า /print/ และโมดูล (เช่น https://www.law-craft.co)
- * @returns {Promise<{ pdf: Buffer, sheets: number, docs: string[], ms: number }>}
+ * @returns {Promise<{ pdf: Buffer, sheets: number, docs: string[], parts: {id: string, title: string, sheets: number}[], ms: number }>}
  */
 export async function renderCasePdf({ origin, caseData, title = '', timeoutMs = 50000 }) {
   const t0 = Date.now();
@@ -83,7 +85,7 @@ export async function renderCasePdf({ origin, caseData, title = '', timeoutMs = 
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // ให้จัดหน้าเสร็จก่อนพิมพ์
     const pdf = Buffer.from(await page.pdf({ width: '210mm', height: '297mm', margin: { top: 0, right: 0, bottom: 0, left: 0 }, printBackground: true, preferCSSPageSize: true, displayHeaderFooter: false, timeout: timeoutMs }));
     if (errors.length) console.warn('pdf-render: page errors', errors.slice(0, 3));
-    return { pdf, sheets: info.sheets, docs: info.docs, ms: Date.now() - t0 };
+    return { pdf, sheets: info.sheets, docs: info.docs, parts: info.parts || [], ms: Date.now() - t0 };
   } finally {
     await browser.close().catch(() => {});
   }

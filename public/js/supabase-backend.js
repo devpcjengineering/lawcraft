@@ -1,6 +1,6 @@
 // Backend ของหลังบ้านที่ใช้ Supabase: ฐานข้อมูล Postgres (RLS) + Auth + Edge Function (ออกไฟล์ Word)
 import config from './config.js';
-import { caseListInfo } from '/shared/model.js';
+import { caseListInfo, slimCase } from '/shared/model.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm';
 
 const { url, anonKey } = config.supabase;
@@ -194,7 +194,7 @@ export const supabaseBackend = {
   async saveCase(c, opt = {}) {
     const now = new Date().toISOString();
     // ไม่ส่ง user_id/owner_email: แถวใหม่ให้ DB เติมจาก auth.uid(); แถวเดิม (รวมกรณีแอดมิน/ผู้แก้ไขแก้คดีของผู้อื่น) เจ้าของไม่เปลี่ยน
-    const row = { id: c.id, title: c.title || null, type: c.type, court: c.court || null, data: { ...c, updatedAt: now, listMeta: caseListInfo(c) }, updated_at: now };
+    const row = { id: c.id, title: c.title || null, type: c.type, court: c.court || null, data: { ...slimCase(c), updatedAt: now, listMeta: caseListInfo(c) }, updated_at: now };
     const known = seen.get(c.id);
     if (known && !opt.force) {
       const { id, ...patch } = row;
@@ -360,7 +360,7 @@ export const supabaseBackend = {
     const res = await fetch(`${url}/functions/v1/docx`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ case: c, docId: docId || undefined }),
+      body: JSON.stringify({ case: slimCase(c), docId: docId || undefined }),
     });
     if (!res.ok) {
       const msg = (await res.json().catch(() => ({}))).error || String(res.status);

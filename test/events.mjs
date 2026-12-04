@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { caseEvents, nextEvent, sortMotionsByDate, partsKey } from '../shared/events.js';
+const c = { type: 'criminal', hearing: { date: '2026-12-20', time: '09.00' }, appeal: { readDate: '2027-01-31' }, events: [{ id: 'a', date: '2026-12-01', title: 'นัดพร้อม' }, { id: 'b', date: '', title: 'ยังไม่มีวัน' }, { id: 'c', date: '2026-12-10', time: '13.30', title: 'สืบพยาน' }] };
+const l = caseEvents(c, '2026-12-04');
+assert.deepEqual(l.map((e) => e.id), ['a', 'c', 'auto:hearing', 'auto:appeal', 'b']);
+assert.equal(l[0].past, true); assert.equal(l[1].days, 6);
+assert.equal(l.find((e) => e.id === 'auto:appeal').date, '2027-02-28', 'เดือนสั้นกว่า = วันสุดท้ายของเดือน');
+assert.equal(l.find((e) => e.id === 'c').index, 2, 'อ้างตำแหน่งเดิมเพื่อแก้ไข');
+assert.equal(nextEvent(c, '2026-12-04').id, 'c');
+assert.equal(partsKey({ d: '5', m: '12', y: '2569' }), '2569-12-05');
+const mc = { date: { d: '1', m: '12', y: '2569' }, motions: [{ id: 1, date: { d: '20', m: '12', y: '2569' } }, { id: 2, date: {} }, { id: 3, date: { d: '5', m: '12', y: '2569' } }, { id: 4, date: { d: '5', m: '12', y: '2569' } }] };
+assert.deepEqual(sortMotionsByDate(mc).map((m) => m.id), [2, 3, 4, 1]);
+console.log('events: ok');

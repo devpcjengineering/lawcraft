@@ -12,7 +12,8 @@ import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILIN
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
-import { validCitizenId, isBkk, toThaiDigits, longDate } from '/shared/thai.js';
+import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong } from '/shared/thai.js';
+import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -23,8 +24,7 @@ import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
 import { officerFeeOf, suggestDeliver } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
-import { tabAttachments } from './attachments.js';
-import { witStampPanel } from './wit-stamp.js';
+import { tabFiles, filesSummary } from './files-tab.js';
 
 const kindOf = () => (S.c.type === 'civil' ? 'civil' : 'criminal');
 const rerender = () => hooks.rerender();
@@ -93,10 +93,32 @@ function chargeAmountFields(prefix, o = {}) {
 }
 
 /** หน้าข้อมูลคดีของ “ฝั่งจำเลย”: ชื่อโจทก์-จำเลย · ศาล · เลขคดีดำ/แดง · วันที่รับฟ้อง · ข้อหาและทุนทรัพย์ (ใช้ในอุทธรณ์และเอกสารที่มีบรรทัดนี้) */
+// ---------- วันนัดและกำหนดส่ง (เก็บใน c.events) ----------
+const TAB_LABEL = { case: 'ข้อมูลคดี', extras: 'อุทธรณ์' };
+function eventsPanel() {
+  const c = S.c, list = caseEvents(c), next = list.find((e) => e.days != null && e.days >= 0);
+  const when = (e) => `${e.date ? esc(isoToThaiLong(e.date)) : 'ยังไม่ระบุวัน'}${e.time ? ` · ${esc(e.time)} น.` : ''}`;
+  const left = (e) => (e.days == null ? '' : e.days === 0 ? '<span class="pill warn">วันนี้</span>' : e.days > 0 && e.days <= 7 ? `<span class="pill warn">อีก ${toThaiDigits(e.days)} วัน</span>` : '');
+  const row = (e) => e.auto
+    ? `<li class="ev-row${e.past ? ' past' : ''}"><div class="ev-main"><span class="ev-when">${when(e)}</span><span class="ev-t">${esc(e.title)}</span></div>${left(e)}<button type="button" class="btn sm ghost" data-act="goTab" data-tab="${e.auto}">แก้ที่หน้า${TAB_LABEL[e.auto]}</button></li>`
+    : `<li class="ev-row ev-edit${e.past ? ' past' : ''}">${disclose(`ev:${e.id || e.index}`, `<span class="ev-main"><span class="ev-when">${when(e)}</span><span class="ev-t">${e.title ? esc(e.title) : '<em>ยังไม่ระบุเรื่อง</em>'}</span></span>${left(e)}`, `<div class="grid">
+        ${field('วันที่', `events.${e.index}.date`, { cls: 's6', type: 'date', rerender: true })}
+        ${field('เวลา', `events.${e.index}.time`, { cls: 's6', ph: '09.00', rerender: true })}
+        ${field('เรื่อง', `events.${e.index}.title`, { cls: 's12', list: 'dl-ev', ph: 'เช่น นัดสืบพยานโจทก์', rerender: true })}</div>
+        <div class="toolbar"><button type="button" class="btn sm danger" data-act="delEvent" data-i="${e.index}">${icon('trash', { size: 15 })}<span>ลบรายการนี้</span></button></div>`, { cls: 'item ev-item', open: !e.date && !e.title })}</li>`;
+  return `<div class="panel ev-panel"><h3>วันนัดและกำหนดส่ง${next ? `<span class="pill ${next.days <= 7 ? 'warn' : ''}">ถัดไป ${esc(isoToThaiLong(next.date))}</span>` : ''}</h3>
+    <datalist id="dl-ev">${EVENT_SUGGEST.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
+    ${list.length ? `<ul class="ev-list">${list.map(row).join('')}</ul>` : '<p class="hint">ยังไม่มีวันนัด — วันนัดไต่สวนและกำหนดอุทธรณ์จะขึ้นที่นี่เองเมื่อกรอกในหน้านั้น</p>'}
+    <div class="toolbar"><button type="button" class="btn outline" data-act="addEvent">${icon('plus', { size: 16 })}<span>เพิ่มวันนัด / กำหนดส่ง</span></button></div></div>`;
+}
+actions.addEvent = () => { (S.c.events ||= []).push(newEvent(uid())); rerender(); hooks.changed(); };
+actions.delEvent = (el) => { S.c.events.splice(+el.dataset.i, 1); rerender(); hooks.changed(); };
+
 function tabCaseDefendant() {
   const c = S.c;
   return `
   ${pageHead('ข้อมูลคดี — ฝั่งจำเลย', 'ข้อมูลหัวกระดาษของเอกสารฝั่งจำเลย (บัญชีพยานจำเลย คำร้อง คำแถลง คำให้การ อุทธรณ์ หมายเรียกพยาน) แยกจากฝั่งโจทก์')}
+  ${eventsPanel()}
   <div class="panel"><h3>โจทก์ — จำเลย</h3>
     ${group('ชื่อโจทก์', defNameFields('plaintiff', 'โจทก์'))}
     ${group('ชื่อจำเลย', defNameFields('defendant', 'จำเลย'))}
@@ -129,6 +151,7 @@ function tabCase() {
   return `
   ${pageHead('ข้อมูลคดี', 'ข้อมูลหัวกระดาษที่ใช้ในเอกสารทุกฉบับ กรอกครั้งเดียว')}
   ${filed ? postFilingCard() : ''}
+  ${eventsPanel()}
   <div class="panel"><h3>คดีและศาล</h3>
     ${group('ประเภทคดี', `<div class="f s12">${seg('type', [['criminal', 'คดีอาญา (ราษฎรเป็นโจทก์ฟ้องเอง)'], ['civil', 'คดีแพ่ง']], { rerender: true, label: 'ประเภทคดี' })}
       <small class="hint">${crim ? 'ฟ้องตาม ป.วิ.อ. มาตรา 28(2) — ศาลต้องไต่สวนมูลฟ้องก่อนประทับฟ้อง (ม.162)' : 'ฟ้องตาม ป.วิ.พ. — ระบุทุนทรัพย์เพื่อคำนวณค่าขึ้นศาล'}</small></div>`)}
@@ -700,11 +723,11 @@ function witnessExtraPanel() {
     <h3>${icon('file', { size: 18 })}<span class="h-t">บัญชีพยาน (เพิ่มเติม): ${on ? extra.length : 0} รายการ</span><span class="grow"></span>${check('สร้างบัญชีพยานเพิ่มเติมอัตโนมัติ', 'docs.witnessExtra', { sw: true, rerender: true })}</h3>
     <p class="hint">${hint}</p>
     ${on ? `<div class="grid">${field('ครั้งที่ (บัญชีพยาน (เพิ่มเติม) ครั้งที่ …)', 'witnessExtraRound', { cls: 's6', rerender: true, ph: 'เว้นว่าง = จุดไข่ปลาให้เขียนเติม', hint: 'ครั้งที่ของพยานเพิ่มเติมที่ไม่ได้ระบุครั้งที่เอง (ครั้งเริ่มต้น) · ครั้งอื่นระบุในรายการพยานแต่ละราย' })}</div>` : ''}
-    ${!on ? `<div class="empty">${icon('file', { size: 22 })}<span>ปิดอยู่ — ไม่สร้างบัญชีพยานเพิ่มเติมในชุดเอกสาร</span></div>`
+    ${!on ? `<p class="hint wit-off">ปิดอยู่ — ไม่สร้างบัญชีพยานเพิ่มเติมในชุดเอกสาร</p>`
     : extra.length ? `<ul class="rows">${witnessRounds(c).map((g) => `<li><span class="st-ico ok" aria-hidden="true">${icon('check', { size: 15 })}</span>
         <span class="r-main">บัญชีพยานเพิ่มเติม ครั้งที่ ${esc(g.label || '……')} · อันดับที่ ${g.rows[0].no}${g.rows.length > 1 ? `–${g.rows[g.rows.length - 1].no}` : ''}<span class="r-note">บัญชีเดิมมี ${base.length} อันดับ · ${g.rows.length} รายการในครั้งนี้ ลำดับนับต่อเนื่องกัน</span></span>
         <span class="r-act"><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(g.id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></span></li>`).join('')}</ul>`
-    : `<div class="empty">${icon('file', { size: 22 })}<span>ยังไม่มีพยานเพิ่มเติม — กด “เพิ่มพยานเพิ่มเติม” ด้านบน หรือเปิดสวิตช์ในรายการพยาน</span></div>`}
+    : `<p class="hint wit-off">ยังไม่มีพยานเพิ่มเติม — กด “เพิ่มพยานเพิ่มเติม” ด้านบน หรือเปิดสวิตช์ในรายการพยาน</p>`}
   </div>`;
 }
 
@@ -722,8 +745,8 @@ function witnessSummonsPanel() {
   return `<div class="panel wit-panel">
     <h3>${icon('send', { size: 18 })}<span class="h-t">ระบบสร้างหมายเรียกให้อัตโนมัติ: ${on ? plan.length : 0} ฉบับ</span><span class="grow"></span>${check('สร้างหมายเรียกพยานอัตโนมัติ', 'docs.witnessSummons', { sw: true, rerender: true })}</h3>
     <p class="hint">ระบบสร้างให้ฉบับละพยาน (พยานบุคคล = แบบ ๑๖ · เอกสาร/วัตถุ = ${civil ? 'แบบ ๑๘' : 'แบบ ๑๗'} ผู้ครอบครองรายเดียวกันรวมเป็นฉบับเดียว) ดึงศาล คู่ความ ทนายความ และวัน-เวลานัดมาเติมเอง · ถ้า${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}นำพยานมาเอง พิมพ์ “นำ” ในหมายเหตุของรายนั้น (หรือปิดสวิตช์ “ขอให้ศาลออกหมายเรียก”) — ระบบอ้างอิงหมายเหตุเป็นหลัก สวิตช์กับหมายเหตุจะตรงกันให้เอง</p>
-    ${!on ? `<div class="empty">${icon('send', { size: 22 })}<span>ปิดอยู่ — ไม่สร้างหมายเรียกพยานในชุดเอกสาร</span></div>`
-    : plan.length ? `<ul class="rows">${plan.map(row).join('')}</ul>` : `<div class="empty">${icon('send', { size: 22 })}<span>ยังไม่มีพยานที่ต้องออกหมายเรียก — เพิ่มพยานบุคคล เอกสาร หรือวัตถุด้านล่าง (ต้องระบุชื่อ/รายการก่อน)</span></div>`}
+    ${!on ? `<p class="hint wit-off">ปิดอยู่ — ไม่สร้างหมายเรียกพยานในชุดเอกสาร</p>`
+    : plan.length ? `<ul class="rows">${plan.map(row).join('')}</ul>` : `<p class="hint wit-off">ยังไม่มีพยานที่ต้องออกหมายเรียก — เพิ่มพยานบุคคล เอกสาร หรือวัตถุด้านล่าง (ต้องระบุชื่อ/รายการก่อน)</p>`}
   </div>`;
 }
 
@@ -772,6 +795,19 @@ function witnessFields(x, i) {
     </div></section>`;
 }
 
+/** บัญชีพยาน: ไฟล์พยานเอกสารอยู่ที่หน้าแฟ้มเอกสาร — ที่นี่แสดงแค่สรุปและลิงก์ */
+/** เอกสารที่ระบบสร้างจากบัญชีพยาน (บัญชีเพิ่มเติม · หมายเรียก · คำร้องขอออกหมาย) — พับไว้ใต้รายการพยาน ไม่แย่งที่งานหลัก */
+function witGenFold() {
+  const c = S.c, nSum = c.docs.witnessSummons === false ? 0 : witnessSummonsPlan(c).length, nExtra = witnessList(c, 'extra').length;
+  const sum = `<span class="more-t">เอกสารที่ระบบสร้างจากบัญชีพยาน</span><span class="more-n">หมายเรียก ${nSum} ฉบับ${nExtra ? ` · พยานเพิ่มเติม ${nExtra}` : ''}</span>`;
+  return disclose('wit:gen', sum, `${witnessExtraPanel()}${witnessSummonsPanel()}${witnessRequestPanel()}`, { cls: 'more wit-gen' });
+}
+function witFilesLink() {
+  const f = filesSummary();
+  if (!f || !f.rows) return '';
+  const n = f.rows - f.missing.length;
+  return `<div class="panel compact wit-files"><p><b>ไฟล์พยานเอกสาร</b> มีแล้ว ${n}/${f.rows}${f.missing.length ? ` · ยังไม่มี ${f.missing.length}` : ''}</p><a class="btn sm outline" href="#" data-act="goTab" data-tab="files">${icon('folder', { size: 15 })}<span>เปิดแฟ้มเอกสาร</span></a></div>`;
+}
 function tabWitness() {
   const w = S.c.witnesses;
   for (const x of w) { if (x.summons === undefined) x.summons = witnessNoteKeyword(x) !== 'นำ'; if (x.deliver !== 'officer' && x.deliver !== 'self') x.deliver = 'ems'; if (x.outside === undefined) x.outside = false; x.addr = { ...emptyAddress(), ...x.addr }; } // ข้อมูลเดิมไม่มีช่องใหม่ → เติมค่าเริ่มต้น
@@ -783,10 +819,7 @@ function tabWitness() {
   <datalist id="dl-wnote"><option value="นำ"><option value="หมายเรียก"><option value="เด็กอายุไม่เกิน 18 ปี"></datalist>
   <datalist id="dl-court-w">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
   <div class="panel compact">${check(sideOf(S.c) === 'defendant' ? 'จำเลยอ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อจำเลยเป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)' : 'โจทก์อ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อโจทก์เป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)', 'options.selfWitness', { rerender: true, sw: true })}</div>
-  ${witnessExtraPanel()}
-  ${witnessSummonsPanel()}
-  ${witnessRequestPanel()}
-  ${witStampPanel()}
+  ${witFilesLink()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
   ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}
   ${w.length ? w.map((x, i) => disclose(`w:${x.id || i}`, `<span class="sum-main">${witSummary(x)}</span>
@@ -798,7 +831,8 @@ function tabWitness() {
     <button class="btn outline" data-act="addWit" data-kind="object">${icon('plus', { size: 16 })}<span>พยานวัตถุ</span></button>
     ${filed ? '' : `<button class="btn outline" data-act="addWit" data-kind="person" data-extra="1" title="พยานที่เพิ่มภายหลังยื่นฟ้อง — ลงบัญชีพยาน (เพิ่มเติม) ครั้งที่ …">${icon('plus', { size: 16 })}<span>พยานเพิ่มเติม</span></button>`}
     <select class="sel-inline wit-from" data-onchange="witFromParty" aria-label="เพิ่มพยานจากรายชื่อคู่ความ"><option value="">เพิ่มจากรายชื่อคู่ความ…</option>${S.c.parties.map((p) => `<option value="${esc(p.id)}">${esc(partyLabel(S.c, p))}: ${esc(partyName(p))}</option>`).join('')}</select>
-  </div>`;
+  </div>
+  ${witGenFold()}`;
 }
 actions.viewPdf = (el) => window.open(el.getAttribute('href'), '_blank');
 // คดีที่ฟ้องแล้ว: พยานที่เพิ่มใหม่ถือเป็น “เพิ่มเติม” (บัญชีพยานเดิมยื่นไปแล้ว) · ยังไม่ฟ้อง: ปุ่ม “เพิ่มพยานเพิ่มเติม” ติดธงให้
@@ -856,8 +890,9 @@ function tabMotions() {
     <div class="caution">${icon('alert', { size: 18 })}<div>แม่แบบเขียนขึ้นเองตามโครงเอกสารทั่วไป เลขมาตราที่อ้างยังไม่ผ่านการตรวจกับแหล่งทางการ ตรวจก่อนยื่นทุกครั้ง</div></div>
     ${S.c.counsel?.enabled ? `<p class="hint panel-foot">ผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้อง = ทนายความ (${esc([S.c.counsel.prefix, S.c.counsel.first].filter(Boolean).join('') + (S.c.counsel.last ? ' ' + S.c.counsel.last : ''))}) — แก้ที่หน้า “ผู้เรียงพิมพ์ / ทนายความ”</p>`
     : group('ผู้เรียงและเขียนหรือพิมพ์', field(`ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้องทุกฉบับ (ว่าง = ${sideOf(S.c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก)`, 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: 'ใช้ร่วมกับคำฟ้อง คำให้การ และท้ายอุทธรณ์ด้วย (ช่องเดียวกับหน้า “ผู้เรียงพิมพ์ / ทนายความ”)' }))}</div>
+  ${m.length > 1 ? `<div class="motion-sort"><p class="hint">${m.length} ฉบับ · ออกเอกสารตามลำดับนี้</p><button type="button" class="btn sm outline" data-act="sortMotions">${icon('calendar', { size: 15 })}<span>เรียงตามวันที่</span></button></div>` : ''}
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
-      <span class="sum-act"><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
+      <span class="sum-act"><button class="btn sm outline" data-act="dupMotion" data-i="${i}" aria-label="ทำสำเนาคำร้องฉบับที่ ${i + 1}">${icon('copy', { size: 15 })}ทำสำเนา</button><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
     <div class="grid">${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
     ${dateFields(`motions.${i}.date`, 'วันที่ในเอกสารฉบับนี้', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี · แก้เมื่อฉบับนี้ลงวันที่ต่างจากฉบับอื่น' })}
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
@@ -971,6 +1006,13 @@ actions.useSettlementTpl = () => {
   S.c.docs.settlement = true; rerender(); hooks.changed();
 };
 actions.addMotion = () => { S.c.motions.push({ id: uid(), title: '', text: '' }); rerender(); hooks.changed(); };
+actions.dupMotion = (el) => {
+  const i = +el.dataset.i, src = S.c.motions[i]; if (!src) return;
+  const copy = { ...structuredClone(src), id: uid(), date: {} }; // ฉบับใหม่: ข้อความเดิม วันที่ว่าง (ใส่วันของฉบับใหม่เอง)
+  S.c.motions.splice(i + 1, 0, copy); rerender(); hooks.changed();
+  notify?.({ message: `ทำสำเนาฉบับที่ ${i + 1} แล้ว — ใส่วันที่ของฉบับใหม่`, type: 'success' });
+};
+actions.sortMotions = () => { S.c.motions = sortMotionsByDate(S.c); rerender(); hooks.changed(); };
 actions.delMotion = (el) => { S.c.motions.splice(+el.dataset.i, 1); rerender(); hooks.changed(); };
 actions.snipMotion = (el) => {
   const s = snippetById(el.parentElement?.querySelector('select')?.value || '');
@@ -1037,7 +1079,9 @@ function tabExport() {
   const issues = validateCase(c, S.idx);
   const errs = issues.filter((x) => x.level === 'error'), warns = issues.filter((x) => x.level === 'warn'), infos = issues.filter((x) => x.level === 'info');
   const tabNames = { case: 'ข้อมูลคดี', parties: 'คู่ความ', counsel: 'ทนายความ', charges: 'คำฟ้อง', facts: 'คำฟ้อง', complaint: 'คำฟ้อง', prayer: 'คำขอท้ายฟ้อง', witness: 'บัญชีพยาน', extras: 'คำให้การ · อุทธรณ์' };
-  const req = REQUIRED(), reqOk = req.filter((r) => r.ok).length;
+  const req = REQUIRED(), fsum = filesSummary();
+  if (fsum?.rows) req.push({ label: 'ไฟล์พยานเอกสาร', tab: 'files', ok: !fsum.missing.length && !fsum.unstamped, note: fsum.missing.length ? `ยังไม่มีไฟล์ ${fsum.missing.length} จาก ${fsum.rows} หมายเลข` : fsum.unstamped ? `ยังไม่ประทับ ${fsum.unstamped} ไฟล์` : `ครบ ${fsum.rows} หมายเลข · ประทับแล้ว` });
+  const reqOk = req.filter((r) => r.ok).length;
   const tone = errs.length ? 'err' : warns.length ? 'warn' : 'ok';
   const issueRow = (x) => `<li><span class="st-ico ${ISSUE_ICON[x.level][0]}" aria-hidden="true">${ISSUE_ICON[x.level][1]}</span><span class="r-main">${esc(x.msg)}</span>
       <span class="r-act"><button class="btn sm outline" data-act="goTab" data-tab="${esc(x.tab)}"><span>ไปที่${tabNames[x.tab] ? ' ' + tabNames[x.tab] : ''}</span>${ix('arrowRight')}</button></span></li>`;
@@ -1076,10 +1120,12 @@ function tabExport() {
   ${docOrderPanel(c)}
   <div class="panel"><h3>ดาวน์โหลด</h3>
     <div class="dl-main"><div class="btn-group"><button class="btn primary" data-act="printAll">${ix('print')}<span>ดู PDF ทั้งชุด</span></button>
-      <button class="btn outline" data-act="dlJson">${ix('download')}<span>ข้อมูลคดี (.json)</span></button></div>
+      <button class="btn outline" data-act="dlWordAll">${ix('fileText')}<span>Word ทั้งชุด</span></button>
+      <button class="btn outline" data-act="goTab" data-tab="files">${ix('folder')}<span>zip ทั้งคดี</span></button></div>
       <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
     <div class="dl-sub">แยกทีละฉบับ ตามลำดับในชุด</div>
-    <div id="doclist"></div></div>
+    <div id="doclist"></div>
+    <p class="dl-json"><button type="button" class="btn sm ghost" data-act="dlJson">${ix('download')}<span>สำรองข้อมูลคดี (.json)</span></button></p></div>
   ${sharePanel()}`;
 }
 
@@ -1444,8 +1490,8 @@ export const NAV = [
     { key: 'extras', label: 'คำให้การ · สัญญา · อุทธรณ์', ico: 'pen', render: tabExtras, doc: 'answer', status: () => (S.c.docs.appeal && !(S.c.appeal?.text || '').trim() ? 'todo' : undefined) },
   ] },
   { group: 'ออกเอกสาร', items: [
+    { key: 'files', label: 'แฟ้มเอกสาร', ico: 'folder', render: tabFiles, status: () => { const f = filesSummary(); return !f || !f.rows ? undefined : f.missing.length ? 'todo' : 'ok'; } },
     { key: 'export', label: 'ออกเอกสาร', ico: 'download', render: tabExport },
-    { key: 'attachments', label: 'เอกสารแนบ', ico: 'paperclip', render: tabAttachments },
     { key: 'ref', label: 'ตำรากฎหมาย', ico: 'book', render: tabRef },
   ] },
   { group: 'ตั้งค่า', items: [

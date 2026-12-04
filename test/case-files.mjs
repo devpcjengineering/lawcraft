@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { newCase, newWitness } from '../shared/model.js';
+import { evidenceRows, numberFromFileName, matchFiles, nameSimilarity, evidenceNumber, evidenceFileBase, generatedDocNames, isoThaiDate, zipRoot } from '../shared/case-files.js';
+
+assert.equal(numberFromFileName('จ7 สัญญา.pdf'), 7);
+assert.equal(numberFromFileName('ล.๑๒.jpg'), 12);
+assert.equal(numberFromFileName('07_ใบเสร็จ.pdf'), 7);
+assert.equal(numberFromFileName('เอกสารหมายเลข 3.pdf'), 3);
+assert.equal(numberFromFileName('จ.ล.๙.pdf'), 9);
+assert.equal(numberFromFileName('IMG_20261203_1234.jpg'), 0, 'เลขยาว (วันที่) ไม่นับ');
+assert.equal(numberFromFileName('scan.pdf'), 0);
+assert.equal(numberFromFileName('2569 สัญญา.pdf'), 0, 'ปี พ.ศ. ไม่นับ');
+
+const c = newCase('criminal'); c.options = { ...c.options, selfWitness: false };
+const d = (name) => ({ ...newWitness('document'), name });
+c.witnesses = [{ ...newWitness('person'), name: 'นายก' }, d('สำเนาสัญญากู้ยืมเงิน'), d('รายการเดินบัญชีธนาคาร'), { ...newWitness('object'), name: 'มีด' }, d('ภาพถ่ายที่เกิดเหตุ'), d('หนังสือทวงถาม')];
+const rows = evidenceRows(c);
+assert.deepEqual(rows.map((r) => r.no), [2, 3, 5, 6], 'เลขตามบัญชีพยาน (ข้ามพยานบุคคล/วัตถุ)');
+assert.ok(nameSimilarity('สัญญากู้.pdf', 'สำเนาสัญญากู้ยืมเงิน') >= 0.55);
+assert.ok(nameSimilarity('IMG_1234.jpg', 'หนังสือทวงถาม') < 0.3);
+const m = matchFiles(['จ5 รูป.jpg', 'สัญญากู้.pdf', 'b.pdf', 'a.pdf', 'z.pdf'], rows);
+const by = (i) => m.find((x) => x.index === i);
+assert.deepEqual([by(0).rowId, by(0).why], [rows[2].id, 'number']);
+assert.deepEqual([by(1).rowId, by(1).why], [rows[0].id, 'name']);
+assert.deepEqual([by(3).rowId, by(3).why], [rows[1].id, 'order'], 'ที่เหลือเรียงตามชื่อไฟล์: a ก่อน b');
+assert.deepEqual([by(2).rowId, by(2).why], [rows[3].id, 'order']);
+assert.deepEqual([by(4).rowId, by(4).why], [null, null], 'เกินจำนวนแถว = ยังไม่จับคู่');
+const m2 = matchFiles(['x.pdf'], rows, new Set([rows[0].id, rows[1].id]));
+assert.equal(m2[0].rowId, rows[2].id, 'แถวที่มีไฟล์แล้วไม่ถูกเติมตามลำดับ');
+
+assert.equal(evidenceNumber('จ.', 7), 'จ.๗'); assert.equal(evidenceNumber('จ.', 7, 2), 'จ.๗/๒');
+assert.equal(evidenceFileBase('จ.', 7), '๐๗_พยานเอกสารหมายเลข จ.๗');
+assert.equal(evidenceFileBase('ล.', 12, 3), '๑๒-๓_พยานเอกสารหมายเลข ล.๑๒-๓', 'ทับ (/) ในชื่อไฟล์เป็นขีด');
+assert.equal(isoThaiDate({ d: '4', m: '12', y: '2569' }), '๒๕๖๙-๑๒-๐๔'); assert.equal(isoThaiDate({ d: '', m: '1', y: '2569' }), '');
+c.motions = [{ id: 'a', date: { d: '20', m: '12', y: '2569' } }, { id: 'b' }];
+c.date = { d: '1', m: '12', y: '2569' };
+const names = generatedDocNames(c, [{ id: 'complaint', title: 'คำฟ้อง' }, { id: 'witness', title: 'บัญชีพยาน' }, { id: 'motion-a', title: 'คำร้อง – ขอเลื่อนคดี' }, { id: 'motion-b', title: 'คำแถลง – ส่งเอกสาร' }]);
+assert.deepEqual(names.map((x) => `${x.dir}/${x.base}`), ['01_ชุดคำฟ้อง/๐๑_คำฟ้อง', '01_ชุดคำฟ้อง/๐๒_บัญชีพยาน', '02_คำร้อง-คำแถลง-คำขอ/๒๕๖๙-๑๒-๒๐_คำร้อง ขอเลื่อนคดี', '02_คำร้อง-คำแถลง-คำขอ/๒๕๖๙-๑๒-๐๑_คำแถลง ส่งเอกสาร']);
+c.caseNoBlack = 'อ.12'; c.caseYearBlack = '2569';
+assert.equal(zipRoot(c), 'อ.๑๒-๒๕๖๙ ชุดเอกสารคดี');
+console.log('case-files: ok');

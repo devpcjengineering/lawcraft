@@ -5,6 +5,7 @@
 //   3) เชิญผู้อื่นด้วยอีเมลให้เข้ามาแก้ไขคดี (เจ้าของ/แอดมินเชิญ ถอน หรือผู้ถูกเชิญออกเอง)
 // สิทธิ์จริงบังคับที่ฐานข้อมูล (supabase/migrations/20261006000000_case_sharing.sql) — หน้านี้เป็นเพียงตัวควบคุม
 import { S, esc, actions, hooks } from './store.js';
+import { slimCase } from '/shared/model.js';
 import { icon } from './icons.js';
 import { confirmBox, alertBox } from './modal.js';
 import { go, urls } from './router.js';
@@ -136,7 +137,7 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 90000);
   let res;
   try {
-    res = await fetch('/api/pdf', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ case: S.c, title }), signal: ctl.signal });
+    res = await fetch('/api/pdf', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ case: slimCase(S.c), title }), signal: ctl.signal });
   } catch (e) {
     throw new Error(e?.name === 'AbortError' ? 'เซิร์ฟเวอร์ใช้เวลานานเกินไป — ลองกดสร้างใหม่อีกครั้ง' : 'เชื่อมต่อเซิร์ฟเวอร์สร้าง PDF ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่');
   } finally { clearTimeout(timer); }

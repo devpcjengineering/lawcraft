@@ -2,11 +2,10 @@
 import { S, esc, actions, hooks, setPath } from './store.js';
 import { NAV, TABS, postFilingState } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
-import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf } from '/shared/model.js';
+import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
 import { buildDocuments } from '/shared/docs.js';
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
-import { docsHtml, docHtml, attachmentDocHtml } from './render-html.js';
-import { resolveCaseSigner, getParentLabel, getDefaultHeader } from './attachments.js';
+import { docsHtml, docHtml } from './render-html.js';
 import { ageFromBirth, validCitizenId, maskCitizenId, toThaiDigits } from '/shared/thai.js';
 import { selectBackend } from './api.js';
 import { showBook, leaveBook } from './book.js';
@@ -330,7 +329,7 @@ function normalizeCase(c) {
   return migrateCaseYears(merged); // ข้อมูลเก่ามีปีช่องเดียว (caseYear) → แยกเป็นปีของเลขดำ/เลขแดง
 }
 
-const TAB_ALIAS = { charges: 'complaint', facts: 'complaint' };
+const TAB_ALIAS = { charges: 'complaint', facts: 'complaint', attachments: 'files' };
 const WIZ_NOTE = (blk) => notify({ type: 'warn', id: 'wiz-block', title: `กรอก “${blk.label}” ให้ครบก่อน`, message: `ยังขาด: ${blk.missing.slice(0, 4).join(', ')}${blk.missing.length > 4 ? ` และอีก ${blk.missing.length - 4} รายการ` : ''}` });
 const ADMIN_ONLY_MSG = 'หน้านี้สำหรับผู้ดูแลระบบเท่านั้น';
 
@@ -441,7 +440,6 @@ function smoothSwap(fn) {
 function syncPreviewDoc() {
   const t = TABS.find((x) => x.key === S.tab);
   if (t?.doc) S.ui.pvDoc = t.doc;
-  else if (S.tab === 'attachments') S.ui.pvDoc = 'att-current';
 }
 
 // ---------------- พื้นที่ทำงาน ----------------
@@ -548,7 +546,7 @@ function playEnter(el) {
 function renderShell(enter = false) {
   renderSteps();
   renderMain(enter);
-  $('#work').classList.toggle('live', S.tab === 'layout' || (S.tab === 'attachments' && !!S.ui.attachCurrentFile));
+  $('#work').classList.toggle('live', S.tab === 'layout');
   $('#work').classList.toggle('nopreview', !S.ui.pvOn);
   if ($('#pv-inner')?.dataset.doc) applyPvFit(); // แผงเพิ่งโผล่ (เช่นหน้าตั้งค่าบนจอแคบ) → ตั้งขนาดพอดีทันที ไม่ให้เฟรมแรกใช้ซูมค้างตอนซ่อน
   schedulePreview(enter);
@@ -582,25 +580,6 @@ function currentDocs() { return buildDocuments(S.c, S.data); }
 const LAYOUT_DOCKEY = { complaint: 'complaint', prayer: 'prayer', attachment: 'attachment', service: 'service', motion: 'motions', witness: 'witness', witnessExtra: 'witnessExtra', summons: 'summons', witnessSummons: 'witnessSummons', witnessRequest: 'witnessRequest', attorney: 'attorney', proxy: 'proxy', answer: 'answer', settlement: 'settlement', appeal: 'appeal' };
 const isDocOf = (d, key) => d.id === key || d.id.startsWith(key + '-') || (key === 'motions' && d.id.startsWith('motion-'));
 function previewDocs() {
-  if (S.tab === 'attachments') {
-    const cur = S.ui.attachCurrentPreview;
-    const curFile = S.ui.attachCurrentFile;
-    // แสดงตัวอย่างเฉพาะเมื่อมีการเลือกไฟล์แล้ว หรือกำลังคลิกดูเอกสารที่เคยแนบ
-    if (!curFile && (!cur || cur.id === 'current')) {
-      return [];
-    }
-    const attData = cur ? { ...cur } : null;
-    if (!attData) return [];
-
-    return [{
-      id: 'att-current',
-      title: `📎 ${attData.headerText || 'เอกสารแนบท้าย'} (${attData.filename || 'เอกสาร'})`,
-      isAttachment: true,
-      attachmentData: attData,
-      blocks: [],
-    }];
-  }
-
   const docs = currentDocs();
   const key = S.tab === 'layout' ? LAYOUT_DOCKEY[S.ui.layoutForm] : null;
   if (key && !docs.some((d) => isDocOf(d, key))) {
@@ -635,9 +614,7 @@ function renderPreview() {
     $('#pv-bar').innerHTML = `<div class="pv-nav"><button type="button" class="pv-close" data-act="togglePreview" aria-label="ปิดตัวอย่างเอกสาร">${ico2('x')}</button></div>`;
     $('#pv-bar').dataset.sig = '';
     $('#pv-inner').dataset.doc = '';
-    $('#pv-inner').innerHTML = S.tab === 'attachments'
-      ? `<div class="pv-empty">${ico2('file', { size: 28 })}<b>ยังไม่ได้เลือกไฟล์</b><span>เลือกไฟล์ PDF หรือรูปภาพ เพื่อดูตัวอย่างก่อนอัปโหลด</span></div>`
-      : `<div class="pv-empty">${ico2('file', { size: 28 })}<b>ยังไม่ได้เลือกเอกสาร</b><span>เลือกเอกสารในชุดที่หน้า “ออกเอกสาร” เพื่อดูตัวอย่าง</span></div>`;
+    $('#pv-inner').innerHTML = `<div class="pv-empty">${ico2('file', { size: 28 })}<b>ยังไม่ได้เลือกเอกสาร</b><span>เลือกเอกสารในชุดที่หน้า “ออกเอกสาร” เพื่อดูตัวอย่าง</span></div>`;
     return;
   }
   if (S.tab === 'layout' && S.ui.lastLayoutForm !== S.ui.layoutForm) {
@@ -659,15 +636,7 @@ function renderPreview() {
   const same = inner.dataset.doc === doc.id;
   const keepTop = sc.scrollTop, keepLeft = sc.scrollLeft;
   const oldZoom = parseFloat(inner.style.zoom) || 1;
-  let sheetsHtml;
-  if (doc.isAttachment) {
-    const att = { ...doc.attachmentData };
-    if (!att.signer && S.c) att.signer = resolveCaseSigner(S.c).name;
-    sheetsHtml = attachmentDocHtml(att);
-  } else {
-    const rawHtml = docHtml(doc, S.data.layout);
-    sheetsHtml = paginateHtml(rawHtml);
-  }
+  const sheetsHtml = paginateHtml(docHtml(doc, S.data.layout));
   const sheets = countSheets(sheetsHtml);
   if (same) morphInto(inner, sheetsHtml, { mark: false }); else inner.innerHTML = sheetsHtml;
   inner.classList.toggle('pv-guides', !!S.ui.guides);
@@ -757,7 +726,7 @@ function renderDocList() {
   if (!box) return;
   const all = currentDocs();
   box.innerHTML = all.length ? all.map((d, i) => `<div class="docrow"><span class="docrow-ico" aria-hidden="true">${ico2('file')}</span><span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
-      <button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
+      <span class="docrow-act"><button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button><button class="btn sm outline" data-act="dlWord" data-id="${esc(d.id)}" aria-label="ดาวน์โหลด Word: ${esc(d.title)}">${ico2('fileText')}<span>Word</span></button></span></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
 }
 
 /** ตรวจก่อนออกเอกสาร: มีรายการผิดพลาด/เตือน → แสดง popup ให้เลือกกลับไปแก้หรือออกต่อ */
@@ -775,14 +744,7 @@ async function guardExport() {
 async function viewDocs(docs, title) {
   await documentFontsReady();
   // พิมพ์หลายฉบับ: เอกสารหน้าคี่เติมแผ่นเปล่าปิดท้าย (ยกเว้นฉบับสุดท้าย) ให้พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่ — ปิดได้ที่ตัวเลือกในหน้าออกเอกสาร
-  const html = joinSheets(docs.map((d) => {
-    if (d.isAttachment) {
-      const att = { ...d.attachmentData };
-      if (!att.signer && S.c) att.signer = resolveCaseSigner(S.c).name;
-      return attachmentDocHtml(att);
-    }
-    return paginateHtml(docHtml(d, S.data.layout));
-  }), S.c?.options?.duplex !== false);
+  const html = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), S.c?.options?.duplex !== false);
   const win = window.open('', '_blank');
   if (!win) return alertBox('โปรดอนุญาต Pop-up ของเบราว์เซอร์ แล้วกดอีกครั้งเพื่อเปิดเอกสารในแท็บใหม่', { title: 'เปิดเอกสารไม่ได้', tone: 'warn' });
   win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><base href="${location.origin}/"><link rel="stylesheet" href="css/doc.css">
@@ -799,9 +761,21 @@ share.bind({
 });
 actions.printAll = async () => { if (await guardExport()) viewDocs(currentDocs(), 'ชุดเอกสารทั้งหมด'); };
 actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id === el.dataset.id); if (d.length && await guardExport()) viewDocs(d, d[0].title); };
+/** ดาวน์โหลด Word (.docx) — ทีละฉบับ หรือทั้งชุดในไฟล์เดียว */
+async function dlWord(docId, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const { blob, filename } = await backend.docx(S.c, docId);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  } catch (e) { hooks.toast?.(`สร้าง Word ไม่สำเร็จ — ${e?.message || 'ลองใหม่อีกครั้ง'}`, { type: 'error' }); }
+  finally { if (btn) btn.disabled = false; }
+}
+actions.dlWord = (el) => dlWord(el.dataset.id, el);
+actions.dlWordAll = (el) => dlWord(undefined, el);
 actions.dlJson = () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(S.c, null, 2)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(slimCase(S.c), null, 2)], { type: 'application/json' }));
   a.download = `${S.c.title || 'คดี'}.json`; a.click(); URL.revokeObjectURL(a.href);
 };
 

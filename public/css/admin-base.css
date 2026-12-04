@@ -42,7 +42,7 @@ h1, h2, h3 { letter-spacing: -.02em; line-height: 1.32; text-wrap: balance; } /*
 
 /* ---------- ข้อความช่วย / ป้ายหัวข้อกลุ่ม ---------- */
 small { font-size: max(13px, .85em); }
-.hint { font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+.hint { font-size: 13.5px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
 p.hint { margin: 8px 0 0; }
 
 /* ============================================================
@@ -52,8 +52,8 @@ p.hint { margin: 8px 0 0; }
 .btn > .ico { width: 18px; height: 18px; flex: none; }
 .btn:active:not(:disabled) { background: var(--surface-3); }
 .btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.btn.primary, .btn.gold { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 1px 2px rgba(242, 107, 29, .28); }
-.btn.primary:active:not(:disabled), .btn.gold:active:not(:disabled) { background: #c9500f; border-color: #c9500f; }
+.btn.primary, .btn.gold { background: #c2410c; border-color: #c2410c; color: #fff; box-shadow: 0 1px 2px rgba(242, 107, 29, .28); }
+.btn.primary:active:not(:disabled), .btn.gold:active:not(:disabled) { background: #9a3412; border-color: #9a3412; }
 .btn.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--ink); }
 .btn.ghost:active:not(:disabled) { background: #e6e6ec; }
 .btn.danger { background: var(--err-bg); border-color: transparent; color: var(--err); box-shadow: none; }
@@ -68,7 +68,7 @@ p.hint { margin: 8px 0 0; }
 .btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; transform: none; }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--ctl-edge-h); }
-  .btn.primary:hover:not(:disabled), .btn.gold:hover:not(:disabled) { background: #0a7ff2; border-color: #0a7ff2; }
+  .btn.primary:hover:not(:disabled), .btn.gold:hover:not(:disabled) { background: #a8380a; border-color: #a8380a; }
   .btn.ghost:hover:not(:disabled) { background: var(--surface-3); border-color: transparent; }
   .btn.danger:hover:not(:disabled) { background: #fbd9d4; border-color: transparent; }
   .btn.danger-fill:hover:not(:disabled) { background: #c4170a; border-color: #c4170a; }
