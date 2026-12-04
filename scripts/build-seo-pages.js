@@ -14,6 +14,7 @@ import { applyProcedureEdits } from '../shared/procedure-merge.js';
 import { buildPxIndex } from './px-index.js';
 import { parseDistrictKey, stripPlacePrefix } from '../shared/jurisdiction-match.js';
 import { bangkokOverviewGroups } from '../shared/courts-bkk.js';
+const DCODES = JSON.parse(fs.readFileSync(new URL('../data/district-codes.json', import.meta.url), 'utf8'));
 
 const BRAND = ' | LawCraft by PKT';
 const MIN_MAIN_TEXT = 300; // หน้าที่ข้อความหลักสั้นกว่านี้ถือว่าบาง → ไม่เผยแพร่
@@ -171,18 +172,22 @@ export async function buildSeoPages({ root, dist, site }) {
     const extra = allCourtsFlat.filter((c) => c.scope !== 'appeal' && inProv(c) && !dir.has(c.name));
     const region = bkk ? 'กรุงเทพมหานคร' : (regionGroups.find((g) => g.courts.some((c) => nameHasProv(c.name, gp.name)))?.group.replace(/^ศาลชั้นต้น - /, '') || '');
     const defNames = (jp.default || []).map((c) => c.name);
-    // อำเภอ/เขตที่ใช้ทำหน้า /jurisdiction/<จังหวัด>/district-<n>/ — รวมคีย์ที่แบ่งตามแขวง/ตำบล (“บางเขน (เฉพาะแขวง…)”) เป็นหน้าเดียว
-    // เลข n = ลำดับในรายการอำเภอ/เขตของจังหวัดที่เรียงตามตัวอักษรไทย (เปลี่ยนเฉพาะเมื่อข้อมูลศาลเพิ่ม/ลบอำเภอ)
+    // อำเภอ/เขตที่ใช้ทำหน้า /jurisdiction/<จังหวัด>/<รหัสอำเภอ 4 หลัก>/ — รหัสกรมการปกครอง (data/district-codes.json สร้างด้วย scripts/build-district-codes.mjs)
+    // รวมคีย์ที่แบ่งตามแขวง/ตำบล (“บางเขน (เฉพาะแขวง…)”) และคีย์ชื่อซ้ำรหัสเดียวกัน (บึงกาฬ/เมืองบึงกาฬ) เป็นหน้าเดียว
     const dgMap = new Map();
     for (const r of rows) {
       const pk = parseDistrictKey(r.name);
       const base = stripPlacePrefix(pk.base);
-      if (!dgMap.has(base)) dgMap.set(base, { base, parts: [] });
-      dgMap.get(base).parts.push({ ...pk, courts: jp.districts[r.name] || [] });
+      const dc = DCODES.provinces?.[gp.name]?.[base];
+      if (!dc) throw new Error(`seo: ไม่มีรหัสอำเภอของ ${gp.name}/${base} — รัน node scripts/build-district-codes.mjs`);
+      if (!dgMap.has(dc.code)) dgMap.set(dc.code, { base, code: dc.code, en: dc.en, parts: [] });
+      const g = dgMap.get(dc.code);
+      if (g.parts.some((x) => x.key === pk.key || (x.mode === pk.mode && x.names.join() === pk.names.join() && x.courts.map((c) => c.name).join() === (jp.districts[r.name] || []).map((c) => c.name).join()))) continue;
+      g.parts.push({ ...pk, courts: jp.districts[r.name] || [] });
     }
     const geoByName = new Map(gp.districts.map((g) => [stripPlacePrefix(g.name), g]));
-    const dgroups = [...dgMap.values()].sort((a, b) => a.base.localeCompare(b.base, 'th')).map((g, i) => ({
-      ...g, n: i + 1, slug: `district-${i + 1}`, subs: (geoByName.get(g.base) || geoByName.get(`เมือง${g.base}`) || { subs: [] }).subs || [],
+    const dgroups = [...dgMap.values()].sort((a, b) => a.code.localeCompare(b.code)).map((g) => ({
+      ...g, slug: g.code, subs: (geoByName.get(g.base) || geoByName.get(`เมือง${g.base}`) || { subs: [] }).subs || [],
     }));
     return { name: gp.name, slug, bkk, W, where, rows, dirList, extra, region, defNames, nDist: rows.length, geoDistricts: gp.districts.length, dgroups };
   });
@@ -475,7 +480,8 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
     const distPath = (p, g) => `/jurisdiction/${p.slug}/${g.slug}/`;
     // ชื่ออำเภอ/เขตในตารางหน้าจังหวัด → ลิงก์ไปหน้าอำเภอ/เขต (เมื่อหน้านั้นเผยแพร่)
     const distLink = (p, rowName) => {
-      const g = p.dgroups.find((x) => x.base === stripPlacePrefix(parseDistrictKey(rowName).base));
+      const code = DCODES.provinces?.[p.name]?.[stripPlacePrefix(parseDistrictKey(rowName).base)]?.code;
+      const g = p.dgroups.find((x) => x.code === code);
       return g ? A(distPath(p, g), esc(rowName)) : esc(rowName);
     };
     for (const p of provs) {
@@ -520,7 +526,7 @@ ${p.dirList.map((c) => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(CAT_LAB
       const description = trunc(`ฟ้องคดีใน${p.where}ต้องฟ้องศาลไหน: ศาลชั้นต้น ศาลแขวง ศาลเยาวชนฯ ที่มีเขตอำนาจ ${fmt(p.nDist)} ${p.W.d} พร้อมเบอร์โทรศัพท์ศาลและวิธีเลือกศาล`, 155);
       add({ type: 'prov', path: provPath(p), title, description, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], [p.name, provPath(p)]], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.6' });
 
-      // ---------------- หน้าอำเภอ/เขต: /jurisdiction/<จังหวัด>/district-<n>/ (HTML สถิตล้วน ไม่มี JS) ----------------
+      // ---------------- หน้าอำเภอ/เขต: /jurisdiction/<จังหวัด>/<รหัสอำเภอ>/ (HTML สถิตล้วน ไม่มี JS) ----------------
       for (const g of p.dgroups) {
         const dName = `${p.W.d}${g.base}`;
         const dWhere = `${dName} ${p.where}`;

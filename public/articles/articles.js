@@ -132,6 +132,7 @@ function route() {
   // ลิงก์เดิม /articles/?a=<slug> → หน้า SSR /articles/<slug>/ (ทางสำรองกรณี redirect ฝั่งเซิร์ฟเวอร์ไม่ทำงาน; คง #hash ไว้)
   const slug = new URLSearchParams(location.search).get('a');
   if (slug) { location.replace('/articles/' + encodeURIComponent(slug) + '/' + location.hash); return; }
+  if (+($('#argrid-static')?.dataset.page || 1) > 1) return; // หน้า /articles/page/N/ (สร้างตอน build) แสดงเฉพาะหน้านั้น ไม่ให้ JS แทนด้วยรายการเต็ม
   navId++;
   showList();
 }

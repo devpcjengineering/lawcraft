@@ -1,0 +1,3887 @@
+{
+ "source": "kongvut/thai-province-data (รหัส id = รหัสอำเภอกรมการปกครอง)",
+ "provinces": {
+  "กระบี่": {
+   "ปลายพระยา": {
+    "code": "8106",
+    "en": "Plai Phraya"
+   },
+   "ลำทับ": {
+    "code": "8107",
+    "en": "Lam Thap"
+   },
+   "คลองท่อม": {
+    "code": "8104",
+    "en": "Khlong Thom"
+   },
+   "อ่าวลึก": {
+    "code": "8105",
+    "en": "Ao Luek"
+   },
+   "เขาพนม": {
+    "code": "8102",
+    "en": "Khao Phanom"
+   },
+   "เกาะลันตา": {
+    "code": "8103",
+    "en": "Ko Lanta"
+   },
+   "เมืองกระบี่": {
+    "code": "8101",
+    "en": "Mueang Krabi"
+   },
+   "เหนือคลอง": {
+    "code": "8108",
+    "en": "Nuea Khlong"
+   }
+  },
+  "กรุงเทพมหานคร": {
+   "คลองสาน": {
+    "code": "1018",
+    "en": "Khlong San"
+   },
+   "คลองเตย": {
+    "code": "1033",
+    "en": "Khlong Toei"
+   },
+   "คลองสามวา": {
+    "code": "1046",
+    "en": "Khlong Sam Wa"
+   },
+   "คันนายาว": {
+    "code": "1043",
+    "en": "Khan Na Yao"
+   },
+   "จตุจักร": {
+    "code": "1030",
+    "en": "Chatuchak"
+   },
+   "จอมทอง": {
+    "code": "1035",
+    "en": "Chom Thong"
+   },
+   "ดอนเมือง": {
+    "code": "1036",
+    "en": "Don Mueang"
+   },
+   "ดินแดง": {
+    "code": "1026",
+    "en": "Din Daeng"
+   },
+   "ดุสิต": {
+    "code": "1002",
+    "en": "Dusit"
+   },
+   "ตลิ่งชัน": {
+    "code": "1019",
+    "en": "Taling Chan"
+   },
+   "ทวีวัฒนา": {
+    "code": "1048",
+    "en": "Thawi Watthana"
+   },
+   "ทุ่งครุ": {
+    "code": "1049",
+    "en": "Thung Khru"
+   },
+   "ธนบุรี": {
+    "code": "1015",
+    "en": "Thon Buri"
+   },
+   "บางกอกน้อย": {
+    "code": "1020",
+    "en": "Bangkok Noi"
+   },
+   "บางกอกใหญ่": {
+    "code": "1016",
+    "en": "Bangkok Yai"
+   },
+   "บางกะปิ": {
+    "code": "1006",
+    "en": "Bang Kapi"
+   },
+   "บางขุนเทียน": {
+    "code": "1021",
+    "en": "Bang Khun Thian"
+   },
+   "บางคอแหลม": {
+    "code": "1031",
+    "en": "Bang Kho Laem"
+   },
+   "บางซื่อ": {
+    "code": "1029",
+    "en": "Bang Sue"
+   },
+   "บางนา": {
+    "code": "1047",
+    "en": "Bang Na"
+   },
+   "บางบอน": {
+    "code": "1050",
+    "en": "Bang Bon"
+   },
+   "บางพลัด": {
+    "code": "1025",
+    "en": "Bang Phlat"
+   },
+   "บางรัก": {
+    "code": "1004",
+    "en": "Bang Rak"
+   },
+   "บึงกุ่ม": {
+    "code": "1027",
+    "en": "Bueng Kum"
+   },
+   "ปทุมวัน": {
+    "code": "1007",
+    "en": "Pathum Wan"
+   },
+   "ประเวศ": {
+    "code": "1032",
+    "en": "Prawet"
+   },
+   "ป้อมปราบศัตรูพ่าย": {
+    "code": "1008",
+    "en": "Pom Prap Sattru Phai"
+   },
+   "บางแค": {
+    "code": "1040",
+    "en": "Bang Khae"
+   },
+   "พญาไท": {
+    "code": "1014",
+    "en": "Phaya Thai"
+   },
+   "พระนคร": {
+    "code": "1001",
+    "en": "Phra Nakhon"
+   },
+   "พระโขนง": {
+    "code": "1009",
+    "en": "Phra Khanong"
+   },
+   "ภาษีเจริญ": {
+    "code": "1022",
+    "en": "Phasi Charoen"
+   },
+   "ยานนาวา": {
+    "code": "1012",
+    "en": "Yan Nawa"
+   },
+   "ราชเทวี": {
+    "code": "1037",
+    "en": "Ratchathewi"
+   },
+   "ราษฎร์บูรณะ": {
+    "code": "1024",
+    "en": "Rat Burana"
+   },
+   "มีนบุรี": {
+    "code": "1010",
+    "en": "Min Buri"
+   },
+   "ลาดกระบัง": {
+    "code": "1011",
+    "en": "Lat Krabang"
+   },
+   "วังทองหลาง": {
+    "code": "1045",
+    "en": "Wang Thonglang"
+   },
+   "วัฒนา": {
+    "code": "1039",
+    "en": "Watthana"
+   },
+   "สวนหลวง": {
+    "code": "1034",
+    "en": "Suan Luang"
+   },
+   "สะพานสูง": {
+    "code": "1044",
+    "en": "Saphan Sung"
+   },
+   "สัมพันธวงศ์": {
+    "code": "1013",
+    "en": "Samphanthawong"
+   },
+   "สาทร": {
+    "code": "1028",
+    "en": "Sathon"
+   },
+   "หนองจอก": {
+    "code": "1003",
+    "en": "Nong Chok"
+   },
+   "หนองแขม": {
+    "code": "1023",
+    "en": "Nong Khaem"
+   },
+   "หลักสี่": {
+    "code": "1041",
+    "en": "Lak Si"
+   },
+   "ห้วยขวาง": {
+    "code": "1017",
+    "en": "Huai Khwang"
+   },
+   "บางเขน": {
+    "code": "1005",
+    "en": "Bang Khen"
+   },
+   "ลาดพร้าว": {
+    "code": "1038",
+    "en": "Lat Phrao"
+   },
+   "สายไหม": {
+    "code": "1042",
+    "en": "Sai Mai"
+   }
+  },
+  "กาญจนบุรี": {
+   "ด่านมะขามเตี้ย": {
+    "code": "7111",
+    "en": "Dan Makham Tia"
+   },
+   "ทองผาภูมิ": {
+    "code": "7107",
+    "en": "Pha Phum"
+   },
+   "ท่าม่วง": {
+    "code": "7106",
+    "en": "Tha Muang"
+   },
+   "บ่อพลอย": {
+    "code": "7103",
+    "en": "Bo Phloi"
+   },
+   "ท่ามะกา": {
+    "code": "7105",
+    "en": "Tha Maka"
+   },
+   "พนมทวน": {
+    "code": "7109",
+    "en": "Phanom Thuan"
+   },
+   "ศรีสวัสดิ์": {
+    "code": "7104",
+    "en": "Si Sawat"
+   },
+   "สังขละบุรี": {
+    "code": "7108",
+    "en": "Sangkhla Buri"
+   },
+   "หนองปรือ": {
+    "code": "7112",
+    "en": "Nong Prue"
+   },
+   "ห้วยกระเจา": {
+    "code": "7113",
+    "en": "Huai Krachao"
+   },
+   "เลาขวัญ": {
+    "code": "7110",
+    "en": "Lao Khwan"
+   },
+   "ไทรโยค": {
+    "code": "7102",
+    "en": "Sai Yok"
+   },
+   "เมืองกาญจนบุรี": {
+    "code": "7101",
+    "en": "Mueang Kanchanaburi"
+   }
+  },
+  "กาฬสินธุ์": {
+   "กมลาไสย": {
+    "code": "4603",
+    "en": "Kamalasai"
+   },
+   "กุฉินารายณ์": {
+    "code": "4605",
+    "en": "Kuchinarai"
+   },
+   "คำม่วง": {
+    "code": "4610",
+    "en": "Kham Muang"
+   },
+   "ฆ้องชัย": {
+    "code": "4618",
+    "en": "Khong Chai"
+   },
+   "ดอนจาน": {
+    "code": "4617",
+    "en": "Don Chan"
+   },
+   "ท่าคันโท": {
+    "code": "4611",
+    "en": "Tha Khantho"
+   },
+   "นาคู": {
+    "code": "4616",
+    "en": "Na Khu"
+   },
+   "นามน": {
+    "code": "4602",
+    "en": "Na Mon"
+   },
+   "ยางตลาด": {
+    "code": "4607",
+    "en": "Yang Talat"
+   },
+   "ร่องคำ": {
+    "code": "4604",
+    "en": "Rong Kham"
+   },
+   "สมเด็จ": {
+    "code": "4613",
+    "en": "Somdet"
+   },
+   "สหัสขันธ์": {
+    "code": "4609",
+    "en": "Sahatsakhan"
+   },
+   "สามชัย": {
+    "code": "4615",
+    "en": "Sam Chai"
+   },
+   "หนองกุงศรี": {
+    "code": "4612",
+    "en": "Nong Kung Si"
+   },
+   "ห้วยผึ้ง": {
+    "code": "4614",
+    "en": "Huai Phueng"
+   },
+   "ห้วยเม็ก": {
+    "code": "4608",
+    "en": "Huai Mek"
+   },
+   "เขาวง": {
+    "code": "4606",
+    "en": "Khao Wong"
+   },
+   "เมืองกาฬสินธุ์": {
+    "code": "4601",
+    "en": "Mueang Kalasin"
+   }
+  },
+  "กำแพงเพชร": {
+   "ขาณุวรลักษบุรี": {
+    "code": "6204",
+    "en": "Khanu Woralaksaburi"
+   },
+   "คลองขลุง": {
+    "code": "6205",
+    "en": "Khlong Khlung"
+   },
+   "คลองลาน": {
+    "code": "6203",
+    "en": "Khlong Lan"
+   },
+   "ทรายทองวัฒนา": {
+    "code": "6208",
+    "en": "Sai Thong Watthana"
+   },
+   "บึงสามัคคี": {
+    "code": "6210",
+    "en": "Bueng Samakkhi"
+   },
+   "ปางศิลาทอง": {
+    "code": "6209",
+    "en": "Pang Sila Thong"
+   },
+   "พรานกระต่าย": {
+    "code": "6206",
+    "en": "Phran Kratai"
+   },
+   "ลานกระบือ": {
+    "code": "6207",
+    "en": "Lan Krabue"
+   },
+   "เมืองกำแพงเพชร": {
+    "code": "6201",
+    "en": "Mueang Kamphaeng Phet"
+   },
+   "โกสัมพีนคร": {
+    "code": "6211",
+    "en": "Kosamphi Nakhon"
+   },
+   "ไทรงาม": {
+    "code": "6202",
+    "en": "Sai Ngam"
+   }
+  },
+  "ขอนแก่น": {
+   "กระนวน": {
+    "code": "4009",
+    "en": "Kranuan"
+   },
+   "ชนบท": {
+    "code": "4018",
+    "en": "Chonnabot"
+   },
+   "ชุมแพ": {
+    "code": "4005",
+    "en": "Chum Phae"
+   },
+   "ซำสูง": {
+    "code": "4021",
+    "en": "Sam Sung"
+   },
+   "น้ำพอง": {
+    "code": "4007",
+    "en": "Nam Phong"
+   },
+   "บ้านฝาง": {
+    "code": "4002",
+    "en": "Ban Fang"
+   },
+   "บ้านแฮด": {
+    "code": "4024",
+    "en": "Ban Haet"
+   },
+   "บ้านไผ่": {
+    "code": "4010",
+    "en": "Ban Phai"
+   },
+   "พล": {
+    "code": "4012",
+    "en": "Phon"
+   },
+   "พระยืน": {
+    "code": "4003",
+    "en": "Phra Yuen"
+   },
+   "ภูผาม่าน": {
+    "code": "4020",
+    "en": "Phu Pha Man"
+   },
+   "ภูเวียง": {
+    "code": "4016",
+    "en": "Phu Wiang"
+   },
+   "มัญจาคีรี": {
+    "code": "4017",
+    "en": "Mancha Khiri"
+   },
+   "สีชมพู": {
+    "code": "4006",
+    "en": "Si Chomphu"
+   },
+   "หนองนาคำ": {
+    "code": "4023",
+    "en": "Nong Na Kham"
+   },
+   "หนองสองห้อง": {
+    "code": "4015",
+    "en": "Nong Song Hong"
+   },
+   "หนองเรือ": {
+    "code": "4004",
+    "en": "Nong Ruea"
+   },
+   "อุบลรัตน์": {
+    "code": "4008",
+    "en": "Ubolratana"
+   },
+   "เขาสวนกวาง": {
+    "code": "4019",
+    "en": "Khao Suan Kwang"
+   },
+   "เปือยน้อย": {
+    "code": "4011",
+    "en": "Pueai Noi"
+   },
+   "เมืองขอนแก่น": {
+    "code": "4001",
+    "en": "Mueang Khon Kaen"
+   },
+   "เวียงเก่า": {
+    "code": "4029",
+    "en": "Wiang Kao"
+   },
+   "แวงน้อย": {
+    "code": "4014",
+    "en": "Waeng Noi"
+   },
+   "แวงใหญ่": {
+    "code": "4013",
+    "en": "Waeng Yai"
+   },
+   "โคกโพธิ์ไชย": {
+    "code": "4022",
+    "en": "Khok Pho Chai"
+   },
+   "โนนศิลา": {
+    "code": "4025",
+    "en": "Non Sila"
+   }
+  },
+  "จันทบุรี": {
+   "ขลุง": {
+    "code": "2202",
+    "en": "Khlung"
+   },
+   "ท่าใหม่": {
+    "code": "2203",
+    "en": "Tha Mai"
+   },
+   "นายายอาม": {
+    "code": "2209",
+    "en": "Na Yai Am"
+   },
+   "มะขาม": {
+    "code": "2205",
+    "en": "Makham"
+   },
+   "สอยดาว": {
+    "code": "2207",
+    "en": "Soi Dao"
+   },
+   "เขาคิชฌกูฏ": {
+    "code": "2210",
+    "en": "Khao Khitchakut"
+   },
+   "เมืองจันทบุรี": {
+    "code": "2201",
+    "en": "Mueang Chanthaburi"
+   },
+   "แก่งหางแมว": {
+    "code": "2208",
+    "en": "Kaeng Hang Maeo"
+   },
+   "แหลมสิงห์": {
+    "code": "2206",
+    "en": "Laem Sing"
+   },
+   "โป่งน้ำร้อน": {
+    "code": "2204",
+    "en": "Pong Nam Ron"
+   }
+  },
+  "ฉะเชิงเทรา": {
+   "คลองเขื่อน": {
+    "code": "2411",
+    "en": "Khlong Khuean"
+   },
+   "ท่าตะเกียบ": {
+    "code": "2410",
+    "en": "Tha Takiap"
+   },
+   "บางคล้า": {
+    "code": "2402",
+    "en": "Bang Khla"
+   },
+   "บางน้ำเปรี้ยว": {
+    "code": "2403",
+    "en": "Bang Nam Priao"
+   },
+   "บางปะกง": {
+    "code": "2404",
+    "en": "Bang Pakong"
+   },
+   "บ้านโพธิ์": {
+    "code": "2405",
+    "en": "Ban Pho"
+   },
+   "พนมสารคาม": {
+    "code": "2406",
+    "en": "Phanom Sarakham"
+   },
+   "ราชสาส์น": {
+    "code": "2407",
+    "en": "Ratchasan"
+   },
+   "สนามชัยเขต": {
+    "code": "2408",
+    "en": "Sanam Chai Khet"
+   },
+   "เมืองฉะเชิงเทรา": {
+    "code": "2401",
+    "en": "Mueang Chachoengsao"
+   },
+   "แปลงยาว": {
+    "code": "2409",
+    "en": "Plaeng Yao"
+   }
+  },
+  "ชลบุรี": {
+   "บ่อทอง": {
+    "code": "2010",
+    "en": "Bo Thong"
+   },
+   "บางละมุง": {
+    "code": "2004",
+    "en": "Bang Lamung"
+   },
+   "บ้านบึง": {
+    "code": "2002",
+    "en": "Ban Bueng"
+   },
+   "พนัสนิคม": {
+    "code": "2006",
+    "en": "Phanat Nikhom"
+   },
+   "พานทอง": {
+    "code": "2005",
+    "en": "Phan Thong"
+   },
+   "ศรีราชา": {
+    "code": "2007",
+    "en": "Si Racha"
+   },
+   "สัตหีบ": {
+    "code": "2009",
+    "en": "Sattahip"
+   },
+   "หนองใหญ่": {
+    "code": "2003",
+    "en": "Nong Yai"
+   },
+   "เกาะจันทร์": {
+    "code": "2011",
+    "en": "Ko Chan"
+   },
+   "เมืองชลบุรี": {
+    "code": "2001",
+    "en": "Mueang Chon Buri"
+   },
+   "เกาะสีชัง": {
+    "code": "2008",
+    "en": "Ko Sichang"
+   }
+  },
+  "ชัยนาท": {
+   "มโนรมย์": {
+    "code": "1802",
+    "en": "Manorom"
+   },
+   "วัดสิงห์": {
+    "code": "1803",
+    "en": "Wat Sing"
+   },
+   "สรรคบุรี": {
+    "code": "1805",
+    "en": "Sankhaburi"
+   },
+   "สรรพยา": {
+    "code": "1804",
+    "en": "Sapphaya"
+   },
+   "หนองมะโมง": {
+    "code": "1807",
+    "en": "Nong Mamong"
+   },
+   "หันคา": {
+    "code": "1806",
+    "en": "Hankha"
+   },
+   "เนินขาม": {
+    "code": "1808",
+    "en": "Noen Kham"
+   },
+   "เมืองชัยนาท": {
+    "code": "1801",
+    "en": "Mueang Chai Nat"
+   }
+  },
+  "ชัยภูมิ": {
+   "คอนสวรรค์": {
+    "code": "3603",
+    "en": "Khon Sawan"
+   },
+   "คอนสาร": {
+    "code": "3613",
+    "en": "Khon San"
+   },
+   "จัตุรัส": {
+    "code": "3606",
+    "en": "Chatturat"
+   },
+   "ซับใหญ่": {
+    "code": "3616",
+    "en": "Sap Yai"
+   },
+   "บ้านเขว้า": {
+    "code": "3602",
+    "en": "Ban Khwao"
+   },
+   "บ้านแท่น": {
+    "code": "3611",
+    "en": "Ban Thaen"
+   },
+   "บำเหน็จณรงค์": {
+    "code": "3607",
+    "en": "Bamnet Narong"
+   },
+   "ภักดีชุมพล": {
+    "code": "3614",
+    "en": "Phakdi Chumphon"
+   },
+   "ภูเขียว": {
+    "code": "3610",
+    "en": "Phu Khiao"
+   },
+   "หนองบัวระเหว": {
+    "code": "3608",
+    "en": "Nong Bua Rawe"
+   },
+   "หนองบัวแดง": {
+    "code": "3605",
+    "en": "Nong Bua Daeng"
+   },
+   "เกษตรสมบูรณ์": {
+    "code": "3604",
+    "en": "Kaset Sombun"
+   },
+   "เทพสถิต": {
+    "code": "3609",
+    "en": "Thep Sathit"
+   },
+   "เนินสง่า": {
+    "code": "3615",
+    "en": "Noen Sa-nga"
+   },
+   "เมืองชัยภูมิ": {
+    "code": "3601",
+    "en": "Mueang Chaiyaphum"
+   },
+   "แก้งคร้อ": {
+    "code": "3612",
+    "en": "Kaeng Khro"
+   }
+  },
+  "ชุมพร": {
+   "ท่าแซะ": {
+    "code": "8602",
+    "en": "Tha Sae"
+   },
+   "ทุ่งตะโก": {
+    "code": "8608",
+    "en": "Thung Tako"
+   },
+   "ปะทิว": {
+    "code": "8603",
+    "en": "Pathio"
+   },
+   "พะโต๊ะ": {
+    "code": "8606",
+    "en": "Phato"
+   },
+   "ละแม": {
+    "code": "8605",
+    "en": "Lamae"
+   },
+   "สวี": {
+    "code": "8607",
+    "en": "Sawi"
+   },
+   "หลังสวน": {
+    "code": "8604",
+    "en": "Lang Suan"
+   },
+   "เมืองชุมพร": {
+    "code": "8601",
+    "en": "Mueang Chumphon"
+   }
+  },
+  "ตรัง": {
+   "กันตัง": {
+    "code": "9202",
+    "en": "Kantang"
+   },
+   "นาโยง": {
+    "code": "9208",
+    "en": "Na Yong"
+   },
+   "ปะเหลียน": {
+    "code": "9204",
+    "en": "Palian"
+   },
+   "ย่านตาขาว": {
+    "code": "9203",
+    "en": "Yan Ta Khao"
+   },
+   "รัษฎา": {
+    "code": "9209",
+    "en": "Ratsada"
+   },
+   "วังวิเศษ": {
+    "code": "9207",
+    "en": "Wang Wiset"
+   },
+   "สิเกา": {
+    "code": "9205",
+    "en": "Sikao"
+   },
+   "ห้วยยอด": {
+    "code": "9206",
+    "en": "Huai Yot"
+   },
+   "หาดสำราญ": {
+    "code": "9210",
+    "en": "Hat Samran"
+   },
+   "เมืองตรัง": {
+    "code": "9201",
+    "en": "Mueang Trang"
+   }
+  },
+  "ตราด": {
+   "คลองใหญ่": {
+    "code": "2302",
+    "en": "Khlong Yai"
+   },
+   "บ่อไร่": {
+    "code": "2304",
+    "en": "Bo Rai"
+   },
+   "เกาะกูด": {
+    "code": "2306",
+    "en": "Ko Kut"
+   },
+   "เกาะช้าง": {
+    "code": "2307",
+    "en": "Ko Chang"
+   },
+   "เขาสมิง": {
+    "code": "2303",
+    "en": "Khao Saming"
+   },
+   "เมืองตราด": {
+    "code": "2301",
+    "en": "Mueang Trat"
+   },
+   "แหลมงอบ": {
+    "code": "2305",
+    "en": "Laem Ngop"
+   }
+  },
+  "ตาก": {
+   "ท่าสองยาง": {
+    "code": "6305",
+    "en": "Tha Song Yang"
+   },
+   "บ้านตาก": {
+    "code": "6302",
+    "en": "Ban Tak"
+   },
+   "พบพระ": {
+    "code": "6307",
+    "en": "Phop Phra"
+   },
+   "วังเจ้า": {
+    "code": "6309",
+    "en": "Wang Chao"
+   },
+   "สามเงา": {
+    "code": "6303",
+    "en": "Sam Ngao"
+   },
+   "อุ้มผาง": {
+    "code": "6308",
+    "en": "Umphang"
+   },
+   "เมืองตาก": {
+    "code": "6301",
+    "en": "Mueang Tak"
+   },
+   "แม่ระมาด": {
+    "code": "6304",
+    "en": "Mae Ramat"
+   },
+   "แม่สอด": {
+    "code": "6306",
+    "en": "Mae Sot"
+   }
+  },
+  "นครนายก": {
+   "บ้านนา": {
+    "code": "2603",
+    "en": "Ban Na"
+   },
+   "ปากพลี": {
+    "code": "2602",
+    "en": "Pak Phli"
+   },
+   "องครักษ์": {
+    "code": "2604",
+    "en": "Ongkharak"
+   },
+   "เมืองนครนายก": {
+    "code": "2601",
+    "en": "Mueang Nakhon Nayok"
+   }
+  },
+  "นครปฐม": {
+   "กำแพงแสน": {
+    "code": "7302",
+    "en": "Kamphaeng Saen"
+   },
+   "ดอนตูม": {
+    "code": "7304",
+    "en": "Don Tum"
+   },
+   "นครชัยศรี": {
+    "code": "7303",
+    "en": "Nakhon Chai Si"
+   },
+   "บางเลน": {
+    "code": "7305",
+    "en": "Bang Len"
+   },
+   "พุทธมณฑล": {
+    "code": "7307",
+    "en": "Phutthamonthon"
+   },
+   "สามพราน": {
+    "code": "7306",
+    "en": "Sam Phran"
+   },
+   "เมืองนครปฐม": {
+    "code": "7301",
+    "en": "Mueang Nakhon Pathom"
+   }
+  },
+  "นครพนม": {
+   "ท่าอุเทน": {
+    "code": "4803",
+    "en": "Tha Uthen"
+   },
+   "ธาตุพนม": {
+    "code": "4805",
+    "en": "That Phanom"
+   },
+   "นาทม": {
+    "code": "4811",
+    "en": "Na Thom"
+   },
+   "นาหว้า": {
+    "code": "4809",
+    "en": "Na Wa"
+   },
+   "นาแก": {
+    "code": "4807",
+    "en": "Na Kae"
+   },
+   "บ้านแพง": {
+    "code": "4804",
+    "en": "Ban Phaeng"
+   },
+   "ปลาปาก": {
+    "code": "4802",
+    "en": "Pla Pak"
+   },
+   "วังยาง": {
+    "code": "4812",
+    "en": "Wang Yang"
+   },
+   "ศรีสงคราม": {
+    "code": "4808",
+    "en": "Si Songkhram"
+   },
+   "เมืองนครพนม": {
+    "code": "4801",
+    "en": "Mueang Nakhon Phanom"
+   },
+   "เรณูนคร": {
+    "code": "4806",
+    "en": "Renu Nakhon"
+   },
+   "โพนสวรรค์": {
+    "code": "4810",
+    "en": "Phon Sawan"
+   }
+  },
+  "นครราชสีมา": {
+   "ขามทะเลสอ": {
+    "code": "3019",
+    "en": "Kham Thale So"
+   },
+   "ขามสะแกแสง": {
+    "code": "3011",
+    "en": "Kham Sakaesaeng"
+   },
+   "คง": {
+    "code": "3004",
+    "en": "Khong"
+   },
+   "ครบุรี": {
+    "code": "3002",
+    "en": "Khon Buri"
+   },
+   "จักราช": {
+    "code": "3006",
+    "en": "Chakkarat"
+   },
+   "ชุมพวง": {
+    "code": "3017",
+    "en": "Chum Phuang"
+   },
+   "ด่านขุนทด": {
+    "code": "3008",
+    "en": "Dan Khun Thot"
+   },
+   "บัวลาย": {
+    "code": "3030",
+    "en": "Bua Lai"
+   },
+   "บัวใหญ่": {
+    "code": "3012",
+    "en": "Bua Yai"
+   },
+   "บ้านเหลื่อม": {
+    "code": "3005",
+    "en": "Ban Lueam"
+   },
+   "ประทาย": {
+    "code": "3013",
+    "en": "Prathai"
+   },
+   "ปักธงชัย": {
+    "code": "3014",
+    "en": "Pak Thong Chai"
+   },
+   "ปากช่อง": {
+    "code": "3021",
+    "en": "Pak Chong"
+   },
+   "พระทองคำ": {
+    "code": "3028",
+    "en": "Phra Thong Kham"
+   },
+   "พิมาย": {
+    "code": "3015",
+    "en": "Phimai"
+   },
+   "ลำทะเมนชัย": {
+    "code": "3029",
+    "en": "Lam Thamenchai"
+   },
+   "วังน้ำเขียว": {
+    "code": "3025",
+    "en": "Wang Nam Khiao"
+   },
+   "สีคิ้ว": {
+    "code": "3020",
+    "en": "Sikhio"
+   },
+   "สีดา": {
+    "code": "3031",
+    "en": "Sida"
+   },
+   "สูงเนิน": {
+    "code": "3018",
+    "en": "Sung Noen"
+   },
+   "หนองบุญมาก": {
+    "code": "3022",
+    "en": "Nong Bun Mak"
+   },
+   "ห้วยแถลง": {
+    "code": "3016",
+    "en": "Huai Thalaeng"
+   },
+   "เฉลิมพระเกียรติ": {
+    "code": "3032",
+    "en": "Chaloem Phra Kiat"
+   },
+   "เทพารักษ์": {
+    "code": "3026",
+    "en": "Thepharak"
+   },
+   "เมืองนครราชสีมา": {
+    "code": "3001",
+    "en": "Mueang Nakhon Ratchasima"
+   },
+   "เมืองยาง": {
+    "code": "3027",
+    "en": "Mueang Yang"
+   },
+   "เสิงสาง": {
+    "code": "3003",
+    "en": "Soeng Sang"
+   },
+   "แก้งสนามนาง": {
+    "code": "3023",
+    "en": "Kaeng Sanam Nang"
+   },
+   "โชคชัย": {
+    "code": "3007",
+    "en": "Chok Chai"
+   },
+   "โนนสูง": {
+    "code": "3010",
+    "en": "Non Sung"
+   },
+   "โนนแดง": {
+    "code": "3024",
+    "en": "Non Daeng"
+   },
+   "โนนไทย": {
+    "code": "3009",
+    "en": "Non Thai"
+   }
+  },
+  "นครศรีธรรมราช": {
+   "ขนอม": {
+    "code": "8015",
+    "en": "Khanom"
+   },
+   "จุฬาภรณ์": {
+    "code": "8019",
+    "en": "Chulabhorn"
+   },
+   "ฉวาง": {
+    "code": "8004",
+    "en": "Chawang"
+   },
+   "ชะอวด": {
+    "code": "8007",
+    "en": "Cha-uat"
+   },
+   "ช้างกลาง": {
+    "code": "8022",
+    "en": "Chang Klang"
+   },
+   "ถ้ำพรรณรา": {
+    "code": "8018",
+    "en": "Tham Phannara"
+   },
+   "ท่าศาลา": {
+    "code": "8008",
+    "en": "Tha Sala"
+   },
+   "ทุ่งสง": {
+    "code": "8009",
+    "en": "Thung Song"
+   },
+   "ทุ่งใหญ่": {
+    "code": "8011",
+    "en": "Thung Yai"
+   },
+   "นบพิตำ": {
+    "code": "8021",
+    "en": "Nopphitam"
+   },
+   "นาบอน": {
+    "code": "8010",
+    "en": "Na Bon"
+   },
+   "บางขัน": {
+    "code": "8017",
+    "en": "Bang Khan"
+   },
+   "ปากพนัง": {
+    "code": "8012",
+    "en": "Pak Phanang"
+   },
+   "พรหมคีรี": {
+    "code": "8002",
+    "en": "Phrom Khiri"
+   },
+   "พระพรหม": {
+    "code": "8020",
+    "en": "Phra Phrom"
+   },
+   "พิปูน": {
+    "code": "8005",
+    "en": "Phipun"
+   },
+   "ร่อนพิบูลย์": {
+    "code": "8013",
+    "en": "Ron Phibun"
+   },
+   "ลานสกา": {
+    "code": "8003",
+    "en": "Lan Saka"
+   },
+   "สิชล": {
+    "code": "8014",
+    "en": "Sichon"
+   },
+   "หัวไทร": {
+    "code": "8016",
+    "en": "Hua Sai"
+   },
+   "เฉลิมพระเกียรติ": {
+    "code": "8023",
+    "en": "Chaloem Phra Kiat"
+   },
+   "เชียรใหญ่": {
+    "code": "8006",
+    "en": "Chian Yai"
+   },
+   "เมืองนครศรีธรรมราช": {
+    "code": "8001",
+    "en": "Mueang Nakhon Si Thammarat"
+   }
+  },
+  "นครสวรรค์": {
+   "ชุมตาบง": {
+    "code": "6015",
+    "en": "Chum Ta Bong"
+   },
+   "ชุมแสง": {
+    "code": "6003",
+    "en": "Chum Saeng"
+   },
+   "ตากฟ้า": {
+    "code": "6012",
+    "en": "Tak Fa"
+   },
+   "ตาคลี": {
+    "code": "6007",
+    "en": "Takhli"
+   },
+   "ท่าตะโก": {
+    "code": "6008",
+    "en": "Takhli"
+   },
+   "บรรพตพิสัย": {
+    "code": "6005",
+    "en": "Banphot Phisai"
+   },
+   "พยุหะคีรี": {
+    "code": "6010",
+    "en": "Phayuha Khiri"
+   },
+   "ลาดยาว": {
+    "code": "6011",
+    "en": "Phayuha Khiri"
+   },
+   "หนองบัว": {
+    "code": "6004",
+    "en": "Nong Bua"
+   },
+   "เก้าเลี้ยว": {
+    "code": "6006",
+    "en": "Kao Liao"
+   },
+   "เมืองนครสวรรค์": {
+    "code": "6001",
+    "en": "Mueang Nakhon Sawan"
+   },
+   "แม่วงก์": {
+    "code": "6013",
+    "en": "Mae Wong"
+   },
+   "แม่เปิน": {
+    "code": "6014",
+    "en": "Mae Poen"
+   },
+   "โกรกพระ": {
+    "code": "6002",
+    "en": "Krok Phra"
+   },
+   "ไพศาลี": {
+    "code": "6009",
+    "en": "Phaisali"
+   }
+  },
+  "นนทบุรี": {
+   "บางกรวย": {
+    "code": "1202",
+    "en": "Bang Kruai"
+   },
+   "บางบัวทอง": {
+    "code": "1204",
+    "en": "Bang Bua Thong"
+   },
+   "บางใหญ่": {
+    "code": "1203",
+    "en": "Bang Yai"
+   },
+   "ปากเกร็ด": {
+    "code": "1206",
+    "en": "Pak Kret"
+   },
+   "เมืองนนทบุรี": {
+    "code": "1201",
+    "en": "Mueang Nonthaburi"
+   },
+   "ไทรน้อย": {
+    "code": "1205",
+    "en": "Sai Noi"
+   }
+  },
+  "นราธิวาส": {
+   "จะแนะ": {
+    "code": "9612",
+    "en": "Chanae"
+   },
+   "ตากใบ": {
+    "code": "9602",
+    "en": "Tak Bai"
+   },
+   "บาเจาะ": {
+    "code": "9603",
+    "en": "Bacho"
+   },
+   "ยี่งอ": {
+    "code": "9604",
+    "en": "Yi-ngo"
+   },
+   "ระแงะ": {
+    "code": "9605",
+    "en": "Ra-ngae"
+   },
+   "รือเสาะ": {
+    "code": "9606",
+    "en": "Rueso"
+   },
+   "ศรีสาคร": {
+    "code": "9607",
+    "en": "Si Sakhon"
+   },
+   "สุคิริน": {
+    "code": "9609",
+    "en": "Sukhirin"
+   },
+   "สุไหงปาดี": {
+    "code": "9611",
+    "en": "Su-ngai Padi"
+   },
+   "สุไหงโก-ลก": {
+    "code": "9610",
+    "en": "Su-ngai Kolok"
+   },
+   "เจาะไอร้อง": {
+    "code": "9613",
+    "en": "Cho-airong"
+   },
+   "เมืองนราธิวาส": {
+    "code": "9601",
+    "en": "Mueang Narathiwat"
+   },
+   "แว้ง": {
+    "code": "9608",
+    "en": "Waeng"
+   }
+  },
+  "น่าน": {
+   "ท่าวังผา": {
+    "code": "5506",
+    "en": "Tha Wang Pha"
+   },
+   "ทุ่งช้าง": {
+    "code": "5508",
+    "en": "Thung Chang"
+   },
+   "นาน้อย": {
+    "code": "5504",
+    "en": "Na Noi"
+   },
+   "นาหมื่น": {
+    "code": "5510",
+    "en": "Na Muen"
+   },
+   "บ่อเกลือ": {
+    "code": "5512",
+    "en": "Bo Kluea"
+   },
+   "บ้านหลวง": {
+    "code": "5503",
+    "en": "Ban Luang"
+   },
+   "ปัว": {
+    "code": "5505",
+    "en": "Pua"
+   },
+   "ภูเพียง": {
+    "code": "5514",
+    "en": "Phu Phiang"
+   },
+   "สองแคว": {
+    "code": "5513",
+    "en": "Song Khwae"
+   },
+   "สันติสุข": {
+    "code": "5511",
+    "en": "Santi Suk"
+   },
+   "เฉลิมพระเกียรติ": {
+    "code": "5515",
+    "en": "Chaloem Phra Kiat"
+   },
+   "เชียงกลาง": {
+    "code": "5509",
+    "en": "Chiang Klang"
+   },
+   "เมืองน่าน": {
+    "code": "5501",
+    "en": "Mueang Nan"
+   },
+   "เวียงสา": {
+    "code": "5507",
+    "en": "Wiang Sa"
+   },
+   "แม่จริม": {
+    "code": "5502",
+    "en": "Mae Charim"
+   }
+  },
+  "บึงกาฬ": {
+   "บึงกาฬ": {
+    "code": "3801",
+    "en": "Mueang Bueng Kan"
+   },
+   "บึงโขงหลง": {
+    "code": "3806",
+    "en": "Bueng Khong Long"
+   },
+   "บุ่งคล้า": {
+    "code": "3808",
+    "en": "Bung Khla"
+   },
+   "ปากคาด": {
+    "code": "3805",
+    "en": "Pak Khat"
+   },
+   "พรเจริญ": {
+    "code": "3802",
+    "en": "Phon Charoen"
+   },
+   "ศรีวิไล": {
+    "code": "3807",
+    "en": "Si Wilai"
+   },
+   "โซ่พิสัย": {
+    "code": "3803",
+    "en": "So Phisai"
+   },
+   "เซกา": {
+    "code": "3804",
+    "en": "Seka"
+   },
+   "เมืองบึงกาฬ": {
+    "code": "3801",
+    "en": "Mueang Bueng Kan"
+   }
+  },
+  "บุรีรัมย์": {
+   "กระสัง": {
+    "code": "3103",
+    "en": "Krasang"
+   },
+   "คูเมือง": {
+    "code": "3102",
+    "en": "Khu Mueang"
+   },
+   "ชำนิ": {
+    "code": "3118",
+    "en": "Chamni"
+   },
+   "นางรอง": {
+    "code": "3104",
+    "en": "Nang Rong"
+   },
+   "นาโพธิ์": {
+    "code": "3113",
+    "en": "Na Pho"
+   },
+   "บ้านกรวด": {
+    "code": "3108",
+    "en": "Ban Kruat"
+   },
+   "บ้านด่าน": {
+    "code": "3121",
+    "en": "Ban Dan"
+   },
+   "บ้านใหม่ไชยพจน์": {
+    "code": "3119",
+    "en": "Ban Mai Chaiyaphot"
+   },
+   "ประโคนชัย": {
+    "code": "3107",
+    "en": "Prakhon Chai"
+   },
+   "ปะคำ": {
+    "code": "3112",
+    "en": "Pakham"
+   },
+   "พลับพลาชัย": {
+    "code": "3115",
+    "en": "Phlapphla Chai"
+   },
+   "ละหานทราย": {
+    "code": "3106",
+    "en": "Lahan Sai"
+   },
+   "ลำปลายมาศ": {
+    "code": "3110",
+    "en": "Lam Plai Mat"
+   },
+   "สตึก": {
+    "code": "3111",
+    "en": "Satuek"
+   },
+   "หนองกี่": {
+    "code": "3105",
+    "en": "Nong Ki"
+   },
+   "หนองหงส์": {
+    "code": "3114",
+    "en": "Nong Hong"
+   },
+   "ห้วยราช": {
+    "code": "3116",
+    "en": "Huai Rat"
+   },
+   "เฉลิมพระเกียรติ": {
+    "code": "3123",
+    "en": "Chaloem Phra Kiat"
+   },
+   "เมืองบุรีรัมย์": {
+    "code": "3101",
+    "en": "Mueang Buri Ram"
+   },
+   "แคนดง": {
+    "code": "3122",
+    "en": "Khaen Dong"
+   },
+   "โนนดินแดง": {
+    "code": "3120",
+    "en": "Non Din Daeng"
+   },
+   "โนนสุวรรณ": {
+    "code": "3117",
+    "en": "Non Suwan"
+   },
+   "พุทไธสง": {
+    "code": "3109",
+    "en": "Phutthaisong"
+   }
+  },
+  "ปทุมธานี": {
+   "คลองหลวง": {
+    "code": "1302",
+    "en": "Khlong Luang"
+   },
+   "ธัญบุรี": {
+    "code": "1303",
+    "en": "Thanyaburi"
+   },
+   "ลาดหลุมแก้ว": {
+    "code": "1305",
+    "en": "Lat Lum Kaeo"
+   },
+   "ลำลูกกา": {
+    "code": "1306",
+    "en": "Lam Luk Ka"
+   },
+   "สามโคก": {
+    "code": "1307",
+    "en": "Sam Khok"
+   },
+   "หนองเสือ": {
+    "code": "1304",
+    "en": "Nong Suea"
+   },
+   "เมืองปทุมธานี": {
+    "code": "1301",
+    "en": "Mueang Pathum Thani"
+   }
+  },
+  "ประจวบคีรีขันธ์": {
+   "กุยบุรี": {
+    "code": "7702",
+    "en": "Kui Buri"
+   },
+   "ทับสะแก": {
+    "code": "7703",
+    "en": "Thap Sakae"
+   },
+   "บางสะพาน": {
+    "code": "7704",
+    "en": "Bang Saphan"
+   },
+   "บางสะพานน้อย": {
+    "code": "7705",
+    "en": "Bang Saphan Noi"
+   },
+   "ปราณบุรี": {
+    "code": "7706",
+    "en": "Pran Buri"
+   },
+   "สามร้อยยอด": {
+    "code": "7708",
+    "en": "Sam Roi Yot"
+   },
+   "หัวหิน": {
+    "code": "7707",
+    "en": "Hua Hin"
+   },
+   "เมืองประจวบคีรีขันธ์": {
+    "code": "7701",
+    "en": "Mueang Prachuap Khiri Khan"
+   }
+  },
+  "ปราจีนบุรี": {
+   "กบินทร์บุรี": {
+    "code": "2502",
+    "en": "Kabin Buri"
+   },
+   "นาดี": {
+    "code": "2503",
+    "en": "Na Di"
+   },
+   "บ้านสร้าง": {
+    "code": "2506",
+    "en": "Ban Sang"
+   },
+   "ประจันตคาม": {
+    "code": "2507",
+    "en": "Prachantakham"
+   },
+   "ศรีมหาโพธิ": {
+    "code": "2508",
+    "en": "Si Maha Phot"
+   },
+   "ศรีมโหสถ": {
+    "code": "2509",
+    "en": "Si Mahosot"
+   },
+   "เมืองปราจีนบุรี": {
+    "code": "2501",
+    "en": "Mueang Prachin Buri"
+   }
+  },
+  "ปัตตานี": {
+   "กะพ้อ": {
+    "code": "9411",
+    "en": "Kapho"
+   },
+   "ทุ่งยางแดง": {
+    "code": "9406",
+    "en": "Thung Yang Daeng"
+   },
+   "ปะนาเระ": {
+    "code": "9404",
+    "en": "Panare"
+   },
+   "มายอ": {
+    "code": "9405",
+    "en": "Mayo"
+   },
+   "ยะรัง": {
+    "code": "9410",
+    "en": "Yarang"
+   },
+   "ยะหริ่ง": {
+    "code": "9409",
+    "en": "Yaring"
+   },
+   "สายบุรี": {
+    "code": "9407",
+    "en": "Sai Buri"
+   },
+   "หนองจิก": {
+    "code": "9403",
+    "en": "Nong Chik"
+   },
+   "แม่ลาน": {
+    "code": "9412",
+    "en": "Mae Lan"
+   },
+   "เมืองปัตตานี": {
+    "code": "9401",
+    "en": "Mueang Pattani"
+   },
+   "โคกโพธิ์": {
+    "code": "9402",
+    "en": "Khok Pho"
+   },
+   "ไม้แก่น": {
+    "code": "9408",
+    "en": "Mai Kaen"
+   }
+  },
+  "พระนครศรีอยุธยา": {
+   "ท่าเรือ": {
+    "code": "1402",
+    "en": "Tha Ruea"
+   },
+   "นครหลวง": {
+    "code": "1403",
+    "en": "Nakhon Luang"
+   },
+   "บางซ้าย": {
+    "code": "1413",
+    "en": "Bang Sai"
+   },
+   "บางบาล": {
+    "code": "1405",
+    "en": "Bang Ban"
+   },
+   "บางปะอิน": {
+    "code": "1406",
+    "en": "Bang Pa-in"
+   },
+   "บางปะหัน": {
+    "code": "1407",
+    "en": "Bang Pahan"
+   },
+   "บางไทร": {
+    "code": "1404",
+    "en": "Bang Sai"
+   },
+   "บ้านแพรก": {
+    "code": "1416",
+    "en": "Ban Phraek"
+   },
+   "ผักไห่": {
+    "code": "1408",
+    "en": "Phak Hai"
+   },
+   "พระนครศรีอยุธยา": {
+    "code": "1401",
+    "en": "Phra Nakhon Si Ayutthaya"
+   },
+   "ภาชี": {
+    "code": "1409",
+    "en": "Phachi"
+   },
+   "มหาราช": {
+    "code": "1415",
+    "en": "Maha Rat"
+   },
+   "ลาดบัวหลวง": {
+    "code": "1410",
+    "en": "Lat Bua Luang"
+   },
+   "วังน้อย": {
+    "code": "1411",
+    "en": "Wang Noi"
+   },
+   "อุทัย": {
+    "code": "1414",
+    "en": "Uthai"
+   },
+   "เสนา": {
+    "code": "1412",
+    "en": "Sena"
+   }
+  },
+  "พะเยา": {
+   "ดอกคำใต้": {
+    "code": "5605",
+    "en": "Dok Khamtai"
+   },
+   "จุน": {
+    "code": "5602",
+    "en": "Chun"
+   },
+   "ปง": {
+    "code": "5606",
+    "en": "Pong"
+   },
+   "ภูกามยาว": {
+    "code": "5609",
+    "en": "Phu Kamyao"
+   },
+   "ภูซาง": {
+    "code": "5608",
+    "en": "Phu Sang"
+   },
+   "เชียงคำ": {
+    "code": "5603",
+    "en": "Chiang Kham"
+   },
+   "เชียงม่วน": {
+    "code": "5604",
+    "en": "Chiang Muan"
+   },
+   "เมืองพะเยา": {
+    "code": "5601",
+    "en": "Mueang Phayao"
+   },
+   "แม่ใจ": {
+    "code": "5607",
+    "en": "Mae Chai"
+   }
+  },
+  "พังงา": {
+   "กะปง": {
+    "code": "8203",
+    "en": "Kapong"
+   },
+   "คุระบุรี": {
+    "code": "8206",
+    "en": "Khura Buri"
+   },
+   "ตะกั่วทุ่ง": {
+    "code": "8204",
+    "en": "Takua Thung"
+   },
+   "ตะกั่วป่า": {
+    "code": "8205",
+    "en": "Takua Pa"
+   },
+   "ทับปุด": {
+    "code": "8207",
+    "en": "Thap Put"
+   },
+   "ท้ายเหมือง": {
+    "code": "8208",
+    "en": "Thai Mueang"
+   },
+   "เกาะยาว": {
+    "code": "8202",
+    "en": "Ko Yao"
+   },
+   "เมืองพังงา": {
+    "code": "8201",
+    "en": "Mueang Phang-nga"
+   }
+  },
+  "พัทลุง": {
+   "กงหรา": {
+    "code": "9302",
+    "en": "Kong Ra"
+   },
+   "ควนขนุน": {
+    "code": "9305",
+    "en": "Khuan Khanun"
+   },
+   "ตะโหมด": {
+    "code": "9304",
+    "en": "Tamot"
+   },
+   "บางแก้ว": {
+    "code": "9309",
+    "en": "Bang Kaeo"
+   },
+   "ปากพะยูน": {
+    "code": "9306",
+    "en": "Pak Phayun"
+   },
+   "ป่าบอน": {
+    "code": "9308",
+    "en": "Pa Bon"
+   },
+   "ป่าพยอม": {
+    "code": "9310",
+    "en": "Pa Phayom"
+   },
+   "ศรีนครินทร์": {
+    "code": "9311",
+    "en": "Srinagarindra"
+   },
+   "ศรีบรรพต": {
+    "code": "9307",
+    "en": "Si Banphot"
+   },
+   "เขาชัยสน": {
+    "code": "9303",
+    "en": "Khao Chaison"
+   },
+   "เมืองพัทลุง": {
+    "code": "9301",
+    "en": "Mueang Phatthalung"
+   },
+   "ป่าพะยอม": {
+    "code": "9310",
+    "en": "Pa Phayom"
+   }
+  },
+  "พิจิตร": {
+   "ดงเจริญ": {
+    "code": "6611",
+    "en": "Dong Charoen"
+   },
+   "ตะพานหิน": {
+    "code": "6604",
+    "en": "Taphan Hin"
+   },
+   "ทับคล้อ": {
+    "code": "6608",
+    "en": "Tap Khlo"
+   },
+   "บางมูลนาก": {
+    "code": "6605",
+    "en": "Bang Mun Nak"
+   },
+   "บึงนาราง": {
+    "code": "6610",
+    "en": "Bueng Na Rang"
+   },
+   "วชิรบารมี": {
+    "code": "6612",
+    "en": "Wachirabarami"
+   },
+   "วังทรายพูน": {
+    "code": "6602",
+    "en": "Wang Sai Phun"
+   },
+   "สากเหล็ก": {
+    "code": "6609",
+    "en": "Sak Lek"
+   },
+   "สามง่าม": {
+    "code": "6607",
+    "en": "Sam Ngam"
+   },
+   "เมืองพิจิตร": {
+    "code": "6601",
+    "en": "Mueang Phichit"
+   },
+   "โพทะเล": {
+    "code": "6606",
+    "en": "Pho Thale"
+   },
+   "โพธิ์ประทับช้าง": {
+    "code": "6603",
+    "en": "Pho Prathap Chang"
+   }
+  },
+  "พิษณุโลก": {
+   "ชาติตระการ": {
+    "code": "6503",
+    "en": "Chat Trakan"
+   },
+   "นครไทย": {
+    "code": "6502",
+    "en": "Nakhon Thai"
+   },
+   "บางกระทุ่ม": {
+    "code": "6505",
+    "en": "Bang Krathum"
+   },
+   "บางระกำ": {
+    "code": "6504",
+    "en": "Bang Rakam"
+   },
+   "พรหมพิราม": {
+    "code": "6506",
+    "en": "Phrom Phiram"
+   },
+   "วังทอง": {
+    "code": "6508",
+    "en": "Wang Thong"
+   },
+   "วัดโบสถ์": {
+    "code": "6507",
+    "en": "Wat Bot"
+   },
+   "เนินมะปราง": {
+    "code": "6509",
+    "en": "Noen Maprang"
+   },
+   "เมืองพิษณุโลก": {
+    "code": "6501",
+    "en": "Mueang Phitsanulok"
+   }
+  },
+  "ภูเก็ต": {
+   "กะทู้": {
+    "code": "8302",
+    "en": "Kathu"
+   },
+   "ถลาง": {
+    "code": "8303",
+    "en": "Thalang"
+   },
+   "เมืองภูเก็ต": {
+    "code": "8301",
+    "en": "Mueang Phuket"
+   }
+  },
+  "มหาสารคาม": {
+   "กันทรวิชัย": {
+    "code": "4404",
+    "en": "Kantharawichai"
+   },
+   "กุดรัง": {
+    "code": "4412",
+    "en": "Kut Rang"
+   },
+   "ชื่นชม": {
+    "code": "4413",
+    "en": "Chuen Chom"
+   },
+   "นาดูน": {
+    "code": "4410",
+    "en": "Na Dun"
+   },
+   "นาเชือก": {
+    "code": "4407",
+    "en": "Na Chueak"
+   },
+   "บรบือ": {
+    "code": "4406",
+    "en": "Borabue"
+   },
+   "พยัคฆภูมิพิสัย": {
+    "code": "4408",
+    "en": "Phayakkhaphum Phisai"
+   },
+   "ยางสีสุราช": {
+    "code": "4411",
+    "en": "Yang Sisurat"
+   },
+   "วาปีปทุม": {
+    "code": "4409",
+    "en": "Wapi Pathum"
+   },
+   "เชียงยืน": {
+    "code": "4405",
+    "en": "Chiang Yuen"
+   },
+   "เมืองมหาสารคาม": {
+    "code": "4401",
+    "en": "Mueang Maha Sarakham"
+   },
+   "แกดำ": {
+    "code": "4402",
+    "en": "Kae Dam"
+   },
+   "โกสุมพิสัย": {
+    "code": "4403",
+    "en": "Kosum Phisai"
+   }
+  },
+  "มุกดาหาร": {
+   "คำชะอี": {
+    "code": "4905",
+    "en": "Khamcha-i"
+   },
+   "ดงหลวง": {
+    "code": "4904",
+    "en": "Dong Luang"
+   },
+   "ดอนตาล": {
+    "code": "4903",
+    "en": "Don Tan"
+   },
+   "นิคมคำสร้อย": {
+    "code": "4902",
+    "en": "Nikhom Kham Soi"
+   },
+   "ว่านใหญ่": {
+    "code": "4906",
+    "en": "Wan Yai"
+   },
+   "หนองสูง": {
+    "code": "4907",
+    "en": "Nong Sung"
+   },
+   "เมืองมุกดาหาร": {
+    "code": "4901",
+    "en": "Mueang Mukdahan"
+   },
+   "หว้านใหญ่": {
+    "code": "4906",
+    "en": "Wan Yai"
+   }
+  },
+  "ยะลา": {
+   "กรงปีนัง": {
+    "code": "9508",
+    "en": "Krong Pinang"
+   },
+   "กาบัง": {
+    "code": "9507",
+    "en": "Kabang"
+   },
+   "ธารโต": {
+    "code": "9504",
+    "en": "Than To"
+   },
+   "บันนังสตา": {
+    "code": "9503",
+    "en": "Bannang Sata"
+   },
+   "ยะหา": {
+    "code": "9505",
+    "en": "Yaha"
+   },
+   "รามัน": {
+    "code": "9506",
+    "en": "Raman"
+   },
+   "เบตง": {
+    "code": "9502",
+    "en": "Betong"
+   },
+   "เมืองยะลา": {
+    "code": "9501",
+    "en": "Mueang Yala"
+   },
+   "กรงปินัง": {
+    "code": "9508",
+    "en": "Krong Pinang"
+   }
+  },
+  "ยโสธร": {
+   "กุดชุม": {
+    "code": "3503",
+    "en": "Kut Chum"
+   },
+   "ค้อวัง": {
+    "code": "3507",
+    "en": "Kho Wang"
+   },
+   "คำเขื่อนแก้ว": {
+    "code": "3504",
+    "en": "Kham Khuean Kaeo"
+   },
+   "ทรายมูล": {
+    "code": "3502",
+    "en": "Sai Mun"
+   },
+   "ป่าติ้ว": {
+    "code": "3505",
+    "en": "Pa Tio"
+   },
+   "มหาชนะชัย": {
+    "code": "3506",
+    "en": "Maha Chana Chai"
+   },
+   "เมืองยโสธร": {
+    "code": "3501",
+    "en": "Mueang Yasothon"
+   },
+   "ไทยเจริญ": {
+    "code": "3509",
+    "en": "Thai Charoen"
+   },
+   "เลิงนกทา": {
+    "code": "3508",
+    "en": "Loeng Nok Tha"
+   }
+  },
+  "ร้อยเอ็ด": {
+   "จตุรพักตรพิมาน": {
+    "code": "4504",
+    "en": "Chaturaphak Phiman"
+   },
+   "จังหาร": {
+    "code": "4517",
+    "en": "Changhan"
+   },
+   "ธวัชบุรี": {
+    "code": "4505",
+    "en": "Thawat Buri"
+   },
+   "ทุ่งเขาหลวง": {
+    "code": "4520",
+    "en": "Thung Khao Luang"
+   },
+   "ปทุมรัตต์": {
+    "code": "4503",
+    "en": "Pathum Rat"
+   },
+   "พนมไพร": {
+    "code": "4506",
+    "en": "Phanom Phrai"
+   },
+   "ศรีสมเด็จ": {
+    "code": "4516",
+    "en": "Si Somdet"
+   },
+   "สุวรรณภูมิ": {
+    "code": "4511",
+    "en": "Suwannaphum"
+   },
+   "หนองพอก": {
+    "code": "4509",
+    "en": "Nong Phok"
+   },
+   "หนองฮี": {
+    "code": "4519",
+    "en": "Nong Hi"
+   },
+   "อาจสามารถ": {
+    "code": "4514",
+    "en": "At Samat"
+   },
+   "เกษตรวิสัย": {
+    "code": "4502",
+    "en": "Kaset Wisai"
+   },
+   "เชียงขวัญ": {
+    "code": "4518",
+    "en": "Chiang Khwan"
+   },
+   "เมืองร้อยเอ็ด": {
+    "code": "4501",
+    "en": "Mueang Roi Et"
+   },
+   "เมยวดี": {
+    "code": "4515",
+    "en": "Moei Wadi"
+   },
+   "เมืองสรวง": {
+    "code": "4512",
+    "en": "Mueang Suang"
+   },
+   "เสลภูมิ": {
+    "code": "4510",
+    "en": "Selaphum"
+   },
+   "โพธิ์ชัย": {
+    "code": "4508",
+    "en": "Pho Chai"
+   },
+   "โพนทราย": {
+    "code": "4513",
+    "en": "Phon Sai"
+   },
+   "โพนทอง": {
+    "code": "4507",
+    "en": "Phon Thong"
+   }
+  },
+  "ระนอง": {
+   "กระบุรี": {
+    "code": "8504",
+    "en": "Kra Buri"
+   },
+   "กะเปอร์": {
+    "code": "8503",
+    "en": "Kapoe"
+   },
+   "ละอุ่น": {
+    "code": "8502",
+    "en": "La-un"
+   },
+   "สุขสำราญ": {
+    "code": "8505",
+    "en": "Suk Samran"
+   },
+   "เมืองระนอง": {
+    "code": "8501",
+    "en": "Mueang Ranong"
+   }
+  },
+  "ระยอง": {
+   "นิคมพัฒนา": {
+    "code": "2108",
+    "en": "Nikhom Phatthana"
+   },
+   "บ้านค่าย": {
+    "code": "2105",
+    "en": "Ban Khai"
+   },
+   "บ้านฉาง": {
+    "code": "2102",
+    "en": "Ban Chang"
+   },
+   "วังจันทร์": {
+    "code": "2104",
+    "en": "Wang Chan"
+   },
+   "ปลวกแดง": {
+    "code": "2106",
+    "en": "Pluak Daeng"
+   },
+   "เมืองระยอง": {
+    "code": "2101",
+    "en": "Mueang Rayong"
+   },
+   "เขาชะเมา": {
+    "code": "2107",
+    "en": "Khao Chamao"
+   },
+   "แกลง": {
+    "code": "2103",
+    "en": "Klaeng"
+   }
+  },
+  "ราชบุรี": {
+   "จอมบึง": {
+    "code": "7002",
+    "en": "Chom Bueng"
+   },
+   "ดำเนินสะดวก": {
+    "code": "7004",
+    "en": "Damnoen Saduak"
+   },
+   "บางแพ": {
+    "code": "7006",
+    "en": "Bang Phae"
+   },
+   "บ้านคา": {
+    "code": "7010",
+    "en": "Ban Kha"
+   },
+   "บ้านโป่ง": {
+    "code": "7005",
+    "en": "Ban Pong"
+   },
+   "ปากท่อ": {
+    "code": "7008",
+    "en": "Pak Tho"
+   },
+   "วัดเพลง": {
+    "code": "7009",
+    "en": "Wat Phleng"
+   },
+   "สวนผึ้ง": {
+    "code": "7003",
+    "en": "Suan Phueng"
+   },
+   "เมืองราชบุรี": {
+    "code": "7001",
+    "en": "Mueang Ratchaburi"
+   },
+   "โพธาราม": {
+    "code": "7007",
+    "en": "Photharam"
+   }
+  },
+  "ลพบุรี": {
+   "ชัยบาดาล": {
+    "code": "1604",
+    "en": "Chai Badan"
+   },
+   "ท่าวุ้ง": {
+    "code": "1605",
+    "en": "Tha Wung"
+   },
+   "ท่าหลวง": {
+    "code": "1607",
+    "en": "Tha Luang"
+   },
+   "บ้านหมี่": {
+    "code": "1606",
+    "en": "Ban Mi"
+   },
+   "พัฒนานิคม": {
+    "code": "1602",
+    "en": "Phatthana Nikhom"
+   },
+   "ลำสนธิ": {
+    "code": "1610",
+    "en": "Lam Sonthi"
+   },
+   "สระโบสถ์": {
+    "code": "1608",
+    "en": "Sa Bot"
+   },
+   "หนองม่วง": {
+    "code": "1611",
+    "en": "Nong Muang"
+   },
+   "เมืองลพบุรี": {
+    "code": "1601",
+    "en": "Mueang Lop Buri"
+   },
+   "โคกเจริญ": {
+    "code": "1609",
+    "en": "Khok Charoen"
+   },
+   "โคกสำโรง": {
+    "code": "1603",
+    "en": "Khok Samrong"
+   }
+  },
+  "ลำปาง": {
+   "งาว": {
+    "code": "5205",
+    "en": "Ngao"
+   },
+   "สบปราบ": {
+    "code": "5211",
+    "en": "Sop Prap"
+   },
+   "ห้างฉัตร": {
+    "code": "5212",
+    "en": "Hang Chat"
+   },
+   "เกาะคา": {
+    "code": "5203",
+    "en": "Ko Kha"
+   },
+   "เถิน": {
+    "code": "5208",
+    "en": "Thoen"
+   },
+   "เมืองปาน": {
+    "code": "5213",
+    "en": "Mueang Pan"
+   },
+   "เมืองลำปาง": {
+    "code": "5201",
+    "en": "Mueang Lampang"
+   },
+   "วังเหนือ": {
+    "code": "5207",
+    "en": "Wang Nuea"
+   },
+   "เสริมงาม": {
+    "code": "5204",
+    "en": "Soem Ngam"
+   },
+   "แจ้ห่ม": {
+    "code": "5206",
+    "en": "Chae Hom"
+   },
+   "แม่ทะ": {
+    "code": "5210",
+    "en": "Mae Tha"
+   },
+   "แม่พริก": {
+    "code": "5209",
+    "en": "Mae Phrik"
+   },
+   "แม่เมาะ": {
+    "code": "5202",
+    "en": "Mae Mo"
+   }
+  },
+  "ลำพูน": {
+   "ทุ่งหัวช้าง": {
+    "code": "5105",
+    "en": "Thung Hua Chang"
+   },
+   "บ้านธิ": {
+    "code": "5107",
+    "en": "Ban Thi"
+   },
+   "บ้านโฮ่ง": {
+    "code": "5103",
+    "en": "Ban Hong"
+   },
+   "ป่าซาง": {
+    "code": "5106",
+    "en": "Pa Sang"
+   },
+   "ลี้": {
+    "code": "5104",
+    "en": "Li"
+   },
+   "เมืองลำพูน": {
+    "code": "5101",
+    "en": "Mueang Lamphun"
+   },
+   "เวียงหนองล่อง": {
+    "code": "5108",
+    "en": "Wiang Nong Long"
+   },
+   "แม่ทา": {
+    "code": "5102",
+    "en": "Mae Tha"
+   }
+  },
+  "ศรีสะเกษ": {
+   "กันทรลักษ์": {
+    "code": "3304",
+    "en": "Kantharalak"
+   },
+   "กันทรารมย์": {
+    "code": "3303",
+    "en": "Kanthararom"
+   },
+   "ขุขันธ์": {
+    "code": "3305",
+    "en": "Khukhan"
+   },
+   "ขุนหาญ": {
+    "code": "3308",
+    "en": "Khun Han"
+   },
+   "น้ำเกลี้ยง": {
+    "code": "3315",
+    "en": "Nam Kliang"
+   },
+   "บึงบูรพ์": {
+    "code": "3311",
+    "en": "Bueng Bun"
+   },
+   "ปรางค์กู่": {
+    "code": "3307",
+    "en": "Prang Ku"
+   },
+   "พยุห์": {
+    "code": "3320",
+    "en": "Phayu"
+   },
+   "ภูสิงห์": {
+    "code": "3317",
+    "en": "Phu Sing"
+   },
+   "ยางชุมน้อย": {
+    "code": "3302",
+    "en": "Yang Chum Noi"
+   },
+   "ราษีไศล": {
+    "code": "3309",
+    "en": "Rasi Salai"
+   },
+   "วังหิน": {
+    "code": "3316",
+    "en": "Wang Hin"
+   },
+   "ศรีรัตนะ": {
+    "code": "3314",
+    "en": "Si Rattana"
+   },
+   "ศิลาลาด": {
+    "code": "3322",
+    "en": "Sila Lat"
+   },
+   "ห้วยทับทัน": {
+    "code": "3312",
+    "en": "Huai Thap Than"
+   },
+   "อุทุมพรพิสัย": {
+    "code": "3310",
+    "en": "Uthumphon Phisai"
+   },
+   "เบญจลักษ์": {
+    "code": "3319",
+    "en": "Benchalak"
+   },
+   "เมืองจันทร์": {
+    "code": "3318",
+    "en": "Mueang Chan"
+   },
+   "เมืองศรีสะเกษ": {
+    "code": "3301",
+    "en": "Mueang Si Sa Ket"
+   },
+   "โนนคูณ": {
+    "code": "3313",
+    "en": "Non Khun"
+   },
+   "โพธิ์ศรีสุวรรณ": {
+    "code": "3321",
+    "en": "Pho Si Suwan"
+   },
+   "ไพรบึง": {
+    "code": "3306",
+    "en": "Phrai Bueng"
+   }
+  },
+  "สกลนคร": {
+   "กุดบาก": {
+    "code": "4703",
+    "en": "Kut Bak"
+   },
+   "กุสุมาลย์": {
+    "code": "4702",
+    "en": "Kusuman"
+   },
+   "คำตากล้า": {
+    "code": "4709",
+    "en": "Kham Ta Kla"
+   },
+   "นิคมน้ำอูน": {
+    "code": "4707",
+    "en": "Nikhom Nam Un"
+   },
+   "บ้านม่วง": {
+    "code": "4710",
+    "en": "Ban Muang"
+   },
+   "พรรณานิคม": {
+    "code": "4704",
+    "en": "Phanna Nikhom"
+   },
+   "พังโคน": {
+    "code": "4705",
+    "en": "Phang Khon"
+   },
+   "ภูพาน": {
+    "code": "4718",
+    "en": "Phu Phan"
+   },
+   "วานรนิวาส": {
+    "code": "4708",
+    "en": "Wanon Niwat"
+   },
+   "วาริชภูมิ": {
+    "code": "4706",
+    "en": "Waritchaphum"
+   },
+   "สว่างแดนดิน": {
+    "code": "4712",
+    "en": "Sawang Daen Din"
+   },
+   "ส่องดาว": {
+    "code": "4713",
+    "en": "Song Dao"
+   },
+   "อากาศอำนวย": {
+    "code": "4711",
+    "en": "Akat Amnuai"
+   },
+   "เจริญศิลป์": {
+    "code": "4716",
+    "en": "Charoen Sin"
+   },
+   "เต่างอย": {
+    "code": "4714",
+    "en": "Tao Ngoi"
+   },
+   "เมืองสกลนคร": {
+    "code": "4701",
+    "en": "Mueang Sakon Nakhon"
+   },
+   "โพนนาแก้ว": {
+    "code": "4717",
+    "en": "Phon Na Kaeo"
+   },
+   "โคกศรีสุพรรณ": {
+    "code": "4715",
+    "en": "Khok Si Suphan"
+   }
+  },
+  "สงขลา": {
+   "กระแสสินธุ์": {
+    "code": "9008",
+    "en": "Krasae Sin"
+   },
+   "คลองหอยโข่ง": {
+    "code": "9016",
+    "en": "Khlong Hoi Khong"
+   },
+   "ควนเนียง": {
+    "code": "9013",
+    "en": "Khuan Niang"
+   },
+   "จะนะ": {
+    "code": "9003",
+    "en": "Chana"
+   },
+   "นาทวี": {
+    "code": "9004",
+    "en": "Na Thawi"
+   },
+   "นาหม่อม": {
+    "code": "9012",
+    "en": "Na Mom"
+   },
+   "บางกล่ำ": {
+    "code": "9014",
+    "en": "Bang Klam"
+   },
+   "รัตภูมิ": {
+    "code": "9009",
+    "en": "Rattaphum"
+   },
+   "ระโนด": {
+    "code": "9007",
+    "en": "Ranot"
+   },
+   "สทิงพระ": {
+    "code": "9002",
+    "en": "Sathing Phra"
+   },
+   "สะบ้าย้อย": {
+    "code": "9006",
+    "en": "Saba Yoi"
+   },
+   "สะเดา": {
+    "code": "9010",
+    "en": "Sadao"
+   },
+   "เทพา": {
+    "code": "9005",
+    "en": "Thepha"
+   },
+   "เมืองสงขลา": {
+    "code": "9001",
+    "en": "Mueang Songkhla"
+   },
+   "สิงหนคร": {
+    "code": "9015",
+    "en": "Singhanakhon"
+   },
+   "หาดใหญ่": {
+    "code": "9011",
+    "en": "Hat Yai"
+   }
+  },
+  "สตูล": {
+   "ควนกาหลง": {
+    "code": "9103",
+    "en": "Khuan Kalong"
+   },
+   "ควนโดน": {
+    "code": "9102",
+    "en": "Khuan Don"
+   },
+   "ท่าแพ": {
+    "code": "9104",
+    "en": "Tha Phae"
+   },
+   "ทุ่งหว้า": {
+    "code": "9106",
+    "en": "Thung Wa"
+   },
+   "มะนัง": {
+    "code": "9107",
+    "en": "Manang"
+   },
+   "ละงู": {
+    "code": "9105",
+    "en": "La-ngu"
+   },
+   "เมืองสตูล": {
+    "code": "9101",
+    "en": "Mueang Satun"
+   }
+  },
+  "สมุทรปราการ": {
+   "บางบ่อ": {
+    "code": "1102",
+    "en": "Bang Bo"
+   },
+   "บางพลี": {
+    "code": "1103",
+    "en": "Bang Phli"
+   },
+   "บางเสาธง": {
+    "code": "1106",
+    "en": "Bang Sao Thong"
+   },
+   "พระประแดง": {
+    "code": "1104",
+    "en": "Phra Pradaeng"
+   },
+   "พระสมุทรเจดีย์": {
+    "code": "1105",
+    "en": "Phra Samut Chedi"
+   },
+   "เมืองสมุทรปราการ": {
+    "code": "1101",
+    "en": "Mueang Samut Prakan"
+   }
+  },
+  "สมุทรสงคราม": {
+   "บางคนที": {
+    "code": "7502",
+    "en": "Bang Khonthi"
+   },
+   "อัมพวา": {
+    "code": "7503",
+    "en": "Amphawa"
+   },
+   "เมืองสมุทรสงคราม": {
+    "code": "7501",
+    "en": "Mueang Samut Songkhram"
+   }
+  },
+  "สมุทรสาคร": {
+   "กระทุ่มแบน": {
+    "code": "7402",
+    "en": "Krathum Baen"
+   },
+   "บ้านแพ้ว": {
+    "code": "7403",
+    "en": "Ban Phaeo"
+   },
+   "เมืองสมุทรสาคร": {
+    "code": "7401",
+    "en": "Mueang Samut Sakhon"
+   }
+  },
+  "สระบุรี": {
+   "ดอนพุด": {
+    "code": "1907",
+    "en": "Don Phut"
+   },
+   "บ้านหมอ": {
+    "code": "1906",
+    "en": "Ban Mo"
+   },
+   "พระพุทธบาท": {
+    "code": "1909",
+    "en": "Phra Phutthabat"
+   },
+   "มวกเหล็ก": {
+    "code": "1911",
+    "en": "Muak Lek"
+   },
+   "วังม่วง": {
+    "code": "1912",
+    "en": "Wang Muang"
+   },
+   "วิหารแดง": {
+    "code": "1904",
+    "en": "Wihan Daeng"
+   },
+   "หนองแค": {
+    "code": "1903",
+    "en": "Nong Khae"
+   },
+   "หนองแซง": {
+    "code": "1905",
+    "en": "Nong Saeng"
+   },
+   "หนองโดน": {
+    "code": "1908",
+    "en": "Nong Don"
+   },
+   "เฉลิมพระเกียรติ": {
+    "code": "1913",
+    "en": "Chaloem Phra Kiat"
+   },
+   "เมืองสระบุรี": {
+    "code": "1901",
+    "en": "Mueang Saraburi"
+   },
+   "เสาไห้": {
+    "code": "1910",
+    "en": "Sao Hai"
+   },
+   "แก่งคอย": {
+    "code": "1902",
+    "en": "Kaeng Khoi"
+   }
+  },
+  "สระแก้ว": {
+   "ตาพระยา": {
+    "code": "2703",
+    "en": "Ta Phraya"
+   },
+   "คลองหาด": {
+    "code": "2702",
+    "en": "Khlong Hat"
+   },
+   "วังน้ำเย็น": {
+    "code": "2704",
+    "en": "Wang Nam Yen"
+   },
+   "วังสมบูรณ์": {
+    "code": "2709",
+    "en": "Wang Sombun"
+   },
+   "วัฒนานคร": {
+    "code": "2705",
+    "en": "Watthana Nakhon"
+   },
+   "อรัญประเทศ": {
+    "code": "2706",
+    "en": "Aranyaprathet"
+   },
+   "เขาฉกรรจ์": {
+    "code": "2707",
+    "en": "Khao Chakan"
+   },
+   "เมืองสระแก้ว": {
+    "code": "2701",
+    "en": "Mueang Sa Kaeo"
+   },
+   "โคกสูง": {
+    "code": "2708",
+    "en": "Khok Sung"
+   }
+  },
+  "สิงห์บุรี": {
+   "ค่ายบางระจัน": {
+    "code": "1703",
+    "en": "Khai Bang Rachan"
+   },
+   "ท่าช้าง": {
+    "code": "1705",
+    "en": "Tha Chang"
+   },
+   "บางระจัน": {
+    "code": "1702",
+    "en": "Bang Rachan"
+   },
+   "พรหมบุรี": {
+    "code": "1704",
+    "en": "Phrom Buri"
+   },
+   "อินทร์บุรี": {
+    "code": "1706",
+    "en": "In Buri"
+   },
+   "เมืองสิงห์บุรี": {
+    "code": "1701",
+    "en": "Mueang Sing Buri"
+   }
+  },
+  "สุพรรณบุรี": {
+   "ดอนเจดีย์": {
+    "code": "7206",
+    "en": "Don Chedi"
+   },
+   "ด่านช้าง": {
+    "code": "7203",
+    "en": "Dan Chang"
+   },
+   "บางปลาม้า": {
+    "code": "7204",
+    "en": "Bang Pla Ma"
+   },
+   "ศรีประจันต์": {
+    "code": "7205",
+    "en": "Si Prachan"
+   },
+   "สองพี่น้อง": {
+    "code": "7207",
+    "en": "Song Phi Nong"
+   },
+   "สามชุก": {
+    "code": "7208",
+    "en": "Sam Chuk"
+   },
+   "หนองหญ้าไซ": {
+    "code": "7210",
+    "en": "Nong Ya Sai"
+   },
+   "อู่ทอง": {
+    "code": "7209",
+    "en": "U Thong"
+   },
+   "เดิมบางนางบวช": {
+    "code": "7202",
+    "en": "Doem Bang Nang Buat"
+   },
+   "เมืองสุพรรณบุรี": {
+    "code": "7201",
+    "en": "Mueang Suphan Buri"
+   }
+  },
+  "สุราษฎร์ธานี": {
+   "กาญจนดิษฐ์": {
+    "code": "8402",
+    "en": "Kanchanadit"
+   },
+   "คีรีรัฐนิคม": {
+    "code": "8408",
+    "en": "Khiri Rat Nikhom"
+   },
+   "ชัยบุรี": {
+    "code": "8418",
+    "en": "Chai Buri"
+   },
+   "ดอนสัก": {
+    "code": "8403",
+    "en": "Don Sak"
+   },
+   "ท่าฉาง": {
+    "code": "8411",
+    "en": "Tha Chang"
+   },
+   "ท่าชนะ": {
+    "code": "8407",
+    "en": "Tha Chana"
+   },
+   "บ้านตาขุน": {
+    "code": "8409",
+    "en": "Ban Ta Khun"
+   },
+   "บ้านนาสาร": {
+    "code": "8412",
+    "en": "Ban Na San"
+   },
+   "บ้านนาเดิม": {
+    "code": "8413",
+    "en": "Ban Na Doem"
+   },
+   "พนม": {
+    "code": "8410",
+    "en": "Phanom"
+   },
+   "พระแสง": {
+    "code": "8416",
+    "en": "Phrasaeng"
+   },
+   "พุนพิน": {
+    "code": "8417",
+    "en": "Phunphin"
+   },
+   "วิภาวดี": {
+    "code": "8419",
+    "en": "Vibhavadi"
+   },
+   "เกาะพะงัน": {
+    "code": "8405",
+    "en": "Ko Pha-ngan"
+   },
+   "เกาะสมุย": {
+    "code": "8404",
+    "en": "Ko Samui"
+   },
+   "เคียนซา": {
+    "code": "8414",
+    "en": "Khian Sa"
+   },
+   "เมืองสุราษฎร์ธานี": {
+    "code": "8401",
+    "en": "Mueang Surat Thani"
+   },
+   "เวียงสระ": {
+    "code": "8415",
+    "en": "Wiang Sa"
+   },
+   "ไชยา": {
+    "code": "8406",
+    "en": "Chaiya"
+   }
+  },
+  "สุรินทร์": {
+   "กาบเชิง": {
+    "code": "3206",
+    "en": "Kap Choeng"
+   },
+   "จอมพระ": {
+    "code": "3204",
+    "en": "Chom Phra"
+   },
+   "ชุมพลบุรี": {
+    "code": "3202",
+    "en": "Chumphon Buri"
+   },
+   "ท่าตูม": {
+    "code": "3203",
+    "en": "Tha Tum"
+   },
+   "บัวเชด": {
+    "code": "3213",
+    "en": "Buachet"
+   },
+   "ปราสาท": {
+    "code": "3205",
+    "en": "Prasat"
+   },
+   "พนมดงรัก": {
+    "code": "3214",
+    "en": "Phanom Dong Rak"
+   },
+   "รัตนบุรี": {
+    "code": "3207",
+    "en": "Rattanaburi"
+   },
+   "ลำดวน": {
+    "code": "3211",
+    "en": "Lamduan"
+   },
+   "ศรีณรงค์": {
+    "code": "3215",
+    "en": "Si Narong"
+   },
+   "ศีขรภูมิ": {
+    "code": "3209",
+    "en": "Sikhoraphum"
+   },
+   "สนม": {
+    "code": "3208",
+    "en": "Sanom"
+   },
+   "สังขะ": {
+    "code": "3210",
+    "en": "Sangkha"
+   },
+   "สำโรงทาบ": {
+    "code": "3212",
+    "en": "Samrong Thap"
+   },
+   "เขวาสินรินทร์": {
+    "code": "3216",
+    "en": "Khwao Sinarin"
+   },
+   "เมืองสุรินทร์": {
+    "code": "3201",
+    "en": "Mueang Surin"
+   },
+   "โนนนารายณ์": {
+    "code": "3217",
+    "en": "Non Narai"
+   }
+  },
+  "สุโขทัย": {
+   "กงไกรลาศ": {
+    "code": "6404",
+    "en": "Kong Krailat"
+   },
+   "คีรีมาศ": {
+    "code": "6403",
+    "en": "Khiri Mat"
+   },
+   "ทุ่งเสลี่ยม": {
+    "code": "6409",
+    "en": "Thung Saliam"
+   },
+   "บ้านด่านลานหอย": {
+    "code": "6402",
+    "en": "Ban Dan Lan Hoi"
+   },
+   "ศรีนคร": {
+    "code": "6408",
+    "en": "Si Nakhon"
+   },
+   "ศรีสัชนาลัย": {
+    "code": "6405",
+    "en": "Si Satchanalai"
+   },
+   "ศรีสำโรง": {
+    "code": "6406",
+    "en": "Si Samrong"
+   },
+   "สวรรคโลก": {
+    "code": "6407",
+    "en": "Sawankhalok"
+   },
+   "เมืองสุโขทัย": {
+    "code": "6401",
+    "en": "Mueang Sukhothai"
+   }
+  },
+  "หนองคาย": {
+   "ท่าบ่อ": {
+    "code": "4302",
+    "en": "Tha Bo"
+   },
+   "รัตนวาปี": {
+    "code": "4316",
+    "en": "Rattanawapi"
+   },
+   "สระใคร": {
+    "code": "4314",
+    "en": "Sakhrai"
+   },
+   "ศรีเชียงใหม่": {
+    "code": "4307",
+    "en": "Si Chiang Mai"
+   },
+   "สังคม": {
+    "code": "4308",
+    "en": "Sangkhom"
+   },
+   "เฝ้าไร่": {
+    "code": "4315",
+    "en": "Fao Rai"
+   },
+   "เมืองหนองคาย": {
+    "code": "4301",
+    "en": "Mueang Nong Khai"
+   },
+   "โพธิ์ตาก": {
+    "code": "4317",
+    "en": "Pho Tak"
+   },
+   "โพนพิสัย": {
+    "code": "4305",
+    "en": "Phon Phisai"
+   }
+  },
+  "หนองบัวลำภู": {
+   "นากลาง": {
+    "code": "3902",
+    "en": "Na Klang"
+   },
+   "นาวัง": {
+    "code": "3906",
+    "en": "Na Wang"
+   },
+   "ศรีบุญเรือง": {
+    "code": "3904",
+    "en": "Si Bun Rueang"
+   },
+   "สุวรรณคูหา": {
+    "code": "3905",
+    "en": "Suwannakhuha"
+   },
+   "เมืองหนองบัวลำภู": {
+    "code": "3901",
+    "en": "Mueang Nong Bua Lam Phu"
+   },
+   "โนนสัง": {
+    "code": "3903",
+    "en": "Non Sang"
+   }
+  },
+  "อ่างทอง": {
+   "ป่าโมก": {
+    "code": "1503",
+    "en": "Pa Mok"
+   },
+   "วิเศษชัยชาญ": {
+    "code": "1506",
+    "en": "Wiset Chai Chan"
+   },
+   "สามโก้": {
+    "code": "1507",
+    "en": "Samko"
+   },
+   "เมืองอ่างทอง": {
+    "code": "1501",
+    "en": "Mueang Ang Thong"
+   },
+   "แสวงหา": {
+    "code": "1505",
+    "en": "Sawaeng Ha"
+   },
+   "โพธิ์ทอง": {
+    "code": "1504",
+    "en": "Pho Thong"
+   },
+   "ไชโย": {
+    "code": "1502",
+    "en": "Chaiyo"
+   }
+  },
+  "อำนาจเจริญ": {
+   "ชานุมาน": {
+    "code": "3702",
+    "en": "Chanuman"
+   },
+   "ปทุมราชวงศา": {
+    "code": "3703",
+    "en": "Pathum Ratchawongsa"
+   },
+   "พนา": {
+    "code": "3704",
+    "en": "Phana"
+   },
+   "ลืออำนาจ": {
+    "code": "3707",
+    "en": "Lue Amnat"
+   },
+   "หัวตะพาน": {
+    "code": "3706",
+    "en": "Hua Taphan"
+   },
+   "เมืองอำนาจเจริญ": {
+    "code": "3701",
+    "en": "Mueang Amnat Charoen"
+   },
+   "เสนางคนิคม": {
+    "code": "3705",
+    "en": "Senangkhanikhom"
+   }
+  },
+  "อุดรธานี": {
+   "กุดจับ": {
+    "code": "4102",
+    "en": "Kut Chap"
+   },
+   "กุมภวาปี": {
+    "code": "4104",
+    "en": "Kumphawapi"
+   },
+   "กู่แก้ว": {
+    "code": "4124",
+    "en": "Ku Kaeo"
+   },
+   "ทุ่งฝน": {
+    "code": "4107",
+    "en": "Thung Fon"
+   },
+   "นายูง": {
+    "code": "4122",
+    "en": "Na Yung"
+   },
+   "น้ำโสม": {
+    "code": "4118",
+    "en": "Nam Som"
+   },
+   "บ้านดุง": {
+    "code": "4111",
+    "en": "Ban Dung"
+   },
+   "บ้านผือ": {
+    "code": "4117",
+    "en": "Ban Phue"
+   },
+   "ประจักษ์ศิลปาคม": {
+    "code": "4125",
+    "en": "Prachaksinlapakhom"
+   },
+   "พิบูลย์รักษ์": {
+    "code": "4123",
+    "en": "Phibun Rak"
+   },
+   "วังสามหมอ": {
+    "code": "4110",
+    "en": "Wang Sam Mo"
+   },
+   "ศรีธาตุ": {
+    "code": "4109",
+    "en": "Si That"
+   },
+   "สร้างคอม": {
+    "code": "4120",
+    "en": "Sang Khom"
+   },
+   "หนองวัวซอ": {
+    "code": "4103",
+    "en": "Nong Wua So"
+   },
+   "หนองหาน": {
+    "code": "4106",
+    "en": "Nong Han"
+   },
+   "หนองแสง": {
+    "code": "4121",
+    "en": "Nong Saeng"
+   },
+   "เพ็ญ": {
+    "code": "4119",
+    "en": "Phen"
+   },
+   "เมืองอุดรธานี": {
+    "code": "4101",
+    "en": "Mueang Udon Thani"
+   },
+   "โนนสะอาด": {
+    "code": "4105",
+    "en": "Non Sa-at"
+   },
+   "ไชยวาน": {
+    "code": "4108",
+    "en": "Chai Wan"
+   }
+  },
+  "อุตรดิตถ์": {
+   "ตรอน": {
+    "code": "5302",
+    "en": "Tron"
+   },
+   "ทองแสนขัน": {
+    "code": "5309",
+    "en": "Thong Saen Khan"
+   },
+   "ท่าปลา": {
+    "code": "5303",
+    "en": "Tha Pla"
+   },
+   "น้ำปาด": {
+    "code": "5304",
+    "en": "Nam Pat"
+   },
+   "บ้านโคก": {
+    "code": "5306",
+    "en": "Ban Khok"
+   },
+   "พิชัย": {
+    "code": "5307",
+    "en": "Phichai"
+   },
+   "ฟากท่า": {
+    "code": "5305",
+    "en": "Fak Tha"
+   },
+   "ลับแล": {
+    "code": "5308",
+    "en": "Laplae"
+   },
+   "เมืองอุตรดิตถ์": {
+    "code": "5301",
+    "en": "Mueang Uttaradit"
+   }
+  },
+  "อุทัยธานี": {
+   "ทัพทัน": {
+    "code": "6102",
+    "en": "Thap Than"
+   },
+   "บ้านไร่": {
+    "code": "6106",
+    "en": "Ban Rai"
+   },
+   "ลานสัก": {
+    "code": "6107",
+    "en": "Lan Sak"
+   },
+   "สว่างอารมณ์": {
+    "code": "6103",
+    "en": "Sawang Arom"
+   },
+   "หนองขาหย่าง": {
+    "code": "6105",
+    "en": "Nong Khayang"
+   },
+   "หนองฉาง": {
+    "code": "6104",
+    "en": "Nong Chang"
+   },
+   "ห้วยคต": {
+    "code": "6108",
+    "en": "Huai Khot"
+   },
+   "เมืองอุทัยธานี": {
+    "code": "6101",
+    "en": "Mueang Uthai Thani"
+   }
+  },
+  "อุบลราชธานี": {
+   "กุดข้าวปุ้น": {
+    "code": "3412",
+    "en": "Kut Khaopun"
+   },
+   "ดอนมดแดง": {
+    "code": "3424",
+    "en": "Don Mot Daeng"
+   },
+   "ตระการพืชผล": {
+    "code": "3411",
+    "en": "Trakan Phuet Phon"
+   },
+   "ตาลสุม": {
+    "code": "3420",
+    "en": "Tan Sum"
+   },
+   "ทุ่งศรีอุดม": {
+    "code": "3426",
+    "en": "Thung Si Udom"
+   },
+   "นาจะหลวย": {
+    "code": "3408",
+    "en": "Na Chaluai"
+   },
+   "นาตาล": {
+    "code": "3430",
+    "en": "Na Tan"
+   },
+   "นาเยีย": {
+    "code": "3429",
+    "en": "Na Yia"
+   },
+   "น้ำขุ่น": {
+    "code": "3433",
+    "en": "Nam Khun"
+   },
+   "น้ำยืน": {
+    "code": "3409",
+    "en": "Nam Yuen"
+   },
+   "บุณฑริก": {
+    "code": "3410",
+    "en": "Buntharik"
+   },
+   "พิบูลมังสาหาร": {
+    "code": "3419",
+    "en": "Phibun Mangsahan"
+   },
+   "ม่วงสามสิบ": {
+    "code": "3414",
+    "en": "Muang Sam Sip"
+   },
+   "วารินชำราบ": {
+    "code": "3415",
+    "en": "Warin Chamrap"
+   },
+   "ศรีเมืองใหม่": {
+    "code": "3402",
+    "en": "Si Mueang Mai"
+   },
+   "สว่างวีระวงศ์": {
+    "code": "3432",
+    "en": "Sawang Wirawong"
+   },
+   "สำโรง": {
+    "code": "3422",
+    "en": "Samrong"
+   },
+   "สิรินธร": {
+    "code": "3425",
+    "en": "Sirindhorn"
+   },
+   "เขมราฐ": {
+    "code": "3405",
+    "en": "Khemarat"
+   },
+   "เขื่องใน": {
+    "code": "3404",
+    "en": "Khueang Nai"
+   },
+   "เดชอุดม": {
+    "code": "3407",
+    "en": "Det Udom"
+   },
+   "เมืองอุบลราชธานี": {
+    "code": "3401",
+    "en": "Mueang Ubon Ratchathani"
+   },
+   "โขงเจียม": {
+    "code": "3403",
+    "en": "Khong Chiam"
+   },
+   "เหล่าเสือโก้ก": {
+    "code": "3431",
+    "en": "Lao Suea Kok"
+   },
+   "โพธิ์ไทร": {
+    "code": "3421",
+    "en": "Pho Sai"
+   }
+  },
+  "เชียงราย": {
+   "ขุนตาล": {
+    "code": "5714",
+    "en": "Khun Tan"
+   },
+   "ดอยหลวง": {
+    "code": "5718",
+    "en": "Doi Luang"
+   },
+   "ป่าแดด": {
+    "code": "5706",
+    "en": "Pa Daet"
+   },
+   "พญาเม็งราย": {
+    "code": "5712",
+    "en": "Phaya Mengrai"
+   },
+   "พาน": {
+    "code": "5705",
+    "en": "Phan"
+   },
+   "เชียงของ": {
+    "code": "5703",
+    "en": "Chiang Khong"
+   },
+   "เชียงแสน": {
+    "code": "5708",
+    "en": "Chiang Saen"
+   },
+   "เทิง": {
+    "code": "5704",
+    "en": "Thoeng"
+   },
+   "เมืองเชียงราย": {
+    "code": "5701",
+    "en": "Mueang Chiang Rai"
+   },
+   "เวียงชัย": {
+    "code": "5702",
+    "en": "Wiang Chai"
+   },
+   "เวียงป่าเป้า": {
+    "code": "5711",
+    "en": "Wiang Pa Pao"
+   },
+   "เวียงเชียงรุ้ง": {
+    "code": "5717",
+    "en": "Wiang Chiang Rung"
+   },
+   "เวียงแก่น": {
+    "code": "5713",
+    "en": "Wiang Kaen"
+   },
+   "แม่จัน": {
+    "code": "5707",
+    "en": "Mae Chan"
+   },
+   "แม่ฟ้าหลวง": {
+    "code": "5715",
+    "en": "Mae Fa Luang"
+   },
+   "แม่ลาว": {
+    "code": "5716",
+    "en": "Mae Lao"
+   },
+   "แม่สรวย": {
+    "code": "5710",
+    "en": "Mae Suai"
+   },
+   "แม่สาย": {
+    "code": "5709",
+    "en": "Mae Sai"
+   }
+  },
+  "เชียงใหม่": {
+   "กัลยาณิวัฒนา": {
+    "code": "5025",
+    "en": "Galyani Vadhana"
+   },
+   "จอมทอง": {
+    "code": "5002",
+    "en": "Chom Thong"
+   },
+   "ดอยสะเก็ด": {
+    "code": "5005",
+    "en": "Doi Saket"
+   },
+   "ดอยหล่อ": {
+    "code": "5024",
+    "en": "Doi Lo"
+   },
+   "ดอยเต่า": {
+    "code": "5017",
+    "en": "Doi Tao"
+   },
+   "ฝาง": {
+    "code": "5009",
+    "en": "Fang"
+   },
+   "พร้าว": {
+    "code": "5011",
+    "en": "Phrao"
+   },
+   "สะเมิง": {
+    "code": "5008",
+    "en": "Samoeng"
+   },
+   "สันกำแพง": {
+    "code": "5013",
+    "en": "San Kamphaeng"
+   },
+   "สันทราย": {
+    "code": "5014",
+    "en": "San Sai"
+   },
+   "สันป่าตอง": {
+    "code": "5012",
+    "en": "San Pa Tong"
+   },
+   "สารภี": {
+    "code": "5019",
+    "en": "Saraphi"
+   },
+   "หางดง": {
+    "code": "5015",
+    "en": "Hang Dong"
+   },
+   "อมก๋อย": {
+    "code": "5018",
+    "en": "Omkoi"
+   },
+   "ฮอด": {
+    "code": "5016",
+    "en": "Hot"
+   },
+   "เชียงดาว": {
+    "code": "5004",
+    "en": "Chiang Dao"
+   },
+   "เมืองเชียงใหม่": {
+    "code": "5001",
+    "en": "Mueang Chiang Mai"
+   },
+   "เวียงแหง": {
+    "code": "5020",
+    "en": "Wiang Haeng"
+   },
+   "แม่ริม": {
+    "code": "5007",
+    "en": "Mae Rim"
+   },
+   "แม่วาง": {
+    "code": "5022",
+    "en": "Mae Wang"
+   },
+   "แม่ออน": {
+    "code": "5023",
+    "en": "Mae On"
+   },
+   "แม่อาย": {
+    "code": "5010",
+    "en": "Mae Ai"
+   },
+   "แม่แจ่ม": {
+    "code": "5003",
+    "en": "Mae Chaem"
+   },
+   "แม่แตง": {
+    "code": "5006",
+    "en": "Mae Taeng"
+   },
+   "ไชยปราการ": {
+    "code": "5021",
+    "en": "Chai Prakan"
+   }
+  },
+  "เพชรบุรี": {
+   "ชะอำ": {
+    "code": "7604",
+    "en": "Cha-am"
+   },
+   "ท่ายาง": {
+    "code": "7605",
+    "en": "Tha Yang"
+   },
+   "บ้านลาด": {
+    "code": "7606",
+    "en": "Ban Lat"
+   },
+   "บ้านแหลม": {
+    "code": "7607",
+    "en": "Ban Laem"
+   },
+   "หนองหญ้าปล้อง": {
+    "code": "7603",
+    "en": "Nong Ya Plong"
+   },
+   "เขาย้อย": {
+    "code": "7602",
+    "en": "Khao Yoi"
+   },
+   "เมืองเพชรบุรี": {
+    "code": "7601",
+    "en": "Mueang Phetchaburi"
+   },
+   "แก่งกระจาน": {
+    "code": "7608",
+    "en": "Kaeng Krachan"
+   }
+  },
+  "เพชรบูรณ์": {
+   "ชนแดน": {
+    "code": "6702",
+    "en": "Chon Daen"
+   },
+   "น้ำหนาว": {
+    "code": "6709",
+    "en": "Nam Nao"
+   },
+   "บึงสามพัน": {
+    "code": "6708",
+    "en": "Bueng Sam Phan"
+   },
+   "วังโป่ง": {
+    "code": "6710",
+    "en": "Wang Pong"
+   },
+   "วิเชียรบุรี": {
+    "code": "6705",
+    "en": "Wichian Buri"
+   },
+   "ศรีเทพ": {
+    "code": "6706",
+    "en": "Si Thep"
+   },
+   "หนองไผ่": {
+    "code": "6707",
+    "en": "Nong Phai"
+   },
+   "หล่มสัก": {
+    "code": "6703",
+    "en": "Lom Sak"
+   },
+   "หล่มเก่า": {
+    "code": "6704",
+    "en": "Lom Kao"
+   },
+   "เมืองเพชรบูรณ์": {
+    "code": "6701",
+    "en": "Mueang Phetchabun"
+   },
+   "เขาค้อ": {
+    "code": "6711",
+    "en": "Khao Kho"
+   }
+  },
+  "เลย": {
+   "ด่านซ้าย": {
+    "code": "4205",
+    "en": "Dan Sai"
+   },
+   "ท่าลี่": {
+    "code": "4208",
+    "en": "Tha Li"
+   },
+   "นาด้วง": {
+    "code": "4202",
+    "en": "Na Duang"
+   },
+   "นาแห้ว": {
+    "code": "4206",
+    "en": "Na Haeo"
+   },
+   "ปากชม": {
+    "code": "4204",
+    "en": "Pak Chom"
+   },
+   "ผาขาว": {
+    "code": "4212",
+    "en": "Pha Khao"
+   },
+   "ภูกระดึง": {
+    "code": "4210",
+    "en": "Phu Kradueng"
+   },
+   "ภูหลวง": {
+    "code": "4211",
+    "en": "Phu Luang"
+   },
+   "วังสะพุง": {
+    "code": "4209",
+    "en": "Wang Saphung"
+   },
+   "ภูเรือ": {
+    "code": "4207",
+    "en": "Phu Ruea"
+   },
+   "หนองหิน": {
+    "code": "4214",
+    "en": "Nong Hin"
+   },
+   "เชียงคาน": {
+    "code": "4203",
+    "en": "Chiang Khan"
+   },
+   "เมืองเลย": {
+    "code": "4201",
+    "en": "Mueang Loei"
+   },
+   "เอราวัณ": {
+    "code": "4213",
+    "en": "Erawan"
+   }
+  },
+  "แพร่": {
+   "ร้องกวาง": {
+    "code": "5402",
+    "en": "Rong Kwang"
+   },
+   "ลอง": {
+    "code": "5403",
+    "en": "Long"
+   },
+   "วังชิ้น": {
+    "code": "5407",
+    "en": "Wang Chin"
+   },
+   "สอง": {
+    "code": "5406",
+    "en": "Song"
+   },
+   "สูงเม่น": {
+    "code": "5404",
+    "en": "Sung Men"
+   },
+   "หนองม่วงไข่": {
+    "code": "5408",
+    "en": "Nong Muang Khai"
+   },
+   "เด่นชัย": {
+    "code": "5405",
+    "en": "Den Chai"
+   },
+   "เมืองแพร่": {
+    "code": "5401",
+    "en": "Mueang Phrae"
+   }
+  },
+  "แม่ฮ่องสอน": {
+   "ขุนยวม": {
+    "code": "5802",
+    "en": "Khun Yuam"
+   },
+   "ปางมะผ้า": {
+    "code": "5807",
+    "en": "Pang Mapha"
+   },
+   "ปาย": {
+    "code": "5803",
+    "en": "Pai"
+   },
+   "สบเมย": {
+    "code": "5806",
+    "en": "Sop Moei"
+   },
+   "เมืองแม่ฮ่องสอน": {
+    "code": "5801",
+    "en": "Mueang Mae Hong Son"
+   },
+   "แม่ลาน้อย": {
+    "code": "5805",
+    "en": "Mae La Noi"
+   },
+   "แม่สะเรียง": {
+    "code": "5804",
+    "en": "Mae Sariang"
+   }
+  }
+ }
+}

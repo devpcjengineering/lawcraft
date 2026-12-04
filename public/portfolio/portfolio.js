@@ -43,7 +43,7 @@ function cardHtml(it, i) {
 async function showList() {
   const my = navId;
   setMeta(BASE_TITLE, BASE_DESC);
-  main.innerHTML = `<div class="wrap">${CRUMB}${HERO}<div class="pf-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`;
+  if (!$('#pfStatic')) main.innerHTML = `<div class="wrap">${CRUMB}${HERO}<div class="pf-skel" aria-busy="true"><i></i><i></i><i></i></div></div>`; // มีรายการที่ build ไว้แล้ว = ไม่กะพริบ รอข้อมูลสดมาแทนที่
   const list = await getList();
   if (my !== navId) return;
   if (!list.length) {

@@ -331,3 +331,9 @@
   .ar-table td:first-child { font-weight: 600; }
   .ar-table td:first-child[data-label]::before { display: none !important; }
 }
+/* แบ่งหน้ารายการบทความ (/articles/page/N/ สร้างตอน build เมื่อมีเกิน 12 บทความ) */
+.ar-pager { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 0 clamp(40px, 7vw, 72px); }
+.ar-pager a, .ar-pager span { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--bg-alt); color: var(--ink); font-weight: 550; text-decoration: none; }
+.ar-pager a:hover { background: color-mix(in srgb, var(--blue, #0071e3) 12%, var(--bg-alt)); }
+.ar-pager a:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue, #0071e3) 70%, transparent); outline-offset: 2px; }
+.ar-pager [aria-current] { background: var(--ink); color: var(--bg, #fff); }
