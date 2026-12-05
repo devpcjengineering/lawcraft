@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newCase, newParty, uid } from '../shared/model.js';
 import {
   FILER_ROLES, parseFiler, resolveDraftFiler, defaultFilerFromCase, defaultFilerNameFor,
-  defaultPrincipalFor, filerOpeningText, filerStatusLabel, formatFilerForPrompt,
+  defaultPrincipalFor, defaultFilerCaption, filerOpeningText, filerStatusLabel, formatFilerForPrompt,
   sanitizePlain, isPlainLabel, FILER_LIMITS, filerHasDetails, filerToMotionFields,
   personFromFiler, filerFromPerson, listFilerPeople, parseExtractedFiler, FILER_PERSON_KIND,
   formatFilerPhone,
@@ -31,6 +31,8 @@ c.parties = [pl, df];
 assert.ok(FILER_ROLES.includes('จำเลย') && FILER_ROLES.includes('อื่น ๆ') && FILER_ROLES.includes('ผู้รับมอบอำนาจจำเลย'));
 assert.equal(defaultFilerFromCase(c).role, 'จำเลย');
 assert.match(defaultFilerFromCase(c).name, /ณัฐวัฒน์ จันทร์สว่าง/);
+assert.equal(defaultFilerCaption(c), 'ค่าเริ่มต้น: จำเลย — นายณัฐวัฒน์ จันทร์สว่าง');
+assert.equal(defaultFilerCaption({}), 'ค่าเริ่มต้น: จำเลย');
 assert.equal(defaultPrincipalFor('ผู้รับมอบอำนาจจำเลย', c), defaultFilerNameFor('จำเลย', c));
 assert.match(defaultPrincipalFor('ทนายโจทก์', c), /อัยการ/);
 

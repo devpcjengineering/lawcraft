@@ -466,6 +466,8 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .filer-bar.is-picked .filer-pick select { border-color: #9fd3b4; background: var(--ok-bg); }
 .filer-selected { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 36px; padding: 6px 12px; border: 1px solid #9fd3b4; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 13.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .filer-selected-ico { flex: none; color: var(--ok); }
+.filer-selected.is-default { border-color: var(--line, #d5d7de); background: var(--surface-2, #f7f7f9); color: var(--ink-2, #374151); font-weight: 600; }
+.filer-bar.is-default .filer-pick select { background: var(--surface-2, #f7f7f9); }
 .filer-names { display: grid; grid-template-columns: minmax(4.8em, 6.5em) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; grid-column: 1 / -1; }
 .filer-names > .f { grid-column: auto; min-width: 0; } /* ยกเลิก .f { span 6 } ที่ทำให้ชื่อซ้อนกัน */
 .filer-more, details.filer-more, .grid > .more.filer-more { grid-column: span 6; min-width: 0; align-self: end; margin-top: 0; }
@@ -497,7 +499,7 @@ input[type=date], input[type=time] { line-height: 1.4; text-align: left; font-va
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.4em; }
 input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit { padding: 0; }
 
-/* หน้าตำแหน่งตัวหนังสือ & ตราครุฑ: กลุ่ม (หน้ากระดาษ · ตัวอักษร · ตราครุฑ …) เรียงแนวตั้ง แถวละหนึ่งกลุ่ม เต็มความกว้าง */
+/* หน้าขนาดตัวหนังสือ & การจัดหน้า: กลุ่ม (หน้ากระดาษ · ตัวอักษร · ตราครุฑ …) เรียงแนวตั้ง แถวละหนึ่งกลุ่ม เต็มความกว้าง */
 .fit .gtabs { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; overflow: visible; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
 .fit .gtabs button { width: 100%; justify-content: flex-start; border-radius: 10px; padding: 0 16px; }
 

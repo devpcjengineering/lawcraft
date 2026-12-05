@@ -14,7 +14,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
-import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
+import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -928,11 +928,17 @@ function autoFilerForRole(role, c) {
   return parseFiler({ ...d, name, role: r, principal: defaultPrincipalFor(r, c) }, c, { required: false }).filer
     || { ...d, name, role: r, roleOther: '', principal: defaultPrincipalFor(r, c) };
 }
+function defendantFiler(c) {
+  return autoFilerForRole('จำเลย', c) || defaultFilerFromCase(c);
+}
+function applyDefendantDefault(target) {
+  applyFilerObj(target, defendantFiler(S.c), { autoFrom: 'จำเลย', profileId: '' });
+}
+function applyDefendantDefaultToMotion(m) {
+  applyFilerToMotion(m, defendantFiler(S.c), { filerProfileId: '', filerAutoFrom: 'จำเลย' });
+}
 function ensureAiFilerDefaults() {
-  if (aiSt.filerName == null) {
-    const f = autoFilerForRole(aiSt.filerRole || 'จำเลย', S.c) || defaultFilerFromCase(S.c);
-    applyFilerObj(aiSt, f, { autoFrom: aiSt.filerRole || 'จำเลย' });
-  }
+  if (aiSt.filerName == null) applyDefendantDefault(aiSt);
 }
 function readFilerDom(prefix) {
   const val = (id) => document.getElementById(`${prefix}-${id}`)?.value;
@@ -970,7 +976,7 @@ function aiFilerPayload() {
     occupation: aiSt.filerOccupation, phone: aiSt.filerPhone, email: aiSt.filerEmail,
   }, S.c, { required: true });
 }
-function filerProfileSelectHtml(selectedId, { id, onchange, disabled, i }) {
+function filerProfileSelectHtml(selectedId, { id, onchange, disabled, i, autoFrom = '' }) {
   const people = peopleList();
   const { filers, book } = listFilerPeople(people);
   const opt = (x) => `<option value="${esc(x.id)}" ${x.id === selectedId ? 'selected' : ''}>${esc(x.label || 'ไม่มีชื่อ')}</option>`;
@@ -980,19 +986,26 @@ function filerProfileSelectHtml(selectedId, { id, onchange, disabled, i }) {
   const selectedLabel = selected
     ? (selected.label || filerFullName(selected.data || {}) || 'ไม่มีชื่อ')
     : '';
-  const currentId = selected ? `${esc(id)}-current` : '';
+  const defCaption = defaultFilerCaption(S.c);
+  const showDefault = !selected && autoFrom === 'จำเลย';
+  const currentId = `${esc(id)}-current`;
+  const status = selected
+    ? `<p class="filer-selected" id="${currentId}" role="status" aria-live="polite">${icon('checkCircle', { size: 18, cls: 'filer-selected-ico' })}<span>กำลังเลือก: ${esc(selectedLabel)}</span></p>`
+    : (showDefault
+      ? `<p class="filer-selected is-default" id="${currentId}" role="status" aria-live="polite"><span>${esc(defCaption)}</span></p>`
+      : '');
   return `<div class="filer-pick-wrap s12">
-    <div class="filer-bar${selected ? ' is-picked' : ''}">
+    <div class="filer-bar${selected ? ' is-picked' : (showDefault ? ' is-default' : '')}">
     <label class="f filer-pick"><span>ผู้ยื่นที่บันทึกไว้</span>
-      <select id="${esc(id)}" data-onchange="${esc(onchange)}" ${iAttr} ${dis} aria-label="ผู้ยื่นที่บันทึกไว้"${currentId ? ` aria-describedby="${currentId}"` : ''}>
-        <option value="">— เลือกผู้ยื่นที่บันทึกไว้ —</option>
+      <select id="${esc(id)}" data-onchange="${esc(onchange)}" ${iAttr} ${dis} aria-label="ผู้ยื่นที่บันทึกไว้"${status ? ` aria-describedby="${currentId}"` : ''}>
+        <option value="">ค่าเริ่มต้น: จำเลย</option>
         ${filers.length ? `<optgroup label="ผู้ยื่นที่บันทึก">${filers.map(opt).join('')}</optgroup>` : ''}
         ${book.length ? `<optgroup label="จากสมุดรายชื่อ">${book.map(opt).join('')}</optgroup>` : ''}
       </select></label>
     <button type="button" class="btn sm outline" data-act="saveFilerProfile" ${iAttr} ${dis} aria-label="บันทึกผู้ยื่นไว้ใช้ซ้ำ">${icon('bookmark', { size: 15 })}<span class="filer-btn-t">บันทึก</span></button>
     <button type="button" class="btn sm outline" data-act="deleteFilerProfile" ${iAttr} ${dis} ${selected && selected.kind === FILER_PERSON_KIND ? '' : 'disabled'} aria-label="ลบผู้ยื่นที่บันทึก">${icon('trash', { size: 15 })}<span class="filer-btn-t">ลบ</span></button>
     </div>
-    ${selected ? `<p class="filer-selected" id="${currentId}" role="status" aria-live="polite">${icon('checkCircle', { size: 18, cls: 'filer-selected-ico' })}<span>กำลังเลือก: ${esc(selectedLabel)}</span></p>` : ''}
+    ${status}
   </div>`;
 }
 function filerIdInputHtml({ id, bind, value, disabled, i }) {
@@ -1043,7 +1056,7 @@ function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseK
     <div class="filer-extract s12"><button type="button" class="btn sm outline" data-act="extractFilerFromCase" ${iAttr} ${disabled || st.extractBusy ? 'disabled' : ''}>${st.extractBusy ? 'กำลังอ่านสำนวน…' : 'เติมจากสำนวน'}</button>
       <small class="hint">อ่านชื่อและรายละเอียดของสถานะที่เลือกจากสำนวนนี้ แล้วใส่ให้ตรวจก่อนใช้</small></div>`;
   const hint = filerDetailHint(st);
-  return `${filerProfileSelectHtml(profileId || st.filerProfileId, { id: `${prefix}-profile`, onchange: i != null ? 'pickMotionFilerProfile' : 'pickAiFilerProfile', disabled, i })}
+  return `${filerProfileSelectHtml(profileId || st.filerProfileId, { id: `${prefix}-profile`, onchange: i != null ? 'pickMotionFilerProfile' : 'pickAiFilerProfile', disabled, i, autoFrom: st.autoFrom || st.filerAutoFrom || '' })}
     <div class="filer-names s12">
       <label class="f"><span>คำนำหน้า</span><input id="${prefix}-prefix" ${i != null ? `data-bind="motions.${i}.filerPrefix"` : ''} list="dl-prefix" value="${esc(st.filerPrefix || '')}" maxlength="${FILER_LIMITS.prefix}" placeholder="นาย" autocomplete="off" ${dis}></label>
       <label class="f"><span>ชื่อ</span><input id="${prefix}-first" ${i != null ? `data-bind="motions.${i}.filerFirst"` : ''} value="${esc(st.filerFirst || '')}" maxlength="${FILER_LIMITS.first}" placeholder="สมชาย" autocomplete="off" ${dis}></label>
@@ -1178,7 +1191,7 @@ function currentFilerCheck(i) {
 actions.pickAiFilerProfile = (el) => {
   syncAiDraftFields();
   const id = el.value;
-  if (!id) { aiSt.filerProfileId = ''; rerender(); return; }
+  if (!id) { applyDefendantDefault(aiSt); rerender(); return; }
   const rec = peopleList().find((x) => x.id === id);
   const f = filerFromPerson(rec, aiSt.filerRole || 'จำเลย');
   if (!f) return hooks.toast('ใช้รายการนี้ไม่ได้');
@@ -1189,11 +1202,11 @@ actions.pickMotionFilerProfile = (el) => {
   const i = +el.dataset.i, m = S.c.motions[i];
   if (!m) return;
   const id = el.value;
-  if (!id) { m.filerProfileId = ''; rerender(); hooks.changed(); return; }
+  if (!id) { applyDefendantDefaultToMotion(m); rerender(); hooks.changed(); return; }
   const rec = peopleList().find((x) => x.id === id);
   const f = filerFromPerson(rec, m.filerRole || 'จำเลย');
   if (!f) return hooks.toast('ใช้รายการนี้ไม่ได้');
-  applyFilerToMotion(m, { ...f, role: f.role || m.filerRole || 'จำเลย' }, { filerProfileId: rec.kind === FILER_PERSON_KIND ? rec.id : '' });
+  applyFilerToMotion(m, { ...f, role: f.role || m.filerRole || 'จำเลย' }, { filerProfileId: rec.kind === FILER_PERSON_KIND ? rec.id : '', filerAutoFrom: '' });
   rerender(); hooks.changed();
 };
 actions.saveFilerProfile = async (el) => {
@@ -1330,7 +1343,7 @@ function tabMotions() {
       filerPrefix: x.filerPrefix, filerFirst: x.filerFirst, filerLast: x.filerLast, filerName: x.filerName,
       filerRole: x.filerRole, filerRoleOther: x.filerRoleOther, filerPrincipal: x.filerPrincipal,
       filerIdCard: x.filerIdCard, filerAge: x.filerAge, filerOccupation: x.filerOccupation,
-      filerPhone: x.filerPhone, filerEmail: x.filerEmail, filerProfileId: x.filerProfileId,
+      filerPhone: x.filerPhone, filerEmail: x.filerEmail, filerProfileId: x.filerProfileId, filerAutoFrom: x.filerAutoFrom,
     }, { i, profileId: x.filerProfileId, discloseKey: `m-filer:${x.id || i}`, includeBlankRole: true })}
     ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}</div>
     <div class="snip-wrap">${snippetPicker(['motion'], 'snipMotion', 'แทรกข้อความสำเร็จรูปลงฉบับนี้').replace('data-act="snipMotion"', `data-act="snipMotion" data-i="${i}"`)}</div>`,

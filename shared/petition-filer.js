@@ -117,6 +117,12 @@ export function defaultFilerFromCase(c = {}) {
   return { ...d, name: d.name || defaultFilerNameFor('จำเลย', c), role: 'จำเลย', roleOther: '', principal: '' };
 }
 
+/** ข้อความค่าเริ่มต้นในช่องเลือกผู้ยื่น เช่น "ค่าเริ่มต้น: จำเลย — นายณัฐวัฒน์ จันทร์สว่าง" */
+export function defaultFilerCaption(c = {}) {
+  const name = filerFullName(defaultFilerFromCase(c));
+  return name ? `ค่าเริ่มต้น: จำเลย — ${name}` : 'ค่าเริ่มต้น: จำเลย';
+}
+
 export function filerStatusLabel(filer) {
   if (!filer) return '';
   if (filer.role === 'อื่น ๆ') return String(filer.roleOther || '').trim();
