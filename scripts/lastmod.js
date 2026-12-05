@@ -17,6 +17,7 @@ export const SOURCES = {
   '/articles/': ['public/articles', 'data/articles'],
   '/portfolio/': ['public/portfolio'],
   '/contact/': ['public/contact'],
+  '/consult/': ['public/consult'],
   '/privacy/': ['public/privacy'],
   '/service-fee/': ['public/service-fee', 'data/service-fees'],
 };

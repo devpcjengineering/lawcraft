@@ -1,0 +1,250 @@
+/* หน้าลงทะเบียนปรึกษากฎหมาย — เค้าโครงแนวตั้งแบบมือถือ จุดรวมที่ช่องเบอร์และปุ่มล่าง
+   ใช้โทนสีและตัวอักษรชุดเดียวกับเว็บ LawCraft แต่โหลดเฉพาะสไตล์ที่หน้านี้ใช้ */
+:root {
+  --bg: #ffffff; --bg-alt: #f5f5f7; --ink: #1d1d1f; --ink-2: #636366; --ink-3: #636366; --line: #d2d2d7;
+  --blue: #f26b1d; --btn: #c44e0e; --btn-hover: #b4450c; --link: #c9500f; --card: #ffffff;
+  --ok: #248a3d; --err: #d70015;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --font: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #000; --bg-alt: #111113; --ink: #f5f5f7; --ink-2: #a1a1a6; --ink-3: #98989d; --line: #3a3a3c;
+    --card: #1c1c1e; --link: #ff9a5c; --ok: #30d158; --err: #ff453a;
+    --btn: #c44e0e; --btn-hover: #b4450c;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.6; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: var(--link); text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 70%, transparent); outline-offset: 2px; border-radius: 6px; }
+.skip { position: absolute; left: 12px; top: -64px; z-index: 100; background: var(--ink); color: var(--bg); padding: 8px 18px; border-radius: 99px; font-size: 14px; transition: top .2s var(--ease); }
+.skip:focus { top: 8px; }
+.bc { margin: 4px 0 0; font-size: 13.5px; }
+.bc ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 0; color: var(--ink-3); }
+.bc li { margin: 0; display: inline-flex; align-items: center; }
+.bc li:not(:last-child)::after { content: '›'; margin: 0 8px; color: var(--ink-3); }
+.bc a { color: var(--ink-2); }
+.bc [aria-current] { color: var(--ink); }
+.logo-text { font-weight: 500; letter-spacing: -.01em; display: flex; flex-direction: column; line-height: 1.15; text-align: start; }
+.logo-text .lt-th { font-size: 16px; font-weight: 600; letter-spacing: -.015em; line-height: 1.1; white-space: nowrap; color: var(--ink); }
+.logo-text .lt-en { font-size: 12px; font-weight: 400; letter-spacing: 0; line-height: 1.3; color: var(--ink-2); white-space: nowrap; }
+
+.cs-body {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  caret-color: var(--blue);
+}
+.cs-body ::selection { background: color-mix(in srgb, var(--blue) 28%, transparent); color: var(--ink); }
+
+.cs-top {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: calc(10px + env(safe-area-inset-top)) 22px 0;
+  text-align: center;
+}
+.cs-top .bc ol { justify-content: center; }
+.cs-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -.01em;
+}
+.cs-mark { width: 28px; height: 28px; flex: none; }
+.cs-top .bc { margin: 8px 0 0; }
+
+.cs-main {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 12px 22px calc(140px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+.cs-art { margin: 18px auto 8px; }
+.cs-illu {
+  display: block;
+  width: min(220px, 64vw);
+  height: auto;
+  margin: 0 auto;
+  color: var(--ink);
+}
+.cs-illu .disc { fill: url(#csDisc); }
+.cs-illu .paper { fill: var(--card); stroke: currentColor; }
+.cs-illu .rule { stroke: var(--blue); }
+.cs-illu .line { fill: none; stroke: currentColor; }
+.cs-illu .knob { fill: var(--ink); stroke: none; }
+.cs-illu .pan { fill: var(--blue); }
+
+.cs-body h1 {
+  font-size: clamp(26px, 7vw, 34px);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.35;
+  margin: 10px 0 0;
+  text-wrap: balance;
+}
+.cs-sub {
+  margin: 12px 0 0;
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.cs-form { margin-top: 28px; text-align: start; }
+.cs-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin: 0 0 8px;
+}
+.cs-form input[name=phone] {
+  width: 100%;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 16px 16px;
+  font-size: 18px;
+  letter-spacing: .02em;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 1px var(--line) inset;
+  transition: box-shadow .2s var(--ease);
+}
+.cs-form input[name=phone]::placeholder { color: var(--ink-3); opacity: 1; }
+.cs-form input[name=phone]:hover { box-shadow: 0 0 0 1px var(--ink-3) inset; }
+.cs-form input[name=phone]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--blue) 80%, transparent);
+}
+.cs-form input[aria-invalid=true] { box-shadow: 0 0 0 2px var(--err) inset; }
+
+.cs-err {
+  display: block;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--err);
+}
+.cs-err[hidden] { display: none; }
+
+.cs-hp {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.cs-extra {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 15.5px;
+}
+.cs-extra a { color: var(--link); }
+.cs-extra a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.cs-who, .cs-note {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-3);
+}
+.cs-note { margin-top: 6px; }
+.cs-note a { color: var(--link); }
+.cs-note a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.cs-done {
+  margin-top: 36px;
+  text-align: center;
+}
+.cs-done h2 {
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 12px;
+}
+.cs-done p {
+  margin: 0 auto 12px;
+  max-width: 32em;
+  font-size: 16.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+.cs-done p:last-child { margin-bottom: 0; }
+.cs-done a { color: var(--link); }
+.cs-done a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.cs-bar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 20;
+  padding: 12px 22px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--bg) 28%);
+  pointer-events: none;
+}
+.cs-bar[hidden] { display: none; }
+.cs-submit {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  border: 0;
+  cursor: pointer;
+  padding: 15px 24px;
+  border-radius: 99px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  background: var(--btn);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+  transition: background .2s var(--ease), transform .15s var(--ease);
+}
+.cs-submit:hover { background: var(--btn-hover); }
+.cs-submit:active { transform: scale(.97); }
+.cs-submit:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--blue) 70%, transparent);
+  outline-offset: 3px;
+}
+.cs-submit:disabled { opacity: .7; cursor: default; transform: none; }
+.cs-submit.busy::after {
+  content: '';
+  width: 15px; height: 15px;
+  margin-left: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .45);
+  border-top-color: #fff;
+  animation: cs-spin .8s linear infinite;
+}
+@keyframes cs-spin { to { transform: rotate(360deg); } }
+
+.cs-art { animation: cs-in .55s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cs-in {
+  from { opacity: .72; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-art { animation: none; }
+  .cs-submit, .cs-submit.busy::after { animation: none; transition: none; }
+}
+
+@media (min-width: 800px) {
+  .cs-top, .cs-main { max-width: 460px; }
+  .cs-art { margin-top: 36px; }
+  .cs-illu { width: 240px; }
+}
+
+.cs-body.is-done h1,
+.cs-body.is-done .cs-sub { display: none; }
+.cs-body.is-done .cs-done { margin-top: 20px; }

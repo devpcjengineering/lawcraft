@@ -98,7 +98,7 @@ for (const p of seoDisk) {
 // หน้าสาธารณะที่ไม่ได้สร้างจากแม่แบบ SEO (บทความ/ติดต่อ/นโยบาย/ผลงาน)
 {
   const dec = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  for (const [p, f] of [['/articles/', 'articles/index.html'], ['/contact/', 'contact/index.html'], ['/privacy/', 'privacy/index.html'], ['/portfolio/', 'portfolio/index.html']]) {
+  for (const [p, f] of [['/articles/', 'articles/index.html'], ['/contact/', 'contact/index.html'], ['/consult/', 'consult/index.html'], ['/privacy/', 'privacy/index.html'], ['/portfolio/', 'portfolio/index.html']]) {
     const h = read(f);
     const t = (h.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || '';
     const d = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
@@ -145,7 +145,7 @@ for (const f of ['index.html', 'articles/index.html', 'contact/index.html', 'pri
 }
 
 // ฮับสาธารณะต้องมี breadcrumb ที่มองเห็น (หน้าแรก › หมวด) ให้สอดคล้องกับ BreadcrumbList ใน JSON-LD
-for (const [f, label] of [['articles/index.html', 'บทความ'], ['portfolio/index.html', 'ผลงาน'], ['contact/index.html', 'ติดต่อ'], ['privacy/index.html', 'นโยบายความเป็นส่วนตัว'], ['service-fee/index.html', 'เช็กอัตราค่านำหมาย']]) {
+for (const [f, label] of [['articles/index.html', 'บทความ'], ['portfolio/index.html', 'ผลงาน'], ['contact/index.html', 'ติดต่อ'], ['consult/index.html', 'ปรึกษากฎหมาย'], ['privacy/index.html', 'นโยบายความเป็นส่วนตัว'], ['service-fee/index.html', 'เช็กอัตราค่านำหมาย']]) {
   const h = read(f);
   const bc = (h.match(/<nav class="bc"[\s\S]*?<\/nav>/) || [''])[0];
   if (!bc) bad(`${f}: ไม่มี breadcrumb ที่มองเห็น`);
@@ -251,7 +251,7 @@ for (const [from, html] of linkSources) {
   {
     const lm = JSON.parse(read('lastmod.json')).pages;
     const modOf = (u) => (new RegExp(`<loc>${SITE}${u.replace(/[/]/g, '\\/')}</loc>(?:<lastmod>([^<]*)</lastmod>)?`).exec(ok) || [])[1] || '';
-    for (const u of ['/', '/contact/', '/privacy/', '/service-fee/']) if (modOf(u) !== lm[u]) bad(`lastmod ของ ${u} ต้องมาจาก data/lastmod.json (${lm[u]}) ไม่ใช่วัน build: ได้ "${modOf(u)}"`);
+    for (const u of ['/', '/contact/', '/consult/', '/privacy/', '/service-fee/']) if (modOf(u) !== lm[u]) bad(`lastmod ของ ${u} ต้องมาจาก data/lastmod.json (${lm[u]}) ไม่ใช่วัน build: ได้ "${modOf(u)}"`);
     if (new Set(pageMods).size < 2) bad('lastmod ทุก URL เป็นวันเดียวกัน — น่าจะใช้วัน build แทนวันแก้ไขจริง');
     if (/precedents\/year\/[^<]*<\/loc><lastmod>/.test(ok)) bad('หน้ารายปีต้องไม่มี lastmod');
     const order = [...ok.matchAll(/<loc>[^<]*<\/loc>/g)].map((m) => m[0].replace(/<\/?loc>/g, '').replace(SITE, ''));

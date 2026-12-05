@@ -18,6 +18,7 @@ const QUICK = [
   ['/portfolio/', 'ผลงานที่ผ่านมา'],
   ['/#drafting', 'ร่างคำฟ้อง'],
   ['/contact/', 'ติดต่อปรึกษา'],
+  ['/consult/', 'ปรึกษากฎหมาย'],
 ];
 const TOPICS = [
   ['online-trading-fraud', 'ถูกหลอกซื้อขายออนไลน์'],

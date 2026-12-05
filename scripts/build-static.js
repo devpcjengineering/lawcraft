@@ -64,7 +64,7 @@ const minifyCss = await (async () => { try { const { minify } = await import('cs
 // เร่งความเร็วหน้าสาธารณะ: รวมไฟล์ CSS หลายไฟล์ที่ <head> เป็นไฟล์เดียวต่อหน้า (ลดคำขอที่บล็อกการแสดงผล)
 {
   const crypto = await import('node:crypto');
-  for (const page of ['index.html', 'articles/index.html', 'portfolio/index.html', 'contact/index.html', 'privacy/index.html', 'service-fee/index.html']) {
+  for (const page of ['index.html', 'articles/index.html', 'portfolio/index.html', 'contact/index.html', 'consult/index.html', 'privacy/index.html', 'service-fee/index.html']) {
     const hp = path.join(dist, page);
     let html = fs.readFileSync(hp, 'utf8');
     const re = /<link rel="stylesheet" href="(\/[^"?#]+\.css)">\r?\n?/g;
@@ -97,6 +97,7 @@ const minifyCss = await (async () => { try { const { minify } = await import('cs
 - [บทความกฎหมายคดีออนไลน์](${SITE}/articles/): รวมบทความอธิบายสิทธิ ขั้นตอน และการเก็บหลักฐาน
 - [ผลงานที่ผ่านมา](${SITE}/portfolio/): ตัวอย่างคดีและงานที่ปรึกษาที่ผ่านมา (ปกปิดข้อมูลผู้รับบริการ เผยแพร่โดยได้รับความยินยอม ไม่ใช่การรับประกันผลคดี)
 - [ติดต่อปรึกษากฎหมาย](${SITE}/contact/): เล่าเหตุการณ์ให้ทีมทนายประเมินเบื้องต้นฟรี ฟ้องคดี รับว่าความ
+- [ปรึกษากฎหมาย](${SITE}/consult/): กรอกเบอร์โทรศัพท์ ทีมงานจะติดต่อกลับเพื่อให้คำปรึกษาเบื้องต้น
 - [นโยบายความเป็นส่วนตัว](${SITE}/privacy/): ข้อมูลที่เก็บ วัตถุประสงค์ และสิทธิของเจ้าของข้อมูลตาม PDPA
 
 ## ข้อมูลกฎหมาย (หน้า HTML แยกรายการ)

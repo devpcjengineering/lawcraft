@@ -73,8 +73,8 @@ async function livePortfolio() {
 }
 
 /** หน้าหลัก/เครื่องมือที่ต้องมาก่อนในไฟล์ (ลำดับ = ความสำคัญ) — ฮับข้อมูลกฎหมายใช้ lastmod จาก seo-urls.json ส่วนที่เหลือจาก data/lastmod.json */
-const CORE_ORDER = ['/', '/jurisdiction/', '/laws/', '/procedure/', '/precedents/', '/precedents/year/', '/articles/', '/service-fee/', '/portfolio/', '/contact/', '/privacy/'];
-const CORE_META = { '/': ['weekly', '1.0'], '/jurisdiction/': ['monthly', '0.9'], '/laws/': ['monthly', '0.9'], '/procedure/': ['monthly', '0.9'], '/precedents/': ['monthly', '0.9'], '/precedents/year/': ['monthly', '0.6'], '/articles/': ['weekly', '0.8'], '/service-fee/': ['monthly', '0.7'], '/portfolio/': ['weekly', '0.7'], '/contact/': ['monthly', '0.6'], '/privacy/': ['yearly', '0.3'] };
+const CORE_ORDER = ['/', '/jurisdiction/', '/laws/', '/procedure/', '/precedents/', '/precedents/year/', '/articles/', '/service-fee/', '/portfolio/', '/contact/', '/consult/', '/privacy/'];
+const CORE_META = { '/': ['weekly', '1.0'], '/jurisdiction/': ['monthly', '0.9'], '/laws/': ['monthly', '0.9'], '/procedure/': ['monthly', '0.9'], '/precedents/': ['monthly', '0.9'], '/precedents/year/': ['monthly', '0.6'], '/articles/': ['weekly', '0.8'], '/service-fee/': ['monthly', '0.7'], '/portfolio/': ['weekly', '0.7'], '/contact/': ['monthly', '0.6'], '/consult/': ['monthly', '0.5'], '/privacy/': ['yearly', '0.3'] };
 
 /** รายการหน้าทั้งหมดของ sitemap-pages.xml: [[path, lastmod, changefreq, priority]] (ฐานฎีกาอ่านไม่ได้ = ไม่มีหน้ารายปี) */
 export async function pageRows(host, { years = true } = {}) {
