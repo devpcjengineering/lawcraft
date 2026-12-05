@@ -971,19 +971,28 @@ function aiFilerPayload() {
   }, S.c, { required: true });
 }
 function filerProfileSelectHtml(selectedId, { id, onchange, disabled, i }) {
-  const { filers, book } = listFilerPeople(peopleList());
+  const people = peopleList();
+  const { filers, book } = listFilerPeople(people);
   const opt = (x) => `<option value="${esc(x.id)}" ${x.id === selectedId ? 'selected' : ''}>${esc(x.label || 'ไม่มีชื่อ')}</option>`;
   const dis = disabled ? 'disabled' : '';
   const iAttr = i != null ? `data-i="${i}"` : '';
-  return `<div class="filer-bar s12">
+  const selected = selectedId ? people.find((x) => x.id === selectedId) : null;
+  const selectedLabel = selected
+    ? (selected.label || filerFullName(selected.data || {}) || 'ไม่มีชื่อ')
+    : '';
+  const currentId = selected ? `${esc(id)}-current` : '';
+  return `<div class="filer-pick-wrap s12">
+    <div class="filer-bar${selected ? ' is-picked' : ''}">
     <label class="f filer-pick"><span>ผู้ยื่นที่บันทึกไว้</span>
-      <select id="${esc(id)}" data-onchange="${esc(onchange)}" ${iAttr} ${dis} aria-label="ผู้ยื่นที่บันทึกไว้">
+      <select id="${esc(id)}" data-onchange="${esc(onchange)}" ${iAttr} ${dis} aria-label="ผู้ยื่นที่บันทึกไว้"${currentId ? ` aria-describedby="${currentId}"` : ''}>
         <option value="">— เลือกผู้ยื่นที่บันทึกไว้ —</option>
         ${filers.length ? `<optgroup label="ผู้ยื่นที่บันทึก">${filers.map(opt).join('')}</optgroup>` : ''}
         ${book.length ? `<optgroup label="จากสมุดรายชื่อ">${book.map(opt).join('')}</optgroup>` : ''}
       </select></label>
     <button type="button" class="btn sm outline" data-act="saveFilerProfile" ${iAttr} ${dis} aria-label="บันทึกผู้ยื่นไว้ใช้ซ้ำ">${icon('bookmark', { size: 15 })}<span class="filer-btn-t">บันทึก</span></button>
-    <button type="button" class="btn sm outline" data-act="deleteFilerProfile" ${iAttr} ${dis} ${selectedId && peopleList().some((x) => x.id === selectedId && x.kind === FILER_PERSON_KIND) ? '' : 'disabled'} aria-label="ลบผู้ยื่นที่บันทึก">${icon('trash', { size: 15 })}<span class="filer-btn-t">ลบ</span></button>
+    <button type="button" class="btn sm outline" data-act="deleteFilerProfile" ${iAttr} ${dis} ${selected && selected.kind === FILER_PERSON_KIND ? '' : 'disabled'} aria-label="ลบผู้ยื่นที่บันทึก">${icon('trash', { size: 15 })}<span class="filer-btn-t">ลบ</span></button>
+    </div>
+    ${selected ? `<p class="filer-selected" id="${currentId}" role="status" aria-live="polite">${icon('checkCircle', { size: 18, cls: 'filer-selected-ico' })}<span>กำลังเลือก: ${esc(selectedLabel)}</span></p>` : ''}
   </div>`;
 }
 function filerIdInputHtml({ id, bind, value, disabled, i }) {

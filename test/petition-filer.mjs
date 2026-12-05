@@ -6,6 +6,7 @@ import {
   defaultPrincipalFor, filerOpeningText, filerStatusLabel, formatFilerForPrompt,
   sanitizePlain, isPlainLabel, FILER_LIMITS, filerHasDetails, filerToMotionFields,
   personFromFiler, filerFromPerson, listFilerPeople, parseExtractedFiler, FILER_PERSON_KIND,
+  formatFilerPhone,
 } from '../shared/petition-filer.js';
 import { caseDocuments } from '../shared/petition-ai.js';
 import { buildDocuments } from '../shared/docs.js';
@@ -110,11 +111,7 @@ assert.equal(detailed.ok, true);
 assert.equal(detailed.filer.name, 'นายก ใจดี');
 assert.equal(filerHasDetails(detailed.filer), true);
 const open = filerOpeningText(detailed.filer, { secrets: true });
-assert.match(open, /อายุ ๓๕ ปี/);
-assert.match(open, /อาชีพ ค้าขาย/);
-assert.match(open, /เลขประจำตัวประชาชน ๑-๒๓๔๕-๖๗๘๙๐-๑๒-๑/);
-assert.match(open, /โทรศัพท์ ๐๘๑๒๓๔๕๖๗๘/);
-assert.match(open, /ไปรษณีย์อิเล็กทรอนิกส์ k@example.com/);
+assert.equal(open, 'ข้าพเจ้า นายก ใจดี ผู้ร้อง อายุ ๓๕ ปี อาชีพ ค้าขาย เลขประจำตัวประชาชน ๑-๒๓๔๕-๖๗๘๙๐-๑๒-๑ โทรศัพท์ ๐๘๑-๒๓๔-๕๖๗๘ ไปรษณีย์อิเล็กทรอนิกส์ k@example.com');
 assert.equal(filerOpeningText(detailed.filer, { secrets: false }).includes(ID), false);
 assert.equal(filerOpeningText(detailed.filer, { secrets: false }).includes('0812345678'), false);
 assert.equal(filerOpeningText(detailed.filer, { secrets: false }).includes('k@example.com'), false);
@@ -143,7 +140,7 @@ assert.match(s3, /อายุ /);
 assert.match(s3, /๓๕/);
 assert.match(s3, /ค้าขาย/);
 assert.match(s3, /๑-๒๓๔๕-๖๗๘๙๐-๑๒-๑/);
-assert.match(s3, /๐๘๑๒๓๔๕๖๗๘/);
+assert.match(s3, /๐๘๑-๒๓๔-๕๖๗๘/);
 assert.match(s3, /k@example.com/);
 assert.match(s3, /"label":"ผู้ร้อง"/);
 
@@ -163,5 +160,44 @@ assert.equal(ex.filer.first, 'ก');
 assert.equal(ex.filer.role, 'จำเลย');
 assert.equal(parseExtractedFiler('ไม่ใช่ json', 'จำเลย').ok, false);
 assert.equal(parseExtractedFiler('{"prefix":"","first":"","last":"","age":"","occupation":"","idCard":"","phone":"","email":""}', 'จำเลย').ok, false);
+
+
+// ช่องว่างไม่ใส่ป้ายค้าง และจัดเบอร์ตามกลุ่ม
+assert.equal(formatFilerPhone('0812345678'), '๐๘๑-๒๓๔-๕๖๗๘');
+assert.equal(formatFilerPhone('02-123-4567'), '๐๒-๑๒๓-๔๕๖๗');
+assert.equal(formatFilerPhone('043221100'), '๐๔๓-๒๒๑-๑๐๐');
+const sparse = parseFiler({ name: 'นายก ใจดี', role: 'ผู้ร้อง', age: '35' }, c, { required: true });
+assert.equal(filerOpeningText(sparse.filer), 'ข้าพเจ้า นายก ใจดี ผู้ร้อง อายุ ๓๕ ปี');
+assert.equal(filerOpeningText(sparse.filer).includes('อาชีพ'), false);
+assert.equal(filerOpeningText(sparse.filer).includes('เลขประจำตัวประชาชน'), false);
+assert.equal(filerOpeningText(sparse.filer).includes('โทรศัพท์'), false);
+assert.equal(filerOpeningText(sparse.filer).includes('ไปรษณีย์อิเล็กทรอนิกส์'), false);
+
+// รูปแบบคำขึ้นต้นตามตัวอย่างผู้ใช้ (ใช้เฉพาะในแบบทดสอบ ไม่บันทึกเป็นโปรไฟล์)
+const sampleId = '1409902974494';
+const sample = parseFiler({
+  prefix: 'นาย', first: 'นฤเบศน์', last: 'รักษ์วิจิตร',
+  role: 'ผู้รับมอบอำนาจจำเลย', age: '25', occupation: 'นักธุรกิจ',
+  idCard: sampleId, phone: '0616380420', email: 'narubet.rak@gmail.com',
+}, {}, { required: true });
+assert.equal(sample.ok, true);
+assert.equal(
+  filerOpeningText(sample.filer),
+  'ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย อายุ ๒๕ ปี อาชีพ นักธุรกิจ เลขประจำตัวประชาชน ๑-๔๐๙๙-๐๒๙๗๔-๔๙-๔ โทรศัพท์ ๐๖๑-๖๓๘-๐๔๒๐ ไปรษณีย์อิเล็กทรอนิกส์ narubet.rak@gmail.com',
+);
+assert.equal(formatFilerForPrompt(sample.filer).includes(sampleId), false);
+assert.equal(formatFilerForPrompt(sample.filer).includes('0616380420'), false);
+assert.equal(formatFilerForPrompt(sample.filer).includes('narubet.rak@gmail.com'), false);
+assert.match(formatFilerForPrompt(sample.filer), /ห้ามเขียนข้าพเจ้า/);
+
+const withPrin = parseFiler({
+  prefix: 'นาย', first: 'นฤเบศน์', last: 'รักษ์วิจิตร',
+  role: 'ผู้รับมอบอำนาจจำเลย', principal: 'นายณัฐวัฒน์ จันทร์สว่าง',
+  age: '25', occupation: 'นักธุรกิจ', idCard: sampleId, phone: '061-638-0420', email: 'narubet.rak@gmail.com',
+}, {}, { required: true });
+assert.equal(
+  filerOpeningText(withPrin.filer),
+  'ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย ของ นายณัฐวัฒน์ จันทร์สว่าง อายุ ๒๕ ปี อาชีพ นักธุรกิจ เลขประจำตัวประชาชน ๑-๔๐๙๙-๐๒๙๗๔-๔๙-๔ โทรศัพท์ ๐๖๑-๖๓๘-๐๔๒๐ ไปรษณีย์อิเล็กทรอนิกส์ narubet.rak@gmail.com',
+);
 
 console.log('petition-filer ok');

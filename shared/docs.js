@@ -354,12 +354,12 @@ function filerOpeningRuns(f) {
   const o = filerOpeningParts(f, { secrets: true });
   const runs = [t('ข้าพเจ้า ')];
   runs.push(o.name ? val(o.name) : dots(24));
+  if (o.status) runs.push(t(` ${o.status}`));
+  if (o.needsPrincipal) runs.push(t(' ของ '), val(o.principal));
   for (const d of o.details) {
     runs.push(t(' ' + d.label), val(d.value));
     if (d.tail) runs.push(t(d.tail));
   }
-  if (o.status) runs.push(t(` ${o.status}`));
-  if (o.needsPrincipal) runs.push(t(' ของ '), val(o.principal));
   return runs.filter(Boolean);
 }
 

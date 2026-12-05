@@ -133,18 +133,34 @@ export function maskFilerId(id) {
   return d.length === 13 ? `x-xxxx-xxxxx-${d.slice(10, 12)}-${d[12]}` : '';
 }
 
+/** จัดเบอร์โทรเป็นเลขไทย: มือถือ 10 หลักเป็น ๐xx-xxx-xxxx นอกนั้นจัดกลุ่มให้พออ่าน */
+export function formatFilerPhone(phone) {
+  const raw = String(phone || '').trim();
+  if (!raw) return '';
+  const digits = toArabicDigits(raw).replace(/\D/g, '');
+  let grouped = digits;
+  if (digits.length === 10 && digits[0] === '0') grouped = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  else if (digits.length === 9 && digits.startsWith('02')) grouped = `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+  else if (digits.length === 9 && digits[0] === '0') grouped = `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  else if (digits.length === 8) grouped = `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  else if (digits.length === 11 && digits.startsWith('66')) grouped = `+66-${digits[2]}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  else if (!digits) return raw;
+  return toThaiDigits(grouped);
+}
+
 function detailBits(filer, secrets) {
   const bits = [];
   if (filer.age) bits.push(['อายุ ', toThaiDigits(String(filer.age)), ' ปี']);
   if (filer.occupation) bits.push(['อาชีพ ', filer.occupation]);
   if (secrets && filer.idCard && validCitizenId(filer.idCard)) bits.push(['เลขประจำตัวประชาชน ', toThaiDigits(formatCitizenId(filer.idCard))]);
-  if (secrets && filer.phone) bits.push(['โทรศัพท์ ', toThaiDigits(filer.phone)]);
+  if (secrets && filer.phone) bits.push(['โทรศัพท์ ', formatFilerPhone(filer.phone)]);
   if (secrets && filer.email) bits.push(['ไปรษณีย์อิเล็กทรอนิกส์ ', filer.email]);
   return bits;
 }
 
-/** บรรทัดคำขึ้นต้น เช่น "ข้าพเจ้า นายก ใจดี อายุ ๓๕ ปี อาชีพ ค้าขาย ผู้รับมอบอำนาจจำเลย ของ …"
- *  secrets:false = ไม่ใส่เลขบัตร โทรศัพท์ อีเมล (สำหรับส่งให้โมเดล) */
+/** บรรทัดคำขึ้นต้น เช่น "ข้าพเจ้า นายก ใจดี ผู้รับมอบอำนาจจำเลย ของ … อายุ ๓๕ ปี อาชีพ ค้าขาย …"
+ *  secrets:false = ไม่ใส่เลขบัตร โทรศัพท์ อีเมล (สำหรับส่งให้โมเดล)
+ *  ช่องว่างไม่ใส่ ไม่มีป้ายค้าง ระบบจะต่อด้วย "ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้" ในแบบพิมพ์ */
 export function filerOpeningText(filer, { secrets = true } = {}) {
   const name = filerFullName(filer);
   const status = filerStatusLabel(filer);
@@ -152,9 +168,9 @@ export function filerOpeningText(filer, { secrets = true } = {}) {
   if (!name && !status) return '';
   let s = 'ข้าพเจ้า';
   if (name) s += ` ${name}`;
-  for (const parts of detailBits(filer || {}, secrets)) s += ` ${parts.join('')}`;
   if (status) s += ` ${status}`;
   if (principal && filerNeedsPrincipal(filer.role)) s += ` ของ ${principal}`;
+  for (const parts of detailBits(filer || {}, secrets)) s += ` ${parts.join('')}`;
   return s;
 }
 
@@ -294,7 +310,8 @@ export function formatFilerForPrompt(filer) {
   rows.push(`คำขึ้นต้นที่ระบบจะใส่: ${filerOpeningText(safe, { secrets: false })}`);
   rows.push(`ลงชื่อ: (${filerFullName(safe) || '……'}) ${status}`.trim());
   rows.push('ระบบจะใส่เลขประจำตัวประชาชน โทรศัพท์ และอีเมลให้อยู่แล้ว ห้ามเขียนเลขเหล่านี้ในเนื้อหา');
-  return 'ผู้ยื่นคำร้อง (ระบบจะใส่คำขึ้นต้นและลงชื่อให้อยู่แล้ว ห้ามเขียนข้าพเจ้าหรือลงชื่อในเนื้อหา):\n' + rows.map((x) => `- ${x}`).join('\n');
+  rows.push('ห้ามเขียนประโยค ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้ เพราะระบบจะใส่อยู่แล้ว');
+  return 'ผู้ยื่นคำร้อง (ระบบจะใส่คำขึ้นต้นและลงชื่อให้อยู่แล้ว ห้ามเขียนข้าพเจ้า ขอยื่นคำร้อง หรือลงชื่อในเนื้อหา):\n' + rows.map((x) => `- ${x}`).join('\n');
 }
 
 export function filerMatchesPartySide(filer, c, role) {

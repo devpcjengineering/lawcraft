@@ -74,7 +74,22 @@ assert.ok(!/แหล่งที่มา/.test(parsed.text));
 assert.equal(parsed.title, 'วางเงินค่านำหมายไปรษณีย์ด่วนพิเศษ (EMS)');
 assert.match(parsed.text, /ขอวางเงิน/);
 assert.ok(!/คดีหมายเลขดำ/.test(parsed.text));
+assert.ok(!/ข้าพเจ้า/.test(parsed.text), 'ต้องตัดคำขึ้นต้นที่โมเดลเขียนซ้ำ');
 assert.equal(detectKind('คำร้องวางเงินค่านำหมาย', parsed.title), 'คำร้อง');
+
+const rawFilerLead = `ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย อายุ ๒๕ ปี อาชีพ นักธุรกิจ เลขประจำตัวประชาชน ๑-๔๐๙๙-๐๒๙๗๔-๔๙-๔ โทรศัพท์ ๐๖๑-๖๓๘-๐๔๒๐ ไปรษณีย์อิเล็กทรอนิกส์ narubet.rak@gmail.com
+ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้
+
+เรื่อง: ขอเลื่อนนัด
+---
+ข้อ ๑. จำเลยขอเลื่อนนัดพิจารณา`;
+const parsedLead = motionBodyFromDraft(rawFilerLead);
+assert.equal(parsedLead.title, 'ขอเลื่อนนัด');
+assert.ok(!/ข้าพเจ้า/.test(parsedLead.text));
+assert.ok(!/ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้/.test(parsedLead.text));
+assert.ok(!/narubet\.rak@gmail.com/.test(parsedLead.text));
+assert.match(parsedLead.text, /ข้อ ๑\. จำเลยขอเลื่อนนัดพิจารณา/);
+
 
 const issues = localVerify(parsed.text, docs, note, h);
 const fail = issues.filter((x) => !x.ok);

@@ -459,9 +459,13 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 }
 
 /* ผู้ยื่นคำร้อง: โปรไฟล์ + ชื่อย่อ + รายละเอียดพับได้ */
-.filer-bar { display: flex; align-items: end; gap: 8px; grid-column: 1 / -1; }
+.filer-pick-wrap { display: grid; gap: 8px; grid-column: 1 / -1; min-width: 0; }
+.filer-bar { display: flex; align-items: end; gap: 8px; min-width: 0; }
 .filer-bar > .filer-pick { flex: 1 1 0; min-width: 0; margin: 0; }
 .filer-bar > .btn { flex: none; white-space: nowrap; }
+.filer-bar.is-picked .filer-pick select { border-color: #9fd3b4; background: var(--ok-bg); }
+.filer-selected { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 36px; padding: 6px 12px; border: 1px solid #9fd3b4; border-radius: 10px; background: var(--ok-bg); color: var(--ok); font-size: 13.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.filer-selected-ico { flex: none; color: var(--ok); }
 .filer-names { display: grid; grid-template-columns: minmax(4.8em, 6.5em) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; grid-column: 1 / -1; }
 .filer-names > .f { grid-column: auto; min-width: 0; } /* ยกเลิก .f { span 6 } ที่ทำให้ชื่อซ้อนกัน */
 .filer-more, details.filer-more, .grid > .more.filer-more { grid-column: span 6; min-width: 0; align-self: end; margin-top: 0; }
