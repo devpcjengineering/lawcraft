@@ -1,4 +1,4 @@
-// แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 16 (ปรับได้ที่หน้า "ขนาดตัวหนังสือ & การจัดหน้า")
+// แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 18 (ปรับได้ที่หน้า "ขนาดตัวหนังสือ & การจัดหน้า") — ชื่อแบบพิมพ์คง 20 pt, บล็อกระหว่างคง 16 pt
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,7 @@ const fz = () => hp(L['font.size']);
 const fzTitle = () => hp(L['font.title']);
 const fzSmall = () => hp(L['font.small']);
 const fzBetween = () => hp(16); // บล็อกระหว่างโจทก์/จำเลยคงขนาดแบบพิมพ์ 16 pt
+const fzFormTitle = () => hp(20); // ชื่อแบบพิมพ์และเลขแบบมุมซ้ายบนคง 20 pt ตามแบบเดิม
 /** ขนาดเครื่องหมายท้ายย่อหน้า (กำหนดความสูงย่อหน้าว่าง) — ตามขนาดย่อเมื่อกำลังย่อส่วนหน้า; ไม่ย่อ = ไม่ตั้ง (ผลเหมือนเดิม) */
 const paraMark = () => (FIT < 1 ? { run: { size: fz() } } : {});
 const lineSp = () => Math.round(L['font.line'] * 250);        // 1.32 → 330
@@ -93,17 +94,17 @@ function blockToDocx(b) {
       const formPara = new Paragraph({
         indent: ti,
         spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: headLine },
-        children: [txt(`○  ${b.formNo}`, { size: fzTitle() })],
+        children: [txt(`○  ${b.formNo}`, { size: fzFormTitle() })],
       });
       const titleParas = [];
       if (b.kinds) {
-        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzTitle() })] : []), txt(k, { size: fzTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } }));
+        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } }));
       }
       if (b.title) {
         for (const l of String(b.title).split('\n')) {
           titleParas.push(b.kinds
-            ? para([txt(l, { size: fzTitle() })], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } })
-            : para([txt('      ' + l, { size: fzTitle() })], { after: 0, opts: { indent: ti } }));
+            ? para([txt(l, { size: fzFormTitle() })], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } })
+            : para([txt('      ' + l, { size: fzFormTitle() })], { after: 0, opts: { indent: ti } }));
         }
       }
       if (b.copyMark) {
@@ -266,13 +267,14 @@ function estimateBlockMm(b, k) {
   // Word: ระยะบรรทัด = ความสูงบรรทัดเดี่ยวของ TH SarabunIT๙ (≈1.126 em, วัดจาก Word จริง) × lineSp()/240 — สูงกว่า CSS (font-size × line-height) ประมาณ 17%
   const fsMm = L['font.size'] * 0.3528 * k, lineMm = fsMm * 1.126 * lineSp() / 240;
   const titleMm = L['font.title'] * 0.3528 * k * 1.126 * lineSp() / 240;
+  const formTitleMm = 20 * 0.3528 * k * 1.126 * lineSp() / 240;
   const betweenMm = 16 * 0.3528 * k * 1.126 * lineSp() / 240;
-  const smallRatio = (L['font.small'] || 14) / (L['font.size'] || 16);
+  const smallRatio = (L['font.small'] || 16) / (L['font.size'] || 18);
   const W = textWidthMm(), cw = fsMm * 0.365;
   const nl = (text, w = W, first = 0) => wrapLines(text, w * 0.985, cw, first);
   const sp = (twip) => (twip / 56.693) * k;
   switch (b.t) {
-    case 'top': return Math.max(L['emblem.width'] * 1.036 * k + Math.max(0, L['emblem.dy']) * k, titleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
+    case 'top': return Math.max(L['emblem.width'] * 1.036 * k + Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
     case 'subtitle': return titleMm + sp(60);
     case 'center': return (b.big ? titleMm : lineMm) + sp(100);
     case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;

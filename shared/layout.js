@@ -4,7 +4,7 @@
 
 export const LAYOUT_DEFAULTS = {
   'page.top': 18, 'page.bottom': 20, 'page.left': 25, 'page.right': 18,
-  'font.size': 16, 'font.title': 20, 'font.small': 14, 'font.line': 1.32,
+  'font.size': 18, 'font.title': 22, 'font.small': 16, 'font.line': 1.32,
   'body.indent': 0,          // ซม. เพิ่ม/ลดย่อหน้าบรรทัดแรกของเนื้อหา
   'body.gap': 0,             // มม. ระยะห่างระหว่างย่อหน้าที่เพิ่ม
   'emblem.show': 1, 'emblem.width': 24, 'emblem.dx': 0, 'emblem.dy': 0,
@@ -26,9 +26,9 @@ export const LAYOUT_GROUPS = [
     { k: 'page.right', label: 'ขอบขวา', unit: 'มม.', min: 5, max: 50, step: 1 },
   ] },
   { title: 'ตัวหนังสือ & เนื้อหา', fields: [
-    { k: 'font.size', label: 'ขนาดตัวอักษร (เนื้อหา)', unit: 'pt', min: 12, max: 20, step: 0.5, hint: 'ใช้กับทุกส่วนของแบบพิมพ์ (หัวศาล เลขคดี วันที่ ความ เนื้อหา ลงชื่อ ตาราง เชิงอรรถ) ยกเว้นบล็อก “ระหว่าง โจทก์ / จำเลย” ที่คง 16 pt — มีผลทั้งตัวอย่าง PDF และไฟล์ Word' },
-    { k: 'font.title', label: 'ขนาดหัวเรื่อง', unit: 'pt', min: 14, max: 24, step: 0.5, hint: 'ชื่อแบบและข้อความตัวใหญ่ ค่าเริ่มต้น 20 pt' },
-    { k: 'font.small', label: 'ขนาดตัวเล็ก', unit: 'pt', min: 10, max: 18, step: 0.5, hint: 'เชิงอรรถและช่องตารางที่ระบุว่าตัวเล็ก ค่าเริ่มต้น 14 pt' },
+    { k: 'font.size', label: 'ขนาดตัวอักษร (เนื้อหา)', unit: 'pt', min: 12, max: 22, step: 0.5, hint: 'ใช้กับทุกส่วนของแบบพิมพ์ (หัวศาล เลขคดี วันที่ ความ เนื้อหา ข้อ ปิดท้าย หมายเหตุ ลงชื่อ ตาราง) ค่าเริ่มต้น 18 pt — ยกเว้นบล็อก “ระหว่าง โจทก์ / จำเลย” ที่คง 16 pt และชื่อแบบพิมพ์ (คำฟ้อง, คำร้อง / คำแถลง / คำขอ) ที่คง 20 pt' },
+    { k: 'font.title', label: 'ขนาดหัวเรื่อง', unit: 'pt', min: 14, max: 24, step: 0.5, hint: 'ข้อความตัวใหญ่ในเนื้อหา ค่าเริ่มต้น 22 pt — ชื่อแบบพิมพ์มุมซ้ายบนคง 20 pt' },
+    { k: 'font.small', label: 'ขนาดตัวเล็ก', unit: 'pt', min: 10, max: 18, step: 0.5, hint: 'เชิงอรรถและช่องตารางที่ระบุว่าตัวเล็ก ค่าเริ่มต้น 16 pt' },
     { k: 'font.line', label: 'ระยะบรรทัด', unit: '×', min: 1, max: 2, step: 0.02 },
     { k: 'body.indent', label: 'ย่อหน้าบรรทัดแรก (ปรับเพิ่ม)', unit: 'ซม.', min: -1.5, max: 2, step: 0.1 },
     { k: 'body.gap', label: 'ระยะห่างระหว่างย่อหน้า (เพิ่ม)', unit: 'มม.', min: 0, max: 10, step: 0.5 },
@@ -64,10 +64,26 @@ export const LAYOUT_GROUPS = [
 /** ชื่อหน้า → คีย์สำหรับค่าเฉพาะแบบ (motion-xxxx รวมเป็น motion) */
 export const layoutKeyOf = (docId) => String(docId || '').replace(/^(motion|summons|witnessSummons|witnessExtra|appeal)-.*$/, '$1');
 
-/** ค่าที่ใช้จริง: ค่าเริ่มต้น ← ค่าทุกแบบ ← ค่าเฉพาะแบบ */
+/** ขนาดชื่อแบบพิมพ์มุมซ้ายบน (คำฟ้อง, คำร้อง / คำแถลง / คำขอ และชื่อเรื่องใต้ชื่อแบบ) — คงตามแบบเดิม ไม่ตามขนาดหัวเรื่อง */
+export const FORM_TITLE_PT = 20;
+
+/** ค่าเริ่มต้นเดิมของตัวหนังสือ ถ้าบันทึกไว้เท่านี้และยังไม่มี fontRev ถือว่าใช้ค่าเริ่มต้น ให้ตามค่าใหม่ โดยไม่เขียนฐานข้อมูล */
+export const LAYOUT_PREV_FONT_DEFAULTS = { 'font.size': 16, 'font.title': 20, 'font.small': 14 };
+export const LAYOUT_FONT_REV = 2;
+
+/** ค่าที่ใช้จริง: ค่าเริ่มต้น ← ค่าทุกแบบ ← ค่าเฉพาะแบบ
+ *  ถ้ายังไม่มี layout.fontRev (>= 2) ค่าตัวหนังสือที่เท่ากับค่าเริ่มต้นเดิมจะไม่ทับค่าเริ่มต้นใหม่ */
 export function resolveLayout(layout, docId) {
   const out = { ...LAYOUT_DEFAULTS };
-  const apply = (o) => { for (const [k, v] of Object.entries(o || {})) if (k in LAYOUT_DEFAULTS && v !== '' && v !== null && !Number.isNaN(+v)) out[k] = +v; };
+  const migrateFonts = !(Number(layout?.fontRev) >= LAYOUT_FONT_REV);
+  const apply = (o) => {
+    for (const [k, v] of Object.entries(o || {})) {
+      if (!(k in LAYOUT_DEFAULTS) || v === '' || v === null || Number.isNaN(+v)) continue;
+      const n = +v;
+      if (migrateFonts && k in LAYOUT_PREV_FONT_DEFAULTS && n === LAYOUT_PREV_FONT_DEFAULTS[k]) continue;
+      out[k] = n;
+    }
+  };
   apply(layout?.all);
   // บัญชีพยาน (เพิ่มเติม) ใช้แบบ ๑๕ เดียวกับบัญชีพยาน — ยังไม่เคยตั้งค่าเฉพาะแบบ ให้ใช้ค่าของบัญชีพยานไปก่อน
   const key = layoutKeyOf(docId), forms = layout?.forms;
@@ -81,7 +97,7 @@ const mm = (v) => `${v}mm`;
 export function layoutCssVars(L) {
   return [
     `--pt:${mm(L['page.top'])}`, `--pb:${mm(L['page.bottom'])}`, `--pl:${mm(L['page.left'])}`, `--pr:${mm(L['page.right'])}`,
-    `--fs:${L['font.size']}pt`, `--fs-title:${L['font.title']}pt`, `--fs-small:${L['font.small']}pt`, `--lh:${L['font.line']}`,
+    `--fs:${L['font.size']}pt`, `--fs-title:${L['font.title']}pt`, `--fs-small:${L['font.small']}pt`, `--fs-form-title:${FORM_TITLE_PT}pt`, `--lh:${L['font.line']}`,
     `--ind-add:${L['body.indent']}cm`, `--p-gap:${mm(L['body.gap'])}`,
     `--em-w:${mm(L['emblem.width'])}`, `--em-x:${mm(L['emblem.dx'])}`, `--em-y:${mm(L['emblem.dy'])}`, `--em-show:${L['emblem.show'] ? 'block' : 'none'}`,
     `--ti-x:${mm(L['title.dx'])}`, `--ti-y:${mm(L['title.dy'])}`,

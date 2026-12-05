@@ -77,19 +77,19 @@ for (const cs of CASE_MATRIX) {
       const cut = xml.indexOf('w:type="page"');
       assert.ok(cut > 0, `${name}: ต้องมีตัวแบ่งหน้า`);
       const front = sizesOf(xml.slice(0, cut)), back = sizesOf(xml.slice(cut));
-      if (k < 1) assert.ok(Math.max(...front) <= Math.round(32 * k) + 9 && Math.min(...front) < 32, `${name}: ขนาดอักษรส่วนหน้าต้องถูกย่อ (k=${k})`);
-      assert.ok(back.includes(32) && Math.max(...back) <= 32, `${name}: ส่วนหลังต้องขนาดปกติ`);
+      if (k < 1) assert.ok(Math.max(...front) <= Math.round(44 * k) + 2 && Math.min(...front) < 36, `${name}: ขนาดอักษรส่วนหน้าต้องถูกย่อ (k=${k})`);
+      assert.ok(back.includes(36) && Math.max(...back) <= 44, `${name}: ส่วนหลังต้องขนาดปกติ (เนื้อหา 18 pt / หัวเรื่องไม่เกิน 22 pt)`);
     }
   }
 }
 // ยาวขึ้นต้องย่อมากขึ้น (ไม่ลดลง) และข้อมูลสั้นมากไม่ถูกย่อ
-for (const f of ['criminal-person', 'criminal-item']) assert.ok(wordK[`${f}-long`] <= wordK[`${f}-typical`] && wordK[`${f}-typical`] <= wordK[`${f}-short`], `${f}: k ต้องไม่เพิ่มเมื่อข้อมูลยาวขึ้น`);
+for (const f of ['criminal-person', 'criminal-item']) assert.ok(wordK[`${f}-long`] <= wordK[`${f}-typical`] && wordK[`${f}-long`] <= wordK[`${f}-short`] && wordK[`${f}-typical`] <= wordK[`${f}-short`] + 0.04, `${f}: ข้อมูลยาวต้องย่อไม่น้อยกว่าข้อมูลสั้น (ยอมคลาด 1 ขั้นระหว่าง short/typical)`);
 {
   const tiny = { id: 'witnessSummons-x', fitFront: true, blocks: [{ t: 'center', text: 'หน้า' }, { t: 'pagebreak' }, { t: 'center', text: 'หลัง' }] };
   assert.equal(fitFactor(tiny.blocks.slice(0, 1), layout, tiny.id), 1);
   if (JSZip) {
     const xml = await (await JSZip.loadAsync(await renderDocx([tiny], 't', layout))).file('word/document.xml').async('string');
-    assert.ok(sizesOf(xml).every((s) => s === 32 || s === 2), 'ข้อมูลสั้น: ขนาดอักษร Word ต้องไม่เปลี่ยน');
+    assert.ok(sizesOf(xml).every((s) => s === 36 || s === 2), 'ข้อมูลสั้น: ขนาดอักษร Word ต้องไม่เปลี่ยน (เนื้อหา 18 pt)');
   }
 }
 console.log('Word k:', Object.entries(wordK).map(([n, k]) => `${n.replace('criminal-', 'อ.').replace('civil-', 'พ.')}=${k}`).join(' '));

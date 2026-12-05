@@ -1870,8 +1870,9 @@ const LAYOUT_FORMS = [
 ];
 const LAYOUT_PRESETS = {
   'emblem.width': [['เล็ก', 18], ['มาตรฐาน', 24], ['ใหญ่', 32]],
-  'font.size': [['๑๔', 14], ['๑๕', 15], ['๑๖', 16]],
-  'font.title': [['๑๘', 18], ['๒๐', 20], ['๒๒', 22]],
+  'font.size': [['๑๖', 16], ['๑๗', 17], ['๑๘', 18]],
+  'font.title': [['๒๐', 20], ['๒๒', 22], ['๒๔', 24]],
+  'font.small': [['๑๔', 14], ['๑๖', 16], ['๑๘', 18]],
 };
 const layoutObj = () => { const L = (S.data.layout ||= {}); L.all ||= {}; L.forms ||= {}; return L; };
 
@@ -1970,7 +1971,9 @@ actions.resetLayoutForm = async () => {
   S.ui.layoutDirty = true; rerender();
 };
 actions.saveLayout = async () => {
-  try { await hooks.api.saveLayout(layoutObj()); S.ui.layoutDirty = false; hooks.toast('บันทึกการจัดหน้าแล้ว'); const st = document.getElementById('lay-state'); if (st) st.textContent = ''; }
+  const payload = layoutObj();
+  payload.fontRev = 2;
+  try { await hooks.api.saveLayout(payload); S.ui.layoutDirty = false; hooks.toast('บันทึกการจัดหน้าแล้ว'); const st = document.getElementById('lay-state'); if (st) st.textContent = ''; }
   catch (e) { hooks.toast('บันทึกไม่สำเร็จ: ' + e.message); }
 };
 

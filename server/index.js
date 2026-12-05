@@ -58,7 +58,7 @@ app.get('/api/jurisdiction', (req, res) => {
 app.put('/api/layout', (req, res) => {
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   const num = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => /^[\w.]+$/.test(k) && Number.isFinite(+v)).map(([k, v]) => [k, +v]));
-  const clean = { all: num(b.all), forms: Object.fromEntries(Object.entries(b.forms || {}).filter(([k]) => /^\w+$/.test(k)).map(([k, v]) => [k, num(v)])) };
+  const clean = { all: num(b.all), forms: Object.fromEntries(Object.entries(b.forms || {}).filter(([k]) => /^\w+$/.test(k)).map(([k, v]) => [k, num(v)])), ...(Number.isFinite(+b.fontRev) ? { fontRev: +b.fontRev } : {}) };
   fs.writeFileSync(path.join(DATA_DIR, 'layout.json'), JSON.stringify(clean, null, 2), 'utf8');
   if (cache) cache.layout = clean;
   res.json({ ok: true });

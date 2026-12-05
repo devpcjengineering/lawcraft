@@ -165,22 +165,32 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(resolveLayout({ all: {}, forms: { witness: { 'caseNo.dy': 0.1 }, witnessExtra: { 'caseNo.dy': 2 } } }, 'witnessExtra')['caseNo.dy'], 2);
 }
 
-{ // ขนาดตัวหนังสือ: ค่าเริ่มต้นเท่าของเดิม (16 / 20 / 14) จนกว่าจะตั้งค่า
+{ // ขนาดตัวหนังสือ: ค่าเริ่มต้นใหม่ 18 / 22 / 16 — ค่าที่บันทึกเท่าของเดิมถือว่าใช้ค่าเริ่มต้น
   const d = resolveLayout(null, '');
-  assert.equal(d['font.size'], 16);
-  assert.equal(d['font.title'], 20);
-  assert.equal(d['font.small'], 14);
-  assert.equal(LAYOUT_DEFAULTS['font.size'], 16);
+  assert.equal(d['font.size'], 18);
+  assert.equal(d['font.title'], 22);
+  assert.equal(d['font.small'], 16);
+  assert.equal(LAYOUT_DEFAULTS['font.size'], 18);
   const css = layoutCssVars(d);
-  assert.match(css, /--fs:16pt/);
-  assert.match(css, /--fs-title:20pt/);
-  assert.match(css, /--fs-small:14pt/);
+  assert.match(css, /--fs:18pt/);
+  assert.match(css, /--fs-title:22pt/);
+  assert.match(css, /--fs-small:16pt/);
+  assert.match(css, /--fs-form-title:20pt/);
   const L = { all: { 'font.size': 14, 'font.title': 18, 'font.small': 12 }, forms: { motion: { 'font.size': 15 } } };
   assert.equal(resolveLayout(L, 'complaint')['font.size'], 14);
   assert.equal(resolveLayout(L, 'complaint')['font.title'], 18);
   assert.equal(resolveLayout(L, 'motion')['font.size'], 15);
   assert.equal(resolveLayout(L, 'motion')['font.title'], 18);
   assert.match(layoutCssVars(resolveLayout(L, 'motion')), /--fs:15pt/);
+  const migrated = resolveLayout({ all: { 'font.size': 16, 'font.title': 20, 'font.small': 14, 'page.left': 25 }, forms: {} }, 'complaint');
+  assert.equal(migrated['font.size'], 18, 'ค่าเริ่มต้นเดิม 16 ตามค่าใหม่');
+  assert.equal(migrated['font.title'], 22, 'ค่าเริ่มต้นเดิม 20 ตามค่าใหม่');
+  assert.equal(migrated['font.small'], 16, 'ค่าเริ่มต้นเดิม 14 ตามค่าใหม่');
+  assert.equal(migrated['page.left'], 25);
+  const kept = resolveLayout({ fontRev: 2, all: { 'font.size': 16, 'font.title': 20, 'font.small': 14 }, forms: {} }, 'complaint');
+  assert.equal(kept['font.size'], 16, 'fontRev 2 คงค่าที่ตั้งเอง');
+  assert.equal(kept['font.title'], 20);
+  assert.equal(kept['font.small'], 14);
 }
 
 { // ไฟล์ Word ใช้ขนาดที่ตั้งไว้ (half-points = pt × 2)
@@ -196,20 +206,48 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(xml.includes('w:val="24"'), 'ตัวเล็ก 12 pt = 24 half-points');
 }
 
-{ // ชื่อแบบใช้ขนาดหัวเรื่อง บล็อกระหว่างโจทก์/จำเลยคง 16 pt
+{ // ชื่อแบบคง 20 pt, บล็อกระหว่างโจทก์/จำเลยคง 16 pt แม้ขนาดอื่นจะเปลี่ยน
   const docs = [{ id: 'motion', title: 'คำร้อง', blocks: [
-    { t: 'top', formNo: '(๗)', title: 'คำร้อง', black: '๑', yearBlack: '๒๕๖๙', showRed: true },
+    { t: 'top', formNo: '(๗)', kinds: { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' }, title: 'ขอแก้ไขบัญชีพยาน', black: '๑', yearBlack: '๒๕๖๙', showRed: true },
     { t: 'between', pl: [{ name: 'นายโจทก์ ทดสอบ', label: 'โจทก์' }], df: [{ name: 'นายจำเลย ทดสอบ', label: 'จำเลย' }] },
     { t: 'p', runs: [{ text: 'เนื้อหาทดสอบขนาด' }] },
+    { t: 'center', big: true, text: 'หัวเรื่องในเนื้อหา' },
   ] }];
   const buf = await renderDocx(docs, 'ทดสอบระหว่าง', { all: { 'font.size': 14, 'font.title': 18, 'font.small': 12 }, forms: {} });
   const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
-  assert.ok(xml.includes('w:val="36"'), 'ชื่อแบบ 18 pt');
+  assert.ok(xml.includes('w:val="40"'), 'ชื่อแบบคง 20 pt = 40 half-points');
+  assert.ok(xml.includes('w:val="36"'), 'หัวเรื่องในเนื้อหา 18 pt');
   assert.ok(xml.includes('w:val="32"'), 'บล็อกระหว่างคง 16 pt = 32 half-points');
   assert.ok(xml.includes('w:val="28"'), 'เนื้อหา 14 pt');
   const betweenChunk = xml.slice(xml.indexOf('>ระหว่าง<'), xml.indexOf('</w:tbl>', xml.indexOf('>ระหว่าง<')));
   assert.ok(betweenChunk.includes('w:sz w:val="32"'), 'ตัวอักษรในบล็อกระหว่างเป็น 16 pt');
   assert.equal(betweenChunk.includes('w:sz w:val="28"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 14 pt');
+  const formAt = xml.indexOf('คำร้อง');
+  assert.ok(formAt > 0, 'มีคำร้อง');
+  const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดงที่', formAt));
+  assert.ok(formChunk.includes('w:sz w:val="40"'), 'เลขแบบและชื่อแบบเป็น 20 pt');
+  assert.equal(formChunk.includes('w:sz w:val="36"'), false, 'ชื่อแบบไม่ตามขนาดหัวเรื่อง 18 pt');
+}
+
+{ // ค่าเริ่มต้นใหม่ใน Word: เนื้อหา 18 หัวเรื่อง 22 ชื่อแบบ 20 ระหว่าง 16
+  const docs = [{ id: 'complaint', title: 'คำฟ้อง', blocks: [
+    { t: 'top', formNo: '(๔)', title: 'คำฟ้อง', black: 'คม๙๐', yearBlack: '๒๕๖๙', showRed: true },
+    { t: 'between', pl: [{ name: 'นายโจทก์ ทดสอบ', label: 'โจทก์' }], df: [{ name: 'นายจำเลย ทดสอบ', label: 'จำเลย' }] },
+    { t: 'center', big: true, text: 'หัวเรื่องทดสอบ' },
+    { t: 'p', runs: [{ text: 'เนื้อหาทดสอบ' }] },
+    { t: 'p', small: true, runs: [{ text: 'ตัวเล็กทดสอบ' }] },
+  ] }];
+  const buf = await renderDocx(docs, 'ทดสอบค่าเริ่มต้น', { all: {}, forms: {} });
+  const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+  assert.ok(xml.includes('w:val="36"'), 'เนื้อหา 18 pt = 36 half-points');
+  assert.ok(xml.includes('w:val="44"'), 'หัวเรื่อง 22 pt = 44 half-points');
+  assert.ok(xml.includes('w:val="32"'), 'ตัวเล็กหรือระหว่าง 16 pt');
+  const formAt = xml.indexOf('คำฟ้อง');
+  const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดงที่', formAt));
+  assert.ok(formChunk.includes('w:sz w:val="40"'), 'ชื่อแบบคำฟ้องคง 20 pt');
+  const betweenChunk = xml.slice(xml.indexOf('>ระหว่าง<'), xml.indexOf('</w:tbl>', xml.indexOf('>ระหว่าง<')));
+  assert.ok(betweenChunk.includes('w:sz w:val="32"'), 'บล็อกระหว่างคง 16 pt');
+  assert.equal(betweenChunk.includes('w:sz w:val="36"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 18 pt');
 }
 
 { // หัวแบบพิมพ์: คอลัมน์ซ้าย/ขวากว้างเท่ากัน ช่องว่างเลขแดงสั้นกว่าเดิม
