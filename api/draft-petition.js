@@ -5,6 +5,7 @@ import config from '../public/js/config.js';
 import { limited } from './_ratelimit.js';
 import { slimCase } from '../shared/model.js';
 import { draftPetition } from '../shared/petition-ai.js';
+import { resolveDraftFiler } from '../shared/petition-filer.js';
 
 const MAX_BODY = 2 * 1024 * 1024;
 
@@ -34,6 +35,7 @@ function safeError(e) {
   const code = e?.code || '';
   if (code === 'NO_KEY') return { status: 503, error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' };
   if (code === 'BAD_KEY') return { status: 503, error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' };
+  if (e?.code === 'BAD_FILER') return { status: 400, error: msg || 'ข้อมูลผู้ยื่นไม่ถูกต้อง' };
   if (msg.includes('ข้อมูลคดีใหญ่เกินไป') || msg.includes('JSON ไม่ถูกต้อง')) return { status: 400, error: msg };
   if (e?.name === 'AbortError') return { status: 504, error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' };
   return { status: 500, error: 'ร่างคำร้องไม่สำเร็จ' };
@@ -64,13 +66,16 @@ export default async function handler(req, res) {
     const texts = Array.isArray(body?.texts)
       ? body.texts.slice(0, 40).map((x) => ({ name: String(x?.name || 'เอกสารแนบ').slice(0, 200), text: String(x?.text || '').slice(0, 80_000) })).filter((x) => x.text.trim())
       : [];
-    const out = await draftPetition({ case: c, type, note, texts });
+    const filerCheck = resolveDraftFiler(body?.filer, c);
+    if (!filerCheck.ok) return res.status(400).json({ error: filerCheck.error });
+    const out = await draftPetition({ case: c, type, note, texts, filer: filerCheck.filer });
     return res.status(200).json({
       title: out.title,
       kind: out.kind,
       text: out.text,
       checklist: out.checklist,
       header: out.header,
+      filer: out.filer,
       sources: out.sources,
     });
   } catch (e) {

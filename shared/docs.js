@@ -10,6 +10,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
 } from './model.js';
+import { parseFiler, filerStatusLabel, filerNeedsPrincipal, filerMatchesPartySide } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -256,11 +257,11 @@ function summonRuns(c, dfWord, dfNames) {
  * ย่อหน้าแนะนำคู่ความของฝ่ายหนึ่ง: ถ้ามีหลายคนใช้คนแรกเป็นหลัก "ข้าพเจ้า นาย… ที่ 1 กับพวกรวม N คน โจทก์ …"
  * และอ้างถึงเอกสารแนบท้ายคำฟ้อง
  */
-function sideIntro(c, role, afterId = false) {
+function sideIntro(c, role, afterId = false, o = {}) {
   const list = role === 'plaintiff' ? plaintiffs(c) : defendants(c);
   if (!list.length) return [];
   const word = role === 'plaintiff' ? 'โจทก์' : 'จำเลย';
-  const lead = role === filerRole(c) ? 'ข้าพเจ้า ' : 'ขอยื่นฟ้อง ';
+  const lead = (o.asFiler || role === filerRole(c)) ? 'ข้าพเจ้า ' : 'ขอยื่นฟ้อง ';
   const suffix = list.length > 1 ? `ที่ 1 กับพวกรวม ${list.length} คน` : '';
   const out = [p([t(lead), ...personRuns(list[0], word, { afterId, suffix })], { indent: 1.5, justify: true })];
   // อ้างเอกสารแนบท้ายคำฟ้องได้ก็ต่อเมื่อชุดเอกสารมีเอกสารนั้น (ฝั่งจำเลยไม่มีคำฟ้อง/เอกสารแนบ → ไม่ต้องอ้างถึง)
@@ -343,14 +344,50 @@ function firstPlaintiffIntro(c) {
 
 export const MOTION_KINDS = ['คำร้อง', 'คำแถลง', 'คำขอ'];
 export const MOTION_KINDS_ALL = [...MOTION_KINDS, 'คำบอกกล่าว'];
+
+function motionFilerOf(c, m) {
+  const r = parseFiler(m, c);
+  return r.ok ? r.filer : null;
+}
+
+function filerOpeningRuns(f) {
+  const status = filerStatusLabel(f);
+  const runs = [t('ข้าพเจ้า ')];
+  runs.push(f.name ? val(f.name) : dots(24));
+  if (status) runs.push(t(` ${status}`));
+  if (f.principal && filerNeedsPrincipal(f.role)) runs.push(t(' ของ '), val(f.principal));
+  return runs.filter(Boolean);
+}
+
+function motionIntro(c, m) {
+  const f = motionFilerOf(c, m);
+  if (!f) return sideIntro(c, filerRole(c));
+  if ((f.role === 'จำเลย' || f.role === 'โจทก์') && !f.roleOther) {
+    const role = f.role === 'จำเลย' ? 'defendant' : 'plaintiff';
+    if (filerMatchesPartySide(f, c, role)) return sideIntro(c, role, false, { asFiler: true });
+  }
+  return [p(filerOpeningRuns(f), { indent: 1.5, justify: true })];
+}
+
+function motionSigLines(c, m) {
+  const f = motionFilerOf(c, m);
+  if (!f) return filers(c).map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }));
+  const label = filerStatusLabel(f) || 'ผู้ร้อง';
+  if (f.name) return [{ label, name: `(${f.name})` }];
+  if (f.role === 'จำเลย' || f.role === 'โจทก์') {
+    const list = f.role === 'จำเลย' ? defendants(c) : plaintiffs(c);
+    if (list.length) return list.map((x) => ({ label: list.length > 1 ? partyLabel(c, x) : label, name: `(${partyName(x)})` }));
+  }
+  return [{ label, name: '' }];
+}
+
 function motionDoc(c, idx, m, n) {
-  const pl = filers(c);
   const items = textToItems(m.text);
   const blocks = [
     top(c, '๗', m.title || '', { courtUse: false, kinds: m.kind === 'คำบอกกล่าว' ? { all: ['คำบอกกล่าว'], on: 'คำบอกกล่าว' } : { all: MOTION_KINDS, on: MOTION_KINDS.includes(m.kind) ? m.kind : 'คำร้อง' } }),
     courtBlock(c, undefined, m.date),
     betweenBlock(c),
-    ...sideIntro(c, filerRole(c)),
+    ...motionIntro(c, m),
     p([t(ft('motion.intro'))], { indent: 0 }),
   ];
   if (items.length) {
@@ -361,7 +398,7 @@ function motionDoc(c, idx, m, n) {
     p([t(ft('motion.closing.2'))], { align: 'right' }),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    sigBlock(pl.map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }))),
+    sigBlock(motionSigLines(c, m)),
     ...authorLine(c, 'คำร้อง').map((b) => (b.t === 'p' ? { ...b, runs: b.runs.map((r) => (r.text === 'คำฟ้องฉบับนี้ ข้าพเจ้า ' ? { ...r, text: 'คำร้องฉบับนี้ ข้าพเจ้า ' } : r)) } : b)),
   );
   return { id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}`, blocks };

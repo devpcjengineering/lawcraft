@@ -14,6 +14,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
+import { FILER_ROLES, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, parseFiler, filerOpeningText } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -881,12 +882,48 @@ function motionSummary(x, i) {
 }
 
 
-const aiSt = { type: '', note: '', busy: false, err: '', result: null };
+const aiSt = { type: '', note: '', busy: false, err: '', result: null, filerName: null, filerRole: 'จำเลย', filerRoleOther: '', filerPrincipal: '' };
+function ensureAiFilerDefaults() {
+  if (aiSt.filerName == null) aiSt.filerName = defaultFilerNameFor(aiSt.filerRole || 'จำเลย', S.c) || '';
+}
 function syncAiDraftFields() {
   const typ = document.getElementById('ai-draft-type');
   const note = document.getElementById('ai-draft-note');
+  const name = document.getElementById('ai-draft-filer-name');
+  const role = document.getElementById('ai-draft-filer-role');
+  const other = document.getElementById('ai-draft-filer-other');
+  const principal = document.getElementById('ai-draft-filer-principal');
   if (typ) aiSt.type = typ.value;
   if (note) aiSt.note = note.value;
+  if (name) aiSt.filerName = name.value;
+  if (role) aiSt.filerRole = role.value;
+  if (other) aiSt.filerRoleOther = other.value;
+  if (principal) aiSt.filerPrincipal = principal.value;
+}
+function aiFilerPayload() {
+  ensureAiFilerDefaults();
+  return parseFiler({
+    name: aiSt.filerName,
+    role: aiSt.filerRole || 'จำเลย',
+    roleOther: aiSt.filerRoleOther,
+    principal: aiSt.filerPrincipal,
+  }, S.c, { required: true });
+}
+function aiFilerFields() {
+  ensureAiFilerDefaults();
+  const dis = aiSt.busy ? 'disabled' : '';
+  const role = aiSt.filerRole || 'จำเลย';
+  const other = role === 'อื่น ๆ'
+    ? `<label class="f s12"><span>ระบุสถานะ</span><input id="ai-draft-filer-other" value="${esc(aiSt.filerRoleOther)}" maxlength="80" placeholder="เช่น ผู้จัดการมรดก" autocomplete="off" ${dis}></label>`
+    : '';
+  const principal = filerNeedsPrincipal(role)
+    ? `<label class="f s12"><span>ผู้มอบอำนาจ</span><input id="ai-draft-filer-principal" value="${esc(aiSt.filerPrincipal)}" maxlength="200" placeholder="${esc(defaultPrincipalFor(role, S.c) || 'ชื่อผู้มอบอำนาจ')}" autocomplete="off" ${dis}></label>`
+    : '';
+  return `<label class="f s6"><span>ชื่อผู้ยื่นคำร้อง</span>
+        <input id="ai-draft-filer-name" value="${esc(aiSt.filerName || '')}" maxlength="200" placeholder="เช่น นายสมชาย ใจดี" autocomplete="off" ${dis}></label>
+      <label class="f s6"><span>สถานะ</span>
+        <select id="ai-draft-filer-role" data-onchange="changeAiFilerRole" ${dis}>${FILER_ROLES.map((x) => `<option value="${esc(x)}" ${x === role ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      ${other}${principal}`;
 }
 function aiDraftPanel() {
   const types = [...new Set([
@@ -900,20 +937,21 @@ function aiDraftPanel() {
   const r = aiSt.result;
   return `<div class="panel ai-draft">
     <h3>ร่างคำร้องด้วย Typhoon</h3>
-    <p class="hint">ระบบอ่านข้อความในสำนวนนี้ (คำฟ้อง คำร้องที่มีอยู่ บัญชีพยาน คู่ความ) แล้วให้ Typhoon ร่างคำร้องใหม่เป็นเอกสารแยกในชุดเดียวกัน ตรวจชื่อ ที่อยู่ และเลขมาตราก่อนยื่นทุกครั้ง ข้อความจะถูกส่งไปยัง OpenTyphoon</p>
+    <p class="hint">อ่านข้อความในสำนวนนี้แล้วให้ Typhoon ร่างคำร้องใหม่ ตรวจชื่อ ที่อยู่ และเลขมาตราก่อนยื่น ข้อความจะถูกส่งไปยัง OpenTyphoon</p>
     <div class="grid">
       <label class="f s12"><span>ประเภทหรือเรื่องคำร้อง</span>
         <input id="ai-draft-type" list="ai-draft-types" value="${esc(aiSt.type)}" placeholder="เช่น คำร้องวางเงินค่านำหมาย EMS" autocomplete="off" ${aiSt.busy ? 'disabled' : ''}>
         <datalist id="ai-draft-types">${types.map((x) => `<option value="${esc(x)}"></option>`).join('')}</datalist></label>
+      ${aiFilerFields()}
       <label class="f s12"><span>ข้อเท็จจริงหรือขอบเขตเพิ่มเติม</span>
-        <textarea id="ai-draft-note" rows="4" placeholder="เช่น วางเงินค่านำหมาย EMS แห่งละ ๘๐ บาท รวม ๙ แห่ง เป็นเงิน ๗๒๐ บาท และรายชื่อผู้รับ…" ${aiSt.busy ? 'disabled' : ''}>${esc(aiSt.note)}</textarea>
-        <small class="hint">ระบุรายการที่ต้องการให้ครบ และรายการที่ต้องตัดออก ระบบจะไม่ใส่หัวเอกสารให้เอง เพราะแบบพิมพ์มีอยู่แล้ว</small></label>
+        <textarea id="ai-draft-note" rows="3" placeholder="เช่น วางเงินค่านำหมาย EMS แห่งละ ๘๐ บาท รวม ๙ แห่ง เป็นเงิน ๗๒๐ บาท และรายชื่อผู้รับ…" ${aiSt.busy ? 'disabled' : ''}>${esc(aiSt.note)}</textarea>
+        <small class="hint">ระบุรายการที่ต้องการให้ครบหรือตัดออก — ระบบไม่ใส่หัวเอกสารให้ เพราะแบบพิมพ์มีอยู่แล้ว</small></label>
     </div>
     <div class="ai-actions"><button type="button" class="btn" data-act="draftPetitionAi" ${aiSt.busy ? 'disabled' : ''}>${aiSt.busy ? 'กำลังร่าง…' : 'ร่างคำร้อง'}</button></div>
     ${aiSt.busy ? '<p class="hint">กำลังอ่านเอกสารในสำนวนและร่างคำร้อง อาจใช้เวลาสักครู่</p>' : ''}
     ${aiSt.err ? `<div class="caution">${icon('alert', { size: 18 })}<div>${esc(aiSt.err)}</div></div>` : ''}
     ${r ? `<div class="ai-result">
-      <p class="hint">เรื่อง: ${esc(r.title || '—')} · ประเภท: ${esc(r.kind || 'คำร้อง')}${r.sources?.length ? ` · อ้างจากเอกสาร ${r.sources.length} ฉบับในสำนวน` : ''}</p>
+      <p class="hint">เรื่อง: ${esc(r.title || '—')} · ประเภท: ${esc(r.kind || 'คำร้อง')}${r.sources?.length ? ` · อ้างจากเอกสาร ${r.sources.length} ฉบับในสำนวน` : ''}${r.filer ? ` · ${esc(filerOpeningText(r.filer))}` : ''}</p>
       <pre class="ai-preview" tabindex="0">${esc(r.text || '')}</pre>
       ${r.checklist ? `<pre class="ai-check">${esc(r.checklist)}</pre>` : ''}
       <div class="ai-actions">
@@ -927,6 +965,8 @@ actions.draftPetitionAi = async () => {
   syncAiDraftFields();
   const type = String(aiSt.type || '').trim();
   if (!type) return hooks.toast('กรอกประเภทหรือเรื่องคำร้องก่อน');
+  const filerCheck = aiFilerPayload();
+  if (!filerCheck.ok) return hooks.toast(filerCheck.error);
   const token = await backend.accessToken();
   if (!token && backend.mode !== 'local') return hooks.toast('เข้าสู่ระบบก่อนจึงจะให้ Typhoon ร่างคำร้องได้');
   aiSt.busy = true; aiSt.err = ''; aiSt.result = null; rerender();
@@ -936,7 +976,7 @@ actions.draftPetitionAi = async () => {
     const res = await fetch('/api/draft-petition', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ case: slimCase(S.c), type, note: String(aiSt.note || '').trim() }),
+      body: JSON.stringify({ case: slimCase(S.c), type, note: String(aiSt.note || '').trim(), filer: filerCheck.filer }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { aiSt.err = data.error || 'ร่างคำร้องไม่สำเร็จ'; hooks.toast(aiSt.err); return; }
@@ -949,10 +989,30 @@ actions.draftPetitionAi = async () => {
     aiSt.busy = false; rerender();
   }
 };
+actions.changeAiFilerRole = (el) => {
+  const prev = aiSt.filerRole;
+  syncAiDraftFields();
+  aiSt.filerRole = el.value;
+  const oldDef = defaultFilerNameFor(prev, S.c);
+  const newDef = defaultFilerNameFor(aiSt.filerRole, S.c);
+  const name = String(aiSt.filerName || '').trim();
+  if (!name || name === oldDef) aiSt.filerName = newDef || '';
+  if (filerNeedsPrincipal(aiSt.filerRole) && !String(aiSt.filerPrincipal || '').trim()) {
+    aiSt.filerPrincipal = defaultPrincipalFor(aiSt.filerRole, S.c) || (name === oldDef ? name : '');
+  }
+  rerender();
+};
 actions.applyPetitionAi = () => {
   const r = aiSt.result;
   if (!r?.text) return hooks.toast('ยังไม่มีฉบับร่าง');
-  S.c.motions.push({ id: uid(), kind: r.kind || 'คำร้อง', title: r.title || aiSt.type, text: r.text, date: todayParts() });
+  syncAiDraftFields();
+  const filerCheck = aiFilerPayload();
+  if (!filerCheck.ok) return hooks.toast(filerCheck.error);
+  const f = filerCheck.filer;
+  S.c.motions.push({
+    id: uid(), kind: r.kind || 'คำร้อง', title: r.title || aiSt.type, text: r.text, date: todayParts(),
+    filerName: f.name, filerRole: f.role, filerRoleOther: f.roleOther, filerPrincipal: f.principal,
+  });
   if (S.c.docs) S.c.docs.motions = true;
   aiSt.result = null;
   rerender(); hooks.changed();
@@ -978,6 +1038,10 @@ function tabMotions() {
     <div class="grid">${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
     ${dateFields(`motions.${i}.date`, 'วันที่ในเอกสารฉบับนี้', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี · แก้เมื่อฉบับนี้ลงวันที่ต่างจากฉบับอื่น' })}
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
+    ${field('ชื่อผู้ยื่นคำร้อง', `motions.${i}.filerName`, { cls: 's6', ph: 'ว่างไว้ = ใช้คู่ความฝั่งสำนวน', max: 200 })}
+    ${select('สถานะ', `motions.${i}.filerRole`, [['', 'ตามฝั่งสำนวน'], ...FILER_ROLES], { cls: 's6', rerender: true, onchange: 'motionFilerRole', attrs: `data-i="${i}"` })}
+    ${x.filerRole === 'อื่น ๆ' ? field('ระบุสถานะ', `motions.${i}.filerRoleOther`, { cls: 's12', ph: 'เช่น ผู้จัดการมรดก', max: 80 }) : ''}
+    ${filerNeedsPrincipal(x.filerRole) ? field('ผู้มอบอำนาจ', `motions.${i}.filerPrincipal`, { cls: 's12', ph: defaultPrincipalFor(x.filerRole, S.c) || 'ชื่อผู้มอบอำนาจ', max: 200 }) : ''}
     ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}</div>
     <div class="snip-wrap">${snippetPicker(['motion'], 'snipMotion', 'แทรกข้อความสำเร็จรูปลงฉบับนี้').replace('data-act="snipMotion"', `data-act="snipMotion" data-i="${i}"`)}</div>`,
   { cls: 'item', open: !(x.title || x.text), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
@@ -1086,6 +1150,18 @@ actions.useSettlementTpl = () => {
   S.c.settlement.subject = tpl.subject || S.c.settlement.subject;
   S.c.settlement.clauses = tpl.clauses.map((text) => ({ id: uid(), text }));
   S.c.docs.settlement = true; rerender(); hooks.changed();
+};
+actions.motionFilerRole = (el) => {
+  const i = +el.dataset.i, m = S.c.motions[i];
+  if (!m) return;
+  m.filerRole = el.value;
+  const name = String(m.filerName || '').trim();
+  const autoNames = [defaultFilerNameFor('จำเลย', S.c), defaultFilerNameFor('โจทก์', S.c)].filter(Boolean);
+  if (!name || autoNames.includes(name)) m.filerName = defaultFilerNameFor(m.filerRole, S.c) || (autoNames.includes(name) ? '' : name);
+  if (filerNeedsPrincipal(m.filerRole) && !String(m.filerPrincipal || '').trim()) {
+    m.filerPrincipal = defaultPrincipalFor(m.filerRole, S.c);
+  }
+  rerender(); hooks.changed();
 };
 actions.addMotion = () => { S.c.motions.push({ id: uid(), title: '', text: '' }); rerender(); hooks.changed(); };
 actions.dupMotion = (el) => {

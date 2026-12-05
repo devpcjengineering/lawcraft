@@ -236,21 +236,26 @@ app.get('/api/draft-petition', (req, res) => {
 app.post('/api/draft-petition', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
-    const { type, note, texts, case: raw } = req.body || {};
+    const { type, note, texts, filer, case: raw } = req.body || {};
     const kind = String(type || '').trim().slice(0, 200);
     if (!kind) return res.status(400).json({ error: 'กรอกประเภทหรือเรื่องคำร้องก่อน' });
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.parties)) return res.status(400).json({ error: 'ไม่มีข้อมูลคดี' });
     const { slimCase } = await import('../shared/model.js');
     const { draftPetition } = await import('../shared/petition-ai.js');
+    const { resolveDraftFiler } = await import('../shared/petition-filer.js');
     const extra = Array.isArray(texts)
       ? texts.slice(0, 40).map((x) => ({ name: String(x?.name || 'เอกสารแนบ').slice(0, 200), text: String(x?.text || '').slice(0, 80_000) })).filter((x) => x.text.trim())
       : [];
-    const out = await draftPetition({ case: slimCase(raw), type: kind, note: String(note || '').slice(0, 8000), texts: extra });
-    return res.status(200).json({ title: out.title, kind: out.kind, text: out.text, checklist: out.checklist, header: out.header, sources: out.sources });
+    const c = slimCase(raw);
+    const filerCheck = resolveDraftFiler(filer, c);
+    if (!filerCheck.ok) return res.status(400).json({ error: filerCheck.error });
+    const out = await draftPetition({ case: c, type: kind, note: String(note || '').slice(0, 8000), texts: extra, filer: filerCheck.filer });
+    return res.status(200).json({ title: out.title, kind: out.kind, text: out.text, checklist: out.checklist, header: out.header, filer: out.filer, sources: out.sources });
   } catch (e) {
     const code = e?.code || '';
     if (code === 'NO_KEY') return res.status(503).json({ error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' });
     if (code === 'BAD_KEY') return res.status(503).json({ error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' });
+    if (code === 'BAD_FILER') return res.status(400).json({ error: e?.message || 'ข้อมูลผู้ยื่นไม่ถูกต้อง' });
     if (e?.name === 'AbortError') return res.status(504).json({ error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' });
     console.error('draft-petition', code || e?.name || 'error');
     return res.status(500).json({ error: 'ร่างคำร้องไม่สำเร็จ' });

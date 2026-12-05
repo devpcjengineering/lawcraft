@@ -1,6 +1,7 @@
 // ร่างคำร้องจากข้อมูลในสำนวน ด้วย OpenTyphoon (ใช้ฝั่งเซิร์ฟเวอร์เท่านั้น — ห้ามนำคีย์ไปไว้ในเบราว์เซอร์)
 import { partyName, plaintiffs, defendants, witnessList, witnessKind, witnessAddrText } from './model.js';
 import { addressText, isBkk, toThaiDigits } from './thai.js';
+import { formatFilerForPrompt, resolveDraftFiler } from './petition-filer.js';
 
 export const TYPHOON_BASE = (process.env.TYPHOON_BASE_URL || 'https://api.opentyphoon.ai/v1').replace(/\/$/, '');
 export const TYPHOON_MODEL = process.env.TYPHOON_MODEL || 'typhoon-v2.5-30b-a3b-instruct';
@@ -107,8 +108,13 @@ function partyLine(p) {
   return [partyName(p), addr].filter(Boolean).join(' ที่อยู่ ');
 }
 
+function filerLine(c, filer) {
+  if (filer) return [filer.name, filer.role === 'อื่น ๆ' ? filer.roleOther : filer.role].filter(Boolean).join(' ') || (c.side === 'defendant' ? 'จำเลย' : 'โจทก์');
+  return c.side === 'defendant' ? 'จำเลย' : 'โจทก์';
+}
+
 /** แปลงสำนวนเป็นรายการเอกสารข้อความ สำหรับจัดอันดับและส่งให้โมเดล */
-export function caseDocuments(c = {}, extraTexts = []) {
+export function caseDocuments(c = {}, extraTexts = [], filer = null) {
   const docs = [];
   const add = (name, text) => {
     const t = String(text || '').trim();
@@ -120,7 +126,7 @@ export function caseDocuments(c = {}, extraTexts = []) {
     h.black && `คดีหมายเลขดำที่ ${h.black}`,
     h.red && `คดีหมายเลขแดงที่ ${h.red}`,
     `ความ ${h.nature}`,
-    `ฝ่ายผู้ยื่น: ${c.side === 'defendant' ? 'จำเลย' : 'โจทก์'}`,
+    `ฝ่ายผู้ยื่น: ${filerLine(c, filer)}`,
     h.plaintiff && `โจทก์ ${h.plaintiff}`,
     h.defendant && `จำเลย ${h.defendant}`,
     ...(c.parties || []).map((p) => `${p.role === 'plaintiff' ? 'โจทก์' : p.role === 'defendant' ? 'จำเลย' : p.role} ${partyLine(p)}`),
@@ -393,13 +399,21 @@ export async function typhoonComplete(messages, opts = {}) {
   return parts.join('\n').trim();
 }
 
-export async function draftPetition({ case: c, type, note = '', texts = [], pin = [] }) {
+export async function draftPetition({ case: c, type, note = '', texts = [], pin = [], filer: filerIn = null } = {}) {
+  const filerCheck = resolveDraftFiler(filerIn, c);
+  if (!filerCheck.ok) {
+    const err = new Error(filerCheck.error);
+    err.code = 'BAD_FILER';
+    throw err;
+  }
+  const filer = filerCheck.filer;
   const header = headerFromCase(c);
-  const docs = caseDocuments(c, texts);
+  const docs = caseDocuments(c, texts, filer);
   const query = [type, note].filter(Boolean).join('\n');
   const { verbatim, ranked } = selectVerbatim(docs, query, pin);
   const context = [
     formatLockedHeader(header),
+    formatFilerForPrompt(filer),
     note ? `หมายเหตุผู้ใช้ (ใช้เป็นขอบเขตรายการ ไม่ต้องคัดลอกข้อความกำชับลงในคำร้อง):\n${note}` : '',
     'เอกสารต้นทาง (คัดลอกชื่อและที่อยู่จากส่วนนี้แบบตัวต่อตัว):\n' + verbatim.map((d) => `### ${d.name}\n${d.text}`).join('\n\n'),
   ].filter(Boolean).join('\n\n');
@@ -430,6 +444,7 @@ export async function draftPetition({ case: c, type, note = '', texts = [], pin 
     checklist: formatChecklist(issues),
     issues,
     header,
+    filer,
     sources: (verbatim.length ? verbatim : docs).map((d) => d.name),
     ranked: ranked.slice(0, 8).map((r) => ({ name: r.doc.name, score: Math.round(r.score * 10) / 10 })),
   };

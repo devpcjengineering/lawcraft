@@ -43,7 +43,7 @@ export function newCase(type = 'criminal') {
     civilCause: '',                               // คดีแพ่ง: เรื่อง/มูลคดี
     witnesses: [],                                // [newWitness()] — kind: person | object | document (ดู newWitness / witnessSummonsPlan)
     witnessStage: 'trial',                        // คำร้องขอให้ศาลออกหมายเรียกพยานใช้ในชั้นใด (คดีอาญาฝั่งโจทก์): trial = ชั้นพิจารณา | preliminary = ชั้นไต่สวนมูลฟ้อง
-    motions: [],                                  // [{id, kind, title, text, date?: {d,m,y}}] — ไม่มี date = ใช้วันที่ของคดี
+    motions: [],                                  // [{id, kind, title, text, date?: {d,m,y}, filerName?, filerRole?, filerRoleOther?, filerPrincipal?}] — ไม่มี date = ใช้วันที่ของคดี · ไม่มีผู้ยื่น = ใช้คู่ความฝั่งสำนวน
     service: { auto: true, mode: 'post', custom: false, text: '', fee: '', deliver: 'ems', court: '' },   // mode: cross-post | post | cross | none
     powers: '',
     proxy: { holder: newParty('proxy'), purpose: '' },
