@@ -19,7 +19,7 @@ import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
 import { panelHtml as sharePanel } from './share.js';
-import { LAYOUT_GROUPS, resolveLayout } from '/shared/layout.js';
+import { LAYOUT_GROUPS, resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/service-fee.js';
 import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
@@ -1734,7 +1734,7 @@ function tabSummons() {
 
 // ===================== หน้า: ข้อความในแบบฟอร์ม (แก้แม่แบบ) =====================
 // แถบสลับ 3 หน้าในกลุ่ม “ตั้งค่า & แม่แบบ” (เมนูซ้ายเหลือรายการเดียว — ดู NAV)
-const SETTINGS_TABS = [['formtext', 'ข้อความในแบบฟอร์ม'], ['layout', 'ตำแหน่ง & ตราครุฑ'], ['forms', 'แบบพิมพ์ศาล']];
+const SETTINGS_TABS = [['formtext', 'ข้อความในแบบฟอร์ม'], ['layout', 'ตัวหนังสือ & ตราครุฑ'], ['forms', 'แบบพิมพ์ศาล']];
 /** แถบสลับ 3 หน้าในรายการเมนู “ตั้งค่า & แม่แบบ” (เมนูซ้ายมีรายการเดียว — ดู NAV) */
 function settingsBar(active) {
   return `<nav class="subtabs" aria-label="ตั้งค่า & แม่แบบ">${SETTINGS_TABS.map(([k, l]) =>
@@ -1829,14 +1829,18 @@ actions.setFormQ = (el) => {
   actions._ft = setTimeout(() => { const k = el.selectionStart; rerender(); const n = document.getElementById('form-q'); n?.focus(); n?.setSelectionRange(k, k); }, 250);
 };
 
-// ===================== หน้า: ตำแหน่งตัวหนังสือ & ตราครุฑ =====================
+// ===================== หน้า: ขนาดตัวหนังสือ & การจัดหน้า =====================
 const LAYOUT_FORMS = [
   ['all', 'ทุกแบบ (ค่ากลาง)', ''], ['complaint', 'คำฟ้อง (แบบ ๔)', 'complaint'], ['prayer', 'คำขอท้ายคำฟ้อง', 'prayer'],
   ['attachment', 'เอกสารแนบท้ายคำฟ้อง', 'attachment'], ['service', 'คำร้องส่งหมาย / ปิดหมาย', 'service'], ['motion', 'คำร้อง / คำแถลงอื่น', 'motion'],
   ['witness', 'บัญชีพยาน', 'witness'], ['witnessExtra', 'บัญชีพยาน (เพิ่มเติม) ครั้งที่ …', 'witnessExtra'], ['witnessRequest', 'คำร้องขอให้ศาลออกหมายเรียกพยาน', 'witnessRequest'], ['witnessSummons', 'หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', 'witnessSummons'], ['summons', 'หมายนัดไต่สวนมูลฟ้อง', 'summons'], ['attorney', 'ใบแต่งทนายความ', 'attorney'],
   ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)', 'appeal'],
 ];
-const LAYOUT_PRESETS = { 'emblem.width': [['เล็ก', 18], ['มาตรฐาน', 24], ['ใหญ่', 32]] };
+const LAYOUT_PRESETS = {
+  'emblem.width': [['เล็ก', 18], ['มาตรฐาน', 24], ['ใหญ่', 32]],
+  'font.size': [['๑๔', 14], ['๑๕', 15], ['๑๖', 16]],
+  'font.title': [['๑๘', 18], ['๒๐', 20], ['๒๒', 22]],
+};
 const layoutObj = () => { const L = (S.data.layout ||= {}); L.all ||= {}; L.forms ||= {}; return L; };
 
 const GROUP_SHORT = [[/หน้ากระดาษ/, 'หน้ากระดาษ'], [/ตัวหนังสือ/, 'ตัวอักษร'], [/^ตราครุฑ/, 'ตราครุฑ'], [/โลโก้/, 'โลโก้'], [/หัวเรื่อง/, 'หัวเรื่อง · เลขคดี'], [/^ศาล/, 'ศาล · ระหว่าง'], [/ลายมือชื่อ/, 'ลายมือชื่อ']];
@@ -1856,11 +1860,11 @@ function tabLayout() {
       <input type="range" data-k="${fd.k}" data-oninput="setLayoutVal" min="${fd.min}" max="${fd.max}" step="${fd.step}" value="${v}" aria-label="${esc(fd.label)}">
       <span class="lay-in"><input type="number" data-k="${fd.k}" data-oninput="setLayoutVal" min="${fd.min}" max="${fd.max}" step="${fd.step}" value="${v}" aria-label="${esc(fd.label)} (ตัวเลข)"><i>${esc(fd.unit || '')}</i></span>
       <button class="btn sm icon" type="button" data-act="resetLayoutKey" data-k="${fd.k}" title="คืนค่าเริ่มต้นของช่องนี้" aria-label="คืนค่าเริ่มต้น: ${esc(fd.label)}" ${isOwn ? '' : 'disabled'}>${ix('undo')}</button>
-      ${LAYOUT_PRESETS[fd.k] ? `<div class="presets"><span class="hint">สำเร็จรูป (${esc(fd.unit || '')})</span>${LAYOUT_PRESETS[fd.k].map(([lb, pv]) => `<button type="button" class="btn sm outline" data-act="setLayoutPreset" data-k="${fd.k}" data-v="${pv}" aria-pressed="${+v === pv}">${lb} ${pv}</button>`).join('')}</div>` : ''}</div>`;
+      ${LAYOUT_PRESETS[fd.k] ? `<div class="presets">${LAYOUT_PRESETS[fd.k].map(([lb, pv]) => `<button type="button" class="btn sm outline" data-act="setLayoutPreset" data-k="${fd.k}" data-v="${pv}" aria-pressed="${+v === pv}" aria-label="${esc(fd.label)} ${pv} ${esc(fd.unit || '')}">${esc(lb)}${/^[๐-๙]+$/.test(lb) ? '' : ' ' + pv}</button>`).join('')}</div>` : ''}</div>`;
   };
   const vis = LAYOUT_GROUPS.map((g, gi) => [g, gi]).filter(([g]) => g.scope !== 'all' || f === 'all');
   let ag = S.ui.layoutGroup;
-  if (!vis.some(([, gi]) => gi === ag)) ag = (vis.find(([g]) => /^ตราครุฑ/.test(g.title)) || vis[0])[1];
+  if (!vis.some(([, gi]) => gi === ag)) ag = (vis.find(([g]) => /ตัวหนังสือ/.test(g.title)) || vis[0])[1];
   const g = LAYOUT_GROUPS[ag];
   const nOwn = g.fields.filter((fd) => fd.k in own).length;
   const tabs = `<div class="gtabs" role="tablist" aria-label="กลุ่มการตั้งค่า">${vis.map(([vg, gi]) => {
@@ -1868,7 +1872,7 @@ function tabLayout() {
     return `<button type="button" role="tab" class="${gi === ag ? 'on' : ''} ${n ? 'has-own' : ''}" aria-selected="${gi === ag}" data-act="setLayoutGroup" data-g="${gi}">${esc(groupShort(vg))}${n ? `<span class="vh"> (ปรับแล้ว ${n})</span>` : ''}</button>`;
   }).join('')}</div>`;
   const head = `${settingsBar('layout')}
-    ${pageHead('ตำแหน่งตัวหนังสือ & ตราครุฑ', 'ปรับขอบ ขนาดอักษร ตราครุฑ ลายมือชื่อ — ตัวอย่างขวาเปลี่ยนตามทันที')}
+    ${pageHead('ขนาดตัวหนังสือ & การจัดหน้า', 'ปรับขนาดอักษร ขอบกระดาษ ตราครุฑ ลายมือชื่อ — ตัวอย่างเปลี่ยนตามทันที')}
     <div class="lay-bar" role="toolbar" aria-label="เครื่องมือจัดหน้า">
       <label class="lay-form"><span>สำหรับ</span><select data-onchange="setLayoutForm">${LAYOUT_FORMS.map(([k, l]) => `<option value="${k}" ${k === f ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="chk sw lay-sw"><input type="checkbox" role="switch" data-oninput="toggleGuides" ${S.ui.guides ? 'checked' : ''}><span>เส้นไกด์</span></label>
@@ -1876,8 +1880,15 @@ function tabLayout() {
       <button class="btn sm outline" data-act="resetLayoutForm">${ix('undo')}<span>${f === 'all' ? 'คืนค่า' : 'ล้างค่าแบบนี้'}</span></button>
       <button class="btn sm primary" data-act="saveLayout">${ix('save')}<span>บันทึก</span></button>
     </div>${tabs}`;
+  const typo = /ตัวหนังสือ/.test(g.title);
+  const spec = typo ? `<div class="lay-spec" id="lay-spec" style="${layoutCssVars(eff)}" aria-label="ตัวอย่างขนาดตัวหนังสือในเอกสาร">
+      <p class="spec-title">คำร้อง</p>
+      <p class="spec-body">ข้าพเจ้าขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้</p>
+      <p class="spec-small">ตัวเล็กในตาราง</p>
+    </div>` : '';
   const body = `<div class="panel flat" role="tabpanel"><h3>${esc(g.title)}<span class="grow"></span>
       <button class="btn sm danger" type="button" data-act="resetLayoutGroup" data-g="${ag}" ${nOwn ? '' : 'disabled'}>${ix('undo')}<span>รีเซ็ตกลุ่มนี้</span></button></h3>
+    ${spec}
     ${f !== 'all' ? '<p class="hint lay-note">ค่าที่ไม่ได้ปรับเฉพาะแบบนี้ ใช้ตามค่ากลาง “ทุกแบบ”</p>' : ''}
     <div class="lay-lines">${g.fields.map(line).join('')}</div></div>`;
   return fit(head, body, '', 'ค่าการจัดหน้า');

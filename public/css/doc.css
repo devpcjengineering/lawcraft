@@ -15,8 +15,8 @@
 .page .p.gap { margin-bottom: calc(.3em + var(--p-gap, 0mm)); }
 .page .p.just { text-align: justify; text-justify: inter-character; }
 .page .p.center { text-align: center; }
-.page .p.big { font-size: 20pt; }
-.page .p.small { font-size: 14pt; }
+.page .p.big { font-size: var(--fs-title, 20pt); }
+.page .p.small { font-size: var(--fs-small, 14pt); }
 .page .b { font-weight: 700; }
 .page .u { text-decoration: underline; }
 .page .r.val { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; }
@@ -78,7 +78,7 @@
 .page .tbl th, .page .tbl td { border: 1px solid #000; padding: 1.5mm 2mm; vertical-align: middle; text-align: center; font-weight: 400; }
 .page .tbl th { font-weight: 700; line-height: 1.1; }
 .page .tbl td { height: 10mm; border-bottom: 1px dotted #000; word-break: break-word; }
-.page .tbl td.small { font-size: 14pt; }
+.page .tbl td.small { font-size: var(--fs-small, 14pt); }
 .page .tbl tr { break-inside: avoid; }
 
 @media screen {

@@ -137,7 +137,7 @@ body.viewer-open { overflow: hidden; }
 .ref-src .ico { width: 14px; height: 14px; }
 
 /* ============================================================
-   5) ตั้งค่า & แม่แบบ (ข้อความในแบบฟอร์ม · ตำแหน่ง&ตราครุฑ · แบบพิมพ์ศาล)
+   5) ตั้งค่า & แม่แบบ (ข้อความในแบบฟอร์ม · ตัวหนังสือ & ตราครุฑ · แบบพิมพ์ศาล)
    ============================================================ */
 .subtabs { margin-bottom: 16px; } .subtabs button { white-space: nowrap; }
 .fit .sub { margin: 0 0 16px; }
@@ -170,7 +170,7 @@ table.simple.forms-tbl tr.used:hover td { background: #eaf2ff; }
 .form-title .pill { margin-left: 6px; vertical-align: 1px; }
 .form-files { display: flex; gap: 8px; }
 
-/* ตำแหน่ง & ตราครุฑ */
+/* ขนาดตัวหนังสือ & การจัดหน้า */
 .lay-bar { gap: 8px 16px; padding: 10px 14px; border-radius: 14px; margin-bottom: 16px; }
 .lay-form { gap: 10px; font-size: 14px; color: #4b5563; }
 .lay-form select { min-width: 200px; }
@@ -185,6 +185,22 @@ table.simple.forms-tbl tr.used:hover td { background: #eaf2ff; }
 .lay-sw { display: inline-flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 500; }
 
 .lay-note { margin: -4px 0 12px; }
+
+.lay-spec {
+  font-family: 'THSarabunIT9', 'TH Sarabun New', 'Sarabun', sans-serif;
+  color: #111;
+  background: #fff;
+  border: 1px solid var(--hair, #e6e7eb);
+  border-radius: 12px;
+  padding: 8px 14px 10px;
+  margin: 0 0 14px;
+  line-height: var(--lh, 1.32);
+}
+.lay-spec p { margin: 0; }
+.lay-spec .spec-title { font-size: var(--fs-title, 20pt); font-weight: 700; text-align: center; }
+.lay-spec .spec-body { font-size: var(--fs, 16pt); }
+.lay-spec .spec-small { font-size: var(--fs-small, 14pt); }
+
 
 .lay-lines { display: grid; }
 .lay-line { grid-template-columns: minmax(0, 1fr) auto 36px; grid-template-areas: 'name val rst' 'rng rng rng' 'pre pre pre'; gap: 4px 12px; align-items: center; padding: 14px 0; }
@@ -289,13 +305,12 @@ table.simple.forms-tbl tr.used:hover td { background: #eaf2ff; }
   .ref-item, .ref-item:first-child { padding: 14px 16px; border-radius: 14px; }
   .ref-more { min-height: 44px; }
 
-  /* --- ตั้งค่า & แม่แบบ: แถบแท็บเลื่อนแนวนอน --- */
-  .subtabs, .gtabs { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: none; margin-left: -4px; margin-right: -4px; padding-left: 4px; padding-right: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
-  .subtabs { margin-left: 0; margin-right: 0; width: 100%; }
-  .subtabs::-webkit-scrollbar, .gtabs::-webkit-scrollbar { display: none; }
+  /* --- ตั้งค่า & แม่แบบ: แท็บห่อบรรทัด ให้อ่านป้ายได้ครบ ไม่ถูกตัด --- */
+  .subtabs, .gtabs, .fit .gtabs { display: flex; flex-wrap: wrap; overflow: visible; max-width: 100%; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+  .subtabs { width: 100%; }
   .subtabs button, .gtabs button { flex: none; }
   .subtabs button .ico { display: none; }
-  .gtabs { padding-bottom: 2px; }
+  .gtabs, .fit .gtabs { padding-bottom: 2px; }
   .fit-foot { margin: 0 calc(var(--gutter, 14px) * -1); padding: 10px var(--gutter, 14px) calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(245, 245, 247, .94); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 -1px 0 rgba(0, 0, 0, .08); }
   .fit-foot .btn { flex: 1 1 100%; }
   .fit-foot .hint { flex: 1 1 100%; }
@@ -317,7 +332,7 @@ table.simple.forms-tbl tr.used:hover td { background: #eaf2ff; }
   .forms-tbl .form-files { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .forms-tbl td[colspan] { grid-column: 1 / -1; }
 
-  /* ตำแหน่ง & ตราครุฑ */
+  /* ขนาดตัวหนังสือ & การจัดหน้า */
   .lay-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
   .lay-bar .lay-form { grid-column: 1 / -1; flex-direction: column; align-items: stretch; gap: 6px; }
   .lay-bar .lay-form select { width: 100%; min-width: 0; }

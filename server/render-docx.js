@@ -1,4 +1,4 @@
-// แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 16 (ปรับได้ที่หน้า "ตำแหน่งตัวหนังสือ & ตราครุฑ")
+// แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 16 (ปรับได้ที่หน้า "ขนาดตัวหนังสือ & การจัดหน้า")
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +22,10 @@ const LINE = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
 let L = resolveLayout(null, '');
 // สัดส่วนย่อของส่วนหน้าที่ยาวเกินแผ่นเดียว (1 = ไม่ย่อ) — ตั้งโดย renderDocx ผ่าน fitFactor(); คูณกับขนาดตัวอักษร/ช่องว่าง/ตราครุฑเท่านั้น
 let FIT = 1;
-const fz = () => Math.round(L['font.size'] * 2 * FIT);            // half-points
+const hp = (pt) => Math.round(pt * 2 * FIT);                      // half-points
+const fz = () => hp(L['font.size']);
+const fzTitle = () => hp(L['font.title']);
+const fzSmall = () => hp(L['font.small']);
 /** ขนาดเครื่องหมายท้ายย่อหน้า (กำหนดความสูงย่อหน้าว่าง) — ตามขนาดย่อเมื่อกำลังย่อส่วนหน้า; ไม่ย่อ = ไม่ตั้ง (ผลเหมือนเดิม) */
 const paraMark = () => (FIT < 1 ? { run: { size: fz() } } : {});
 const lineSp = () => Math.round(L['font.line'] * 250);        // 1.32 → 330
@@ -151,13 +154,13 @@ function blockToDocx(b) {
       else if (b.justify) opts.alignment = AlignmentType.THAI_DISTRIBUTE;
       if (b.hang) opts.indent = { left: cm(b.indent), hanging: cm(b.hang) };
       else if (b.indent) opts.indent = { firstLine: Math.max(0, cm(b.indent + L['body.indent'])) };
-      const base = b.small ? { size: Math.max(Math.round(20 * FIT), fz() - 4) } : {};
+      const base = b.small ? { size: fzSmall() } : {};
       return [para((b.runs || []).map((r) => run(r, base)), { opts, after: (b.gap ? 120 : 60) + mmToTwip(L['body.gap']) })];
     }
     case 'leader': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`${b.label} ${'.'.repeat(60)}`)] })];
     case 'amount': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`จำนวนทุนทรัพย์ ${b.baht || '.'.repeat(30)} บาท ${b.satang || '.'.repeat(10)} สตางค์`)] })];
     case 'center':
-      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.big ? fz() + Math.round(8 * FIT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
+      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.big ? fzTitle() : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
     case 'sig': {
       const out = [];
       const left = mmToTwip(textWidthMm() * (L['sig.left'] / 100));
@@ -175,11 +178,11 @@ function blockToDocx(b) {
       while (rows.length < (b.minRows || 0)) rows.push(b.head.map(() => ''));
       const bd = { top: LINE, bottom: LINE, left: LINE, right: LINE };
       const mkCell = (t, i, head) => {
-        let size = head ? Math.max(20, fz() - 4) : fz();
+        let size = head ? fzSmall() : fz();
         let textStr = String(t ?? '');
         if (t && typeof t === 'object' && t.text !== undefined) {
           textStr = String(t.text ?? '');
-          if (t.small) size = Math.max(20, fz() - 4);
+          if (t.small) size = fzSmall();
         }
         return new TableCell({
           borders: bd, width: { size: b.widths[i], type: WidthType.PERCENTAGE }, verticalAlign: VerticalAlign.CENTER,

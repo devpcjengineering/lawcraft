@@ -1,10 +1,10 @@
-// การจัดหน้ากระดาษและตำแหน่งตัวหนังสือ/ตราครุฑของแบบฟอร์มศาล — แก้ได้จากหลังบ้านหน้า "ตำแหน่งตัวหนังสือ & ตราครุฑ"
+// การจัดหน้ากระดาษและขนาดตัวหนังสือ/ตราครุฑของแบบฟอร์มศาล — แก้ได้จากหลังบ้านหน้า "ขนาดตัวหนังสือ & การจัดหน้า"
 // ใช้ร่วมกันทั้งตัวอย่างบนหน้าเว็บ (CSS) และไฟล์ Word (docx)
 // ค่าที่เก็บ: { all: {...เฉพาะคีย์ที่แก้}, forms: { complaint: {...}, prayer: {...} } }  คีย์ใช้ path แบบ "emblem.width"
 
 export const LAYOUT_DEFAULTS = {
   'page.top': 18, 'page.bottom': 20, 'page.left': 25, 'page.right': 18,
-  'font.size': 16, 'font.line': 1.32,
+  'font.size': 16, 'font.title': 20, 'font.small': 14, 'font.line': 1.32,
   'body.indent': 0,          // ซม. เพิ่ม/ลดย่อหน้าบรรทัดแรกของเนื้อหา
   'body.gap': 0,             // มม. ระยะห่างระหว่างย่อหน้าที่เพิ่ม
   'emblem.show': 1, 'emblem.width': 24, 'emblem.dx': 0, 'emblem.dy': 0,
@@ -26,7 +26,9 @@ export const LAYOUT_GROUPS = [
     { k: 'page.right', label: 'ขอบขวา', unit: 'มม.', min: 5, max: 50, step: 1 },
   ] },
   { title: 'ตัวหนังสือ & เนื้อหา', fields: [
-    { k: 'font.size', label: 'ขนาดตัวอักษร', unit: 'pt', min: 12, max: 20, step: 0.5, hint: 'แบบพิมพ์ศาลใช้ 16 pt (TH Sarabun IT๙)' },
+    { k: 'font.size', label: 'ขนาดตัวอักษร (เนื้อหา)', unit: 'pt', min: 12, max: 20, step: 0.5, hint: 'แบบพิมพ์ศาลใช้ 16 pt (TH Sarabun IT๙) — มีผลทั้งตัวอย่าง PDF และไฟล์ Word' },
+    { k: 'font.title', label: 'ขนาดหัวเรื่อง', unit: 'pt', min: 14, max: 24, step: 0.5, hint: 'ชื่อแบบและข้อความตัวใหญ่ ค่าเริ่มต้น 20 pt' },
+    { k: 'font.small', label: 'ขนาดตัวเล็ก', unit: 'pt', min: 10, max: 18, step: 0.5, hint: 'เชิงอรรถและช่องตารางที่ระบุว่าตัวเล็ก ค่าเริ่มต้น 14 pt' },
     { k: 'font.line', label: 'ระยะบรรทัด', unit: '×', min: 1, max: 2, step: 0.02 },
     { k: 'body.indent', label: 'ย่อหน้าบรรทัดแรก (ปรับเพิ่ม)', unit: 'ซม.', min: -1.5, max: 2, step: 0.1 },
     { k: 'body.gap', label: 'ระยะห่างระหว่างย่อหน้า (เพิ่ม)', unit: 'มม.', min: 0, max: 10, step: 0.5 },
@@ -79,7 +81,7 @@ const mm = (v) => `${v}mm`;
 export function layoutCssVars(L) {
   return [
     `--pt:${mm(L['page.top'])}`, `--pb:${mm(L['page.bottom'])}`, `--pl:${mm(L['page.left'])}`, `--pr:${mm(L['page.right'])}`,
-    `--fs:${L['font.size']}pt`, `--lh:${L['font.line']}`,
+    `--fs:${L['font.size']}pt`, `--fs-title:${L['font.title']}pt`, `--fs-small:${L['font.small']}pt`, `--lh:${L['font.line']}`,
     `--ind-add:${L['body.indent']}cm`, `--p-gap:${mm(L['body.gap'])}`,
     `--em-w:${mm(L['emblem.width'])}`, `--em-x:${mm(L['emblem.dx'])}`, `--em-y:${mm(L['emblem.dy'])}`, `--em-show:${L['emblem.show'] ? 'block' : 'none'}`,
     `--ti-x:${mm(L['title.dx'])}`, `--ti-y:${mm(L['title.dy'])}`,

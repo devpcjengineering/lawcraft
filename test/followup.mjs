@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { newCase, newParty, newWitness, uid, isFiled, caseNoParts, filedBadge, caseListInfo, validateCase, witnessList, caseLabel, migrateCaseYears } from '../shared/model.js';
 import { buildDocuments, isPostFilingDoc } from '../shared/docs.js';
 import { toThaiDigits } from '../shared/thai.js';
-import { resolveLayout } from '../shared/layout.js';
+import { resolveLayout, layoutCssVars, LAYOUT_DEFAULTS } from '../shared/layout.js';
 import { renderDocx } from '../server/render-docx.js';
+import JSZip from 'jszip';
 
 const data = { laws: [], items: [], formText: {} };
 const tops = (docs) => docs.map((d) => [d.id, d.blocks.find((b) => b.t === 'top')]);
@@ -162,6 +163,37 @@ for (const type of ['criminal', 'civil']) {
   const L = { all: {}, forms: { witness: { 'caseNo.dy': 0.1 } } };
   assert.equal(resolveLayout(L, 'witnessExtra')['caseNo.dy'], 0.1);
   assert.equal(resolveLayout({ all: {}, forms: { witness: { 'caseNo.dy': 0.1 }, witnessExtra: { 'caseNo.dy': 2 } } }, 'witnessExtra')['caseNo.dy'], 2);
+}
+
+{ // ขนาดตัวหนังสือ: ค่าเริ่มต้นเท่าของเดิม (16 / 20 / 14) จนกว่าจะตั้งค่า
+  const d = resolveLayout(null, '');
+  assert.equal(d['font.size'], 16);
+  assert.equal(d['font.title'], 20);
+  assert.equal(d['font.small'], 14);
+  assert.equal(LAYOUT_DEFAULTS['font.size'], 16);
+  const css = layoutCssVars(d);
+  assert.match(css, /--fs:16pt/);
+  assert.match(css, /--fs-title:20pt/);
+  assert.match(css, /--fs-small:14pt/);
+  const L = { all: { 'font.size': 14, 'font.title': 18, 'font.small': 12 }, forms: { motion: { 'font.size': 15 } } };
+  assert.equal(resolveLayout(L, 'complaint')['font.size'], 14);
+  assert.equal(resolveLayout(L, 'complaint')['font.title'], 18);
+  assert.equal(resolveLayout(L, 'motion')['font.size'], 15);
+  assert.equal(resolveLayout(L, 'motion')['font.title'], 18);
+  assert.match(layoutCssVars(resolveLayout(L, 'motion')), /--fs:15pt/);
+}
+
+{ // ไฟล์ Word ใช้ขนาดที่ตั้งไว้ (half-points = pt × 2)
+  const docs = [{ id: 'motion', title: 'คำร้อง', blocks: [
+    { t: 'center', text: 'หัวเรื่องทดสอบ', big: true },
+    { t: 'p', runs: [{ text: 'เนื้อหาทดสอบ' }] },
+    { t: 'p', small: true, runs: [{ text: 'ตัวเล็กทดสอบ' }] },
+  ] }];
+  const buf = await renderDocx(docs, 'ทดสอบขนาด', { all: { 'font.size': 14, 'font.title': 18, 'font.small': 12 }, forms: {} });
+  const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+  assert.ok(xml.includes('w:val="28"'), 'เนื้อหา 14 pt = 28 half-points');
+  assert.ok(xml.includes('w:val="36"'), 'หัวเรื่อง 18 pt = 36 half-points');
+  assert.ok(xml.includes('w:val="24"'), 'ตัวเล็ก 12 pt = 24 half-points');
 }
 
 { // ออกไฟล์ Word ได้ (ทุกบล็อกที่ใช้ รวมตารางบัญชีพยานเพิ่มเติม)

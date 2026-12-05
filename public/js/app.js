@@ -201,18 +201,24 @@ hooks.preview = () => schedulePreview();
 /** ปรับตำแหน่ง/ขนาดแล้วเห็นเลื่อนตามทันที: อัปเดตตัวแปร CSS ของ .page ที่แสดงอยู่ ไม่สร้างเอกสารใหม่ */
 hooks.layoutLive = () => {
   const inner = document.getElementById('pv-inner');
-  if (!inner || !S.c) return;
-  inner.classList.toggle('pv-guides', !!S.ui.guides);
+  if (inner && S.c) {
+    inner.classList.toggle('pv-guides', !!S.ui.guides);
+    inner.querySelectorAll('.page[data-doc]').forEach((pg) => {
+      pg.style.cssText = layoutCssVars(resolveLayout(S.data.layout, pg.dataset.doc));
+      pg.classList.add('lay-flash');
+    });
+    clearTimeout(hooks._flash);
+    hooks._flash = setTimeout(() => inner.querySelectorAll('.lay-flash').forEach((p) => p.classList.remove('lay-flash')), 350);
+  }
   applyBrand();
-  inner.querySelectorAll('.page[data-doc]').forEach((pg) => {
-    pg.style.cssText = layoutCssVars(resolveLayout(S.data.layout, pg.dataset.doc));
-    pg.classList.add('lay-flash');
-  });
-  clearTimeout(hooks._flash);
-  hooks._flash = setTimeout(() => inner.querySelectorAll('.lay-flash').forEach((p) => p.classList.remove('lay-flash')), 350);
+  const spec = document.getElementById('lay-spec');
+  if (spec) {
+    const f = S.ui.layoutForm || 'all';
+    spec.style.cssText = layoutCssVars(resolveLayout(S.data.layout, f === 'all' ? '' : f));
+  }
 };
 
-/** ขนาดโลโก้ครุฑบนหลังบ้านตามที่ตั้งไว้ในหน้า “ตำแหน่งตัวหนังสือ & ตราครุฑ” */
+/** ขนาดโลโก้ครุฑบนหลังบ้านตามที่ตั้งไว้ในหน้า “ขนาดตัวหนังสือ & การจัดหน้า” */
 function applyBrand() {
   const h = Number(S.data.layout?.all?.['brand.admin']);
   document.documentElement.style.setProperty('--brand-h', (h >= 12 && h <= 64 ? h : 28) + 'px');
@@ -576,7 +582,7 @@ function schedulePreview(now) {
 
 function currentDocs() { return buildDocuments(S.c, S.data); }
 
-// หน้า “ตำแหน่งตัวหนังสือ & ตราครุฑ”: เลือกแบบใดต้องเห็นเอกสารแบบนั้นทันที แม้ยังไม่ได้เปิดใช้ในชุด (เช่น ใบแต่งทนาย)
+// หน้า “ขนาดตัวหนังสือ & การจัดหน้า”: เลือกแบบใดต้องเห็นเอกสารแบบนั้นทันที แม้ยังไม่ได้เปิดใช้ในชุด (เช่น ใบแต่งทนาย)
 const LAYOUT_DOCKEY = { complaint: 'complaint', prayer: 'prayer', attachment: 'attachment', service: 'service', motion: 'motions', witness: 'witness', witnessExtra: 'witnessExtra', summons: 'summons', witnessSummons: 'witnessSummons', witnessRequest: 'witnessRequest', attorney: 'attorney', proxy: 'proxy', answer: 'answer', settlement: 'settlement', appeal: 'appeal' };
 const isDocOf = (d, key) => d.id === key || d.id.startsWith(key + '-') || (key === 'motions' && d.id.startsWith('motion-'));
 function previewDocs() {
