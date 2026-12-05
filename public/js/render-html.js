@@ -32,14 +32,24 @@ const dotField = (v, w = 8) => (v ? `<span class="val">${esc(v)}</span>` : `<spa
 
 function blockHtml(b, doc) {
   switch (b.t) {
-    case 'top':
-      return `<div class="top${b.kinds ? ' kinds' : ''}">
-        <div class="top-l"><span class="circle"></span><div><div>${b.formNo ? esc(b.formNo) : '&nbsp;'}</div><div class="top-title">${b.kinds ? `<div>${b.kinds.all.map((k) => `<span class="${k === b.kinds.on ? '' : 'strike'}">${esc(k)}</span>`).join(' / ')}</div>` : ''}${b.title ? esc(b.title).replace(/\n/g, '<br>') : ''}</div>${b.copyMark ? `<div class="copy-mark${b.noEmblem ? ' low' : ''}">${esc(b.copyMark)}</div>` : ''}</div></div>
+    case 'top': {
+      const kinds = b.kinds
+        ? `<div class="top-kinds">${b.kinds.all.map((k) => `<span class="${k === b.kinds.on ? '' : 'strike'}">${esc(k)}</span>`).join(' / ')}</div>`
+        : '';
+      const title = b.title ? esc(b.title).replace(/\n/g, '<br>') : '';
+      // ช่องว่างเลขคดีแดงให้พอสำหรับค่าอย่าง คม๙๐/๒๕๖๙ ไม่ยืดยาวเกินเลขดำที่กรอกแล้ว
+      const noW = 2.8, yrW = 2.4;
+      const cls = `top${b.kinds ? ' kinds' : ''}${b.courtUse ? ' has-use' : ''}${b.noEmblem ? ' no-em' : ''}`;
+      return `<div class="${cls}">
+        <div class="top-form"><span class="circle" aria-hidden="true"></span><span class="form-no">${b.formNo ? esc(b.formNo) : '&nbsp;'}</span></div>
         <div class="top-c">${b.noEmblem ? '' : '<img src="/garuda.png" alt="ตราครุฑ">'}</div>
-        <div class="top-r">${b.courtUse ? '<div class="court-use">สำหรับศาลใช้</div>' : ''}
-          ${b.noEmblem && !b.black ? '' : `<div>คดีหมายเลขดำที่ ${dotField(b.black, 4.5)}/${dotField(b.yearBlack, 3)}</div>`}
-          ${b.showRed && !b.noEmblem ? `<div>คดีหมายเลขแดงที่ ${dotField(b.red, 4.5)}/${dotField(b.yearRed, 3)}</div>` : ''}
-        </div></div>`;
+        ${b.courtUse ? '<div class="court-use">สำหรับศาลใช้</div>' : ''}
+        ${b.noEmblem && !b.black ? '' : `<div class="top-black">คดีหมายเลขดำที่ ${dotField(b.black, noW)}/${dotField(b.yearBlack, yrW)}</div>`}
+        ${kinds || title ? `<div class="top-title">${kinds}${title}</div>` : ''}
+        ${b.showRed && !b.noEmblem ? `<div class="top-red">คดีหมายเลขแดงที่ ${dotField(b.red, noW)}/${dotField(b.yearRed, yrW)}</div>` : ''}
+        ${b.copyMark ? `<div class="copy-mark${b.noEmblem ? ' low' : ''}">${esc(b.copyMark)}</div>` : ''}
+      </div>`;
+    }
     case 'leader': return `<div class="ldr"><span>${esc(b.label)}</span><span class="ldr-fill"></span></div>`;
     case 'amount': return `<div class="ldr"><span>จำนวนทุนทรัพย์</span><span class="ldr-fill">${esc(b.baht)}</span><span>บาท</span><span class="ldr-fill s">${esc(b.satang)}</span><span>สตางค์</span></div>`;
     case 'subtitle': return `<div class="subtitle">${esc(b.text)}</div>`;

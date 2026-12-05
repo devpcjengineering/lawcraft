@@ -212,6 +212,25 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(betweenChunk.includes('w:sz w:val="28"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 14 pt');
 }
 
+{ // หัวแบบพิมพ์: คอลัมน์ซ้าย/ขวากว้างเท่ากัน ช่องว่างเลขแดงสั้นกว่าเดิม
+  const docs = [{ id: 'complaint', title: 'คำฟ้อง', blocks: [
+    { t: 'top', formNo: '(๔)', title: 'คำฟ้อง', black: 'คม๙๐', yearBlack: '๒๕๖๙', showRed: true },
+  ] }];
+  const buf = await renderDocx(docs, 'ทดสอบหัว', { all: {}, forms: {} });
+  const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+  const ws = [...xml.matchAll(/w:tcW w:type="pct" w:w="(\d+)"/g)].map((m) => +m[1]);
+  const firstThree = ws.slice(0, 3);
+  assert.equal(firstThree.length, 3, 'ตารางหัวมี 3 คอลัมน์');
+  assert.equal(firstThree[0] + firstThree[1] + firstThree[2], 5000, 'ความกว้างรวม 100% (docx pct = /50)');
+  assert.equal(firstThree[0], firstThree[2], 'คอลัมน์ซ้ายกับขวากว้างเท่ากัน ให้ครุฑอยู่กึ่งกลาง');
+  const redAt = xml.indexOf('คดีหมายเลขแดงที่');
+  assert.ok(redAt > 0, 'มีคดีหมายเลขแดงที่');
+  const redChunk = xml.slice(redAt, xml.indexOf('</w:p>', redAt));
+  const dots = [...redChunk.matchAll(/[.]{5,}/g)].map((m) => m[0].length);
+  assert.ok(dots.length >= 1 && dots.every((n) => n <= 10), 'ช่องว่างเลขแดงสั้น (ไม่เกิน 10 จุดต่อช่อง) ได้ ' + dots);
+  assert.ok(xml.includes('○  (๔)') || xml.includes('(๔)'), 'มีเลขแบบ');
+}
+
 { // ออกไฟล์ Word ได้ (ทุกบล็อกที่ใช้ รวมตารางบัญชีพยานเพิ่มเติม)
   const c = base('criminal');
   c.caseNoBlack = 'อ.123'; c.caseYearBlack = '2569';

@@ -52,12 +52,12 @@ function run(r, base = {}) {
 const para = (children, o = {}) => new Paragraph({ children, spacing: { after: Math.round((o.after ?? 60) * FIT), line: lineSp() }, ...o.opts });
 const txt = (text, extra = {}) => new TextRun({ text: TD(text), font: FONT, size: fz(), ...extra });
 
-function dotted(text, size) {
-  return text ? new TextRun({ text: TD(text), font: FONT, size: size || fz(), underline: { type: 'dotted' } }) : new TextRun({ text: '.'.repeat(18), font: FONT, size: size || fz() });
+function dotted(text, size, emptyLen = 18) {
+  return text ? new TextRun({ text: TD(text), font: FONT, size: size || fz(), underline: { type: 'dotted' } }) : new TextRun({ text: '.'.repeat(emptyLen), font: FONT, size: size || fz() });
 }
 
 function cell(children, o = {}) {
-  return new TableCell({ children, borders: o.borders || { top: NONE, bottom: NONE, left: NONE, right: NONE }, width: o.w ? { size: o.w, type: WidthType.PERCENTAGE } : undefined, verticalAlign: o.v, margins: o.margins });
+  return new TableCell({ children, borders: o.borders || { top: NONE, bottom: NONE, left: NONE, right: NONE }, width: o.w ? { size: o.w, type: WidthType.PERCENTAGE } : undefined, verticalAlign: o.v, margins: o.margins, verticalMerge: o.merge });
 }
 
 /** ปีกกา “{” แบบเวกเตอร์สูง hMm มม. (ปลายแหลมตรงกลาง หัว/ท้ายโค้งขนาดคงที่) */
@@ -81,34 +81,71 @@ function blockToDocx(b) {
     case 'top': {
       const img = getEmblem();
       const wpx = Math.round(mmToPx(L['emblem.width']) * FIT);
-      const left = [
-        new Paragraph({ indent: shiftIndent(L['title.dx']), spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: lineSp() }, children: [txt(`○  ${b.formNo}`, { size: fzTitle() })] }),
-        ...(b.kinds ? [para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzTitle() })] : []), txt(k, { size: fzTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: shiftIndent(L['title.dx']) } })] : []),
-        ...(b.title ? String(b.title).split('\n') : []).map((l) => (b.kinds
-          ? para([txt(l, { size: fzTitle() })], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: shiftIndent(L['title.dx']) } })
-          : para([txt('      ' + l, { size: fzTitle() })], { after: 0, opts: { indent: shiftIndent(L['title.dx']) } }))),
-        // สำเนาชุดที่ 2 ขึ้นไป: “สำเนาถูกต้อง” ใต้ชื่อเอกสาร (บรรทัดถัดจากชื่อ)
-        ...(b.copyMark ? [new Paragraph({ indent: shiftIndent(L['title.dx']), spacing: { before: b.noEmblem ? mmToTwip(10 * FIT) : 0, after: 0, line: lineSp() }, children: [txt('      ' + String(b.copyMark), { underline: {} })] })] : []),
-      ];
-      const mid = [new Paragraph({
-        alignment: AlignmentType.CENTER, indent: shiftIndent(L['emblem.dx'], true),
+      // คอลัมน์ซ้าย/ขวากว้างเท่ากัน เพื่อให้ตราครุฑอยู่กึ่งกลางความกว้างเนื้อหา แล้วเลื่อนชดเชยขอบหน้าที่ไม่เท่ากันให้กึ่งกลางหน้ากระดาษ
+      let midW = Math.max(25, Math.round(((L['emblem.width'] + 8) / textWidthMm()) * 100));
+      const leftW = Math.floor((100 - midW) / 2);
+      const rightW = leftW;
+      midW = 100 - leftW - rightW;
+      const emShift = (L['page.right'] - L['page.left']) / 2 + L['emblem.dx'];
+      const ti = shiftIndent(L['title.dx']);
+      const cn = shiftIndent(L['caseNo.dx']);
+      const headLine = lineSp();
+      const formPara = new Paragraph({
+        indent: ti,
+        spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: headLine },
+        children: [txt(`○  ${b.formNo}`, { size: fzTitle() })],
+      });
+      const titleParas = [];
+      if (b.kinds) {
+        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzTitle() })] : []), txt(k, { size: fzTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } }));
+      }
+      if (b.title) {
+        for (const l of String(b.title).split('\n')) {
+          titleParas.push(b.kinds
+            ? para([txt(l, { size: fzTitle() })], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } })
+            : para([txt('      ' + l, { size: fzTitle() })], { after: 0, opts: { indent: ti } }));
+        }
+      }
+      if (b.copyMark) {
+        titleParas.push(new Paragraph({ indent: ti, spacing: { before: b.noEmblem ? mmToTwip(10 * FIT) : 0, after: 0, line: headLine }, children: [txt('      ' + String(b.copyMark), { underline: {} })] }));
+      }
+      // ช่องว่างเลขคดีให้พอสำหรับค่าอย่าง คม๙๐/๒๕๖๙
+      const caseDots = (no, year) => [dotted(no, undefined, 10), txt(' / '), dotted(year, undefined, 8)];
+      const blackPara = (!(b.noEmblem && !b.black))
+        ? new Paragraph({ indent: cn, spacing: { before: mmToTwip(Math.max(0, L['caseNo.dy']) * FIT), after: 0, line: headLine }, children: [txt('คดีหมายเลขดำที่ '), ...caseDots(b.black, b.yearBlack)] })
+        : new Paragraph({ children: [] });
+      const redPara = (b.showRed && !b.noEmblem)
+        ? new Paragraph({ indent: cn, spacing: { after: 0, line: headLine }, children: [txt('คดีหมายเลขแดงที่ '), ...caseDots(b.red, b.yearRed)] })
+        : new Paragraph({ children: [] });
+      const midKids = [new Paragraph({
+        alignment: AlignmentType.CENTER, indent: shiftIndent(emShift, true),
         spacing: { before: mmToTwip(Math.max(0, L['emblem.dy']) * FIT), after: 0 },
         children: img && !b.noEmblem && L['emblem.show'] ? [new ImageRun({ data: img, type: 'png', transformation: { width: wpx, height: Math.round(wpx * 1.036) } })] : [],
       })];
-      const right = [];
-      const cn = { indent: shiftIndent(L['caseNo.dx']) };
-      let first = true;
-      const push = (children, o = {}) => {
-        right.push(new Paragraph({ ...cn, ...o, spacing: { before: first ? mmToTwip(Math.max(0, L['caseNo.dy']) * FIT) : 0, after: 0, line: lineSp() }, children })); first = false;
-      };
-      if (b.courtUse) push([txt('สำหรับศาลใช้', { underline: {} })], { alignment: AlignmentType.RIGHT });
-      if (!(b.noEmblem && !b.black)) push([txt('คดีหมายเลขดำที่ '), dotted(b.black), txt(' / '), dotted(b.yearBlack)]);
-      if (b.showRed && !b.noEmblem) push([txt('คดีหมายเลขแดงที่ '), dotted(b.red), txt(' / '), dotted(b.yearRed)]);
-      const midW = Math.max(25, Math.round(((L['emblem.width'] + 8) / textWidthMm()) * 100));
-      return [new Table({
+      const rows = [
+        new TableRow({ children: [
+          cell([formPara], { w: leftW, v: VerticalAlign.BOTTOM }),
+          cell(midKids, { w: midW, v: VerticalAlign.TOP, merge: 'restart' }),
+          cell([blackPara], { w: rightW, v: VerticalAlign.BOTTOM }),
+        ] }),
+      ];
+      const extra = Math.max(titleParas.length, (b.showRed && !b.noEmblem) ? 1 : 0);
+      for (let i = 0; i < extra; i++) {
+        const leftKids = [titleParas[i] || new Paragraph({ children: [] })];
+        const rightKids = [i === 0 ? redPara : new Paragraph({ children: [] })];
+        rows.push(new TableRow({ children: [
+          cell(leftKids, { w: leftW, v: VerticalAlign.BOTTOM }),
+          cell([new Paragraph({ children: [] })], { w: midW, merge: 'continue' }),
+          cell(rightKids, { w: rightW, v: VerticalAlign.BOTTOM }),
+        ] }));
+      }
+      const out = [];
+      if (b.courtUse) out.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 0, line: headLine }, children: [txt('สำหรับศาลใช้', { underline: {} })] }));
+      out.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
-        rows: [new TableRow({ children: [cell(left, { w: Math.round((100 - midW) * 0.45) }), cell(mid, { w: midW }), cell(right, { w: Math.round((100 - midW) * 0.55) })] })],
-      }), para([], { after: 60, opts: paraMark() })];
+        rows,
+      }), para([], { after: 60, opts: paraMark() }));
+      return out;
     }
     case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true, size: fzTitle() })] })];
     case 'court': {
