@@ -47,7 +47,7 @@ assert.equal(filerOpeningText(def.filer), `ข้าพเจ้า ${def.filer.
 const agent = parseFiler({ name: 'นายก ใจดี', role: 'ผู้รับมอบอำนาจจำเลย' }, c, { required: true });
 assert.equal(agent.ok, true);
 assert.match(agent.filer.principal, /ณัฐวัฒน์/);
-assert.equal(filerOpeningText(agent.filer), `ข้าพเจ้า นายก ใจดี ผู้รับมอบอำนาจจำเลย ของ ${agent.filer.principal}`);
+assert.equal(filerOpeningText(agent.filer), 'ข้าพเจ้า นายก ใจดี ผู้รับมอบอำนาจจำเลย');
 assert.equal(filerStatusLabel(agent.filer), 'ผู้รับมอบอำนาจจำเลย');
 
 const other = parseFiler({ name: 'นายสมชาย ใจดี', role: 'อื่น ๆ', roleOther: 'ผู้จัดการมรดก' }, c, { required: true });
@@ -89,7 +89,7 @@ d = buildDocuments(c, data).find((x) => x.id === 'motion-m2');
 const s1 = textOf(d);
 assert.match(s1, /นายก ใจดี/);
 assert.match(s1, /ผู้รับมอบอำนาจจำเลย/);
-assert.match(s1, /ของ/);
+assert.equal(/ของ\s*นายณัฐวัฒน์/.test(s1), false, 'คำขึ้นต้นไม่มี ของ ผู้มอบอำนาจ');
 assert.match(s1, /ณัฐวัฒน์/);
 assert.match(s1, /"label":"ผู้รับมอบอำนาจจำเลย"/);
 assert.ok(!s1.includes('"label":"ผู้ร้อง"') || s1.indexOf('"label":"ผู้รับมอบอำนาจจำเลย"') >= 0);
@@ -199,7 +199,34 @@ const withPrin = parseFiler({
 }, {}, { required: true });
 assert.equal(
   filerOpeningText(withPrin.filer),
-  'ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย ของ นายณัฐวัฒน์ จันทร์สว่าง อายุ ๒๕ ปี อาชีพ นักธุรกิจ เลขประจำตัวประชาชน ๑-๔๐๙๙-๐๒๙๗๔-๔๙-๔ โทรศัพท์ ๐๖๑-๖๓๘-๐๔๒๐ ไปรษณีย์อิเล็กทรอนิกส์ narubet.rak@gmail.com',
+  'ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย อายุ ๒๕ ปี อาชีพ นักธุรกิจ เลขประจำตัวประชาชน ๑-๔๐๙๙-๐๒๙๗๔-๔๙-๔ โทรศัพท์ ๐๖๑-๖๓๘-๐๔๒๐ ไปรษณีย์อิเล็กทรอนิกส์ narubet.rak@gmail.com',
 );
+assert.equal(filerOpeningText(withPrin.filer).includes('ของ'), false);
+assert.equal(formatFilerForPrompt(withPrin.filer).includes('ของ นายณัฐวัฒน์'), false);
+
+
+// ค่าเริ่มต้น/สถานะจำเลย: บรรทัดเต็มตามแบบพิมพ์คู่ความจากสำนวน (หมู่ที่ ตรอก/ซอย โทรสาร ว่าง = "-")
+df.idCard = '1429900608075';
+df.ethnicity = 'ไทย';
+df.nationality = 'ไทย';
+df.occupation = 'นักศึกษา';
+df.age = '19';
+df.address = { no: '119/1', moo: '', building: '', soi: '', road: 'เลย-เชียงคาน', sub: 'กุดป่อง', district: 'เมืองเลย', province: 'เลย', zip: '42000' };
+df.phone = '093-753-5407';
+df.fax = '';
+df.email = 'cheerga50@gmail.com';
+c.parties = [pl, df];
+const defFields = { filerPrefix: 'นาย', filerFirst: 'ณัฐวัฒน์', filerLast: 'จันทร์สว่าง', filerName: 'นายณัฐวัฒน์ จันทร์สว่าง', filerRole: 'จำเลย', filerIdCard: '1429900608075', filerAge: '19', filerOccupation: 'นักศึกษา', filerPhone: '093-753-5407', filerEmail: 'cheerga50@gmail.com', filerAutoFrom: 'จำเลย' };
+c.motions = [{ id: 'm-def', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', ...defFields }];
+d = buildDocuments(c, data).find((x) => x.id === 'motion-m-def');
+const paras = d.blocks.filter((b) => b.t === 'p').map((b) => (b.runs || []).map((r) => r.text || '').join(''));
+const opening = paras.find((x) => x.startsWith('ข้าพเจ้า'));
+assert.ok(opening, 'มีบรรทัดคำขึ้นต้นจำเลย');
+assert.equal(
+  opening,
+  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล กุดป่อง อำเภอ เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
+);
+assert.match(paras.join('\n'), /ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้/);
+assert.equal(opening.includes('ของ'), false);
 
 console.log('petition-filer ok');

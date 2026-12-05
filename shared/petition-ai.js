@@ -29,7 +29,8 @@ export const SYSTEM_PROMPT = `คุณเป็นนิติกรที่�
 8. ถ้าผู้ใช้ระบุรายชื่อ ให้ครบทุกราย ที่อยู่คัดลอกจากเอกสาร ห้ามเว้น (……) ถ้าเอกสารมีที่อยู่แล้ว
 9. ห้ามคัดลอกข้อความกำชับในหมายเหตุ (เช่น ไม่รวม..., X, OnlyFans) ลงในตัวคำร้อง
 10. ห้ามใส่หัว คำร้อง / คดีหมายเลขดำ / ศาล / ระหว่าง / ข้าพเจ้า / ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้ / ขอศาลได้โปรดอนุญาต (บรรทัดปิดท้ายเดี่ยว ๆ) / ควรมิควรแล้วแต่จะโปรด / ลงชื่อ / แหล่งที่มา
-11. ใช้เลขข้อไทย และคั่นแต่ละข้อด้วยบรรทัดว่าง`;
+11. ใช้เลขข้อไทย และคั่นแต่ละข้อด้วยบรรทัดว่าง
+12. ห้ามเขียนคำว่า ของ ตามด้วยชื่อผู้มอบอำนาจหรือจำเลย ต่อท้ายสถานะผู้ยื่น เพราะระบบไม่ใส่ส่วนนี้`;
 
 export function estimateTokens(text) {
   return Math.max(1, Math.floor(String(text || '').length / CHARS_PER_TOKEN));
@@ -240,6 +241,28 @@ export function stripStandaloneClosing(text, phrase) {
   return String(text || '').replace(re, '\n').replace(/\n{3,}/g, '\n\n');
 }
 
+
+/** ตัดคำขึ้นต้นที่โมเดลเขียนซ้ำ (อาจยาวหลายบรรทัดแบบจำเลย หรือมี "ของ …") จนถึงขอยื่นคำร้อง */
+function stripFilerLead(t) {
+  const lines = String(t || '').split('\n');
+  let start = 0;
+  while (start < lines.length && !String(lines[start]).trim()) start++;
+  const first = lines[start] || '';
+  const looksLikeLead = /\s*ข้าพเจ้า/.test(first) && /อายุ|อาชีพ|เลขประจำตัวประชาชน|โทรศัพท์|ไปรษณีย์อิเล็กทรอนิกส์|เชื้อชาติ|สัญชาติ|อยู่บ้านเลขที่|จำเลย|โจทก์|ผู้ร้อง|ผู้รับมอบอำนาจ|ทนาย| ของ |มีข้อความ(?:ดังนี้|ตามที่จะกล่าวต่อไปนี้)/.test(first);
+  if (!looksLikeLead && !/^\s*ขอยื่นคำร้อง/.test(first) && !/^\s*ของ\s+\S/.test(first)) return t;
+  const isBody = (s) => /^\s*(เรื่อง\s*[:：]|ข้อ\s+[0-9๐-๙]+)/.test(s) || /^\s*-{3,}\s*$/.test(s);
+  let i = start;
+  const n = Math.min(lines.length, start + 12);
+  while (i < n) {
+    const line = lines[i];
+    if (i > start && isBody(line)) break;
+    i += 1;
+    if (/ขอยื่นคำร้อง/.test(line) && /มีข้อความ/.test(line)) break;
+    if (i > start && !String(line).trim() && isBody(lines[i] || '')) break;
+  }
+  return lines.slice(i).join('\n');
+}
+
 export function motionBodyFromDraft(raw, opts) {
   let t = String(raw || '').trim();
   t = t.replace(/^```[\s\S]*?```/g, (b) => b.replace(/^```[a-z]*\n?|\n?```$/g, ''));
@@ -255,8 +278,7 @@ export function motionBodyFromDraft(raw, opts) {
   t = t.replace(/^\s*วันที่\s.*พุทธศักราช.*$/m, '');
   t = t.replace(/^\s*ความ\s+.*$/m, '');
   t = t.replace(/^\s*ระหว่าง\s+.*$/m, '');
-  t = t.replace(/^\s*ข้าพเจ้า[^\n]*(?:อายุ|อาชีพ|เลขประจำตัวประชาชน|โทรศัพท์|ไปรษณีย์อิเล็กทรอนิกส์|จำเลย|โจทก์|ผู้ร้อง|ผู้รับมอบอำนาจ|ทนาย)[^\n]*(?:\n[ \t]*ขอยื่นคำร้อง[^\n]*)?\s*/m, '');
-  t = t.replace(/^\s*ข้าพเจ้า[^\n]*มีข้อความ(?:ดังนี้|ตามที่จะกล่าวต่อไปนี้)\s*/m, '');
+  t = stripFilerLead(t);
   t = t.replace(/^\s*ขอยื่นคำร้อง(?:ต่อศาล)?[^\n]*มีข้อความ(?:ดังนี้|ตามที่จะกล่าวต่อไปนี้)\s*/m, '');
   t = t.replace(/\n?\s*ควรมิควรแล้วแต่จะโปรด[\s\S]*$/m, '');
   t = t.replace(/\n?\s*ลงชื่อ[\s\S]*$/m, '');

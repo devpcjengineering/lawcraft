@@ -26,7 +26,7 @@ export const LAYOUT_GROUPS = [
     { k: 'page.right', label: 'ขอบขวา', unit: 'มม.', min: 5, max: 50, step: 1 },
   ] },
   { title: 'ตัวหนังสือ & เนื้อหา', fields: [
-    { k: 'font.size', label: 'ขนาดตัวอักษร (เนื้อหา)', unit: 'pt', min: 12, max: 20, step: 0.5, hint: 'แบบพิมพ์ศาลใช้ 16 pt (TH Sarabun IT๙) — มีผลทั้งตัวอย่าง PDF และไฟล์ Word' },
+    { k: 'font.size', label: 'ขนาดตัวอักษร (เนื้อหา)', unit: 'pt', min: 12, max: 20, step: 0.5, hint: 'ใช้กับทุกส่วนของแบบพิมพ์ (หัวศาล เลขคดี วันที่ ความ เนื้อหา ลงชื่อ ตาราง เชิงอรรถ) ยกเว้นบล็อก “ระหว่าง โจทก์ / จำเลย” ที่คง 16 pt — มีผลทั้งตัวอย่าง PDF และไฟล์ Word' },
     { k: 'font.title', label: 'ขนาดหัวเรื่อง', unit: 'pt', min: 14, max: 24, step: 0.5, hint: 'ชื่อแบบและข้อความตัวใหญ่ ค่าเริ่มต้น 20 pt' },
     { k: 'font.small', label: 'ขนาดตัวเล็ก', unit: 'pt', min: 10, max: 18, step: 0.5, hint: 'เชิงอรรถและช่องตารางที่ระบุว่าตัวเล็ก ค่าเริ่มต้น 14 pt' },
     { k: 'font.line', label: 'ระยะบรรทัด', unit: '×', min: 1, max: 2, step: 0.02 },

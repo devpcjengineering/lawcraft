@@ -196,6 +196,22 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(xml.includes('w:val="24"'), 'ตัวเล็ก 12 pt = 24 half-points');
 }
 
+{ // ชื่อแบบใช้ขนาดหัวเรื่อง บล็อกระหว่างโจทก์/จำเลยคง 16 pt
+  const docs = [{ id: 'motion', title: 'คำร้อง', blocks: [
+    { t: 'top', formNo: '(๗)', title: 'คำร้อง', black: '๑', yearBlack: '๒๕๖๙', showRed: true },
+    { t: 'between', pl: [{ name: 'นายโจทก์ ทดสอบ', label: 'โจทก์' }], df: [{ name: 'นายจำเลย ทดสอบ', label: 'จำเลย' }] },
+    { t: 'p', runs: [{ text: 'เนื้อหาทดสอบขนาด' }] },
+  ] }];
+  const buf = await renderDocx(docs, 'ทดสอบระหว่าง', { all: { 'font.size': 14, 'font.title': 18, 'font.small': 12 }, forms: {} });
+  const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+  assert.ok(xml.includes('w:val="36"'), 'ชื่อแบบ 18 pt');
+  assert.ok(xml.includes('w:val="32"'), 'บล็อกระหว่างคง 16 pt = 32 half-points');
+  assert.ok(xml.includes('w:val="28"'), 'เนื้อหา 14 pt');
+  const betweenChunk = xml.slice(xml.indexOf('>ระหว่าง<'), xml.indexOf('</w:tbl>', xml.indexOf('>ระหว่าง<')));
+  assert.ok(betweenChunk.includes('w:sz w:val="32"'), 'ตัวอักษรในบล็อกระหว่างเป็น 16 pt');
+  assert.equal(betweenChunk.includes('w:sz w:val="28"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 14 pt');
+}
+
 { // ออกไฟล์ Word ได้ (ทุกบล็อกที่ใช้ รวมตารางบัญชีพยานเพิ่มเติม)
   const c = base('criminal');
   c.caseNoBlack = 'อ.123'; c.caseYearBlack = '2569';

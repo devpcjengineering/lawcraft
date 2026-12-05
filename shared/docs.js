@@ -10,7 +10,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
 } from './model.js';
-import { parseFiler, filerStatusLabel, filerNeedsPrincipal, filerMatchesPartySide, filerHasDetails, filerOpeningParts, filerFullName } from './petition-filer.js';
+import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -355,7 +355,6 @@ function filerOpeningRuns(f) {
   const runs = [t('ข้าพเจ้า ')];
   runs.push(o.name ? val(o.name) : dots(24));
   if (o.status) runs.push(t(` ${o.status}`));
-  if (o.needsPrincipal) runs.push(t(' ของ '), val(o.principal));
   for (const d of o.details) {
     runs.push(t(' ' + d.label), val(d.value));
     if (d.tail) runs.push(t(d.tail));
@@ -366,9 +365,12 @@ function filerOpeningRuns(f) {
 function motionIntro(c, m) {
   const f = motionFilerOf(c, m);
   if (!f) return sideIntro(c, filerRole(c));
-  if (!filerHasDetails(f) && (f.role === 'จำเลย' || f.role === 'โจทก์') && !f.roleOther) {
+  // จำเลย/โจทก์ (รวมค่าเริ่มต้นเมื่อไม่เลือกโปรไฟล์) ใช้บรรทัดเต็มตามแบบพิมพ์คู่ความจากสำนวน
+  if ((f.role === 'จำเลย' || f.role === 'โจทก์') && !f.roleOther) {
     const role = f.role === 'จำเลย' ? 'defendant' : 'plaintiff';
-    if (filerMatchesPartySide(f, c, role)) return sideIntro(c, role, false, { asFiler: true });
+    if (filerMatchesPartySide(f, c, role) || (m?.filerAutoFrom === 'จำเลย' && role === 'defendant')) {
+      return sideIntro(c, role, false, { asFiler: true });
+    }
   }
   return [p(filerOpeningRuns(f), { indent: 1.5, justify: true })];
 }

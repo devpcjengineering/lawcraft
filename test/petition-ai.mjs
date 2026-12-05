@@ -90,6 +90,31 @@ assert.ok(!/ขอยื่นคำร้อง มีข้อความต�
 assert.ok(!/narubet\.rak@gmail.com/.test(parsedLead.text));
 assert.match(parsedLead.text, /ข้อ ๑\. จำเลยขอเลื่อนนัดพิจารณา/);
 
+const rawDefLead = `ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ
+ไทย สัญชาติ ไทย อาชีพ นักศึกษา อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย -
+ตำบล กุดป่อง อำเภอ เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร -
+ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com
+ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้
+
+เรื่อง: ขอแก้ไขบัญชีพยาน
+---
+ข้อ ๑. จำเลยขอแก้ไขประเภทพยาน`;
+const parsedDefLead = motionBodyFromDraft(rawDefLead);
+assert.equal(parsedDefLead.title, 'ขอแก้ไขบัญชีพยาน');
+assert.ok(!/ข้าพเจ้า/.test(parsedDefLead.text));
+assert.ok(!/ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้/.test(parsedDefLead.text));
+assert.ok(!/cheerga50@gmail.com/.test(parsedDefLead.text));
+assert.match(parsedDefLead.text, /ข้อ ๑\. จำเลยขอแก้ไขประเภทพยาน/);
+
+const rawOfLead = `ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย ของ นายณัฐวัฒน์ จันทร์สว่าง อายุ ๒๕ ปี
+ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้
+
+ข้อ ๑. เนื้อหา`;
+const parsedOfLead = motionBodyFromDraft(rawOfLead);
+assert.ok(!/ข้าพเจ้า/.test(parsedOfLead.text));
+assert.ok(!/ของ นายณัฐวัฒน์/.test(parsedOfLead.text));
+assert.match(parsedOfLead.text, /ข้อ ๑\. เนื้อหา/);
+
 
 const issues = localVerify(parsed.text, docs, note, h);
 const fail = issues.filter((x) => !x.ok);

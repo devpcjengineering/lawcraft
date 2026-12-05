@@ -9,7 +9,7 @@
   text-align: left; word-break: normal; overflow-wrap: anywhere;
 }
 .page .p { margin: 0 0 calc(.15em + var(--p-gap, 0mm)); }
-.page .ldr { display: flex; align-items: flex-end; gap: .35em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); }
+.page .ldr { display: flex; align-items: flex-end; gap: .35em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 16pt); }
 .page .ldr-fill { flex: 1; min-width: 0; border-bottom: 1.5px dotted #000; min-height: 1.15em; text-align: center; }
 .page .ldr-fill.s { flex: 0 0 24mm; }
 .page .p.gap { margin-bottom: calc(.3em + var(--p-gap, 0mm)); }
@@ -28,6 +28,7 @@
 .page .top { display: grid; grid-template-columns: 1fr max(30mm, calc(var(--em-w, 24mm) + 6mm)) 1fr; align-items: start; margin-bottom: 4mm; }
 .page .top-l { display: flex; gap: 8px; align-items: flex-start; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); }
 .page .circle { width: 20px; height: 20px; border: 1.3px solid #000; border-radius: 50%; margin-top: 6px; flex: none; }
+.page .top-l { font-size: var(--fs-title, 20pt); }
 .page .top-title { line-height: 1.15; }
 .page .top.kinds .top-l > div { flex: 1; min-width: 0; }
 .page .top.kinds .top-title { text-align: center; }
@@ -35,17 +36,17 @@
 .page .top-c { text-align: center; }
 .page .top-c img { width: var(--em-w, 24mm); height: auto; aspect-ratio: 720 / 747; display: var(--em-show, block); margin: 0 auto; transform: translate(var(--em-x, 0mm), var(--em-y, 0mm)); }
 .page .top-r { text-align: left; font-size: var(--fs, 16pt); transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); }
-.page .court-use { text-align: right; text-decoration: underline; margin-bottom: 2mm; }
+.page .court-use { text-align: right; text-decoration: underline; margin-bottom: 2mm; font-size: var(--fs, 16pt); }
 /* สำเนาชุดที่ 2 ขึ้นไป: “สำเนาถูกต้อง” ใต้ชื่อเอกสาร (อุทธรณ์ / ท้ายอุทธรณ์) มุมซ้ายบน — ต่อบรรทัดปกติ ไม่ทับตัวหนังสือ */
 .page .copy-mark { text-decoration: underline; margin-top: .15em; white-space: nowrap; }
 .page .copy-mark.low { margin-top: 2.6em; } /* หัวแบบไม่มีตราครุฑ (ท้ายอุทธรณ์ ฯลฯ): วางลงมาในพื้นที่ว่างใต้ชื่อเอกสาร */
-.page .subtitle { text-align: center; font-weight: 700; margin: -2mm 0 2mm; }
-.page .court { text-align: center; margin: var(--ct-b, 3mm) 0 var(--ct-a, 6mm); padding: 0 max(0mm, calc(var(--ct-x, 0mm) * -2)) 0 max(0mm, calc(var(--ct-x, 0mm) * 2)); } /* เลื่อนกึ่งกลางไปขวา/ซ้าย ct-x ด้วย padding (ไม่ใช้ transform) → ชื่อศาลยาวมากไม่ล้นขอบขวา */
-.page .between { display: grid; grid-template-columns: 17mm 7mm 1fr; align-items: stretch; margin: var(--bt-b, 4mm) 0 var(--bt-a, 5mm); }
+.page .subtitle { text-align: center; font-weight: 700; margin: -2mm 0 2mm; font-size: var(--fs-title, 20pt); }
+.page .court { text-align: center; font-size: var(--fs, 16pt); margin: var(--ct-b, 3mm) 0 var(--ct-a, 6mm); padding: 0 max(0mm, calc(var(--ct-x, 0mm) * -2)) 0 max(0mm, calc(var(--ct-x, 0mm) * 2)); } /* เลื่อนกึ่งกลางไปขวา/ซ้าย ct-x ด้วย padding (ไม่ใช้ transform) → ชื่อศาลยาวมากไม่ล้นขอบขวา */
+.page .between { display: grid; grid-template-columns: 17mm 7mm 1fr; align-items: stretch; margin: var(--bt-b, 4mm) 0 var(--bt-a, 5mm); font-size: 16pt; } /* บล็อกระหว่างโจทก์/จำเลยไม่ตามค่าที่ตั้ง — คงขนาดแบบพิมพ์ 16 pt */
 .page .bt-lab { font-weight: 700; align-self: center; text-align: right; padding-right: 2mm; }
 /* ปีกกา: กล่องปีกกาเว้นขอบบน/ล่างเท่าครึ่งความสูงบรรทัดชื่อ (--bt-half) → ปลายบนอยู่กึ่งกลางบรรทัดโจทก์ ปลายล่างอยู่กึ่งกลางบรรทัดจำเลย
    ปลายแหลมกลางอยู่กึ่งกลางกล่องพอดี และ "ระหว่าง" (align-self:center) ก็อยู่กึ่งกลางเดียวกัน */
-.page .between { --bt-half: calc(var(--fs, 16pt) * var(--lh, 1.32) / 2 + 1px); }
+.page .between { --bt-half: calc(16pt * var(--lh, 1.32) / 2 + 1px); }
 .page .brace { display: flex; flex-direction: column; min-height: 0; margin: var(--bt-half) 0; }
 .page .brace svg { display: block; width: 100%; flex: none; overflow: visible; }
 .page .brace .bc { height: 3.8mm; }
@@ -61,12 +62,12 @@
 .page .bt-gap { height: 7mm; }
 .page .bt-role { white-space: nowrap; }
 
-.page .sig { margin: 10mm 0 3mm var(--sig-l, 38%); }
+.page .sig { margin: 10mm 0 3mm var(--sig-l, 38%); font-size: var(--fs, 16pt); }
 .page .sig-row { margin-bottom: 3mm; break-inside: avoid; }
 .page .sig-line { display: flex; gap: 6px; align-items: baseline; }
 .page .sig-dots { flex: 1; border-bottom: 1.5px dotted #000; min-width: 40mm; }
 .page .sig-name { text-align: center; margin-left: 12mm; }
-.page .flip { text-align: right; margin: 2mm 0 6mm; }
+.page .flip { text-align: right; margin: 2mm 0 6mm; font-size: var(--fs, 16pt); }
 .page .flip.flip-n { display: flex; justify-content: space-between; align-items: baseline; text-align: left; gap: 8mm; margin: 1mm 0 2mm; }
 .page .flip.flip-n + .rule { margin: 2mm 0 2mm; }
 .page .flip.flip-n > span:first-child { font-size: .9em; }
@@ -74,8 +75,8 @@
 .page .dline { border-bottom: 1.5px dotted #000; height: 9mm; }
 .page .pb { break-after: page; }
 
-.page .tbl { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; table-layout: fixed; }
-.page .tbl th, .page .tbl td { border: 1px solid #000; padding: 1.5mm 2mm; vertical-align: middle; text-align: center; font-weight: 400; }
+.page .tbl { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; table-layout: fixed; font-size: var(--fs, 16pt); }
+.page .tbl th, .page .tbl td { border: 1px solid #000; padding: 1.5mm 2mm; vertical-align: middle; text-align: center; font-weight: 400; font-size: var(--fs, 16pt); }
 .page .tbl th { font-weight: 700; line-height: 1.1; }
 .page .tbl td { height: 10mm; border-bottom: 1px dotted #000; word-break: break-word; }
 .page .tbl td.small { font-size: var(--fs-small, 14pt); }

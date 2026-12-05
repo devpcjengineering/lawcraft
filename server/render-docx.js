@@ -26,6 +26,7 @@ const hp = (pt) => Math.round(pt * 2 * FIT);                      // half-points
 const fz = () => hp(L['font.size']);
 const fzTitle = () => hp(L['font.title']);
 const fzSmall = () => hp(L['font.small']);
+const fzBetween = () => hp(16); // บล็อกระหว่างโจทก์/จำเลยคงขนาดแบบพิมพ์ 16 pt
 /** ขนาดเครื่องหมายท้ายย่อหน้า (กำหนดความสูงย่อหน้าว่าง) — ตามขนาดย่อเมื่อกำลังย่อส่วนหน้า; ไม่ย่อ = ไม่ตั้ง (ผลเหมือนเดิม) */
 const paraMark = () => (FIT < 1 ? { run: { size: fz() } } : {});
 const lineSp = () => Math.round(L['font.line'] * 250);        // 1.32 → 330
@@ -81,11 +82,11 @@ function blockToDocx(b) {
       const img = getEmblem();
       const wpx = Math.round(mmToPx(L['emblem.width']) * FIT);
       const left = [
-        new Paragraph({ indent: shiftIndent(L['title.dx']), spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: lineSp() }, children: [txt(`○  ${b.formNo}`)] }),
-        ...(b.kinds ? [para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ')] : []), txt(k, k === b.kinds.on ? {} : { strike: true })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: shiftIndent(L['title.dx']) } })] : []),
+        new Paragraph({ indent: shiftIndent(L['title.dx']), spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: lineSp() }, children: [txt(`○  ${b.formNo}`, { size: fzTitle() })] }),
+        ...(b.kinds ? [para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzTitle() })] : []), txt(k, { size: fzTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: shiftIndent(L['title.dx']) } })] : []),
         ...(b.title ? String(b.title).split('\n') : []).map((l) => (b.kinds
-          ? para([txt(l)], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: shiftIndent(L['title.dx']) } })
-          : para([txt('      ' + l)], { after: 0, opts: { indent: shiftIndent(L['title.dx']) } }))),
+          ? para([txt(l, { size: fzTitle() })], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: shiftIndent(L['title.dx']) } })
+          : para([txt('      ' + l, { size: fzTitle() })], { after: 0, opts: { indent: shiftIndent(L['title.dx']) } }))),
         // สำเนาชุดที่ 2 ขึ้นไป: “สำเนาถูกต้อง” ใต้ชื่อเอกสาร (บรรทัดถัดจากชื่อ)
         ...(b.copyMark ? [new Paragraph({ indent: shiftIndent(L['title.dx']), spacing: { before: b.noEmblem ? mmToTwip(10 * FIT) : 0, after: 0, line: lineSp() }, children: [txt('      ' + String(b.copyMark), { underline: {} })] })] : []),
       ];
@@ -109,7 +110,7 @@ function blockToDocx(b) {
         rows: [new TableRow({ children: [cell(left, { w: Math.round((100 - midW) * 0.45) }), cell(mid, { w: midW }), cell(right, { w: Math.round((100 - midW) * 0.55) })] })],
       }), para([], { after: 60, opts: paraMark() })];
     }
-    case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true })] })];
+    case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true, size: fzTitle() })] })];
     case 'court': {
       const ind = shiftIndent(L['court.dx'], true);
       return [
@@ -130,11 +131,11 @@ function blockToDocx(b) {
         rows.push(new Paragraph({
           tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(wMm * 0.76) }],
           border: { bottom: { ...DOT } },
-          children: [dotted(x.name || ''), txt('\t' + x.label)], spacing: { after: 40 },
+          children: [dotted(x.name || '', fzBetween()), txt('\t' + x.label, { size: fzBetween() })], spacing: { after: 40 },
         }));
       }
-      // ปีกกา “{” แบบรูปเวกเตอร์ สูงเท่าบล็อกรายชื่อ (ประมาณจากจำนวนบรรทัด)
-      const braceMm = Math.max(16 * FIT, lines * (L['font.size'] * 0.3528 * L['font.line'] * FIT + 1.5 * FIT) + 5 * FIT);
+      // ปีกกา “{” แบบรูปเวกเตอร์ สูงเท่าบล็อกรายชื่อ (ประมาณจากจำนวนบรรทัด) — ขนาดตัวอักษรคงที่ 16 pt
+      const braceMm = Math.max(16 * FIT, lines * (16 * 0.3528 * L['font.line'] * FIT + 1.5 * FIT) + 5 * FIT);
       const brace = [new Paragraph({
         alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 },
         children: [new ImageRun({ type: 'svg', data: Buffer.from(braceSvg(braceMm), 'utf8'), fallback: { type: 'png', data: Buffer.from(BRACE_PNG, 'base64') }, transformation: { width: mmToPx(6), height: mmToPx(braceMm) } })],
@@ -142,7 +143,7 @@ function blockToDocx(b) {
       return [gap(L['between.before']), new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
         rows: [new TableRow({ children: [
-          cell([para([txt('ระหว่าง', { bold: true })])], { w: 13, v: VerticalAlign.CENTER }),
+          cell([para([txt('ระหว่าง', { bold: true, size: fzBetween() })])], { w: 13, v: VerticalAlign.CENTER }),
           cell(brace, { w: 5, v: VerticalAlign.CENTER }),
           cell(rows, { w: 82, v: VerticalAlign.CENTER }),
         ] })],
@@ -178,7 +179,7 @@ function blockToDocx(b) {
       while (rows.length < (b.minRows || 0)) rows.push(b.head.map(() => ''));
       const bd = { top: LINE, bottom: LINE, left: LINE, right: LINE };
       const mkCell = (t, i, head) => {
-        let size = head ? fzSmall() : fz();
+        let size = fz();
         let textStr = String(t ?? '');
         if (t && typeof t === 'object' && t.text !== undefined) {
           textStr = String(t.text ?? '');
@@ -227,21 +228,26 @@ const runsText = (runs) => (runs || []).map((r) => (r.kind === 'dots' ? '.'.repe
 function estimateBlockMm(b, k) {
   // Word: ระยะบรรทัด = ความสูงบรรทัดเดี่ยวของ TH SarabunIT๙ (≈1.126 em, วัดจาก Word จริง) × lineSp()/240 — สูงกว่า CSS (font-size × line-height) ประมาณ 17%
   const fsMm = L['font.size'] * 0.3528 * k, lineMm = fsMm * 1.126 * lineSp() / 240;
+  const titleMm = L['font.title'] * 0.3528 * k * 1.126 * lineSp() / 240;
+  const betweenMm = 16 * 0.3528 * k * 1.126 * lineSp() / 240;
+  const smallRatio = (L['font.small'] || 14) / (L['font.size'] || 16);
   const W = textWidthMm(), cw = fsMm * 0.365;
   const nl = (text, w = W, first = 0) => wrapLines(text, w * 0.985, cw, first);
   const sp = (twip) => (twip / 56.693) * k;
   switch (b.t) {
-    case 'top': return Math.max(L['emblem.width'] * 1.036 * k + Math.max(0, L['emblem.dy']) * k, lineMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
-    case 'subtitle': return lineMm + sp(60);
-    case 'center': return lineMm * (b.big ? 1.25 : 1) + sp(100);
+    case 'top': return Math.max(L['emblem.width'] * 1.036 * k + Math.max(0, L['emblem.dy']) * k, titleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
+    case 'subtitle': return titleMm + sp(60);
+    case 'center': return (b.big ? titleMm : lineMm) + sp(100);
     case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
     case 'between': {
-      const side = (list) => (list.length ? list : [{ name: '', label: 'โจทก์' }]).reduce((h, x) => h + nl(x.name || '', W * 0.68) * (lineMm + sp(40)), 0);
+      const cwBt = 16 * 0.3528 * k * 0.365;
+      const nlBt = (text, w = W) => wrapLines(text, w * 0.985, cwBt, 0);
+      const side = (list) => (list.length ? list : [{ name: '', label: 'โจทก์' }]).reduce((h, x) => h + nlBt(x.name || '', W * 0.68) * (betweenMm + sp(40)), 0);
       return Math.max(16 * k, side(b.pl) + sp(120) + side(b.df)) + (L['between.before'] + L['between.after']) * k;
     }
     case 'p': {
       const hang = b.hang ? b.indent * 10 : 0, first = !b.hang && b.indent ? b.indent * 10 : 0;
-      const small = b.small ? 0.875 : 1;
+      const small = b.small ? smallRatio : 1;
       return wrapLines(runsText(b.runs), (W - hang) * 0.985, cw * small, first) * lineMm * small + sp((b.gap ? 120 : 60)) + L['body.gap'] * k;
     }
     case 'sig': return b.lines.reduce((h, l) => h + sp(b.compact ? 120 : 360) + lineMm + (l.name ? lineMm + sp(b.compact ? 20 : 60) : 0), 0);

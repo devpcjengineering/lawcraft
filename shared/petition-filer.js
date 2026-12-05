@@ -164,18 +164,18 @@ function detailBits(filer, secrets) {
   return bits;
 }
 
-/** บรรทัดคำขึ้นต้น เช่น "ข้าพเจ้า นายก ใจดี ผู้รับมอบอำนาจจำเลย ของ … อายุ ๓๕ ปี อาชีพ ค้าขาย …"
+/** บรรทัดคำขึ้นต้น เช่น "ข้าพเจ้า นายก ใจดี ผู้รับมอบอำนาจจำเลย อายุ ๓๕ ปี อาชีพ ค้าขาย …"
  *  secrets:false = ไม่ใส่เลขบัตร โทรศัพท์ อีเมล (สำหรับส่งให้โมเดล)
- *  ช่องว่างไม่ใส่ ไม่มีป้ายค้าง ระบบจะต่อด้วย "ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้" ในแบบพิมพ์ */
+ *  ไม่ใส่ "ของ {ผู้มอบอำนาจ}" แม้สถานะเป็นทนายหรือผู้รับมอบอำนาจ
+ *  ช่องว่างไม่ใส่ ไม่มีป้ายค้าง ระบบจะต่อด้วย "ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้" ในแบบพิมพ์
+ *  ถ้าผู้ยื่นเป็นจำเลย/โจทก์ แบบพิมพ์ใช้บรรทัดเต็มจากสำนวน (sideIntro) ไม่ใช้ข้อความนี้ */
 export function filerOpeningText(filer, { secrets = true } = {}) {
   const name = filerFullName(filer);
   const status = filerStatusLabel(filer);
-  const principal = String(filer?.principal || '').trim();
   if (!name && !status) return '';
   let s = 'ข้าพเจ้า';
   if (name) s += ` ${name}`;
   if (status) s += ` ${status}`;
-  if (principal && filerNeedsPrincipal(filer.role)) s += ` ของ ${principal}`;
   for (const parts of detailBits(filer || {}, secrets)) s += ` ${parts.join('')}`;
   return s;
 }
@@ -185,6 +185,7 @@ export function filerOpeningParts(filer, { secrets = true } = {}) {
   const status = filerStatusLabel(filer);
   const principal = String(filer?.principal || '').trim();
   const details = detailBits(filer || {}, secrets).map((p) => ({ label: p[0], value: p[1], tail: p[2] || '' }));
+  // needsPrincipal ใช้เฉพาะฟอร์มเลือกผู้มอบอำนาจ ไม่พิมพ์ "ของ …" ในคำขึ้นต้น
   return { name, status, principal, details, needsPrincipal: !!(principal && filerNeedsPrincipal(filer?.role)) };
 }
 
@@ -312,11 +313,11 @@ export function formatFilerForPrompt(filer) {
   ];
   if (safe.age) rows.push(`อายุ: ${safe.age} ปี`);
   if (safe.occupation) rows.push(`อาชีพ: ${safe.occupation}`);
-  if (filerNeedsPrincipal(safe.role)) rows.push(`ผู้มอบอำนาจ: ${safe.principal || '(……)'}`);
   rows.push(`คำขึ้นต้นที่ระบบจะใส่: ${filerOpeningText(safe, { secrets: false })}`);
   rows.push(`ลงชื่อ: (${filerFullName(safe) || '……'}) ${status}`.trim());
   rows.push('ระบบจะใส่เลขประจำตัวประชาชน โทรศัพท์ และอีเมลให้อยู่แล้ว ห้ามเขียนเลขเหล่านี้ในเนื้อหา');
   rows.push('ห้ามเขียนประโยค ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้ เพราะระบบจะใส่อยู่แล้ว');
+  rows.push('ห้ามเขียนคำว่า ของ ตามด้วยชื่อผู้ใด ต่อท้ายสถานะผู้ยื่น เพราะระบบไม่ใส่ส่วนนี้');
   return 'ผู้ยื่นคำร้อง (ระบบจะใส่คำขึ้นต้นและลงชื่อให้อยู่แล้ว ห้ามเขียนข้าพเจ้า ขอยื่นคำร้อง หรือลงชื่อในเนื้อหา):\n' + rows.map((x) => `- ${x}`).join('\n');
 }
 
