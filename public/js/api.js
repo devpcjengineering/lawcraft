@@ -16,6 +16,7 @@ export const localBackend = {
   providerToken: async () => '',
   clearProviderToken: () => {},
   async init() {},
+  accessToken: async () => '',
   async loadAll() {
     const [data, geo, people] = await Promise.all([http('/api/data'), http('/api/geo').catch(() => ({ provinces: [] })), http('/api/people').catch(() => [])]);
     return { data, geo, people };

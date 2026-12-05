@@ -116,7 +116,7 @@ function renderList() {
     .sort((a, b) => a.label.localeCompare(b.label, 'th'));
   const draft = sel?.isNew ? `<button class="bk-row on" type="button"><b>${esc(readBackLabel() || 'รายการใหม่')}</b><small>ยังไม่ได้บันทึก — กรอกชื่อ</small></button>` : '';
   morphInto(box, draft + (rows.map((x) => `<button type="button" class="bk-row ${sel?.rec.id === x.id ? 'on' : ''}" data-act="bookPick" data-id="${esc(x.id)}"><b>${esc(x.label)}</b><small>${metaOf(x)}</small></button>`).join('')
-    || (draft ? '' : `<div class="empty">${S.people.length ? 'ไม่พบรายการ' : 'ยังไม่มีรายการ — กด “บุคคล” เพื่อเพิ่มรายแรก'}</div>`)), { mark: false });
+    || (draft ? '' : `<div class="empty">${S.people.some((x) => x.kind === 'party' || x.kind === 'counsel') ? 'ไม่พบรายการ' : 'ยังไม่มีรายการ — กด “บุคคล” เพื่อเพิ่มรายแรก'}</div>`)), { mark: false });
 }
 const readBackLabel = () => { try { return readBack().label; } catch { return ''; } };
 

@@ -4,7 +4,7 @@
 import config from '../public/js/config.js';
 import { limited } from './_ratelimit.js';
 import { slimCase } from '../shared/model.js';
-import { draftPetition } from '../shared/petition-ai.js';
+import { draftPetition, extractFilerFromCase } from '../shared/petition-ai.js';
 import { resolveDraftFiler } from '../shared/petition-filer.js';
 
 const MAX_BODY = 2 * 1024 * 1024;
@@ -35,7 +35,7 @@ function safeError(e) {
   const code = e?.code || '';
   if (code === 'NO_KEY') return { status: 503, error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' };
   if (code === 'BAD_KEY') return { status: 503, error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' };
-  if (e?.code === 'BAD_FILER') return { status: 400, error: msg || 'ข้อมูลผู้ยื่นไม่ถูกต้อง' };
+  if (e?.code === 'BAD_FILER' || e?.code === 'BAD_EXTRACT') return { status: 400, error: msg || 'ข้อมูลผู้ยื่นไม่ถูกต้อง' };
   if (msg.includes('ข้อมูลคดีใหญ่เกินไป') || msg.includes('JSON ไม่ถูกต้อง')) return { status: 400, error: msg };
   if (e?.name === 'AbortError') return { status: 504, error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' };
   return { status: 500, error: 'ร่างคำร้องไม่สำเร็จ' };
@@ -57,15 +57,20 @@ export default async function handler(req, res) {
       return res.status(429).json({ error: 'ร่างคำร้องถี่เกินไป กรุณารอสักครู่แล้วลองใหม่' });
     }
     const body = await readBody(req);
-    const type = String(body?.type || '').trim().slice(0, 200);
-    if (!type) return res.status(400).json({ error: 'กรอกประเภทหรือเรื่องคำร้องก่อน' });
     const raw = body?.case;
     if (!raw || typeof raw !== 'object' || !Array.isArray(raw.parties)) return res.status(400).json({ error: 'ไม่มีข้อมูลคดี' });
     const c = slimCase(raw);
-    const note = String(body?.note || '').slice(0, 8000);
     const texts = Array.isArray(body?.texts)
       ? body.texts.slice(0, 40).map((x) => ({ name: String(x?.name || 'เอกสารแนบ').slice(0, 200), text: String(x?.text || '').slice(0, 80_000) })).filter((x) => x.text.trim())
       : [];
+    if (body?.action === 'extract-filer') {
+      const role = String(body?.role || body?.filer?.role || 'จำเลย').trim().slice(0, 80);
+      const out = await extractFilerFromCase({ case: c, role, texts });
+      return res.status(200).json({ filer: out.filer });
+    }
+    const type = String(body?.type || '').trim().slice(0, 200);
+    if (!type) return res.status(400).json({ error: 'กรอกประเภทหรือเรื่องคำร้องก่อน' });
+    const note = String(body?.note || '').slice(0, 8000);
     const filerCheck = resolveDraftFiler(body?.filer, c);
     if (!filerCheck.ok) return res.status(400).json({ error: filerCheck.error });
     const out = await draftPetition({ case: c, type, note, texts, filer: filerCheck.filer });

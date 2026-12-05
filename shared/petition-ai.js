@@ -1,7 +1,7 @@
 // ร่างคำร้องจากข้อมูลในสำนวน ด้วย OpenTyphoon (ใช้ฝั่งเซิร์ฟเวอร์เท่านั้น — ห้ามนำคีย์ไปไว้ในเบราว์เซอร์)
 import { partyName, plaintiffs, defendants, witnessList, witnessKind, witnessAddrText } from './model.js';
 import { addressText, isBkk, toThaiDigits } from './thai.js';
-import { formatFilerForPrompt, resolveDraftFiler } from './petition-filer.js';
+import { formatFilerForPrompt, resolveDraftFiler, parseExtractedFiler } from './petition-filer.js';
 
 export const TYPHOON_BASE = (process.env.TYPHOON_BASE_URL || 'https://api.opentyphoon.ai/v1').replace(/\/$/, '');
 export const TYPHOON_MODEL = process.env.TYPHOON_MODEL || 'typhoon-v2.5-30b-a3b-instruct';
@@ -397,6 +397,33 @@ export async function typhoonComplete(messages, opts = {}) {
     history.push({ role: 'user', content: 'จงเขียนต่อจากจุดที่ถูกตัดท้ายพอดี โดยไม่ทวนข้อความที่แล้ว และไม่ขึ้นต้นใหม่' });
   }
   return parts.join('\n').trim();
+}
+
+export const EXTRACT_FILER_SYSTEM = `คุณเป็นนิติกรที่อ่านสำนวนคดีไทยแล้วดึงข้อมูลบุคคลตามที่ขอ
+ตอบเป็น JSON อย่างเดียวในรูปแบบนี้ ไม่มีข้อความอื่น:
+{"prefix":"","first":"","last":"","age":"","occupation":"","idCard":"","phone":"","email":""}
+กฎ:
+1. ใช้เฉพาะข้อเท็จจริงที่มีในเอกสาร ห้ามแต่ง ห้ามเดา
+2. ช่องที่ไม่มีในเอกสารให้เป็นสตริงว่าง
+3. age เป็นตัวเลขอารบิกจำนวนเต็มปี idCard เป็นเลข 13 หลักถ้ามีในเอกสาร
+4. แยกคำนำหน้า (นาย นาง นางสาว ฯลฯ) ออกจากชื่อ`;
+
+export async function extractFilerFromCase({ case: c, role = '', texts = [] } = {}) {
+  const who = String(role || 'จำเลย').trim() || 'จำเลย';
+  const docs = caseDocuments(c, texts);
+  const { verbatim } = selectVerbatim(docs, `${who} ชื่อ นามสกุล เลขประจำตัวประชาชน อายุ อาชีพ โทรศัพท์ อีเมล`);
+  const context = verbatim.map((d) => `### ${d.name}\n${d.text}`).join('\n\n');
+  const raw = await typhoonComplete([
+    { role: 'system', content: EXTRACT_FILER_SYSTEM },
+    { role: 'user', content: `กรุณาดึงข้อมูลของบุคคลในฐานะ: ${who}\n\nเอกสารต้นทาง:\n${context}` },
+  ], { maxTokens: 800, temperature: 0, timeoutMs: 120000, maxContinues: 0 });
+  const parsed = parseExtractedFiler(raw, who);
+  if (!parsed.ok) {
+    const err = new Error(parsed.error || 'อ่านผลจากสำนวนไม่สำเร็จ');
+    err.code = 'BAD_EXTRACT';
+    throw err;
+  }
+  return { filer: parsed.filer };
 }
 
 export async function draftPetition({ case: c, type, note = '', texts = [], pin = [], filer: filerIn = null } = {}) {

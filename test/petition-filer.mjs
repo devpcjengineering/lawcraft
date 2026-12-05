@@ -4,7 +4,8 @@ import { newCase, newParty, uid } from '../shared/model.js';
 import {
   FILER_ROLES, parseFiler, resolveDraftFiler, defaultFilerFromCase, defaultFilerNameFor,
   defaultPrincipalFor, filerOpeningText, filerStatusLabel, formatFilerForPrompt,
-  sanitizePlain, isPlainLabel, FILER_LIMITS,
+  sanitizePlain, isPlainLabel, FILER_LIMITS, filerHasDetails, filerToMotionFields,
+  personFromFiler, filerFromPerson, listFilerPeople, parseExtractedFiler, FILER_PERSON_KIND,
 } from '../shared/petition-filer.js';
 import { caseDocuments } from '../shared/petition-ai.js';
 import { buildDocuments } from '../shared/docs.js';
@@ -97,5 +98,70 @@ const s2 = textOf(d);
 assert.match(s2, /นายสมชาย ใจดี/);
 assert.match(s2, /ผู้จัดการมรดก/);
 assert.match(s2, /"label":"ผู้จัดการมรดก"/);
+
+
+// รายละเอียดผู้ยื่น: อายุ อาชีพ เลขบัตร โทร อีเมล — แบบพิมพ์มีครบ แต่พรอมต์ไม่มีเลขบัตร/โทร/อีเมล
+const ID = '1234567890121';
+const detailed = parseFiler({
+  prefix: 'นาย', first: 'ก', last: 'ใจดี', role: 'ผู้ร้อง',
+  age: '35', occupation: 'ค้าขาย', idCard: ID, phone: '0812345678', email: 'k@example.com',
+}, c, { required: true });
+assert.equal(detailed.ok, true);
+assert.equal(detailed.filer.name, 'นายก ใจดี');
+assert.equal(filerHasDetails(detailed.filer), true);
+const open = filerOpeningText(detailed.filer, { secrets: true });
+assert.match(open, /อายุ ๓๕ ปี/);
+assert.match(open, /อาชีพ ค้าขาย/);
+assert.match(open, /เลขประจำตัวประชาชน ๑-๒๓๔๕-๖๗๘๙๐-๑๒-๑/);
+assert.match(open, /โทรศัพท์ ๐๘๑๒๓๔๕๖๗๘/);
+assert.match(open, /ไปรษณีย์อิเล็กทรอนิกส์ k@example.com/);
+assert.equal(filerOpeningText(detailed.filer, { secrets: false }).includes(ID), false);
+assert.equal(filerOpeningText(detailed.filer, { secrets: false }).includes('0812345678'), false);
+assert.equal(filerOpeningText(detailed.filer, { secrets: false }).includes('k@example.com'), false);
+
+const badId = parseFiler({ name: 'นายก', role: 'จำเลย', idCard: '1234567890123' }, c);
+assert.equal(badId.ok, false);
+assert.equal(parseFiler({ name: 'นายก', role: 'จำเลย', idCard: '12345' }, c, { required: true }).ok, true, 'เลขยังไม่ครบ 13 ไม่ถือว่าผิด');
+assert.equal(parseFiler({ name: 'นายก', role: 'จำเลย', age: '200' }, c, { required: true }).filer.age, '');
+assert.equal(parseFiler({ name: 'นายก', role: 'จำเลย', email: 'not-an-email' }, c).ok, false);
+assert.equal(parseFiler({ name: 'นายก', role: 'จำเลย', phone: '123' }, c).ok, false);
+
+const prompt2 = formatFilerForPrompt(detailed.filer);
+assert.match(prompt2, /นายก ใจดี/);
+assert.match(prompt2, /อายุ: 35 ปี/);
+assert.match(prompt2, /อาชีพ: ค้าขาย/);
+assert.equal(prompt2.includes(ID), false);
+assert.equal(prompt2.includes('1-2345-67890-12-1'), false);
+assert.equal(prompt2.includes('0812345678'), false);
+assert.equal(prompt2.includes('k@example.com'), false);
+
+c.motions = [{ id: 'm4', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', ...filerToMotionFields(detailed.filer) }];
+d = buildDocuments(c, data).find((x) => x.id === 'motion-m4');
+const s3 = textOf(d);
+assert.match(s3, /นายก ใจดี/);
+assert.match(s3, /อายุ /);
+assert.match(s3, /๓๕/);
+assert.match(s3, /ค้าขาย/);
+assert.match(s3, /๑-๒๓๔๕-๖๗๘๙๐-๑๒-๑/);
+assert.match(s3, /๐๘๑๒๓๔๕๖๗๘/);
+assert.match(s3, /k@example.com/);
+assert.match(s3, /"label":"ผู้ร้อง"/);
+
+const rec = personFromFiler(detailed.filer, 'p1');
+assert.equal(rec.kind, FILER_PERSON_KIND);
+assert.equal(rec.label, 'นายก ใจดี');
+const back = filerFromPerson(rec);
+assert.equal(back.name, 'นายก ใจดี');
+assert.equal(back.idCard, ID);
+const listed = listFilerPeople([rec, { id: 'b1', kind: 'party', label: 'นายสมชาย', data: { prefix: 'นาย', first: 'สมชาย', last: 'ดี' } }]);
+assert.equal(listed.filers.length, 1);
+assert.equal(listed.book.length, 1);
+
+const ex = parseExtractedFiler('ผลลัพธ์: {"prefix":"นาย","first":"ก","last":"ใจดี","age":"35","occupation":"ค้าขาย","idCard":"1234567890121","phone":"","email":""}', 'จำเลย');
+assert.equal(ex.ok, true);
+assert.equal(ex.filer.first, 'ก');
+assert.equal(ex.filer.role, 'จำเลย');
+assert.equal(parseExtractedFiler('ไม่ใช่ json', 'จำเลย').ok, false);
+assert.equal(parseExtractedFiler('{"prefix":"","first":"","last":"","age":"","occupation":"","idCard":"","phone":"","email":""}', 'จำเลย').ok, false);
 
 console.log('petition-filer ok');

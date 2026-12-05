@@ -10,7 +10,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
 } from './model.js';
-import { parseFiler, filerStatusLabel, filerNeedsPrincipal, filerMatchesPartySide } from './petition-filer.js';
+import { parseFiler, filerStatusLabel, filerNeedsPrincipal, filerMatchesPartySide, filerHasDetails, filerOpeningParts, filerFullName } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -351,18 +351,22 @@ function motionFilerOf(c, m) {
 }
 
 function filerOpeningRuns(f) {
-  const status = filerStatusLabel(f);
+  const o = filerOpeningParts(f, { secrets: true });
   const runs = [t('ข้าพเจ้า ')];
-  runs.push(f.name ? val(f.name) : dots(24));
-  if (status) runs.push(t(` ${status}`));
-  if (f.principal && filerNeedsPrincipal(f.role)) runs.push(t(' ของ '), val(f.principal));
+  runs.push(o.name ? val(o.name) : dots(24));
+  for (const d of o.details) {
+    runs.push(t(' ' + d.label), val(d.value));
+    if (d.tail) runs.push(t(d.tail));
+  }
+  if (o.status) runs.push(t(` ${o.status}`));
+  if (o.needsPrincipal) runs.push(t(' ของ '), val(o.principal));
   return runs.filter(Boolean);
 }
 
 function motionIntro(c, m) {
   const f = motionFilerOf(c, m);
   if (!f) return sideIntro(c, filerRole(c));
-  if ((f.role === 'จำเลย' || f.role === 'โจทก์') && !f.roleOther) {
+  if (!filerHasDetails(f) && (f.role === 'จำเลย' || f.role === 'โจทก์') && !f.roleOther) {
     const role = f.role === 'จำเลย' ? 'defendant' : 'plaintiff';
     if (filerMatchesPartySide(f, c, role)) return sideIntro(c, role, false, { asFiler: true });
   }
@@ -373,7 +377,8 @@ function motionSigLines(c, m) {
   const f = motionFilerOf(c, m);
   if (!f) return filers(c).map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }));
   const label = filerStatusLabel(f) || 'ผู้ร้อง';
-  if (f.name) return [{ label, name: `(${f.name})` }];
+  const name = filerFullName(f);
+  if (name) return [{ label, name: `(${name})` }];
   if (f.role === 'จำเลย' || f.role === 'โจทก์') {
     const list = f.role === 'จำเลย' ? defendants(c) : plaintiffs(c);
     if (list.length) return list.map((x) => ({ label: list.length > 1 ? partyLabel(c, x) : label, name: `(${partyName(x)})` }));

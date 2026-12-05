@@ -1,5 +1,6 @@
 // ผู้ยื่นคำร้อง — ใช้ร่วมกันทั้งฟอร์ม แบบพิมพ์ และ API ร่างคำร้อง
 import { partyName, plaintiffs, defendants } from './model.js';
+import { validCitizenId, formatCitizenId, toThaiDigits, toArabicDigits } from './thai.js';
 
 export const FILER_ROLES = [
   'จำเลย',
@@ -20,10 +21,17 @@ export const FILER_ROLES_WITH_PRINCIPAL = [
   'ทนายโจทก์',
 ];
 
-export const FILER_LIMITS = { name: 200, roleOther: 80, principal: 200 };
+export const FILER_PERSON_KIND = 'filer';
+
+export const FILER_LIMITS = {
+  name: 200, roleOther: 80, principal: 200,
+  prefix: 40, first: 80, last: 80,
+  occupation: 80, phone: 20, email: 80, age: 3,
+};
 
 // ชื่อและสถานะเป็นข้อความธรรมดาเท่านั้น (กันคำสั่งแทรกในพรอมต์)
 const PLAIN_RE = /^[\u0E00-\u0E7FA-Za-z0-9 .,&/\-()ๆฯ]+$/u;
+const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 export function filerNeedsPrincipal(role) {
   return FILER_ROLES_WITH_PRINCIPAL.includes(role);
@@ -43,7 +51,6 @@ export function isPlainLabel(s) {
   return !!t && PLAIN_RE.test(t);
 }
 
-
 function cleanAndCheck(raw, max, err) {
   const value = String(raw || '')
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ')
@@ -55,7 +62,8 @@ function cleanAndCheck(raw, max, err) {
 }
 
 export function filerPartyNames(c, role) {
-  const list = role === 'plaintiff' ? plaintiffs(c || {}) : defendants(c || {});
+  if (!c || !Array.isArray(c.parties)) return '';
+  const list = role === 'plaintiff' ? plaintiffs(c) : defendants(c);
   return list.map(partyName).filter(Boolean).join(' และ ');
 }
 
@@ -71,8 +79,42 @@ export function defaultPrincipalFor(role, c) {
   return '';
 }
 
+export function firstPartyForRole(role, c) {
+  if (!c || !Array.isArray(c.parties)) return null;
+  if (role === 'จำเลย') return defendants(c)[0] || null;
+  if (role === 'โจทก์') return plaintiffs(c)[0] || null;
+  return null;
+}
+
+export function filerFullName(f = {}) {
+  const head = [f.prefix, f.first].filter(Boolean).join('');
+  const name = [head, f.last].filter(Boolean).join(' ').trim();
+  return name || String(f.name || '').trim();
+}
+
+export function detailsFromParty(p) {
+  if (!p || p.kind === 'juristic') {
+    return {
+      prefix: '', first: '', last: '', name: p && p.kind === 'juristic' ? String(p.name || '').trim() : '',
+      idCard: '', age: '', occupation: '', phone: String(p?.phone || '').trim(), email: String(p?.email || '').trim(),
+    };
+  }
+  return {
+    prefix: String(p.prefix || '').trim(),
+    first: String(p.first || '').trim(),
+    last: String(p.last || '').trim(),
+    name: partyName(p),
+    idCard: String(p.idCard || '').replace(/\D/g, ''),
+    age: String(p.age || '').replace(/\D/g, ''),
+    occupation: String(p.occupation || '').trim(),
+    phone: String(p.phone || '').trim(),
+    email: String(p.email || '').trim(),
+  };
+}
+
 export function defaultFilerFromCase(c = {}) {
-  return { name: defaultFilerNameFor('จำเลย', c), role: 'จำเลย', roleOther: '', principal: '' };
+  const d = detailsFromParty(firstPartyForRole('จำเลย', c));
+  return { ...d, name: d.name || defaultFilerNameFor('จำเลย', c), role: 'จำเลย', roleOther: '', principal: '' };
 }
 
 export function filerStatusLabel(filer) {
@@ -81,36 +123,91 @@ export function filerStatusLabel(filer) {
   return String(filer.role || '').trim();
 }
 
-/** บรรทัดคำขึ้นต้น เช่น "ข้าพเจ้า นายก ผู้รับมอบอำนาจจำเลย ของ นายณัฐวัฒน์ จันทร์สว่าง" */
-export function filerOpeningText(filer) {
-  const name = String(filer?.name || '').trim();
+export function filerHasDetails(filer) {
+  if (!filer) return false;
+  return !!(filer.idCard || filer.age || filer.occupation || filer.phone || filer.email);
+}
+
+export function maskFilerId(id) {
+  const d = String(id || '').replace(/\D/g, '');
+  return d.length === 13 ? `x-xxxx-xxxxx-${d.slice(10, 12)}-${d[12]}` : '';
+}
+
+function detailBits(filer, secrets) {
+  const bits = [];
+  if (filer.age) bits.push(['อายุ ', toThaiDigits(String(filer.age)), ' ปี']);
+  if (filer.occupation) bits.push(['อาชีพ ', filer.occupation]);
+  if (secrets && filer.idCard && validCitizenId(filer.idCard)) bits.push(['เลขประจำตัวประชาชน ', toThaiDigits(formatCitizenId(filer.idCard))]);
+  if (secrets && filer.phone) bits.push(['โทรศัพท์ ', toThaiDigits(filer.phone)]);
+  if (secrets && filer.email) bits.push(['ไปรษณีย์อิเล็กทรอนิกส์ ', filer.email]);
+  return bits;
+}
+
+/** บรรทัดคำขึ้นต้น เช่น "ข้าพเจ้า นายก ใจดี อายุ ๓๕ ปี อาชีพ ค้าขาย ผู้รับมอบอำนาจจำเลย ของ …"
+ *  secrets:false = ไม่ใส่เลขบัตร โทรศัพท์ อีเมล (สำหรับส่งให้โมเดล) */
+export function filerOpeningText(filer, { secrets = true } = {}) {
+  const name = filerFullName(filer);
   const status = filerStatusLabel(filer);
   const principal = String(filer?.principal || '').trim();
   if (!name && !status) return '';
   let s = 'ข้าพเจ้า';
   if (name) s += ` ${name}`;
+  for (const parts of detailBits(filer || {}, secrets)) s += ` ${parts.join('')}`;
   if (status) s += ` ${status}`;
   if (principal && filerNeedsPrincipal(filer.role)) s += ` ของ ${principal}`;
   return s;
 }
 
+export function filerOpeningParts(filer, { secrets = true } = {}) {
+  const name = filerFullName(filer);
+  const status = filerStatusLabel(filer);
+  const principal = String(filer?.principal || '').trim();
+  const details = detailBits(filer || {}, secrets).map((p) => ({ label: p[0], value: p[1], tail: p[2] || '' }));
+  return { name, status, principal, details, needsPrincipal: !!(principal && filerNeedsPrincipal(filer?.role)) };
+}
+
 function readFilerInput(input) {
-  if (!input || typeof input !== 'object') return { name: '', role: '', roleOther: '', principal: '' };
+  if (!input || typeof input !== 'object') {
+    return { name: '', role: '', roleOther: '', principal: '', prefix: '', first: '', last: '', idCard: '', age: '', occupation: '', phone: '', email: '' };
+  }
   return {
     name: input.name ?? input.filerName ?? '',
     role: input.role ?? input.filerRole ?? '',
     roleOther: input.roleOther ?? input.filerRoleOther ?? '',
     principal: input.principal ?? input.filerPrincipal ?? '',
+    prefix: input.prefix ?? input.filerPrefix ?? '',
+    first: input.first ?? input.filerFirst ?? '',
+    last: input.last ?? input.filerLast ?? '',
+    idCard: input.idCard ?? input.filerIdCard ?? '',
+    age: input.age ?? input.filerAge ?? '',
+    occupation: input.occupation ?? input.filerOccupation ?? '',
+    phone: input.phone ?? input.filerPhone ?? '',
+    email: input.email ?? input.filerEmail ?? '',
   };
 }
 
 function filerEmpty(raw) {
-  return !String(raw.name || '').trim() && !String(raw.role || '').trim() && !String(raw.roleOther || '').trim() && !String(raw.principal || '').trim();
+  return !['name', 'role', 'roleOther', 'principal', 'prefix', 'first', 'last', 'idCard', 'age', 'occupation', 'phone', 'email']
+    .some((k) => String(raw[k] || '').trim());
+}
+
+function cleanId(raw) {
+  return toArabicDigits(String(raw || '')).replace(/\D/g, '').slice(0, 13);
+}
+
+function cleanAge(raw) {
+  const n = parseInt(toArabicDigits(String(raw || '')).replace(/\D/g, '').slice(0, 3), 10);
+  if (!Number.isFinite(n) || n < 1 || n > 120) return '';
+  return String(n);
+}
+
+function cleanPhone(raw) {
+  return String(raw || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, ' ').trim().slice(0, FILER_LIMITS.phone);
 }
 
 /**
  * อ่านและตรวจช่องผู้ยื่น
- * input รับได้ทั้ง { name, role, roleOther, principal } และฟิลด์แบนบนคำร้อง (filerName …)
+ * input รับได้ทั้ง { name, role, … } และฟิลด์แบนบนคำร้อง (filerName …)
  * ถ้าไม่มีข้อมูลเลย คืน filer = null (แบบพิมพ์ใช้พฤติกรรมเดิม)
  */
 export function parseFiler(input, c = {}, { required = false } = {}) {
@@ -120,9 +217,16 @@ export function parseFiler(input, c = {}, { required = false } = {}) {
   const role = String(raw.role || '').trim() || (required ? 'จำเลย' : '');
   if (role && !FILER_ROLES.includes(role)) return { ok: false, error: 'สถานะผู้ยื่นไม่ถูกต้อง' };
 
+  const prefixC = cleanAndCheck(raw.prefix, FILER_LIMITS.prefix, 'คำนำหน้ามีอักขระที่ใช้ไม่ได้');
+  if (!prefixC.ok) return prefixC;
+  const firstC = cleanAndCheck(raw.first, FILER_LIMITS.first, 'ชื่อมีอักขระที่ใช้ไม่ได้');
+  if (!firstC.ok) return firstC;
+  const lastC = cleanAndCheck(raw.last, FILER_LIMITS.last, 'นามสกุลมีอักขระที่ใช้ไม่ได้');
+  if (!lastC.ok) return lastC;
+
   let nameCheck = cleanAndCheck(raw.name, FILER_LIMITS.name, 'ชื่อผู้ยื่นมีอักขระที่ใช้ไม่ได้');
   if (!nameCheck.ok) return nameCheck;
-  let name = nameCheck.value;
+  let name = filerFullName({ prefix: prefixC.value, first: firstC.value, last: lastC.value, name: nameCheck.value });
   if (!name) {
     nameCheck = cleanAndCheck(defaultFilerNameFor(role, c), FILER_LIMITS.name, 'ชื่อผู้ยื่นมีอักขระที่ใช้ไม่ได้');
     if (!nameCheck.ok) return nameCheck;
@@ -144,7 +248,26 @@ export function parseFiler(input, c = {}, { required = false } = {}) {
     principal = prinCheck.value;
   }
 
-  const filer = { name, role, roleOther, principal };
+  const occC = cleanAndCheck(raw.occupation, FILER_LIMITS.occupation, 'อาชีพมีอักขระที่ใช้ไม่ได้');
+  if (!occC.ok) return occC;
+
+  const idCard = cleanId(raw.idCard);
+  if (idCard && idCard.length === 13 && !validCitizenId(idCard)) return { ok: false, error: 'เลขประจำตัวประชาชนไม่ถูกต้อง' };
+
+  const age = cleanAge(raw.age);
+  const phone = cleanPhone(raw.phone);
+  if (phone) {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length < 8 || digits.length > 15 || /[^0-9+()\-.\s]/.test(phone)) return { ok: false, error: 'เบอร์โทรศัพท์ไม่ถูกต้อง' };
+  }
+  const email = String(raw.email || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, '').trim().slice(0, FILER_LIMITS.email);
+  if (email && !EMAIL_RE.test(email)) return { ok: false, error: 'อีเมลไม่ถูกต้อง' };
+
+  const filer = {
+    name, role, roleOther, principal,
+    prefix: prefixC.value, first: firstC.value, last: lastC.value,
+    idCard, age, occupation: occC.value, phone, email,
+  };
   if (required && !name) return { ok: false, error: 'กรอกชื่อผู้ยื่นคำร้อง' };
   return { ok: true, filer };
 }
@@ -156,24 +279,104 @@ export function resolveDraftFiler(input, c) {
   return parseFiler(raw, c, { required: true });
 }
 
+/** ส่งให้โมเดล — ไม่มีเลขบัตร โทรศัพท์ อีเมล */
 export function formatFilerForPrompt(filer) {
   if (!filer) return '';
-  const status = filerStatusLabel(filer);
+  const safe = { ...filer, idCard: '', phone: '', email: '' };
+  const status = filerStatusLabel(safe);
   const rows = [
-    `ชื่อ: ${filer.name || '(……)'}`,
+    `ชื่อ: ${filerFullName(safe) || '(……)'}`,
     `สถานะ: ${status || '(……)'}`,
   ];
-  if (filerNeedsPrincipal(filer.role)) rows.push(`ผู้มอบอำนาจ: ${filer.principal || '(……)'}`);
-  rows.push(`คำขึ้นต้นที่ระบบจะใส่: ${filerOpeningText(filer)}`);
-  rows.push(`ลงชื่อ: (${filer.name || '……'}) ${status}`.trim());
+  if (safe.age) rows.push(`อายุ: ${safe.age} ปี`);
+  if (safe.occupation) rows.push(`อาชีพ: ${safe.occupation}`);
+  if (filerNeedsPrincipal(safe.role)) rows.push(`ผู้มอบอำนาจ: ${safe.principal || '(……)'}`);
+  rows.push(`คำขึ้นต้นที่ระบบจะใส่: ${filerOpeningText(safe, { secrets: false })}`);
+  rows.push(`ลงชื่อ: (${filerFullName(safe) || '……'}) ${status}`.trim());
+  rows.push('ระบบจะใส่เลขประจำตัวประชาชน โทรศัพท์ และอีเมลให้อยู่แล้ว ห้ามเขียนเลขเหล่านี้ในเนื้อหา');
   return 'ผู้ยื่นคำร้อง (ระบบจะใส่คำขึ้นต้นและลงชื่อให้อยู่แล้ว ห้ามเขียนข้าพเจ้าหรือลงชื่อในเนื้อหา):\n' + rows.map((x) => `- ${x}`).join('\n');
 }
 
 export function filerMatchesPartySide(filer, c, role) {
-  if (!filer?.name) return true;
+  const name = filerFullName(filer);
+  if (!name) return true;
   const names = filerPartyNames(c, role);
   const compact = (s) => String(s || '').replace(/\s+/g, '');
-  if (names && compact(filer.name) === compact(names)) return true;
-  const list = role === 'plaintiff' ? plaintiffs(c || {}) : defendants(c || {});
-  return list.some((p) => compact(partyName(p)) === compact(filer.name));
+  if (names && compact(name) === compact(names)) return true;
+  if (!c || !Array.isArray(c.parties)) return false;
+  const list = role === 'plaintiff' ? plaintiffs(c) : defendants(c);
+  return list.some((p) => compact(partyName(p)) === compact(name));
+}
+
+export function filerToMotionFields(filer) {
+  if (!filer) return {};
+  return {
+    filerName: filer.name || filerFullName(filer),
+    filerRole: filer.role || '',
+    filerRoleOther: filer.roleOther || '',
+    filerPrincipal: filer.principal || '',
+    filerPrefix: filer.prefix || '',
+    filerFirst: filer.first || '',
+    filerLast: filer.last || '',
+    filerIdCard: filer.idCard || '',
+    filerAge: filer.age || '',
+    filerOccupation: filer.occupation || '',
+    filerPhone: filer.phone || '',
+    filerEmail: filer.email || '',
+  };
+}
+
+export function personFromFiler(filer, id) {
+  return {
+    id,
+    kind: FILER_PERSON_KIND,
+    label: filerFullName(filer) || 'ผู้ยื่นคำร้อง',
+    data: { ...filer },
+  };
+}
+
+export function filerFromPerson(rec, fallbackRole = '') {
+  if (!rec) return null;
+  const d = rec.data || {};
+  const role = d.role || fallbackRole || '';
+  if (rec.kind === FILER_PERSON_KIND) {
+    const r = parseFiler({ ...d, role: d.role || fallbackRole }, {}, { required: false });
+    return r.ok ? r.filer : null;
+  }
+  const det = detailsFromParty(d);
+  const r = parseFiler({ ...det, role }, {}, { required: false });
+  return r.ok ? r.filer : null;
+}
+
+export function listFilerPeople(people = []) {
+  const filers = [];
+  const book = [];
+  for (const x of people || []) {
+    if (x.kind === FILER_PERSON_KIND) filers.push(x);
+    else if (x.kind === 'party' || x.kind === 'counsel') book.push(x);
+  }
+  const byLabel = (a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'th');
+  filers.sort(byLabel);
+  book.sort(byLabel);
+  return { filers, book };
+}
+
+export function parseExtractedFiler(raw, role = '') {
+  const t = String(raw || '').trim();
+  const m = t.match(/\{[\s\S]*\}/);
+  if (!m) return { ok: false, error: 'อ่านผลจากสำนวนไม่สำเร็จ' };
+  let obj;
+  try { obj = JSON.parse(m[0]); } catch { return { ok: false, error: 'อ่านผลจากสำนวนไม่สำเร็จ' }; }
+  if (!obj || typeof obj !== 'object') return { ok: false, error: 'อ่านผลจากสำนวนไม่สำเร็จ' };
+  const r = parseFiler({
+    prefix: obj.prefix, first: obj.first, last: obj.last, name: obj.name,
+    age: obj.age, occupation: obj.occupation, idCard: obj.idCard, phone: obj.phone, email: obj.email,
+    role: role || obj.role || 'จำเลย',
+  }, {}, { required: false });
+  if (!r.ok) return r;
+  const f = r.filer;
+  if (!f || !(filerFullName(f) || f.idCard || f.age || f.occupation || f.phone || f.email)) {
+    return { ok: false, error: 'สำนวนไม่มีข้อมูลบุคคลนี้' };
+  }
+  return r;
 }

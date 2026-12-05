@@ -458,6 +458,36 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
   .ai-draft .ai-actions > .btn { width: 100%; justify-content: center; }
 }
 
+/* ผู้ยื่นคำร้อง: โปรไฟล์ + ชื่อย่อ + รายละเอียดพับได้ */
+.filer-bar { display: flex; align-items: end; gap: 8px; grid-column: 1 / -1; }
+.filer-bar > .filer-pick { flex: 1 1 0; min-width: 0; margin: 0; }
+.filer-bar > .btn { flex: none; white-space: nowrap; }
+.filer-names { display: grid; grid-template-columns: minmax(4.8em, 6.5em) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; grid-column: 1 / -1; }
+.filer-names > .f { grid-column: auto; min-width: 0; } /* ยกเลิก .f { span 6 } ที่ทำให้ชื่อซ้อนกัน */
+.filer-more, details.filer-more, .grid > .more.filer-more { grid-column: span 6; min-width: 0; align-self: end; margin-top: 0; }
+.grid > .more.filer-more[open] { grid-column: 1 / -1; }
+.filer-more > summary { flex-wrap: wrap; max-width: 100%; }
+.ai-draft .grid { gap: 10px; }
+.ai-draft .ai-actions { margin-top: 8px; }
+.ai-draft > p.hint { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .filer-more, details.filer-more, .grid > .more.filer-more { grid-column: 1 / -1; }
+  .filer-more > summary .hint, details.more.filer-more > summary .hint { display: inline; }
+  .ai-draft .grid { gap: 8px; }
+  .ai-draft label.f.s12:has(#ai-draft-note) > .hint { display: none; } /* เก็บบรรทัดอธิบายไว้ในจอหลวง */
+  .filer-bar .filer-btn-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .filer-bar > .btn { min-width: 44px; padding-inline: 10px; }
+}
+
+.filer-extract { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; grid-column: 1 / -1; }
+.filer-extract .hint { margin: 0; flex: 1 1 12em; }
+@media (max-width: 760px) {
+  .filer-bar { flex-wrap: nowrap; gap: 6px; }
+  .filer-bar > .filer-pick { flex: 1 1 0; }
+  .filer-bar > .btn { flex: none; justify-content: center; min-height: 44px; padding-inline: 10px; }
+}
+
+
 /* ช่องวันที่/เวลา: ตัวเลขชิดซ้ายและอยู่กลางช่องในแนวตั้งเหมือนช่องข้อความ (กัน Safari/มือถือที่ค่าวันที่ลอยกลางหรือสูงต่ำกว่าช่องอื่น) */
 input[type=date], input[type=time] { line-height: 1.4; text-align: left; font-variant-numeric: tabular-nums; }
 input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.4em; }
