@@ -295,8 +295,8 @@ table.simple.forms-tbl tr.used:hover td { background: #eaf2ff; }
   .dl-main .btn-group { flex-direction: column; }
   .dl-main .btn-group .btn { width: 100%; }
   .docrow { gap: 10px; padding: 10px 0; }
-  .docrow .grow { flex-direction: column; gap: 0; align-items: stretch; }
-  .docrow-n { display: none; }
+  .docrow .grow { flex-direction: row; gap: 8px; align-items: baseline; }
+  .docrow-n { display: inline-block; min-width: 1.4em; }
 
   /* --- ตำรากฎหมาย --- */
   .ref-bar { flex-direction: column; gap: 10px; }

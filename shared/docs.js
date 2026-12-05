@@ -399,8 +399,7 @@ function motionDoc(c, idx, m, n) {
     items.forEach((it, i) => blocks.push(...itemParas(i + 1, it, c, idx)));
   } else blocks.push(p([itemLabel(1), t(' '), dots(60)], { indent: 1.5 }), { t: 'lines', n: 6 });
   blocks.push(
-    p([t(ft('motion.closing.1'))], { indent: 1.5, gap: true }),
-    p([t(ft('motion.closing.2'))], { align: 'right' }),
+    ...motionClosingBlocks(m),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
     sigBlock(motionSigLines(c, m)),
@@ -462,8 +461,7 @@ function witnessRequestDoc(c, idx) {
     ...sideIntro(c, filerRole(c)),
     p([t(ft('motion.intro'))], { indent: 0 }),
     ...list.map((w, i) => p([itemLabel(i + 1), t(' '), ...witnessRequestItemRuns(c, w)], { indent: 1.5, justify: true, gap: true })),
-    p([t(ft('motion.closing.1'))], { indent: 1.5, gap: true }),
-    p([t(ft('motion.closing.2'))], { align: 'right' }),
+    ...motionClosingBlocks(c, 'witnessRequest'),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
     sigBlock(pl.map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }))),
@@ -972,6 +970,29 @@ export const DOC_TYPES = [
   { key: 'appeal', label: 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)' },
 ];
 
+
+/** บรรทัดปิดท้ายคำร้อง «ขอศาลได้โปรดอนุญาต» — แก้ข้อความหรือปิดได้ต่อฉบับ (closingOff / closingText) ; ว่าง = ข้อความมาตรฐาน */
+export function motionClosingText(src, fallback) {
+  if (src && src.closingOff === true) return '';
+  const custom = String(src?.closingText ?? '').trim();
+  return custom || String(fallback ?? '').trim();
+}
+
+function motionClosingSource(c, mOrKey) {
+  if (mOrKey && typeof mOrKey === 'object') return mOrKey;
+  if (mOrKey === 'witnessRequest') return c?.witnessRequestClosing || {};
+  return mOrKey;
+}
+
+function motionClosingBlocks(mOrC, key) {
+  const src = key ? motionClosingSource(mOrC, key) : mOrC;
+  const line = motionClosingText(src, ft('motion.closing.1'));
+  const blocks = [];
+  if (line) blocks.push(p([t(line)], { indent: 1.5, gap: true }));
+  blocks.push(p([t(ft('motion.closing.2'))], { align: 'right' }));
+  return blocks;
+}
+
 /** เอกสารหลังยื่นฟ้อง = หมายเรียกพยาน · บัญชีพยานเพิ่มเติม · คำร้อง/คำแถลง (ไม่รวมคำร้องส่งหมายซึ่งเป็นของชุดคำฟ้อง) */
 export const POST_FILING_KEYS = ['motions', 'witnessExtra', 'witnessRequest', 'witnessSummons'];
 export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-)/.test(d.id) || /^witnessExtra(-|$)/.test(d.id) || d.id === 'witnessRequest';
@@ -1010,6 +1031,75 @@ export function customDocOrder(c) {
 /** ลำดับชนิดเอกสารที่ใช้จริงในชุด (คีย์ครบทุกชนิด) สำหรับหน้าจัดลำดับ: จัดเอง หรือลำดับมาตรฐาน (คดีที่ฟ้องแล้วใช้ลำดับเดียวกัน) */
 export function docOrderKeys(c) {
   return customDocOrder(c) || [...DOC_ORDER];
+}
+
+/** ลำดับ id ฉบับที่ผู้ใช้จัดเอง — ค่าที่ไม่มีในชุดถูกตัด ท้ายแทรกฉบับใหม่ในกลุ่มชนิดเดียวกัน */
+export function mergeDocItemOrder(docs, c) {
+  const list = Array.isArray(docs) ? docs : [];
+  const have = new Map(list.map((d) => [d.id, d]));
+  const saved = Array.isArray(c?.docItemOrder)
+    ? c.docItemOrder.filter((id, i, a) => have.has(id) && a.indexOf(id) === i)
+    : [];
+  if (!saved.length) return list;
+  const out = saved.map((id) => have.get(id));
+  const placed = new Set(saved);
+  const leftover = list.filter((d) => !placed.has(d.id));
+  const kindRank = (d) => {
+    const order = customDocOrder(c) || DOC_ORDER;
+    const i = order.indexOf(docKey(d));
+    return i < 0 ? order.length : i;
+  };
+  for (const d of leftover) {
+    let at = -1;
+    for (let i = out.length - 1; i >= 0; i--) {
+      if (docKey(out[i]) === docKey(d)) { at = i + 1; break; }
+    }
+    if (at < 0) {
+      let slot = -1;
+      for (let i = 0; i < out.length; i++) {
+        if (kindRank(out[i]) <= kindRank(d)) slot = i;
+      }
+      at = slot + 1;
+    }
+    out.splice(at, 0, d);
+  }
+  return out;
+}
+
+export function movedDocItemOrder(docs, id, dir) {
+  const ids = (docs || []).map((d) => d.id);
+  const i = ids.indexOf(id), j = i + Number(dir);
+  if (i < 0 || j < 0 || j >= ids.length) return null;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  return ids;
+}
+
+/** เลื่อนเอกสารทั้งชนิด (คำร้องทุกฉบับเลื่อนไปด้วยกัน) ในลำดับฉบับปัจจุบัน */
+export function movedKindItemOrder(docs, kind, dir) {
+  const list = docs || [];
+  const groups = [];
+  for (const d of list) {
+    const k = docKey(d);
+    if (!groups.length || groups[groups.length - 1].key !== k) groups.push({ key: k, ids: [d.id] });
+    else groups[groups.length - 1].ids.push(d.id);
+  }
+  // ถ้าชนิดเดียวกันไม่ติดกัน ให้รวมเป็นก้อนเดียวที่ตำแหน่งก้อนแรก
+  const first = [];
+  const seen = new Set();
+  for (const g of groups) {
+    if (seen.has(g.key)) {
+      const dest = first.find((x) => x.key === g.key);
+      dest.ids.push(...g.ids);
+    } else { first.push({ key: g.key, ids: [...g.ids] }); seen.add(g.key); }
+  }
+  const i = first.findIndex((g) => g.key === kind), j = i + Number(dir);
+  if (i < 0 || j < 0 || j >= first.length) return null;
+  [first[i], first[j]] = [first[j], first[i]];
+  return first.flatMap((g) => g.ids);
+}
+
+export function hasCustomDocOrder(c) {
+  return (Array.isArray(c?.docOrder) && c.docOrder.length > 0) || (Array.isArray(c?.docItemOrder) && c.docItemOrder.length > 0);
 }
 
 /** เลขไทยบังคับในเอกสารทุกชนิด (แบบพิมพ์ศาลใช้เลขไทย) : แปลงข้อความที่มองเห็นทั้งหมดที่จุดเดียวนี้ — เว้นอีเมล/ที่อยู่เว็บ ; ข้อมูลคดีที่เก็บไว้ไม่ถูกแก้ */
@@ -1056,7 +1146,8 @@ export function buildDocuments(c, data, only) {
   const order = customDocOrder(c) || DOC_ORDER;
   const rank = (d) => { const i = order.indexOf(docKey(d)); return i < 0 ? order.length : i; };
   docs.sort((a, b) => rank(a) - rank(b));
-  const clean = docs.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.runs ? { ...b, runs: b.runs.filter(Boolean) } : b)) }));
+  const arranged = mergeDocItemOrder(docs, c);
+  const clean = arranged.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.runs ? { ...b, runs: b.runs.filter(Boolean) } : b)) }));
   return clean.map(deepDigits);
 }
 

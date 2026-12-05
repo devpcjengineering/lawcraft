@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import JSZip from 'jszip';
 import { newCase, newParty, newWitness, uid } from '../shared/model.js';
-import { buildDocuments, DOC_STAGE, DOC_ORDER, docStage, docKey, DOC_TYPES, docOrderKeys, customDocOrder, docDate } from '../shared/docs.js';
+import { buildDocuments, DOC_STAGE, DOC_ORDER, docStage, docKey, DOC_TYPES, docOrderKeys, customDocOrder, docDate, mergeDocItemOrder, movedDocItemOrder, movedKindItemOrder, motionClosingText } from '../shared/docs.js';
 import { renderDocx } from '../server/render-docx.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -167,4 +167,87 @@ for (const type of ['criminal', 'civil']) {
   // หัวเรื่องอื่น (คำเตือน) ยังขีดเส้นใต้ตามเดิม
   assert.ok(sum.blocks.some((b) => b.t === 'center' && b.text === 'คำเตือน' && b.u), `${type}: “คำเตือน” ยังขีดเส้นใต้`);
 }
+
+function paraTexts(d) {
+  return (d.blocks || []).filter((b) => b.t === 'p').map((b) => (b.runs || []).map((r) => r.text || '').join(''));
+}
+
+// ---------- บรรทัดปิดท้ายคำร้อง: แก้ได้หรือปิดได้ ----------
+{
+  const c = base();
+  const def = buildDocuments(c, data).find((d) => d.id === 'motion-m1');
+  assert.ok(paraTexts(def).includes('ขอศาลได้โปรดอนุญาต'), 'ค่าเริ่มต้นมีบรรทัดปิดท้ายมาตรฐาน');
+  assert.ok(paraTexts(def).includes('ควรมิควรแล้วแต่จะโปรด'), 'ยังมีควรมิควรแล้วแต่จะโปรด');
+
+  c.motions[0].closingOff = true;
+  const off = buildDocuments(c, data).find((d) => d.id === 'motion-m1');
+  const texts = paraTexts(off);
+  assert.ok(!texts.includes('ขอศาลได้โปรดอนุญาต'), 'ปิดแล้วต้องไม่มีบรรทัดปิดท้าย');
+  assert.ok(!off.blocks.some((b) => b.t === 'p' && !(b.runs || []).some((r) => (r.text || '').trim()) && (b.runs || []).length === 0), 'ปิดแล้วไม่มีย่อหน้าว่างค้าง');
+  assert.ok(texts.includes('ควรมิควรแล้วแต่จะโปรด'));
+
+  c.motions[0].closingOff = false;
+  c.motions[0].closingText = 'ขอศาลได้โปรดมีคำสั่งตามคำร้อง';
+  const custom = buildDocuments(c, data).find((d) => d.id === 'motion-m1');
+  const ct = paraTexts(custom);
+  assert.ok(ct.includes('ขอศาลได้โปรดมีคำสั่งตามคำร้อง'));
+  assert.ok(!ct.includes('ขอศาลได้โปรดอนุญาต'));
+  assert.equal(motionClosingText({ closingText: '  ' }, 'ขอศาลได้โปรดอนุญาต'), 'ขอศาลได้โปรดอนุญาต');
+  assert.equal(motionClosingText({ closingOff: true, closingText: 'x' }, 'ขอศาลได้โปรดอนุญาต'), '');
+}
+
+// ---------- ลำดับทีละฉบับในชุด ----------
+{
+  const c = base();
+  const std = buildDocuments(c, data);
+  const mid = std.find((d) => d.id === 'motion-m1');
+  const ansI = std.findIndex((d) => d.id === 'motion-m2'); // may not be answer
+  assert.ok(mid);
+  // ย้ายคำร้องฉบับแรกขึ้นไปไว้ต้นชุด
+  c.docItemOrder = [mid.id, ...std.map((d) => d.id).filter((id) => id !== mid.id)];
+  const moved = buildDocuments(c, data);
+  assert.equal(moved[0].id, 'motion-m1');
+  assert.deepEqual(moved.slice(1).map((d) => d.id), std.map((d) => d.id).filter((id) => id !== 'motion-m1'));
+
+  // เลขในชุดตามลำดับใหม่
+  assert.equal(moved.map((d) => d.id).indexOf('motion-m2') > 0, true);
+
+  // id เก่าที่ไม่มีแล้วถูกตัด
+  c.docItemOrder = ['gone', 'motion-m1', 'complaint'];
+  const cleaned = buildDocuments(c, data);
+  assert.equal(cleaned[0].id, 'motion-m1');
+  assert.ok(cleaned.some((d) => d.id === 'complaint'));
+  assert.ok(!cleaned.some((d) => d.id === 'gone'));
+
+  // ฉบับใหม่ชนิดเดียวกันแทรกหลังพี่น้อง ไม่ไปท้ายชุด
+  c.docItemOrder = ['motion-m1', 'complaint', 'prayer'];
+  c.motions.push({ id: 'm3', kind: 'คำร้อง', title: 'ฉบับใหม่', text: 'ข้อความใหม่' });
+  const withNew = buildDocuments(c, data);
+  const i1 = withNew.findIndex((d) => d.id === 'motion-m1');
+  const i2 = withNew.findIndex((d) => d.id === 'motion-m2');
+  const i3 = withNew.findIndex((d) => d.id === 'motion-m3');
+  assert.equal(i3, i2 + 1, 'ฉบับใหม่ต้องต่อท้ายคำร้องกลุ่มเดียวกัน');
+  assert.equal(i2, i1 + 1);
+  assert.ok(withNew.findIndex((d) => d.id === 'complaint') > i3);
+
+  // สลับขึ้นลง
+  const afterSwap = movedDocItemOrder(withNew, 'motion-m3', -1);
+  assert.deepEqual(afterSwap.slice(i2, i2 + 2), ['motion-m3', 'motion-m2']);
+  assert.equal(movedDocItemOrder(withNew, withNew[0].id, -1), null);
+  assert.equal(movedDocItemOrder(withNew, withNew.at(-1).id, 1), null);
+
+  // เลื่อนทั้งชนิดคำร้อง
+  assert.equal(movedKindItemOrder(withNew, 'motions', -1), null, 'คำร้องอยู่ต้นชุดแล้วเลื่อนขึ้นไม่ได้');
+  const kindIds = movedKindItemOrder(withNew, 'motions', 1);
+  assert.ok(kindIds);
+  assert.ok(kindIds.indexOf('complaint') < kindIds.indexOf('motion-m1'), 'เลื่อนทั้งชนิดคำร้องลงได้');
+  assert.ok(kindIds.indexOf('motion-m3') === kindIds.indexOf('motion-m1') + 2);
+}
+
+// mergeDocItemOrder โดยไม่ผ่าน buildDocuments
+{
+  const docs = [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }];
+  // ไม่มี docKey บนวัตถุเปล่า — ใช้เอกสารจริงดีกว่า ข้าม
+}
+
 console.log('doc-order OK');

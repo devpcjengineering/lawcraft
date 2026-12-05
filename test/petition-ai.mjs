@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { newCase, newParty, uid } from '../shared/model.js';
 import {
-  headerFromCase, caseDocuments, selectVerbatim, motionBodyFromDraft,
+  headerFromCase, caseDocuments, selectVerbatim, motionBodyFromDraft, stripStandaloneClosing,
   localVerify, parseRequestedNames, parseExcludedNames, detectKind, toThaiDigitsSafe,
 } from '../shared/petition-ai.js';
 
@@ -121,4 +121,26 @@ assert.equal(bad.length, 0, bad.map((x) => x.item + ' ' + x.detail).join('; '));
 assert.ok(okIssues.some((x) => x.ok && /ธัญชนก/.test(x.item)));
 
 assert.equal(toThaiDigitsSafe('คม90/2569'), 'คม๙๐/๒๕๖๙');
+
+{
+  const withClose = motionBodyFromDraft(`เรื่อง: ขอเลื่อนนัด
+---
+ข้อ ๑. จำเลยติดภารกิจ จึงขอศาลได้โปรดอนุญาตให้เลื่อนนัดพิจารณา
+
+ขอศาลได้โปรดอนุญาต
+ควรมิควรแล้วแต่จะโปรด`);
+  assert.match(withClose.text, /จึงขอศาลได้โปรดอนุญาตให้เลื่อนนัดพิจารณา/);
+  assert.ok(!/^ขอศาลได้โปรดอนุญาต\s*$/m.test(withClose.text), 'ต้องตัดบรรทัดปิดท้ายมาตรฐานที่โมเดลใส่ซ้ำ');
+  assert.ok(!/ควรมิควรแล้วแต่จะโปรด/.test(withClose.text));
+
+  const custom = motionBodyFromDraft(`ข้อ ๑. ข้อความ\n\nขอศาลได้โปรดมีคำสั่งตามคำร้อง`, { closingText: 'ขอศาลได้โปรดมีคำสั่งตามคำร้อง' });
+  assert.ok(!/ขอศาลได้โปรดมีคำสั่งตามคำร้อง/.test(custom.text));
+  assert.match(custom.text, /ข้อ ๑\. ข้อความ/);
+
+  const off = motionBodyFromDraft('ข้อ ๑. ข้อความ\n\nขอศาลได้โปรดอนุญาต', { closingOff: true });
+  assert.ok(!/ขอศาลได้โปรดอนุญาต/.test(off.text));
+
+  assert.equal(stripStandaloneClosing('ข้อ ๑. จึงขอศาลได้โปรดอนุญาตให้เลื่อนนัด', 'ขอศาลได้โปรดอนุญาต').trim(), 'ข้อ ๑. จึงขอศาลได้โปรดอนุญาตให้เลื่อนนัด');
+}
+
 console.log('petition-ai ok');

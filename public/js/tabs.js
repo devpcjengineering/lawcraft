@@ -8,7 +8,7 @@ import {
   applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder } from '/shared/docs.js';
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
@@ -1345,10 +1345,30 @@ function tabMotions() {
       filerIdCard: x.filerIdCard, filerAge: x.filerAge, filerOccupation: x.filerOccupation,
       filerPhone: x.filerPhone, filerEmail: x.filerEmail, filerProfileId: x.filerProfileId, filerAutoFrom: x.filerAutoFrom,
     }, { i, profileId: x.filerProfileId, discloseKey: `m-filer:${x.id || i}`, includeBlankRole: true })}
-    ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}</div>
+    ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}
+    ${motionClosingFields(i, x)}</div>
     <div class="snip-wrap">${snippetPicker(['motion'], 'snipMotion', 'แทรกข้อความสำเร็จรูปลงฉบับนี้').replace('data-act="snipMotion"', `data-act="snipMotion" data-i="${i}"`)}</div>`,
   { cls: 'item', open: !(x.title || x.text), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
 }
+
+function motionClosingFields(i, x) {
+  const on = x.closingOff !== true;
+  const text = x.closingText || '';
+  return `<div class="motion-closing s12">
+    <label class="chk sw"><input type="checkbox" role="switch" data-onchange="toggleMotionClosing" data-i="${i}"${on ? ' checked' : ''}><span>บรรทัดปิดท้าย</span></label>
+    ${on
+      ? `<label class="f"><span>ข้อความบรรทัดปิดท้าย</span><input data-bind="motions.${i}.closingText" value="${esc(text)}" placeholder="ขอศาลได้โปรดอนุญาต" maxlength="200"><small class="hint">ว่างไว้ใช้ข้อความมาตรฐาน «ขอศาลได้โปรดอนุญาต» — ปิดสวิตช์ถ้าไม่ต้องการบรรทัดนี้</small></label>`
+      : `<p class="hint closing-off-note">ปิดไว้แล้ว จะไม่มีบรรทัดนี้ในเอกสาร</p>`}
+  </div>`;
+}
+actions.toggleMotionClosing = (el) => {
+  const i = Number(el.dataset.i);
+  const m = (S.c.motions || [])[i];
+  if (!m) return;
+  m.closingOff = !el.checked;
+  rerender(); hooks.changed();
+};
+
 const tplData = () => S.data.templates || { motions: [], answers: [], settlements: [] };
 // ฝั่งจำเลย: แม่แบบของจำเลยขึ้นก่อน และซ่อนแม่แบบที่โจทก์เป็นผู้ขอ (ข้อความขึ้นต้น “โจทก์ได้/ขอ/จึง…” หรือ “ผู้ร้องเป็นโจทก์”)
 // (แม่แบบเดิมทั้งหมดเขียนในน้ำเสียงโจทก์/ผู้ร้อง หรือเป็นเรื่องส่งหมายถึงจำเลย — ถ้าข้อความพูดถึง “โจทก์/ผู้ร้อง/ผู้ขอ” หรือ “ส่งหมาย/คำบังคับ” ถือเป็นของฝั่งโจทก์ ไม่ให้ฝั่งจำเลยเลือกโดยไม่ตั้งใจ)
@@ -1510,26 +1530,33 @@ const REQUIRED = () => {
 };
 
 const ISSUE_ICON = { error: ['err', ix('alertCircle')], warn: ['warn', ix('alert')], info: ['info', ix('info')] };
-/** ชนิดเอกสารที่มีอยู่ในชุดตอนนี้ เรียงตามลำดับที่ใช้จริง (จัดเอง หรือมาตรฐานตามชั้น) พร้อมจำนวนฉบับ */
+/** ชนิดเอกสารที่มีอยู่ในชุดตอนนี้ เรียงตามลำดับที่ใช้จริง (จัดเองระดับชนิด/ฉบับ หรือมาตรฐานตามชั้น) พร้อมจำนวนฉบับ */
 function presentDocKinds(c) {
+  const docs = buildDocuments(c, S.data);
   const counts = new Map();
-  for (const d of buildDocuments(c, S.data)) { const k = docKey(d); counts.set(k, (counts.get(k) || 0) + 1); }
-  return { order: docOrderKeys(c), present: docOrderKeys(c).filter((k) => counts.has(k)), counts };
+  const present = [];
+  for (const d of docs) {
+    const k = docKey(d);
+    counts.set(k, (counts.get(k) || 0) + 1);
+    if (!present.includes(k)) present.push(k);
+  }
+  return { order: docOrderKeys(c), present, counts };
 }
 /** กล่อง “ลำดับเอกสารในชุด”: เลื่อนขึ้น/ลงเป็นชุดเอกสาร (คำร้องทุกฉบับ/หมายเรียกทุกฉบับเลื่อนไปด้วยกัน) — บันทึกใน c.docOrder ใช้กับตัวอย่าง PDF ชุด และ Word */
 function docOrderPanel(c) {
   const { present, counts } = presentDocKinds(c);
   if (present.length < 2) return '';
-  const custom = Array.isArray(c.docOrder) && c.docOrder.length > 0;
+  const custom = hasCustomDocOrder(c);
   const short = (k) => (k === 'witnessExtra' ? 'บัญชีพยาน (เพิ่มเติม)' : (DOC_TYPES.find((d) => d.key === k)?.label || k).replace(/\s*\(.*$/, ''));
   const name = (k) => (k === 'witness' && sideOf(c) === 'defendant' ? 'บัญชีพยานจำเลย' : short(k));
   return `<div class="panel doc-order"><h3>ลำดับเอกสารในชุด<span class="grow"></span>${custom ? '<button type="button" class="btn sm outline" data-act="docOrderReset">คืนลำดับมาตรฐาน</button>' : '<span class="pill">ลำดับมาตรฐาน</span>'}</h3>
-    <p class="hint panel-note">เลื่อนขึ้น/ลงเป็นชุดเอกสาร (คำร้องทุกฉบับเลื่อนไปด้วยกัน) — มีผลกับตัวอย่าง PDF ทั้งชุด ไฟล์ที่อัปโหลด และ Word</p>
+    <p class="hint panel-note">เลื่อนทั้งชนิดที่นี่ (คำร้องทุกฉบับไปด้วยกัน) หรือเลื่อนทีละฉบับในรายการด้านล่าง — มีผลกับตัวอย่าง PDF ทั้งชุด ไฟล์ที่อัปโหลด และ Word</p>
     <ol class="do-list">${present.map((k, i) => `<li><span class="do-n">${i + 1}</span><span class="do-t">${esc(name(k))}${counts.get(k) > 1 ? ` <small>(${counts.get(k)} ฉบับ)</small>` : ''}</span>
       <span class="do-act"><button type="button" class="btn sm icon outline" data-act="docOrderMove" data-key="${k}" data-dir="-1" aria-label="เลื่อน ${esc(name(k))} ขึ้น"${i === 0 ? ' disabled' : ''}>${ix('arrowUp', { size: 15 })}</button><button type="button" class="btn sm icon outline" data-act="docOrderMove" data-key="${k}" data-dir="1" aria-label="เลื่อน ${esc(name(k))} ลง"${i === present.length - 1 ? ' disabled' : ''}>${ix('arrowDown', { size: 15 })}</button></span></li>`).join('')}</ol></div>`;
 }
 actions.docOrderMove = (el) => {
   const key = el.dataset.key, dir = Number(el.dataset.dir);
+  const docs = buildDocuments(S.c, S.data);
   const { order, present } = presentDocKinds(S.c);
   const i = present.indexOf(key), j = i + dir;
   if (i < 0 || j < 0 || j >= present.length) return;
@@ -1537,9 +1564,13 @@ actions.docOrderMove = (el) => {
   const swapped = [...present]; [swapped[i], swapped[j]] = [swapped[j], swapped[i]];
   const set = new Set(present); let p = 0;
   S.c.docOrder = order.map((k) => (set.has(k) ? swapped[p++] : k));
+  if (Array.isArray(S.c.docItemOrder) && S.c.docItemOrder.length) {
+    const ids = movedKindItemOrder(docs, key, dir);
+    if (ids) S.c.docItemOrder = ids;
+  }
   rerender(); hooks.changed();
 };
-actions.docOrderReset = () => { S.c.docOrder = []; rerender(); hooks.changed(); };
+actions.docOrderReset = () => { S.c.docOrder = []; S.c.docItemOrder = []; rerender(); hooks.changed(); };
 
 function tabExport() {
   const c = S.c;
@@ -1591,6 +1622,7 @@ function tabExport() {
       <button class="btn outline" data-act="goTab" data-tab="files">${ix('folder')}<span>zip ทั้งคดี</span></button></div>
       <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
     <div class="dl-sub">แยกทีละฉบับ ตามลำดับในชุด</div>
+    <p class="hint dl-order-hint">กดลูกศรเพื่อเลื่อนลำดับก่อนหลัง — ลำดับนี้ใช้กับเลขหน้าชุด ไฟล์รวม และหมายเลขในรายการ</p>
     <div id="doclist"></div>
     <p class="dl-json"><button type="button" class="btn sm ghost" data-act="dlJson">${ix('download')}<span>สำรองข้อมูลคดี (.json)</span></button></p></div>
   ${sharePanel()}`;

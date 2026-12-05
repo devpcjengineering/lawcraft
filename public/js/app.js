@@ -3,7 +3,7 @@ import { S, esc, actions, hooks, setPath } from './store.js';
 import { NAV, TABS, postFilingState } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
-import { buildDocuments } from '/shared/docs.js';
+import { buildDocuments, movedDocItemOrder } from '/shared/docs.js';
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { docsHtml, docHtml } from './render-html.js';
 import { ageFromBirth, validCitizenId, maskCitizenId, toThaiDigits } from '/shared/thai.js';
@@ -731,8 +731,89 @@ function renderDocList() {
   const box = $('#doclist');
   if (!box) return;
   const all = currentDocs();
-  box.innerHTML = all.length ? all.map((d, i) => `<div class="docrow"><span class="docrow-ico" aria-hidden="true">${ico2('file')}</span><span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
-      <span class="docrow-act"><button class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button><button class="btn sm outline" data-act="dlWord" data-id="${esc(d.id)}" aria-label="ดาวน์โหลด Word: ${esc(d.title)}">${ico2('fileText')}<span>Word</span></button></span></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
+  const n = all.length;
+  box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
+      <span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>
+      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
+      <span class="docrow-move">
+        <button type="button" class="btn sm icon outline docrow-grip" data-grip="1" tabindex="-1" aria-label="ลากเพื่อย้าย ${esc(d.title)}">${ico2('grip', { size: 16 })}</button>
+        <button type="button" class="btn sm icon outline" data-act="docItemMove" data-id="${esc(d.id)}" data-dir="-1" aria-label="เลื่อน ${esc(d.title)} ขึ้น"${i === 0 ? ' disabled' : ''}>${ico2('arrowUp', { size: 16 })}</button>
+        <button type="button" class="btn sm icon outline" data-act="docItemMove" data-id="${esc(d.id)}" data-dir="1" aria-label="เลื่อน ${esc(d.title)} ลง"${i === n - 1 ? ' disabled' : ''}>${ico2('arrowDown', { size: 16 })}</button>
+      </span>
+      <span class="docrow-act"><button type="button" class="btn sm outline" data-act="printDoc" data-id="${esc(d.id)}">${ico2('print')}<span>ดู PDF</span></button><button type="button" class="btn sm outline" data-act="dlWord" data-id="${esc(d.id)}" aria-label="ดาวน์โหลด Word: ${esc(d.title)}">${ico2('fileText')}<span>Word</span></button></span></div>`).join('') : `<div class="empty">${ico2('file', { size: 22 })}<span>ยังไม่ได้เลือกเอกสาร</span></div>`;
+  bindDocListDrag(box);
+}
+
+function applyDocItemOrder(ids) {
+  if (!ids || !S.c) return;
+  S.c.docItemOrder = ids;
+  hooks.rerender(); hooks.changed();
+}
+
+actions.docItemMove = (el) => {
+  const ids = movedDocItemOrder(currentDocs(), el.dataset.id, el.dataset.dir);
+  if (ids) applyDocItemOrder(ids);
+};
+
+function canDocListDrag() {
+  return typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
+function bindDocListDrag(box) {
+  if (!canDocListDrag() || box.dataset.dragBound) return;
+  box.dataset.dragBound = '1';
+  let dragId = '';
+  box.addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('[data-grip]');
+    if (!grip) return;
+    const row = grip.closest('.docrow');
+    if (row) row.setAttribute('draggable', 'true');
+  });
+  box.addEventListener('dragstart', (e) => {
+    const row = e.target.closest?.('.docrow');
+    if (!row || !box.contains(row)) return;
+    dragId = row.dataset.id || '';
+    row.classList.add('is-dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', dragId); } catch {}
+  });
+  box.addEventListener('dragover', (e) => {
+    const row = e.target.closest?.('.docrow');
+    if (!row || !dragId || row.dataset.id === dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const mid = row.getBoundingClientRect().top + row.offsetHeight / 2;
+    row.classList.toggle('drop-after', e.clientY > mid);
+    row.classList.toggle('drop-before', e.clientY <= mid);
+  });
+  box.addEventListener('dragleave', (e) => {
+    const row = e.target.closest?.('.docrow');
+    if (row) row.classList.remove('drop-before', 'drop-after');
+  });
+  box.addEventListener('drop', (e) => {
+    const row = e.target.closest?.('.docrow');
+    e.preventDefault();
+    box.querySelectorAll('.docrow').forEach((r) => r.classList.remove('drop-before', 'drop-after', 'is-dragging'));
+    if (!row || !dragId || row.dataset.id === dragId) return;
+    const ids = currentDocs().map((d) => d.id);
+    const from = ids.indexOf(dragId);
+    let to = ids.indexOf(row.dataset.id);
+    if (from < 0 || to < 0) return;
+    const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
+    ids.splice(from, 1);
+    if (after) to = ids.indexOf(row.dataset.id) + 1;
+    else to = ids.indexOf(row.dataset.id);
+    ids.splice(to, 0, dragId);
+    dragId = '';
+    applyDocItemOrder(ids);
+  });
+  box.addEventListener('dragend', () => {
+    dragId = '';
+    box.querySelectorAll('.docrow').forEach((r) => {
+      r.classList.remove('drop-before', 'drop-after', 'is-dragging');
+      r.removeAttribute('draggable');
+    });
+  });
 }
 
 /** ตรวจก่อนออกเอกสาร: มีรายการผิดพลาด/เตือน → แสดง popup ให้เลือกกลับไปแก้หรือออกต่อ */

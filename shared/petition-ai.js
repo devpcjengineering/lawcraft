@@ -28,7 +28,7 @@ export const SYSTEM_PROMPT = `คุณเป็นนิติกรที่�
 7. ห้ามอ้างมาตรา เว้นแต่ปรากฏในเอกสารต้นทางหรือหมายเหตุผู้ใช้
 8. ถ้าผู้ใช้ระบุรายชื่อ ให้ครบทุกราย ที่อยู่คัดลอกจากเอกสาร ห้ามเว้น (……) ถ้าเอกสารมีที่อยู่แล้ว
 9. ห้ามคัดลอกข้อความกำชับในหมายเหตุ (เช่น ไม่รวม..., X, OnlyFans) ลงในตัวคำร้อง
-10. ห้ามใส่หัว คำร้อง / คดีหมายเลขดำ / ศาล / ระหว่าง / ข้าพเจ้า / ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้ / ควรมิควรแล้วแต่จะโปรด / ลงชื่อ / แหล่งที่มา
+10. ห้ามใส่หัว คำร้อง / คดีหมายเลขดำ / ศาล / ระหว่าง / ข้าพเจ้า / ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้ / ขอศาลได้โปรดอนุญาต (บรรทัดปิดท้ายเดี่ยว ๆ) / ควรมิควรแล้วแต่จะโปรด / ลงชื่อ / แหล่งที่มา
 11. ใช้เลขข้อไทย และคั่นแต่ละข้อด้วยบรรทัดว่าง`;
 
 export function estimateTokens(text) {
@@ -228,7 +228,19 @@ export function parseExcludedNames(note) {
   return found;
 }
 
-export function motionBodyFromDraft(raw) {
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** ตัดบรรทัดปิดท้ายที่โมเดลใส่ซ้ำ — จับเฉพาะบรรทัดที่ตรงข้อความทั้งบรรทัด ไม่ตัดประโยคอย่าง «จึงขอศาลได้โปรดอนุญาตให้…» */
+export function stripStandaloneClosing(text, phrase) {
+  const p = String(phrase || '').trim();
+  if (!p) return String(text || '');
+  const re = new RegExp('(?:^|\\n)[ \\t]*' + escapeRe(p) + '[ \\t]*[.。]?[ \\t]*(?=\\n|$)', 'g');
+  return String(text || '').replace(re, '\n').replace(/\n{3,}/g, '\n\n');
+}
+
+export function motionBodyFromDraft(raw, opts) {
   let t = String(raw || '').trim();
   t = t.replace(/^```[\s\S]*?```/g, (b) => b.replace(/^```[a-z]*\n?|\n?```$/g, ''));
   t = t.split(/แหล่งที่มาของข้อเท็จจริง|ผลการตรวจทาน|ช่องว่างที่ยังไม่ทราบ/)[0];
@@ -248,6 +260,11 @@ export function motionBodyFromDraft(raw) {
   t = t.replace(/^\s*ขอยื่นคำร้อง(?:ต่อศาล)?[^\n]*มีข้อความ(?:ดังนี้|ตามที่จะกล่าวต่อไปนี้)\s*/m, '');
   t = t.replace(/\n?\s*ควรมิควรแล้วแต่จะโปรด[\s\S]*$/m, '');
   t = t.replace(/\n?\s*ลงชื่อ[\s\S]*$/m, '');
+  t = stripStandaloneClosing(t, 'ขอศาลได้โปรดอนุญาต');
+  if (opts) {
+    const custom = String(opts.closingText || '').trim();
+    if (opts.closingOff === true || (custom && custom !== 'ขอศาลได้โปรดอนุญาต')) t = stripStandaloneClosing(t, custom);
+  }
   t = t.replace(/ได้จ่ายเงินค่านำหมาย/g, 'ขอวางเงินค่านำหมาย').replace(/ได้จ่ายเงิน/g, 'ขอวางเงิน');
   // Thai digits in case-like tokens leftover
   t = t.replace(/(คดีหมายเลข[ดำแดง]ที่\s*)(\S+)/g, (_, a, b) => a + toThaiDigitsSafe(b));

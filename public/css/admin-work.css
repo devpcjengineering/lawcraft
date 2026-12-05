@@ -682,3 +682,30 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 
 .panel-note, .lf-missing, .main .sub { text-wrap: pretty; }
 .panel-note { max-width: 72ch; }
+
+.docrow-move { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+.docrow-move .btn.icon { min-width: 36px; min-height: 36px; }
+.docrow-grip { display: none; cursor: grab; color: #6b7280; }
+.docrow-grip:active { cursor: grabbing; }
+@media (hover: hover) and (pointer: fine) {
+  .docrow-grip { display: inline-flex; }
+}
+.docrow.is-dragging { opacity: .5; }
+.docrow.drop-before { box-shadow: inset 0 2px 0 var(--accent, #f26b1d); }
+.docrow.drop-after { box-shadow: inset 0 -2px 0 var(--accent, #f26b1d); }
+.dl-order-hint { margin: 2px 0 8px; max-width: 72ch; }
+.grid > .motion-closing { grid-column: 1 / -1; }
+.motion-closing { display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--hair, rgba(0,0,0,.08)); min-width: 0; }
+.motion-closing .chk { margin: 0; align-items: center; }
+.motion-closing .f { margin: 0; min-width: 0; }
+.motion-closing .f input { width: 100%; }
+.motion-closing .closing-off-note { margin: 0; }
+@media (max-width: 760px) {
+  .docrow-n { display: inline-block !important; }
+  .main .docrow { flex-wrap: wrap !important; align-items: center; }
+  .main .docrow .grow { flex-direction: row !important; gap: 8px; align-items: baseline; flex: 1 1 calc(100% - 110px); min-width: 0; }
+  .docrow-move { margin-left: auto; }
+  .docrow-move .btn.icon { min-width: 44px; min-height: 44px; }
+  .main .docrow > .docrow-act { width: 100%; }
+  .main .docrow-act > .btn { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; }
+}
