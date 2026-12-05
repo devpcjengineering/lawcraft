@@ -343,7 +343,7 @@ function redact(s, key) {
 export async function typhoonChat(messages, { model = TYPHOON_MODEL, maxTokens = 4096, temperature = 0.15, timeoutMs = 180000 } = {}) {
   const key = (process.env.TYPHOON_API_KEY || '').trim();
   if (!key) {
-    const err = new Error('ยังไม่ได้ตั้ง TYPHOON_API_KEY บนเซิร์ฟเวอร์');
+    const err = new Error('ยังไม่ได้ตั้งค่า TYPHOON_API_KEY');
     err.code = 'NO_KEY';
     throw err;
   }

@@ -32,7 +32,7 @@ function readBody(req) {
 function safeError(e) {
   const msg = String(e?.message || '');
   const code = e?.code || '';
-  if (code === 'NO_KEY') return { status: 503, error: 'ยังไม่ได้ตั้งค่า Typhoon บนเซิร์ฟเวอร์' };
+  if (code === 'NO_KEY') return { status: 503, error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' };
   if (code === 'BAD_KEY') return { status: 503, error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' };
   if (msg.includes('ข้อมูลคดีใหญ่เกินไป') || msg.includes('JSON ไม่ถูกต้อง')) return { status: 400, error: msg };
   if (e?.name === 'AbortError') return { status: 504, error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' };

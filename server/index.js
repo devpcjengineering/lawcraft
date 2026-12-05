@@ -249,7 +249,7 @@ app.post('/api/draft-petition', async (req, res) => {
     return res.status(200).json({ title: out.title, kind: out.kind, text: out.text, checklist: out.checklist, header: out.header, sources: out.sources });
   } catch (e) {
     const code = e?.code || '';
-    if (code === 'NO_KEY') return res.status(503).json({ error: 'ยังไม่ได้ตั้งค่า Typhoon บนเซิร์ฟเวอร์' });
+    if (code === 'NO_KEY') return res.status(503).json({ error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' });
     if (code === 'BAD_KEY') return res.status(503).json({ error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' });
     if (e?.name === 'AbortError') return res.status(504).json({ error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' });
     console.error('draft-petition', code || e?.name || 'error');
