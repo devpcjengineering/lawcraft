@@ -6,6 +6,7 @@
 //     home:    { heroEyebrow, heroTitle, heroAccent, heroLead, ctaPrimary, ctaSecondary, helpTitle, helpText, helpButton,
 //                tile1Title, tile1Text … tile4Title, tile4Text },
 //     contact: { eyebrow, title, accent, lead, formNote },
+//     consult: { heading, subtitle, button, linkText, linkUrl, who, privacy, image },
 //     site:    { disclaimer } }                       // ข้อสงวนสิทธิ์ท้ายเว็บ (.sf-legal ของ footer.js)
 //
 // - ข้อความล้วน (plain text): ขึ้นบรรทัดใหม่ได้ (แสดงเป็น <br>) ห้ามมี HTML — ฝั่งแสดงผลใช้ textContent เสมอ
@@ -53,6 +54,16 @@ export const PAGES = [
     { k: 'lead', label: 'คำโปรย', rows: 3 },
     { k: 'formNote', label: 'หมายเหตุใต้ปุ่มส่งข้อความ', rows: 3 },
   ] },
+  { id: 'consult', label: 'หน้าปรึกษากฎหมาย', url: '/consult/', fields: [
+    { k: 'heading', label: 'หัวข้อใหญ่', rows: 1, group: 'ข้อความบนหน้าลงทะเบียนปรึกษา' },
+    { k: 'subtitle', label: 'คำโปรยใต้หัวข้อ', rows: 3 },
+    { k: 'button', label: 'ข้อความปุ่มหลัก', rows: 1 },
+    { k: 'linkText', label: 'ลิงก์รอง — ข้อความ', rows: 1 },
+    { k: 'linkUrl', label: 'ลิงก์รอง — ที่อยู่ลิงก์ (พาธในเว็บ เช่น /service-fee/)', rows: 1, type: 'url' },
+    { k: 'who', label: 'บรรทัดผู้ให้บริการ', rows: 2 },
+    { k: 'privacy', label: 'หมายเหตุความเป็นส่วนตัว (ข้อความก่อนลิงก์นโยบาย)', rows: 2 },
+    { k: 'image', label: 'รูปด้านบน (แทนภาพตราชั่งตั้งต้น)', type: 'image', group: 'รูปประกอบด้านบน' },
+  ] },
   { id: 'site', label: 'ข้อสงวนสิทธิ์ท้ายเว็บ', url: '/', fields: [
     { k: 'disclaimer', label: 'คำเตือนทางกฎหมาย / ข้อสงวนสิทธิ์ (แสดงท้ายทุกหน้าที่มีท้ายเว็บมาตรฐาน)', rows: 5, sel: '.sf-legal', def: DEFAULT_DISCLAIMER },
   ] },
@@ -92,3 +103,35 @@ export const readText = (node) => rawText(node).replace(/ *\n */g, '\n').trim();
 
 /** เอาเลขข้อนำหน้า (“3. ”) ออกจากหัวข้อ — เลขข้อใส่ให้อัตโนมัติตอนแสดงผล */
 export const stripNo = (t) => String(t || '').replace(/^\s*\d+\s*[.)]\s*/, '').trim();
+
+const SITE_ORIGIN = 'https://www.law-craft.co';
+const MAX_URL = 500;
+
+/** ลิงก์ในเว็บเท่านั้น: พาธขึ้นต้นด้วย / หรือ URL ของ law-craft.co — คืนพาธ (ว่าง = ใช้ค่าเดิมของหน้า) */
+export function cleanHref(v, origin = SITE_ORIGIN) {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > MAX_URL || s.startsWith('//')) return '';
+  try {
+    const base = new URL(origin);
+    const u = s.startsWith('/') ? new URL(s, base) : new URL(s);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    if (u.origin !== base.origin) return '';
+    const path = `${u.pathname}${u.search}${u.hash}`;
+    if (!path.startsWith('/') || path.startsWith('//')) return '';
+    return path;
+  } catch { return ''; }
+}
+
+/** รูปที่อัปโหลด/เลือกได้: พาธในเว็บนี้ หรือไฟล์สาธารณะใน bucket media ของ Supabase */
+export function cleanMediaUrl(v, origin = SITE_ORIGIN) {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > MAX_URL || s.startsWith('//') || /^data:/i.test(s)) return '';
+  try {
+    const base = new URL(origin);
+    const u = (s.startsWith('/') && !s.startsWith('//')) ? new URL(s, base) : new URL(s);
+    if (u.origin === base.origin && (u.protocol === 'https:' || u.protocol === 'http:')) return u.href;
+    if (u.protocol === 'https:' && /\.supabase\.co$/i.test(u.hostname) && /\/storage\/v1\/object\/public\/media\//.test(u.pathname)) return u.href;
+    return '';
+  } catch { return ''; }
+}
+

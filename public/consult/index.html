@@ -45,8 +45,8 @@
 </header>
 
 <main id="main" class="cs-main">
-  <div class="cs-art" aria-hidden="true">
-    <svg class="cs-illu" viewBox="0 0 240 220" xmlns="http://www.w3.org/2000/svg" focusable="false">
+  <div class="cs-art" data-live-image="consult.image" aria-hidden="true">
+    <svg class="cs-illu" data-live-default viewBox="0 0 240 220" xmlns="http://www.w3.org/2000/svg" focusable="false">
       <defs>
         <linearGradient id="csDisc" x1="40" y1="20" x2="200" y2="210">
           <stop offset="0" stop-color="#f26b1d" stop-opacity=".16"/>
@@ -73,8 +73,8 @@
     </svg>
   </div>
 
-  <h1>ปรึกษากฎหมายกับ LawCraft</h1>
-  <p class="cs-sub">กรอกเบอร์โทรศัพท์ ทีมงานจะติดต่อกลับเพื่อให้คำปรึกษาเบื้องต้น</p>
+  <h1 data-live="consult.heading">ปรึกษากฎหมายกับ LawCraft</h1>
+  <p class="cs-sub" data-live="consult.subtitle">กรอกเบอร์โทรศัพท์ ทีมงานจะติดต่อกลับเพื่อให้คำปรึกษาเบื้องต้น</p>
 
   <form id="csForm" class="cs-form" action="/consult/" method="post" novalidate>
     <label for="csPhone" class="cs-label">เบอร์โทรศัพท์มือถือ</label>
@@ -85,9 +85,9 @@
       <label>เว็บไซต์ (ไม่ต้องกรอก)<input type="text" name="website" id="csWebsite" tabindex="-1" autocomplete="off"></label>
     </div>
 
-    <p class="cs-extra"><a href="/service-fee/">ดูรายละเอียดบริการ</a></p>
-    <p class="cs-who">ผู้ให้บริการ: LawCraft by PKT (ลอว์คราฟต์) สำนักงานกฎหมาย</p>
-    <p class="cs-note" id="csNote">เบอร์โทรศัพท์ใช้เพื่อติดต่อกลับเท่านั้น ตาม<a href="/privacy/">นโยบายความเป็นส่วนตัว</a></p>
+    <p class="cs-extra"><a href="/service-fee/" data-live="consult.linkText" data-live-href="consult.linkUrl">ดูรายละเอียดบริการ</a></p>
+    <p class="cs-who" data-live="consult.who">ผู้ให้บริการ: LawCraft by PKT (ลอว์คราฟต์) สำนักงานกฎหมาย</p>
+    <p class="cs-note" id="csNote"><span data-live="consult.privacy">เบอร์โทรศัพท์ใช้เพื่อติดต่อกลับเท่านั้น ตาม</span> <a href="/privacy/">นโยบายความเป็นส่วนตัว</a></p>
   </form>
 
   <div class="cs-done" id="csDone" hidden tabindex="-1">
@@ -98,10 +98,11 @@
 </main>
 
 <div class="cs-bar" id="csBar">
-  <button class="cs-submit" type="submit" form="csForm" id="csSubmit">ลงทะเบียนปรึกษา</button>
+  <button class="cs-submit" type="submit" form="csForm" id="csSubmit" data-live="consult.button">ลงทะเบียนปรึกษา</button>
 </div>
 
 <noscript><p class="cs-note" style="position:fixed;left:0;right:0;bottom:0;padding:16px 22px;background:var(--bg);">ต้องเปิด JavaScript เพื่อลงทะเบียนในหน้านี้ หรือ<a href="/contact/">กรอกแบบฟอร์มติดต่อ</a></p></noscript>
+<script type="module" src="/site/live-pages.js"></script>
 <script type="module" src="/consult/consult.js"></script>
 </body>
 </html>

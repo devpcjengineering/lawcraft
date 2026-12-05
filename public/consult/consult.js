@@ -108,6 +108,7 @@ function bind() {
     sending = true;
     submit.disabled = true;
     submit.classList.add('busy');
+    const btnLabel = submit.textContent.trim() || 'ลงทะเบียนปรึกษา';
     submit.textContent = 'กำลังส่ง…';
     form.setAttribute('aria-busy', 'true');
     try {
@@ -126,7 +127,7 @@ function bind() {
       submit.disabled = false;
       submit.classList.remove('busy');
       form.removeAttribute('aria-busy');
-      if (submit.textContent === 'กำลังส่ง…') submit.textContent = 'ลงทะเบียนปรึกษา';
+      if (submit.textContent === 'กำลังส่ง…') submit.textContent = btnLabel;
     }
   });
 }

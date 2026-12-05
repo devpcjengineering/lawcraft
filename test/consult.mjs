@@ -10,7 +10,7 @@ const html = readFileSync(join(root, 'public', 'consult', 'index.html'), 'utf8')
 const css = readFileSync(join(root, 'public', 'consult', 'consult.css'), 'utf8');
 
 assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
-assert.match(html, /<h1>ปรึกษากฎหมายกับ LawCraft<\/h1>/);
+assert.match(html, /<h1 data-live="consult.heading">ปรึกษากฎหมายกับ LawCraft<\/h1>/);
 assert.match(html, /LawCraft by PKT/);
 assert.match(html, /ลอว์คราฟต์/);
 assert.match(html, /ลงทะเบียนปรึกษา/);
@@ -48,4 +48,29 @@ const vcfg = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'));
 const hosts = (vcfg.rewrites || []).filter((r) => r.destination === '/consult/').map((r) => r.has?.[0]?.value);
 assert.ok(hosts.includes('giftmoney.lawcraft.co'), 'ต้องมี rewrite โฮสต์ giftmoney.lawcraft.co → /consult/');
 
+
+assert.match(html, /data-live="consult.subtitle"/);
+assert.match(html, /data-live="consult.button"/);
+assert.match(html, /data-live="consult.linkText"/);
+assert.match(html, /data-live-href="consult.linkUrl"/);
+assert.match(html, /data-live="consult.who"/);
+assert.match(html, /data-live="consult.privacy"/);
+assert.match(html, /data-live-image="consult.image"/);
+assert.match(html, /src="\/site\/live-pages.js"/);
+
+import { PAGES, cleanHref, cleanMediaUrl } from '../public/site/live-pages-schema.js';
+const consult = PAGES.find((p) => p.id === 'consult');
+assert.ok(consult, 'ต้องมีหน้าปรึกษากฎหมายในข้อความหน้าเว็บ');
+assert.deepEqual(consult.fields.map((f) => f.k), ['heading', 'subtitle', 'button', 'linkText', 'linkUrl', 'who', 'privacy', 'image']);
+assert.equal(cleanHref('/service-fee/'), '/service-fee/');
+assert.equal(cleanHref('https://www.law-craft.co/contact/'), '/contact/');
+assert.equal(cleanHref('https://evil.example/x'), '');
+assert.equal(cleanHref('javascript:alert(1)'), '');
+assert.equal(cleanHref('//evil.example/x'), '');
+assert.equal(cleanMediaUrl('/brand/logo/lawcraft-wordmark.svg'), 'https://www.law-craft.co/brand/logo/lawcraft-wordmark.svg');
+assert.ok(cleanMediaUrl('https://xyzabc.supabase.co/storage/v1/object/public/media/consult/a.webp').includes('/media/consult/'));
+assert.equal(cleanMediaUrl('https://evil.example/pic.png'), '');
+assert.equal(cleanMediaUrl('data:image/png;base64,aaaa'), '');
+
 console.log('consult OK');
+

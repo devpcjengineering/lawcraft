@@ -68,13 +68,19 @@ button { -webkit-tap-highlight-color: transparent; }
   text-align: center;
 }
 .cs-art { margin: 18px auto 8px; }
-.cs-illu {
+.cs-illu, .cs-photo {
   display: block;
   width: min(220px, 64vw);
   height: auto;
   margin: 0 auto;
   color: var(--ink);
 }
+.cs-photo {
+  max-height: 240px;
+  object-fit: contain;
+  object-position: center;
+}
+.cs-photo[hidden], .cs-illu[hidden] { display: none; }
 .cs-illu .disc { fill: url(#csDisc); }
 .cs-illu .paper { fill: var(--card); stroke: currentColor; }
 .cs-illu .rule { stroke: var(--blue); }
@@ -242,7 +248,7 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 800px) {
   .cs-top, .cs-main { max-width: 460px; }
   .cs-art { margin-top: 36px; }
-  .cs-illu { width: 240px; }
+  .cs-illu, .cs-photo { width: 240px; }
 }
 
 .cs-body.is-done h1,

@@ -4,7 +4,7 @@
 // โครงข้อมูลและชื่อช่องดู live-pages-schema.js · องค์ประกอบในหน้าอ้างด้วย data-live="<หน้า>.<ช่อง>"
 // ปลอดภัย: ใส่ข้อความด้วย textContent / createTextNode เท่านั้น (ไม่มี innerHTML จากข้อมูลของแอดมิน)
 import { loadContent } from '/site/content.js';
-import { cleanSections, MAX_TEXT, readText } from '/site/live-pages-schema.js';
+import { cleanSections, MAX_TEXT, readText, cleanHref, cleanMediaUrl } from '/site/live-pages-schema.js';
 
 const CACHE_KEY = 'lawcraft:content:pages';
 const TTL = 5 * 60 * 1000;
@@ -90,11 +90,54 @@ function watchFooter() {
   footerWatch.observe(foot, { childList: true, subtree: true, characterData: true });
 }
 
+const hrefDefaults = new Map();
+function setHref(el, val) {
+  const clean = cleanHref(val, location.origin);
+  if (clean) {
+    if (!hrefDefaults.has(el)) hrefDefaults.set(el, el.getAttribute('href') || '');
+    el.setAttribute('href', clean);
+  } else if (hrefDefaults.has(el)) {
+    el.setAttribute('href', hrefDefaults.get(el));
+    hrefDefaults.delete(el);
+  }
+}
+
+function setImage(box, val) {
+  const def = box.querySelector('[data-live-default]');
+  let img = box.querySelector('[data-live-photo]');
+  const url = cleanMediaUrl(val, location.origin);
+  if (url) {
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'cs-photo';
+      img.dataset.livePhoto = '';
+      img.alt = '';
+      img.width = 240;
+      img.height = 220;
+      box.appendChild(img);
+    }
+    img.src = url;
+    img.hidden = false;
+    if (def) def.hidden = true;
+  } else {
+    img?.remove();
+    if (def) def.hidden = false;
+  }
+}
+
 function apply(d) {
   const data = d && typeof d === 'object' ? d : {};
   document.querySelectorAll('[data-live]').forEach((node) => {
     const [page, field] = node.dataset.live.split('.');
     setField(node, text(data[page]?.[field]));
+  });
+  document.querySelectorAll('[data-live-href]').forEach((node) => {
+    const [page, field] = node.dataset.liveHref.split('.');
+    setHref(node, data[page]?.[field]);
+  });
+  document.querySelectorAll('[data-live-image]').forEach((node) => {
+    const [page, field] = node.dataset.liveImage.split('.');
+    setImage(node, data[page]?.[field]);
   });
   document.querySelectorAll('[data-live-hide]').forEach((node) => {
     const [page, field] = node.dataset.liveHide.split('.');

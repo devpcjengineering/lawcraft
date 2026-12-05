@@ -1,16 +1,18 @@
-// แท็บ "ข้อความหน้าเว็บ" ของหน้าจัดการเนื้อหา: แก้ข้อความนโยบายความเป็นส่วนตัว · หน้าแรก · หน้าติดต่อ · ข้อสงวนสิทธิ์ท้ายเว็บ
+// แท็บ "ข้อความหน้าเว็บ" ของหน้าจัดการเนื้อหา: แก้ข้อความนโยบายความเป็นส่วนตัว · หน้าแรก · หน้าติดต่อ · หน้าปรึกษากฎหมาย · ข้อสงวนสิทธิ์ท้ายเว็บ
 // โครงข้อมูล (เก็บที่ law_data key='content-pages' / data/content/pages.json — เก็บเฉพาะช่องที่แก้ ช่องว่าง = ใช้ข้อความเดิมในไฟล์ HTML):
 //   { privacy: { title, lead, updated, hideDraft, draftNote, intro, sections: [{ id, heading, paragraphs[], bullets[], after[] }] },
 //     home: { heroEyebrow, heroTitle, heroAccent, heroLead, ctaPrimary, ctaSecondary, helpTitle, helpText, helpButton, tile1Title … tile4Text },
 //     contact: { eyebrow, title, accent, lead, formNote },
+//     consult: { heading, subtitle, button, linkText, linkUrl, who, privacy, image },
 //     site: { disclaimer } }
 //   รายละเอียดช่องทั้งหมดอยู่ที่ /site/live-pages-schema.js (ใช้ร่วมกับหน้าสาธารณะ /site/live-pages.js)
 // - ข้อความล้วนเท่านั้น (ขึ้นบรรทัดใหม่ได้) — ไม่เคยใส่ลง innerHTML โดยไม่ escape: ในฟอร์มใช้ esc() ส่วนหน้าสาธารณะใช้ textContent
 // - ข้อความเดิมของแต่ละช่องอ่านจาก HTML จริงของหน้านั้น (fetch + DOMParser) แสดงเป็น placeholder ให้แอดมินเห็นว่าค่าเดิมคืออะไร
 // - privacy.sections: กด "แก้ไขหัวข้อต่าง ๆ" เพื่อคัดลอกหัวข้อเดิมเป็นข้อความล้วนแล้วแก้/เพิ่ม/ลบ/สลับลำดับ; ชุดนี้จะแทนที่เนื้อหาเดิมทั้งหมด
 // - บันทึกอัตโนมัติ (debounce 700 ms) · unmount() บันทึกที่ค้างให้เสร็จก่อนปิดแท็บ
-import { PAGES, cleanSections, readText, stripNo, MAX_TEXT, MAX_SECTIONS, CONTENT_KEY } from '/site/live-pages-schema.js';
+import { PAGES, cleanSections, readText, stripNo, MAX_TEXT, MAX_SECTIONS, CONTENT_KEY, cleanHref, cleanMediaUrl } from '/site/live-pages-schema.js';
 import { icon } from './icons.js';
+import { prepareImage, isImageFile, extOf, fmtBytes } from './media.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 let st = null; // สถานะของแท็บที่เปิดอยู่
@@ -67,7 +69,8 @@ function normalize(raw) {
   for (const p of PAGES) {
     data[p.id] = {};
     for (const f of p.fields) {
-      data[p.id][f.k] = str(d[p.id]?.[f.k]);
+      const raw = str(d[p.id]?.[f.k]);
+      data[p.id][f.k] = f.type === 'url' ? cleanHref(raw) : f.type === 'image' ? cleanMediaUrl(raw) : raw;
       if (f.hideKey) data[p.id][f.hideKey] = d[p.id]?.[f.hideKey] === true;
     }
   }
@@ -81,7 +84,9 @@ function output() {
   for (const p of PAGES) {
     const o = {};
     for (const f of p.fields) {
-      const v = str(st.data[p.id][f.k]).replace(/\r\n?/g, '\n').trim();
+      let v = str(st.data[p.id][f.k]).replace(/\r\n?/g, '\n').trim();
+      if (f.type === 'url') v = cleanHref(v);
+      if (f.type === 'image') v = cleanMediaUrl(v);
       if (v) o[f.k] = v;
       if (f.hideKey && st.data[p.id][f.hideKey]) o[f.hideKey] = true;
     }
@@ -111,15 +116,43 @@ function persist() {
 const countOf = (p) => p.fields.filter((f) => str(st.data[p.id][f.k]).trim()).length
   + (p.id === 'privacy' ? (st.data.privacy.sections.length ? 1 : 0) + (st.data.privacy.hideDraft ? 1 : 0) : 0);
 
+function imageFieldHtml(p, f) {
+  const { esc } = st.ctx;
+  const key = `${p.id}.${f.k}`;
+  const val = str(st.data[p.id][f.k]);
+  const can = typeof st.ctx.api?.uploadMedia === 'function';
+  const pv = val
+    ? `<img src="${esc(val)}" alt="" class="cp-img-pv">`
+    : `<span class="cp-img-ph">${icon('upload', { size: 26 })}<small>ใช้ภาพตราชั่งตั้งต้น</small></span>`;
+  return `${f.group ? `<h4 class="cp-group">${esc(f.group)}</h4>` : ''}
+    <div class="cp-f cp-img" data-key="${esc(key)}">
+      <span class="cp-img-lab">${esc(f.label)}</span>
+      <div class="cp-img-row">
+        <div class="cp-img-box">${pv}</div>
+        <div class="cp-img-act">
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden data-cp-file="${esc(key)}">
+          <button type="button" class="btn sm outline" data-cp="uploadImage" data-key="${esc(key)}"${can ? '' : ' disabled title="อัปโหลดรูปได้เมื่อใช้ Supabase"'}>${icon('upload')}อัปโหลดรูป</button>
+          <button type="button" class="btn sm ghost" data-cp="resetField" data-key="${esc(key)}" ${val.trim() ? '' : 'hidden'}>ใช้ภาพตั้งต้น</button>
+          <p class="hint">รองรับ JPG, PNG, WebP, GIF หรือ AVIF ระบบย่อให้อัตโนมัติ · รูปที่อัปโหลดแทนภาพตราชั่งบนหน้าปรึกษากฎหมาย</p>
+        </div>
+      </div>
+    </div>`;
+}
+
 function fieldHtml(p, f) {
+  if (f.type === 'image') return imageFieldHtml(p, f);
   const { esc } = st.ctx;
   const key = `${p.id}.${f.k}`;
   const val = str(st.data[p.id][f.k]);
   const def = st.defs[p.id]?.[f.k] || '';
+  const ph = esc(def || (f.type === 'url' ? 'ใช้ลิงก์เดิมของหน้านี้ เช่น /service-fee/' : 'ใช้ข้อความเดิมของหน้านี้'));
+  const ctrl = f.type === 'url'
+    ? `<input type="text" maxlength="${MAX_TEXT}" data-cp-in="${esc(key)}" value="${esc(val)}" placeholder="${ph}">`
+    : `<textarea rows="${f.rows || 2}" maxlength="${MAX_TEXT}" data-cp-in="${esc(key)}" placeholder="${ph}">${esc(val)}</textarea>`;
   return `${f.group ? `<h4 class="cp-group">${esc(f.group)}</h4>` : ''}
     <div class="cp-f" data-key="${esc(key)}">
       <label class="f"><span>${esc(f.label)}</span>
-        <textarea rows="${f.rows || 2}" maxlength="${MAX_TEXT}" data-cp-in="${esc(key)}" placeholder="${esc(def || 'ใช้ข้อความเดิมของหน้านี้')}">${esc(val)}</textarea></label>
+        ${ctrl}</label>
       <div class="cp-fb">
         ${f.today ? `<button type="button" class="btn sm ghost" data-cp="today" data-key="${esc(key)}">ใส่วันที่วันนี้</button>` : ''}
         ${f.hideKey ? `<label class="chk"><input type="checkbox" data-cp-hide="${esc(p.id + '.' + f.hideKey)}" ${st.data[p.id][f.hideKey] ? 'checked' : ''}><span>${esc(f.hideLabel)}</span></label>` : ''}
@@ -168,6 +201,7 @@ function pageHtml(p) {
         <a class="btn sm outline" href="${esc(p.url)}" target="_blank" rel="noopener">ดูหน้า${icon('external')}</a>
         <button type="button" class="btn sm ghost danger" data-cp="resetPage" data-page="${p.id}">ใช้ข้อความเดิมทั้งหมดของหน้านี้</button></div>
       ${p.id === 'site' ? '<p class="hint">ข้อความนี้แสดงท้ายเว็บ (ใต้ © …) ในหน้าที่ใช้ท้ายเว็บมาตรฐาน — เว้นว่าง = ใช้ข้อความมาตรฐาน</p>' : ''}
+      ${p.id === 'consult' ? '<p class="hint">ข้อความและรูปบนหน้าลงทะเบียนปรึกษากฎหมาย (/consult/) — เว้นว่าง = ใช้ข้อความและภาพตราชั่งตั้งต้นของหน้า ห้ามใช้ข้อความของขวัญหรือรางวัล</p>' : ''}
       ${p.fields.map((f) => fieldHtml(p, f)).join('')}
       ${p.id === 'privacy' ? `<section class="cp-secs"><h4 class="cp-group">หัวข้อของนโยบาย</h4><div id="cp-secs">${secsInner()}</div></section>` : ''}
     </div></details>`;
@@ -216,6 +250,7 @@ function onInput(e) {
 function onChange(e) {
   const t = e.target;
   if (t.dataset.cpHide) { const [p, k] = t.dataset.cpHide.split('.'); st.data[p][k] = t.checked; changed(); }
+  else if (t.dataset.cpFile) { const f = t.files?.[0]; t.value = ''; if (f) uploadImage(t.dataset.cpFile, f); }
 }
 
 async function onClick(e) {
@@ -225,6 +260,8 @@ async function onClick(e) {
   if (act === 'resetField') {
     const key = b.dataset.key; setVal(key, '');
     const ta = $(`[data-cp-in="${CSS.escape(key)}"]`, st.box); if (ta) ta.value = '';
+    const imgBox = $(`.cp-f[data-key="${CSS.escape(key)}"] .cp-img-box`, st.box);
+    if (imgBox) imgBox.innerHTML = `<span class="cp-img-ph">${icon('upload', { size: 26 })}<small>ใช้ภาพตราชั่งตั้งต้น</small></span>`;
     b.hidden = true; changed();
   } else if (act === 'today') {
     const v = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -255,6 +292,35 @@ async function onClick(e) {
   } else if (act === 'secReset') {
     if (!(await confirmBox('ล้างหัวข้อที่แก้ไว้ทั้งหมด แล้วกลับไปใช้เนื้อหานโยบายเดิมของหน้า?', { title: 'ใช้ข้อความเดิม', okText: 'ล้างค่า', danger: true }))) return;
     st.data.privacy.sections = []; redrawSecs(); changed();
+  } else if (act === 'uploadImage') {
+    $(`[data-cp-file="${CSS.escape(b.dataset.key)}"]`, st.box)?.click();
+  }
+}
+
+async function uploadImage(key, file) {
+  if (!file || !st) return;
+  if (!isImageFile(file)) { st.ctx.notify?.({ type: 'warn', title: 'ไฟล์นี้ไม่ใช่รูป', message: 'รองรับ JPG, PNG, WebP, GIF หรือ AVIF' }); return; }
+  const can = typeof st.ctx.api?.uploadMedia === 'function';
+  if (!can) { st.ctx.notify?.({ type: 'warn', title: 'อัปโหลดรูปไม่ได้', message: 'อัปโหลดรูปได้เมื่อเชื่อมต่อ Supabase' }); return; }
+  const btn = $(`[data-cp="uploadImage"][data-key="${CSS.escape(key)}"]`, st.box);
+  try {
+    if (btn) { btn.disabled = true; btn.classList.add('busy'); }
+    st.ctx.setState('กำลังอัปโหลดรูป…', 'busy');
+    const blob = await prepareImage(file, { max: 1600, quality: 0.84 });
+    const { url } = await st.ctx.api.uploadMedia(blob, { folder: 'consult', ext: extOf(blob) });
+    const safe = cleanMediaUrl(url);
+    if (!safe) throw new Error('ที่อยู่รูปที่อัปโหลดไม่ถูกต้อง');
+    setVal(key, safe);
+    const box = $(`.cp-f[data-key="${CSS.escape(key)}"] .cp-img-box`, st.box);
+    if (box) box.innerHTML = `<img src="${st.ctx.esc(safe)}" alt="" class="cp-img-pv">`;
+    const rb = $(`[data-cp="resetField"][data-key="${CSS.escape(key)}"]`, st.box); if (rb) rb.hidden = false;
+    changed();
+    st.ctx.notify?.({ type: 'ok', title: 'อัปโหลดรูปแล้ว', message: fmtBytes(blob.size) });
+  } catch (e) {
+    st.ctx.setState('อัปโหลดไม่สำเร็จ: ' + (e.message || e), 'err');
+    st.ctx.notify?.({ type: 'err', title: 'อัปโหลดรูปไม่สำเร็จ', message: e.message || String(e) });
+  } finally {
+    if (btn) { btn.disabled = false; btn.classList.remove('busy'); }
   }
 }
 
@@ -266,14 +332,14 @@ function onToggle(e) {
 export default {
   id: 'pages',
   label: 'ข้อความหน้าเว็บ',
-  hint: 'แก้ข้อความนโยบายความเป็นส่วนตัว หน้าแรก หน้าติดต่อ และข้อสงวนสิทธิ์ท้ายเว็บ',
+  hint: 'แก้ข้อความนโยบายความเป็นส่วนตัว หน้าแรก หน้าติดต่อ หน้าปรึกษากฎหมาย และข้อสงวนสิทธิ์ท้ายเว็บ',
   async mount(box, ctx) {
     injectCss();
     ctx.setState('');
     let loaded = {};
     try { loaded = await ctx.load(CONTENT_KEY); } catch (e) { ctx.notify?.({ type: 'warn', title: 'โหลดข้อความที่แก้ไว้ไม่สำเร็จ', message: e.message || String(e) }); }
     const { defs, secs } = await loadDefaults();
-    st = { ctx, box, data: normalize(loaded), defs, defSecs: secs, timer: 0, chain: Promise.resolve(), open: new Set(['privacy']) };
+    st = { ctx, box, data: normalize(loaded), defs, defSecs: secs, timer: 0, chain: Promise.resolve(), open: new Set(['consult']) };
     render();
     box.addEventListener('input', onInput);
     box.addEventListener('change', onChange);
