@@ -271,6 +271,27 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(xml.includes('○  (๔)') || xml.includes('(๔)'), 'มีเลขแบบ');
 }
 
+{ // ครุฑและเลขคดีตรึงบนสุดเหมือนกัน ทั้งคำฟ้องสั้นและคำร้องหลายบรรทัด
+  const mk = (id, title, formNo, titleText) => ({ id, title, blocks: [
+    { t: 'top', formNo, kinds: id === 'motion' ? { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' } : undefined, title: titleText, black: 'คม๙๐', yearBlack: '๒๕๖๙', showRed: true },
+  ] });
+  const short = await renderDocx([mk('complaint', 'คำฟ้อง', '(๔)', 'คำฟ้อง')], 'สั้น', { all: {}, forms: {} });
+  const long = await renderDocx([mk('motion', 'คำร้อง', '(๗)', 'ขอให้ถอดออกหมายเรียกพยาน และมีคำสั่งคุ้มครองพยานหลักฐานไว้ก่อน')], 'ยาว', { all: {}, forms: {} });
+  const xmlS = await (await JSZip.loadAsync(short)).file('word/document.xml').async('string');
+  const xmlL = await (await JSZip.loadAsync(long)).file('word/document.xml').async('string');
+  const valigns = (xml) => {
+    const tbl = xml.slice(xml.indexOf('<w:tbl>'), xml.indexOf('</w:tbl>') + 8);
+    return [...tbl.matchAll(/w:vAlign w:val="(\w+)"/g)].map((m) => m[1]);
+  };
+  const vs = valigns(xmlS), vl = valigns(xmlL);
+  assert.ok(vs.length >= 3 && vl.length >= 3, 'หัวมีแนวตั้งของเซลล์ ' + vs + ' / ' + vl);
+  assert.equal(vs[0], 'top');
+  assert.equal(vs[1], 'top');
+  assert.equal(vs[2], 'top');
+  assert.deepEqual(vs.slice(0, 3), vl.slice(0, 3), 'แนวตั้งของครุฑและเลขคดีเหมือนกันทั้งแบบสั้นและยาว');
+  assert.ok(xmlS.includes('/๒๕๖๙') && xmlL.includes('/๒๕๖๙'));
+}
+
 { // ออกไฟล์ Word ได้ (ทุกบล็อกที่ใช้ รวมตารางบัญชีพยานเพิ่มเติม)
   const c = base('criminal');
   c.caseNoBlack = 'อ.123'; c.caseYearBlack = '2569';

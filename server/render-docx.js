@@ -141,7 +141,7 @@ function blockToDocx(b) {
         new TableRow({ children: [
           cell([formPara, ...titleParas], { w: leftW, v: VerticalAlign.TOP }),
           cell(midKids, { w: midW, v: VerticalAlign.TOP }),
-          cell(caseTbl ? [caseTbl] : [new Paragraph({ children: [] })], { w: rightW, v: VerticalAlign.CENTER, margins: rightMargins }),
+          cell(caseTbl ? [caseTbl] : [new Paragraph({ children: [] })], { w: rightW, v: VerticalAlign.TOP, margins: rightMargins }),
         ] }),
       ];
       const out = [];

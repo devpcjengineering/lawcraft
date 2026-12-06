@@ -30,7 +30,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--em-slot) minmax(0, 1fr);
   grid-template-areas: "left em right";
-  align-items: stretch;
+  align-items: start; /* ครุฑและเลขคดีตรึงบนสุดของแถวหัว — ชื่อแบบยาวแล้วให้ยื่นลง ไม่ดันครุฑ */
   column-gap: 2mm;
   position: relative;
   margin-bottom: 4mm;
@@ -43,7 +43,12 @@
 .page .top-title { font-size: var(--fs-form-title, 20pt); line-height: 1.15; text-align: left; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; width: 100%; }
 .page .top.kinds .top-title { text-align: left; }
 .page .strike { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.page .top-c { grid-area: em; min-height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.13274)); }
+.page .top-c {
+  grid-area: em;
+  align-self: start;
+  height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.13274));
+  min-height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.13274));
+}
 /* ตราครุฑกึ่งกลางหน้ากระดาษ A4 (ไม่ถูกดันด้วยคอลัมน์ซ้าย/ขวา) — ชดเชยขอบซ้าย/ขวาที่ไม่เท่ากัน */
 .page .top-c img {
   position: absolute;
@@ -56,7 +61,7 @@
 /* ป้ายซ้ายตรงกัน เลขคดีกับ /ปี ชิดคอลัมน์เดียวกันทั้งแถวดำและแดง */
 .page .top-cases {
   grid-area: right;
-  align-self: center;
+  align-self: start;
   display: grid;
   grid-template-columns: auto auto auto;
   column-gap: 0.45em;
