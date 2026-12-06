@@ -10,7 +10,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
 } from './model.js';
-import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName } from './petition-filer.js';
+import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, DEFENDANT_SELF_COMPOSER } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -162,7 +162,7 @@ function plaintiffSigs(c, role = 'โจทก์') {
 function typistRoleOf(src) {
   const raw = src && typeof src === 'object' ? src.typistRole : src;
   const r = String(raw || '').trim();
-  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ') ? r : '';
+  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === DEFENDANT_SELF_COMPOSER) ? r : '';
 }
 
 function hasCounselTypist(c) {
@@ -183,10 +183,11 @@ function counselTypistBlocks(c, noun) {
   ];
 }
 
-function partyTypistBlocks(noun, name, roleWord = '') {
+function partyTypistBlocks(noun, name, roleWord = '', sigLabel = 'ผู้เรียงและเขียนหรือพิมพ์') {
+  const roleHasComposer = roleWord.includes('ผู้เรียง');
   return [
-    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), ...(roleWord ? [t(` ${roleWord}`)] : []), t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
-    sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: name ? `(${name})` : '' }]),
+    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), ...(roleWord ? [t(` ${roleWord}`)] : []), ...(roleHasComposer ? [] : [t(' ผู้เรียงและเขียนหรือพิมพ์')])], { align: 'center', keep: true }),
+    sigBlock([{ label: sigLabel, name: name ? `(${name})` : '' }]),
   ];
 }
 
@@ -208,6 +209,9 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
   const choice = typistRoleOf(typistSrc);
   if (choice === 'ทนายความ') {
     return hasCounselTypist(c) ? counselTypistBlocks(c, noun) : partyTypistBlocks(noun, '', 'ทนายความ');
+  }
+  if (choice === DEFENDANT_SELF_COMPOSER) {
+    return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย'), DEFENDANT_SELF_COMPOSER, DEFENDANT_SELF_COMPOSER);
   }
   if (choice === 'จำเลย' || choice === 'โจทก์') {
     return partyTypistBlocks(noun, typistPartyName(c, choice), choice);

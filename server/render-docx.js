@@ -93,7 +93,7 @@ function blockToDocx(b) {
       const headLine = lineSp();
       const formPara = new Paragraph({
         indent: ti,
-        alignment: b.kinds ? AlignmentType.CENTER : AlignmentType.LEFT,
+        alignment: AlignmentType.LEFT, // เลขแบบ ○(๗)/(๔) ชิดซ้ายเสมอ — แถวประเภทและชื่อเรื่องจัดกึ่งกลางต่างหาก
         spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: headLine },
         children: [txt(`○  ${b.formNo}`, { size: fzFormTitle() })],
       });

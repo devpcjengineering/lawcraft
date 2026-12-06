@@ -14,7 +14,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
-import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
+import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -1354,6 +1354,7 @@ function tabMotions() {
 function typistRoleHint(x) {
   const r = String(x?.typistRole || '').trim();
   if (r === 'จำเลย') return 'ใช้ชื่อจำเลยคนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์';
+  if (r === DEFENDANT_SELF_COMPOSER) return 'จำเลยเรียงและเขียนหรือพิมพ์เอง — ใช้ชื่อจำเลยคนแรก และป้ายท้ายเอกสารเป็น «จำเลยผู้เรียงและพิมพ์»';
   if (r === 'โจทก์') return 'ใช้ชื่อโจทก์คนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์';
   if (r === 'ทนายความ') {
     return S.c.counsel?.enabled
@@ -1374,7 +1375,7 @@ function motionClosingFields(i, x) {
       ? `<label class="f"><span>ข้อความบรรทัดปิดท้าย</span><input data-bind="motions.${i}.closingText" value="${esc(text)}" placeholder="ขอศาลได้โปรดอนุญาต" maxlength="200"><small class="hint">ว่างไว้ใช้ข้อความมาตรฐาน «ขอศาลได้โปรดอนุญาต» — ปิดสวิตช์ถ้าไม่ต้องการบรรทัดนี้</small></label>`
       : `<p class="hint closing-off-note">ปิดไว้แล้ว จะไม่มีบรรทัดนี้ในเอกสาร</p>`}
     <div class="motion-sigs">
-      ${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', hint: 'อัตโนมัติใช้สถานะผู้ยื่น เช่น จำเลย ทนายความ ผู้รับมอบอำนาจ' })}
+      ${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', hint: 'เลือกป้ายใต้ช่องลงชื่อ — ทนายความ, จำเลย, หรือจำเลยเรียงและเขียนหรือพิมพ์เอง' })}
       ${select('ผู้เรียงและเขียนหรือพิมพ์', `motions.${i}.typistRole`, TYPIST_ROLE_CHOICES, { value: x.typistRole || '', rerender: true, hint: typistRoleHint(x) })}
     </div>
   </div>`;

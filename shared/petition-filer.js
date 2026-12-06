@@ -24,11 +24,16 @@ export const FILER_ROLES_WITH_PRINCIPAL = [
 export const FILER_PERSON_KIND = 'filer';
 
 /** ป้ายใต้ช่องลงชื่อผู้ยื่นท้ายคำร้อง — ว่าง = ใช้สถานะผู้ยื่น */
+/** ป้ายเมื่อจำเลยเรียงและเขียนหรือพิมพ์เอง — ใช้ทั้งช่องลงชื่อผู้ยื่นและช่องผู้เรียงพิมพ์ */
+export const DEFENDANT_SELF_COMPOSER = 'จำเลยผู้เรียงและพิมพ์';
+const DEFENDANT_SELF_CHOICE = [DEFENDANT_SELF_COMPOSER, 'จำเลยเรียงและเขียนหรือพิมพ์เอง'];
+
 export const SIG_ROLE_CHOICES = [
   ['', 'ตามผู้ยื่น (อัตโนมัติ)'],
   ['จำเลย', 'จำเลย'],
   ['โจทก์', 'โจทก์'],
   ['ทนายความ', 'ทนายความ'],
+  DEFENDANT_SELF_CHOICE,
   ['ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ'],
   ['ผู้ร้อง', 'ผู้ร้อง'],
 ];
@@ -36,9 +41,10 @@ export const SIG_ROLE_CHOICES = [
 /** ผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้อง — ว่าง = มีทนายใช้ทนายความ ไม่มีใช้ฝั่งยื่น */
 export const TYPIST_ROLE_CHOICES = [
   ['', 'อัตโนมัติ (มีทนาย = ทนายความ)'],
+  ['ทนายความ', 'ทนายความ'],
   ['จำเลย', 'จำเลย'],
   ['โจทก์', 'โจทก์'],
-  ['ทนายความ', 'ทนายความ'],
+  DEFENDANT_SELF_CHOICE,
 ];
 
 export const FILER_LIMITS = {

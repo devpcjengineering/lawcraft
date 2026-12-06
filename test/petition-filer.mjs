@@ -278,4 +278,20 @@ d = buildDocuments(c, data).find((x) => x.id === 'motion-m-blank-att');
 assert.equal(typistSig(d).lines[0].name, '');
 assert.match(typistPara(d), /ทนายความ ผู้เรียงและเขียนหรือพิมพ์/);
 
+// จำเลยเรียงและเขียนหรือพิมพ์เอง — ใช้ชื่อจำเลย และป้ายท้ายเป็นจำเลยผู้เรียงและพิมพ์ (แม้มีทนาย)
+c.counsel.enabled = true;
+c.motions = [{
+  id: 'm-self', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ',
+  ...defFields, sigRole: 'จำเลยผู้เรียงและพิมพ์', typistRole: 'จำเลยผู้เรียงและพิมพ์',
+}];
+d = buildDocuments(c, data).find((x) => x.id === 'motion-m-self');
+assert.equal(signerSig(d).lines[0].label, 'จำเลยผู้เรียงและพิมพ์');
+assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันทร์สว่าง/);
+const typistSelf = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'จำเลยผู้เรียงและพิมพ์');
+assert.equal(typistSelf.length, 2, 'ทั้งป้ายผู้ยื่นและผู้เรียงใช้จำเลยผู้เรียงและพิมพ์');
+assert.equal(typistSelf[1].lines[0].name, '(นายณัฐวัฒน์ จันทร์สว่าง)');
+assert.match(typistPara(d), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลยผู้เรียงและพิมพ์$/);
+assert.ok(!typistPara(d).includes('นฤเบศน์'), 'เลือกจำเลยเรียงเองแล้วไม่ใช้ชื่อทนาย');
+assert.equal((typistPara(d).match(/จำเลยผู้เรียงและพิมพ์/g) || []).length, 1, 'ไม่ซ้ำป้ายในบรรทัดผู้เรียง');
+
 console.log('petition-filer ok');

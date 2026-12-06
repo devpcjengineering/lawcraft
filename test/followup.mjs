@@ -310,7 +310,7 @@ for (const type of ['criminal', 'civil']) {
   };
   assert.match(jcAround(xmlM, 'ขอปล่อยชั่วคราว'), /w:jc w:val="center"/, 'Word: ชื่อเรื่องคำร้องกึ่งกลาง');
   assert.match(jcAround(xmlM, 'คำร้อง'), /w:jc w:val="center"/, 'Word: แถวคำร้อง/คำแถลง/คำขอกึ่งกลาง');
-  assert.match(jcAround(xmlM, '○'), /w:jc w:val="center"/, 'Word: เลขแบบคำร้องกึ่งกลาง');
+  assert.match(jcAround(xmlM, '○'), /w:jc w:val="left"/, 'Word: เลขแบบคำร้องชิดซ้าย');
   assert.match(jcAround(xmlC, 'คำฟ้อง'), /w:jc w:val="left"/, 'Word: ชื่อแบบคำฟ้องชิดซ้าย');
   assert.match(jcAround(xmlC, '○'), /w:jc w:val="left"/, 'Word: เลขแบบคำฟ้องชิดซ้าย');
   const redAt = xmlM.indexOf('คดีหมายเลขแดง');
