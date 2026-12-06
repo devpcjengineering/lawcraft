@@ -41,7 +41,7 @@
 .page .form-no { line-height: 1.15; }
 .page .circle { width: 0.55em; height: 0.55em; border: 1.3px solid #000; border-radius: 50%; margin: 0; flex: none; }
 .page .top-title { font-size: var(--fs-form-title, 20pt); line-height: 1.15; text-align: left; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; width: 100%; }
-.page .top.kinds .top-l { align-items: center; width: 100%; } /* ทั้งบล็อกเลขแบบ + ประเภท + ชื่อเรื่อง กึ่งกลางคอลัมน์ซ้าย */
+.page .top.kinds .top-l { align-items: center; width: 100%; } /* ทั้งบล็อกเลขแบบ + ประเภท + ชื่อเรื่อง กึ่งกลางคอลัมน์ซ้าย (v14) */
 .page .top.kinds .top-form { justify-content: center; }
 .page .top.kinds .top-title { text-align: center; }
 .page .top.kinds .top-sub { display: block; text-align: center; width: 100%; }
