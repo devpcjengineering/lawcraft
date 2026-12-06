@@ -101,8 +101,10 @@ function blockToDocx(b) {
         titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.LEFT, indent: ti } }));
       }
       if (b.title) {
+        // มีแถวประเภทเอกสาร (คำร้อง / คำแถลง / คำขอ) — ชื่อเรื่องด้านล่างกึ่งกลางคอลัมน์ซ้าย; ไม่มีแถวประเภท = ชื่อแบบชิดซ้ายเหมือนเดิม
+        const titleAlign = b.kinds ? AlignmentType.CENTER : AlignmentType.LEFT;
         for (const l of String(b.title).split('\n')) {
-          titleParas.push(para([txt(l, { size: fzFormTitle() })], { after: 0, opts: { alignment: AlignmentType.LEFT, indent: ti } }));
+          titleParas.push(para([txt(l, { size: fzFormTitle() })], { after: 0, opts: { alignment: titleAlign, indent: ti } }));
         }
       }
       if (b.copyMark) {
@@ -120,7 +122,7 @@ function blockToDocx(b) {
       const caseRows = [];
       if (!(b.noEmblem && !b.black && !b.showRed)) {
         caseRows.push(caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack));
-        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดง', b.red, b.yearRed || b.yearBlack));
+        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดง', b.red, b.yearRed));
       }
       const caseTbl = caseRows.length ? new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,

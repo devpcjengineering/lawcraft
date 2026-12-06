@@ -65,7 +65,7 @@ export const LAYOUT_GROUPS = [
 export const layoutKeyOf = (docId) => String(docId || '').replace(/^(motion|summons|witnessSummons|witnessExtra|appeal)-.*$/, '$1');
 
 /** สัดส่วนสูง/กว้างของ public/garuda.png (หลังตัดขอบโปร่ง) */
-export const EMBLEM_ASPECT = 768 / 678;
+export const EMBLEM_ASPECT = 1158 / 1058; // สัดส่วนครุฑลายใหม่ (สูง/กว้าง) หลังตัดพื้นโปร่ง
 
 /** ขนาดชื่อแบบพิมพ์มุมซ้ายบน (คำฟ้อง, คำร้อง / คำแถลง / คำขอ และชื่อเรื่องใต้ชื่อแบบ) — คงตามแบบเดิม ไม่ตามขนาดหัวเรื่อง */
 export const FORM_TITLE_PT = 20;

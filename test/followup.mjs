@@ -1,12 +1,19 @@
 // ทดสอบเอกสารหลังยื่นฟ้อง (ข้อมูลสมมติทั้งหมด): เลขคดีดำ/แดง (แต่ละเลขมีปีของตัวเอง) บนหัวเอกสาร · บัญชีพยานเพิ่มเติม (แบบ ๑๕ ทวิ) · หมายเรียก · คำร้อง · ข้อมูลการ์ดรายการ
 // เลขคดีไม่บังคับ: ไม่มีเลขคดีก็ออกเอกสารได้ทุกฉบับ ไม่มีข้อความเตือนเรื่องเลขคดี
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { newCase, newParty, newWitness, uid, isFiled, caseNoParts, filedBadge, caseListInfo, validateCase, witnessList, caseLabel, migrateCaseYears } from '../shared/model.js';
 import { buildDocuments, isPostFilingDoc } from '../shared/docs.js';
 import { toThaiDigits } from '../shared/thai.js';
 import { resolveLayout, layoutCssVars, LAYOUT_DEFAULTS } from '../shared/layout.js';
 import { renderDocx } from '../server/render-docx.js';
 import JSZip from 'jszip';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const srcHtml = fs.readFileSync(path.join(here, '../public/js/render-html.js'), 'utf8').split("'/shared/").join(`'${pathToFileURL(path.join(here, '../shared')).href}/`);
+const { docsHtml } = await import('data:text/javascript;base64,' + Buffer.from(srcHtml, 'utf8').toString('base64'));
 
 const data = { laws: [], items: [], formText: {} };
 const tops = (docs) => docs.map((d) => [d.id, d.blocks.find((b) => b.t === 'top')]);
@@ -265,10 +272,54 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(redAt > 0, 'มีคดีหมายเลขแดง');
   assert.ok(!xml.includes('คดีหมายเลขแดงที่'), 'ป้ายแดงในหัวแบบไม่มีคำว่า ที่ ตามแบบ');
   const redChunk = xml.slice(redAt, xml.indexOf('</w:tbl>', redAt));
-  assert.ok(redChunk.includes('/๒๕๖๙'), 'แถวแดงแสดงปีพุทธศักราช /๒๕๖๙ จากเลขดำเมื่อยังไม่มีเลขแดง');
+  assert.equal(redChunk.includes('/๒๕๖๙'), false, 'แถวแดงที่ยังไม่มีเลขแดงต้องไม่ดึงปีจากเลขดำ');
+  assert.ok(redChunk.includes('/'), 'แถวแดงยังมีโครงสร้างทับสำหรับให้กรอกปี');
   const dots = [...redChunk.matchAll(/[.]{5,}/g)].map((m) => m[0].length);
   assert.ok(dots.every((n) => n <= 10), 'ช่องว่างเลขแดงสั้น (ไม่เกิน 10 จุด) ได้ ' + dots);
   assert.ok(xml.includes('○  (๔)') || xml.includes('(๔)'), 'มีเลขแบบ');
+}
+
+{ // ชื่อเรื่องคำร้องใต้แถวประเภทกึ่งกลางคอลัมน์ซ้าย — คำฟ้องไม่มีแถวประเภทให้ชิดซ้าย; แถวแดงว่างไม่ใส่ปี
+  const motionDocs = [{ id: 'motion', title: 'คำร้อง', blocks: [
+    { t: 'top', formNo: '(๗)', kinds: { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' }, title: 'ขอปล่อยชั่วคราว', black: 'คม๙๐', yearBlack: '๒๕๖๙', red: '', yearRed: '', showRed: true },
+  ] }];
+  const complaintDocs = [{ id: 'complaint', title: 'คำฟ้อง', blocks: [
+    { t: 'top', formNo: '(๔)', title: 'คำฟ้อง', black: 'คม๙๐', yearBlack: '๒๕๖๙', red: '', yearRed: '', showRed: true },
+  ] }];
+  const mHtml = docsHtml(motionDocs, { all: {}, forms: {} });
+  const cHtml = docsHtml(complaintDocs, { all: {}, forms: {} });
+  assert.match(mHtml, /class="top-sub"[^>]*>ขอปล่อยชั่วคราว/, 'พรีวิวมีชื่อเรื่องคำร้องใน top-sub');
+  assert.match(mHtml, /top kinds/, 'คำร้องมีคลาส kinds');
+  assert.equal(/คดีหมายเลขแดง[\s\S]*?\/๒๕๖๙/.test(mHtml), false, 'พรีวิวแถวแดงว่างไม่แสดงปีจากเลขดำ');
+  assert.match(mHtml, /คดีหมายเลขแดง[\s\S]*?\/<span class="dots"/, 'พรีวิวแถวแดงว่างเหลือช่องทับและจุด');
+  assert.match(cHtml, /class="top-sub"[^>]*>คำฟ้อง/, 'คำฟ้องยังห่อด้วย top-sub แต่ไม่มี kinds จึงชิดซ้าย');
+  assert.equal(/class="top kinds"/.test(cHtml), false, 'คำฟ้องไม่มีแถวประเภทเอกสาร');
+
+  const mBuf = await renderDocx(motionDocs, 'ชื่อเรื่องกึ่งกลาง', { all: {}, forms: {} });
+  const cBuf = await renderDocx(complaintDocs, 'คำฟ้องชิดซ้าย', { all: {}, forms: {} });
+  const xmlM = await (await JSZip.loadAsync(mBuf)).file('word/document.xml').async('string');
+  const xmlC = await (await JSZip.loadAsync(cBuf)).file('word/document.xml').async('string');
+  const jcAround = (xml, needle) => {
+    const i = xml.indexOf(needle);
+    assert.ok(i > 0, 'ต้องมีข้อความ ' + needle);
+    return xml.slice(Math.max(0, i - 400), i + needle.length);
+  };
+  assert.match(jcAround(xmlM, 'ขอปล่อยชั่วคราว'), /w:jc w:val="center"/, 'Word: ชื่อเรื่องคำร้องกึ่งกลาง');
+  assert.match(jcAround(xmlM, 'คำร้อง'), /w:jc w:val="left"/, 'Word: แถวคำร้อง/คำแถลง/คำขอชิดซ้าย');
+  assert.match(jcAround(xmlC, 'คำฟ้อง'), /w:jc w:val="left"/, 'Word: ชื่อแบบคำฟ้องชิดซ้าย');
+  const redAt = xmlM.indexOf('คดีหมายเลขแดง');
+  const redChunk = xmlM.slice(redAt, xmlM.indexOf('</w:tbl>', redAt));
+  assert.equal(redChunk.includes('/๒๕๖๙'), false, 'Word แถวแดงว่างไม่ดึงปีจากเลขดำ');
+  // มีเลขแดงและปีแดงของตัวเอง → แสดงปีแดง
+  const withRed = [{ id: 'motion', title: 'คำร้อง', blocks: [
+    { t: 'top', formNo: '(๗)', kinds: { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' }, title: 'ขอปล่อยชั่วคราว', black: 'คม๙๐', yearBlack: '๒๕๖๙', red: 'คม๑๒', yearRed: '๒๕๗๐', showRed: true },
+  ] }];
+  const htmlR = docsHtml(withRed, { all: {}, forms: {} });
+  assert.match(htmlR, /คดีหมายเลขแดง[\s\S]*?คม๑๒[\s\S]*?\/๒๕๗๐/, 'มีเลขแดงแล้วแสดงปีแดงของตัวเอง');
+  const xmlR = await (await JSZip.loadAsync(await renderDocx(withRed, 'มีเลขแดง', { all: {}, forms: {} }))).file('word/document.xml').async('string');
+  const redFilled = xmlR.slice(xmlR.indexOf('คดีหมายเลขแดง'), xmlR.indexOf('</w:tbl>', xmlR.indexOf('คดีหมายเลขแดง')));
+  assert.ok(redFilled.includes('/๒๕๗๐'), 'Word แถวแดงที่มีเลขแสดงปีแดง');
+  assert.equal(redFilled.includes('/๒๕๖๙'), false, 'Word แถวแดงไม่ใช้ปีดำเมื่อมีปีแดง');
 }
 
 { // ครุฑและเลขคดีตรึงบนสุดเหมือนกัน ทั้งคำฟ้องสั้นและคำร้องหลายบรรทัด
