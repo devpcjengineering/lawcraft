@@ -93,15 +93,16 @@ function blockToDocx(b) {
       const headLine = lineSp();
       const formPara = new Paragraph({
         indent: ti,
+        alignment: b.kinds ? AlignmentType.CENTER : AlignmentType.LEFT,
         spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: headLine },
         children: [txt(`○  ${b.formNo}`, { size: fzFormTitle() })],
       });
       const titleParas = [];
       if (b.kinds) {
-        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.LEFT, indent: ti } }));
+        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } }));
       }
       if (b.title) {
-        // มีแถวประเภทเอกสาร (คำร้อง / คำแถลง / คำขอ) — ชื่อเรื่องด้านล่างกึ่งกลางคอลัมน์ซ้าย; ไม่มีแถวประเภท = ชื่อแบบชิดซ้ายเหมือนเดิม
+        // มีแถวประเภทเอกสาร (คำร้อง / คำแถลง / คำขอ) — ทั้งแถวประเภทและชื่อเรื่องกึ่งกลางคอลัมน์ซ้าย; ไม่มีแถวประเภท = ชื่อแบบชิดซ้ายเหมือนเดิม
         const titleAlign = b.kinds ? AlignmentType.CENTER : AlignmentType.LEFT;
         for (const l of String(b.title).split('\n')) {
           titleParas.push(para([txt(l, { size: fzFormTitle() })], { after: 0, opts: { alignment: titleAlign, indent: ti } }));

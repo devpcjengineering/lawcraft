@@ -279,7 +279,7 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(xml.includes('○  (๔)') || xml.includes('(๔)'), 'มีเลขแบบ');
 }
 
-{ // ชื่อเรื่องคำร้องใต้แถวประเภทกึ่งกลางคอลัมน์ซ้าย — คำฟ้องไม่มีแถวประเภทให้ชิดซ้าย; แถวแดงว่างไม่ใส่ปี
+{ // เลขแบบ + แถวประเภท + ชื่อเรื่องคำร้อง กึ่งกลางคอลัมน์ซ้าย — คำฟ้องไม่มีแถวประเภทให้ชิดซ้าย; แถวแดงว่างไม่ใส่ปี
   const motionDocs = [{ id: 'motion', title: 'คำร้อง', blocks: [
     { t: 'top', formNo: '(๗)', kinds: { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' }, title: 'ขอปล่อยชั่วคราว', black: 'คม๙๐', yearBlack: '๒๕๖๙', red: '', yearRed: '', showRed: true },
   ] }];
@@ -309,8 +309,10 @@ for (const type of ['criminal', 'civil']) {
     return xml.slice(Math.max(0, i - 400), i + needle.length);
   };
   assert.match(jcAround(xmlM, 'ขอปล่อยชั่วคราว'), /w:jc w:val="center"/, 'Word: ชื่อเรื่องคำร้องกึ่งกลาง');
-  assert.match(jcAround(xmlM, 'คำร้อง'), /w:jc w:val="left"/, 'Word: แถวคำร้อง/คำแถลง/คำขอชิดซ้าย');
+  assert.match(jcAround(xmlM, 'คำร้อง'), /w:jc w:val="center"/, 'Word: แถวคำร้อง/คำแถลง/คำขอกึ่งกลาง');
+  assert.match(jcAround(xmlM, '○'), /w:jc w:val="center"/, 'Word: เลขแบบคำร้องกึ่งกลาง');
   assert.match(jcAround(xmlC, 'คำฟ้อง'), /w:jc w:val="left"/, 'Word: ชื่อแบบคำฟ้องชิดซ้าย');
+  assert.match(jcAround(xmlC, '○'), /w:jc w:val="left"/, 'Word: เลขแบบคำฟ้องชิดซ้าย');
   const redAt = xmlM.indexOf('คดีหมายเลขแดง');
   const redChunk = xmlM.slice(redAt, xmlM.indexOf('</w:tbl>', redAt));
   const redText = [...redChunk.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
