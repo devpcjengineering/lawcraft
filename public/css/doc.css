@@ -58,6 +58,7 @@
   width: var(--em-w, 24mm); height: auto; aspect-ratio: 1 / var(--em-ratio, 1.09452);
   display: var(--em-show, block); margin: 0;
   transform: translate(calc(-50% + var(--em-x, 0mm)), var(--em-y, 0mm));
+  image-rendering: -webkit-optimize-contrast; /* ลายเส้นครุฑไม่เบลอตอนย่อในพรีวิว */
 }
 /* ป้ายซ้ายตรงกัน เลขคดีกับ /ปี ชิดคอลัมน์เดียวกันทั้งแถวดำและแดง */
 .page .top-cases {
