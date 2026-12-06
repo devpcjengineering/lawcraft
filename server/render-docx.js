@@ -110,19 +110,21 @@ function blockToDocx(b) {
       if (b.copyMark) {
         titleParas.push(new Paragraph({ indent: ti, spacing: { before: b.noEmblem ? mmToTwip(10 * FIT) : 0, after: 0, line: headLine }, children: [txt(String(b.copyMark), { underline: {} })] }));
       }
-      const yearCell = (year) => year
+      const yearCell = (year, plainEmpty = false) => year
         ? para([txt('/' + year)], { after: 0, opts: { alignment: AlignmentType.LEFT } })
-        : para([txt('/'), dotted('', undefined, 8)], { after: 0, opts: { alignment: AlignmentType.LEFT } });
+        : plainEmpty
+          ? para([txt('')], { after: 0, opts: { alignment: AlignmentType.LEFT } })
+          : para([txt('/'), dotted('', undefined, 8)], { after: 0, opts: { alignment: AlignmentType.LEFT } });
       const noCell = (no) => para(no ? [dotted(no, undefined, 0)] : [txt('')], { after: 0, opts: { alignment: AlignmentType.RIGHT } });
-      const caseRow = (lab, no, year) => new TableRow({ children: [
+      const caseRow = (lab, no, year, plainEmpty = false) => new TableRow({ children: [
         cell([para([txt(lab)], { after: 0 })], { w: 58 }),
         cell([noCell(no)], { w: 22 }),
-        cell([yearCell(year)], { w: 20 }),
+        cell([yearCell(year, plainEmpty)], { w: 20 }),
       ] });
       const caseRows = [];
       if (!(b.noEmblem && !b.black && !b.showRed)) {
         caseRows.push(caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack));
-        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดง', b.red, b.yearRed));
+        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดง', b.red, b.yearRed, true));
       }
       const caseTbl = caseRows.length ? new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,

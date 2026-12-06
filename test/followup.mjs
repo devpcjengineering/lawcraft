@@ -257,7 +257,7 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(betweenChunk.includes('w:sz w:val="36"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 18 pt');
 }
 
-{ // หัวแบบพิมพ์: คอลัมน์ซ้าย/ขวากว้างเท่ากัน ช่องว่างเลขแดงสั้นกว่าเดิม
+{ // หัวแบบพิมพ์: คอลัมน์ซ้าย/ขวากว้างเท่ากัน แถวแดงว่างไม่มีจุดหรือทับ
   const docs = [{ id: 'complaint', title: 'คำฟ้อง', blocks: [
     { t: 'top', formNo: '(๔)', title: 'คำฟ้อง', black: 'คม๙๐', yearBlack: '๒๕๖๙', showRed: true },
   ] }];
@@ -272,10 +272,10 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(redAt > 0, 'มีคดีหมายเลขแดง');
   assert.ok(!xml.includes('คดีหมายเลขแดงที่'), 'ป้ายแดงในหัวแบบไม่มีคำว่า ที่ ตามแบบ');
   const redChunk = xml.slice(redAt, xml.indexOf('</w:tbl>', redAt));
-  assert.equal(redChunk.includes('/๒๕๖๙'), false, 'แถวแดงที่ยังไม่มีเลขแดงต้องไม่ดึงปีจากเลขดำ');
-  assert.ok(redChunk.includes('/'), 'แถวแดงยังมีโครงสร้างทับสำหรับให้กรอกปี');
-  const dots = [...redChunk.matchAll(/[.]{5,}/g)].map((m) => m[0].length);
-  assert.ok(dots.every((n) => n <= 10), 'ช่องว่างเลขแดงสั้น (ไม่เกิน 10 จุด) ได้ ' + dots);
+  const redText = [...redChunk.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+  assert.equal(redText.includes('/๒๕๖๙'), false, 'แถวแดงที่ยังไม่มีเลขแดงต้องไม่ดึงปีจากเลขดำ');
+  assert.equal(redText.includes('/'), false, 'แถวแดงว่างไม่มีเครื่องหมายทับ');
+  assert.equal(/[.]{2,}/.test(redText), false, 'แถวแดงว่างไม่มีจุดไข่ปลา');
   assert.ok(xml.includes('○  (๔)') || xml.includes('(๔)'), 'มีเลขแบบ');
 }
 
@@ -291,7 +291,11 @@ for (const type of ['criminal', 'civil']) {
   assert.match(mHtml, /class="top-sub"[^>]*>ขอปล่อยชั่วคราว/, 'พรีวิวมีชื่อเรื่องคำร้องใน top-sub');
   assert.match(mHtml, /top kinds/, 'คำร้องมีคลาส kinds');
   assert.equal(/คดีหมายเลขแดง[\s\S]*?\/๒๕๖๙/.test(mHtml), false, 'พรีวิวแถวแดงว่างไม่แสดงปีจากเลขดำ');
-  assert.match(mHtml, /คดีหมายเลขแดง[\s\S]*?\/<span class="dots"/, 'พรีวิวแถวแดงว่างเหลือช่องทับและจุด');
+  const redHtml = mHtml.slice(mHtml.indexOf('คดีหมายเลขแดง'), mHtml.indexOf('</div>', mHtml.indexOf('คดีหมายเลขแดง')));
+  assert.equal(redHtml.includes('class="dots"'), false, 'พรีวิวแถวแดงว่างไม่มีจุดไข่ปลา');
+  assert.equal(/top-case-yr">\s*\//.test(redHtml), false, 'พรีวิวแถวแดงว่างไม่มีเครื่องหมายทับ');
+  assert.match(redHtml, /top-case-yr"><\/span>/, 'พรีวิวช่องปีแดงว่างเปล่า');
+  assert.match(mHtml, /คดีหมายเลขแดง/, 'พรีวิวยังมีป้ายคดีหมายเลขแดง');
   assert.match(cHtml, /class="top-sub"[^>]*>คำฟ้อง/, 'คำฟ้องยังห่อด้วย top-sub แต่ไม่มี kinds จึงชิดซ้าย');
   assert.equal(/class="top kinds"/.test(cHtml), false, 'คำฟ้องไม่มีแถวประเภทเอกสาร');
 
@@ -309,7 +313,10 @@ for (const type of ['criminal', 'civil']) {
   assert.match(jcAround(xmlC, 'คำฟ้อง'), /w:jc w:val="left"/, 'Word: ชื่อแบบคำฟ้องชิดซ้าย');
   const redAt = xmlM.indexOf('คดีหมายเลขแดง');
   const redChunk = xmlM.slice(redAt, xmlM.indexOf('</w:tbl>', redAt));
-  assert.equal(redChunk.includes('/๒๕๖๙'), false, 'Word แถวแดงว่างไม่ดึงปีจากเลขดำ');
+  const redText = [...redChunk.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+  assert.equal(redText.includes('/๒๕๖๙'), false, 'Word แถวแดงว่างไม่ดึงปีจากเลขดำ');
+  assert.equal(redText.includes('/'), false, 'Word แถวแดงว่างไม่มีทับหรือจุด');
+  assert.equal(/[.]{2,}/.test(redText), false, 'Word แถวแดงว่างไม่มีจุดไข่ปลา');
   // มีเลขแดงและปีแดงของตัวเอง → แสดงปีแดง
   const withRed = [{ id: 'motion', title: 'คำร้อง', blocks: [
     { t: 'top', formNo: '(๗)', kinds: { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' }, title: 'ขอปล่อยชั่วคราว', black: 'คม๙๐', yearBlack: '๒๕๖๙', red: 'คม๑๒', yearRed: '๒๕๗๐', showRed: true },

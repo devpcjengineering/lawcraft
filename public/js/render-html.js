@@ -38,9 +38,9 @@ function blockHtml(b, doc) {
         : '';
       const title = b.title ? `<div class="top-sub">${esc(b.title).replace(/\n/g, '<br>')}</div>` : '';
       const caseNo = (no) => (no ? `<span class="val">${esc(no)}</span>` : '');
-      const caseYr = (year) => (year ? `/${esc(year)}` : '/<span class="dots" style="min-width:2.4em"></span>');
-      const caseRow = (lab, no, year) => `<span class="top-case-lab">${esc(lab)}</span><span class="top-case-no">${caseNo(no)}</span><span class="top-case-yr">${caseYr(year)}</span>`;
-      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดง', b.red, b.yearRed) : ''}</div>`;
+      const caseYr = (year, plainEmpty = false) => (year ? `/${esc(year)}` : (plainEmpty ? '' : '/<span class="dots" style="min-width:2.4em"></span>'));
+      const caseRow = (lab, no, year, plainEmpty = false) => `<span class="top-case-lab">${esc(lab)}</span><span class="top-case-no">${caseNo(no)}</span><span class="top-case-yr">${caseYr(year, plainEmpty)}</span>`;
+      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดง', b.red, b.yearRed, true) : ''}</div>`;
       const cls = `top${b.kinds ? ' kinds' : ''}${b.courtUse ? ' has-use' : ''}${b.noEmblem ? ' no-em' : ''}`;
       return `<div class="${cls}">
         <div class="top-l">
