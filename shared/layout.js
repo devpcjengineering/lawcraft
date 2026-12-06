@@ -64,6 +64,9 @@ export const LAYOUT_GROUPS = [
 /** ชื่อหน้า → คีย์สำหรับค่าเฉพาะแบบ (motion-xxxx รวมเป็น motion) */
 export const layoutKeyOf = (docId) => String(docId || '').replace(/^(motion|summons|witnessSummons|witnessExtra|appeal)-.*$/, '$1');
 
+/** สัดส่วนสูง/กว้างของ public/garuda.png (หลังตัดขอบโปร่ง) */
+export const EMBLEM_ASPECT = 768 / 678;
+
 /** ขนาดชื่อแบบพิมพ์มุมซ้ายบน (คำฟ้อง, คำร้อง / คำแถลง / คำขอ และชื่อเรื่องใต้ชื่อแบบ) — คงตามแบบเดิม ไม่ตามขนาดหัวเรื่อง */
 export const FORM_TITLE_PT = 20;
 
@@ -99,7 +102,7 @@ export function layoutCssVars(L) {
     `--pt:${mm(L['page.top'])}`, `--pb:${mm(L['page.bottom'])}`, `--pl:${mm(L['page.left'])}`, `--pr:${mm(L['page.right'])}`,
     `--fs:${L['font.size']}pt`, `--fs-title:${L['font.title']}pt`, `--fs-small:${L['font.small']}pt`, `--fs-form-title:${FORM_TITLE_PT}pt`, `--lh:${L['font.line']}`,
     `--ind-add:${L['body.indent']}cm`, `--p-gap:${mm(L['body.gap'])}`,
-    `--em-w:${mm(L['emblem.width'])}`, `--em-x:${mm(L['emblem.dx'])}`, `--em-y:${mm(L['emblem.dy'])}`, `--em-show:${L['emblem.show'] ? 'block' : 'none'}`,
+    `--em-w:${mm(L['emblem.width'])}`, `--em-ratio:${EMBLEM_ASPECT}`, `--em-x:${mm(L['emblem.dx'])}`, `--em-y:${mm(L['emblem.dy'])}`, `--em-show:${L['emblem.show'] ? 'block' : 'none'}`,
     `--ti-x:${mm(L['title.dx'])}`, `--ti-y:${mm(L['title.dy'])}`,
     `--cn-x:${mm(L['caseNo.dx'])}`, `--cn-y:${mm(L['caseNo.dy'])}`,
     `--ct-x:${mm(L['court.dx'])}`, `--ct-b:${mm(L['court.before'])}`, `--ct-a:${mm(L['court.after'])}`,

@@ -224,7 +224,7 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(betweenChunk.includes('w:sz w:val="28"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 14 pt');
   const formAt = xml.indexOf('คำร้อง');
   assert.ok(formAt > 0, 'มีคำร้อง');
-  const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดงที่', formAt));
+  const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดง', formAt));
   assert.ok(formChunk.includes('w:sz w:val="40"'), 'เลขแบบและชื่อแบบเป็น 20 pt');
   assert.equal(formChunk.includes('w:sz w:val="36"'), false, 'ชื่อแบบไม่ตามขนาดหัวเรื่อง 18 pt');
 }
@@ -243,7 +243,7 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(xml.includes('w:val="44"'), 'หัวเรื่อง 22 pt = 44 half-points');
   assert.ok(xml.includes('w:val="32"'), 'ตัวเล็กหรือระหว่าง 16 pt');
   const formAt = xml.indexOf('คำฟ้อง');
-  const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดงที่', formAt));
+  const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดง', formAt));
   assert.ok(formChunk.includes('w:sz w:val="40"'), 'ชื่อแบบคำฟ้องคง 20 pt');
   const betweenChunk = xml.slice(xml.indexOf('>ระหว่าง<'), xml.indexOf('</w:tbl>', xml.indexOf('>ระหว่าง<')));
   assert.ok(betweenChunk.includes('w:sz w:val="32"'), 'บล็อกระหว่างคง 16 pt');
@@ -261,11 +261,13 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(firstThree.length, 3, 'ตารางหัวมี 3 คอลัมน์');
   assert.equal(firstThree[0] + firstThree[1] + firstThree[2], 5000, 'ความกว้างรวม 100% (docx pct = /50)');
   assert.equal(firstThree[0], firstThree[2], 'คอลัมน์ซ้ายกับขวากว้างเท่ากัน ให้ครุฑอยู่กึ่งกลาง');
-  const redAt = xml.indexOf('คดีหมายเลขแดงที่');
-  assert.ok(redAt > 0, 'มีคดีหมายเลขแดงที่');
-  const redChunk = xml.slice(redAt, xml.indexOf('</w:p>', redAt));
+  const redAt = xml.indexOf('คดีหมายเลขแดง');
+  assert.ok(redAt > 0, 'มีคดีหมายเลขแดง');
+  assert.ok(!xml.includes('คดีหมายเลขแดงที่'), 'ป้ายแดงในหัวแบบไม่มีคำว่า ที่ ตามแบบ');
+  const redChunk = xml.slice(redAt, xml.indexOf('</w:tbl>', redAt));
+  assert.ok(redChunk.includes('/๒๕๖๙'), 'แถวแดงแสดงปีพุทธศักราช /๒๕๖๙ จากเลขดำเมื่อยังไม่มีเลขแดง');
   const dots = [...redChunk.matchAll(/[.]{5,}/g)].map((m) => m[0].length);
-  assert.ok(dots.length >= 1 && dots.every((n) => n <= 10), 'ช่องว่างเลขแดงสั้น (ไม่เกิน 10 จุดต่อช่อง) ได้ ' + dots);
+  assert.ok(dots.every((n) => n <= 10), 'ช่องว่างเลขแดงสั้น (ไม่เกิน 10 จุด) ได้ ' + dots);
   assert.ok(xml.includes('○  (๔)') || xml.includes('(๔)'), 'มีเลขแบบ');
 }
 

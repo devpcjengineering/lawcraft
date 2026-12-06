@@ -6,7 +6,7 @@ import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle,
   ImageRun, TabStopType, PageBreak, VerticalAlign, TableLayoutType,
 } from 'docx';
-import { resolveLayout, mmToTwip, mmToPx } from '../shared/layout.js';
+import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT } from '../shared/layout.js';
 import { thaiDigitsDoc as TD } from '../shared/thai.js';
 import BRACE_PNG from './brace-fallback.js';
 
@@ -82,6 +82,7 @@ function blockToDocx(b) {
     case 'top': {
       const img = getEmblem();
       const wpx = Math.round(mmToPx(L['emblem.width']) * FIT);
+      const emH = Math.round(wpx * EMBLEM_ASPECT);
       // คอลัมน์ซ้าย/ขวากว้างเท่ากัน เพื่อให้ตราครุฑอยู่กึ่งกลางความกว้างเนื้อหา แล้วเลื่อนชดเชยขอบหน้าที่ไม่เท่ากันให้กึ่งกลางหน้ากระดาษ
       let midW = Math.max(25, Math.round(((L['emblem.width'] + 8) / textWidthMm()) * 100));
       const leftW = Math.floor((100 - midW) / 2);
@@ -89,7 +90,6 @@ function blockToDocx(b) {
       midW = 100 - leftW - rightW;
       const emShift = (L['page.right'] - L['page.left']) / 2 + L['emblem.dx'];
       const ti = shiftIndent(L['title.dx']);
-      const cn = shiftIndent(L['caseNo.dx']);
       const headLine = lineSp();
       const formPara = new Paragraph({
         indent: ti,
@@ -98,48 +98,52 @@ function blockToDocx(b) {
       });
       const titleParas = [];
       if (b.kinds) {
-        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } }));
+        titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, opts: { alignment: AlignmentType.LEFT, indent: ti } }));
       }
       if (b.title) {
         for (const l of String(b.title).split('\n')) {
-          titleParas.push(b.kinds
-            ? para([txt(l, { size: fzFormTitle() })], { after: 0, opts: { alignment: AlignmentType.CENTER, indent: ti } })
-            : para([txt('      ' + l, { size: fzFormTitle() })], { after: 0, opts: { indent: ti } }));
+          titleParas.push(para([txt(l, { size: fzFormTitle() })], { after: 0, opts: { alignment: AlignmentType.LEFT, indent: ti } }));
         }
       }
       if (b.copyMark) {
-        titleParas.push(new Paragraph({ indent: ti, spacing: { before: b.noEmblem ? mmToTwip(10 * FIT) : 0, after: 0, line: headLine }, children: [txt('      ' + String(b.copyMark), { underline: {} })] }));
+        titleParas.push(new Paragraph({ indent: ti, spacing: { before: b.noEmblem ? mmToTwip(10 * FIT) : 0, after: 0, line: headLine }, children: [txt(String(b.copyMark), { underline: {} })] }));
       }
-      // ช่องว่างเลขคดีให้พอสำหรับค่าอย่าง คม๙๐/๒๕๖๙
-      const caseDots = (no, year) => [dotted(no, undefined, 10), txt(' / '), dotted(year, undefined, 8)];
-      const blackPara = (!(b.noEmblem && !b.black))
-        ? new Paragraph({ indent: cn, spacing: { before: mmToTwip(Math.max(0, L['caseNo.dy']) * FIT), after: 0, line: headLine }, children: [txt('คดีหมายเลขดำที่ '), ...caseDots(b.black, b.yearBlack)] })
-        : new Paragraph({ children: [] });
-      const redPara = (b.showRed && !b.noEmblem)
-        ? new Paragraph({ indent: cn, spacing: { after: 0, line: headLine }, children: [txt('คดีหมายเลขแดงที่ '), ...caseDots(b.red, b.yearRed)] })
-        : new Paragraph({ children: [] });
+      const yearCell = (year) => year
+        ? para([txt('/' + year)], { after: 0, opts: { alignment: AlignmentType.LEFT } })
+        : para([txt('/'), dotted('', undefined, 8)], { after: 0, opts: { alignment: AlignmentType.LEFT } });
+      const noCell = (no) => para(no ? [dotted(no, undefined, 0)] : [txt('')], { after: 0, opts: { alignment: AlignmentType.RIGHT } });
+      const caseRow = (lab, no, year) => new TableRow({ children: [
+        cell([para([txt(lab)], { after: 0 })], { w: 58 }),
+        cell([noCell(no)], { w: 22 }),
+        cell([yearCell(year)], { w: 20 }),
+      ] });
+      const caseRows = [];
+      if (!(b.noEmblem && !b.black && !b.showRed)) {
+        caseRows.push(caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack));
+        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดง', b.red, b.yearRed || b.yearBlack));
+      }
+      const caseTbl = caseRows.length ? new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
+        rows: caseRows,
+      }) : null;
       const midKids = [new Paragraph({
         alignment: AlignmentType.CENTER, indent: shiftIndent(emShift, true),
         spacing: { before: mmToTwip(Math.max(0, L['emblem.dy']) * FIT), after: 0 },
-        children: img && !b.noEmblem && L['emblem.show'] ? [new ImageRun({ data: img, type: 'png', transformation: { width: wpx, height: Math.round(wpx * 1.036) } })] : [],
+        children: img && !b.noEmblem && L['emblem.show'] ? [new ImageRun({ data: img, type: 'png', transformation: { width: wpx, height: emH } })] : [],
       })];
+      const rightMargins = {
+        top: mmToTwip(Math.max(0, L['caseNo.dy']) * FIT),
+        left: mmToTwip(Math.max(0, L['caseNo.dx'])),
+        right: mmToTwip(Math.max(0, -L['caseNo.dx'])),
+        bottom: 0,
+      };
       const rows = [
         new TableRow({ children: [
-          cell([formPara], { w: leftW, v: VerticalAlign.BOTTOM }),
-          cell(midKids, { w: midW, v: VerticalAlign.TOP, merge: 'restart' }),
-          cell([blackPara], { w: rightW, v: VerticalAlign.BOTTOM }),
+          cell([formPara, ...titleParas], { w: leftW, v: VerticalAlign.TOP }),
+          cell(midKids, { w: midW, v: VerticalAlign.TOP }),
+          cell(caseTbl ? [caseTbl] : [new Paragraph({ children: [] })], { w: rightW, v: VerticalAlign.CENTER, margins: rightMargins }),
         ] }),
       ];
-      const extra = Math.max(titleParas.length, (b.showRed && !b.noEmblem) ? 1 : 0);
-      for (let i = 0; i < extra; i++) {
-        const leftKids = [titleParas[i] || new Paragraph({ children: [] })];
-        const rightKids = [i === 0 ? redPara : new Paragraph({ children: [] })];
-        rows.push(new TableRow({ children: [
-          cell(leftKids, { w: leftW, v: VerticalAlign.BOTTOM }),
-          cell([new Paragraph({ children: [] })], { w: midW, merge: 'continue' }),
-          cell(rightKids, { w: rightW, v: VerticalAlign.BOTTOM }),
-        ] }));
-      }
       const out = [];
       if (b.courtUse) out.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 0, line: headLine }, children: [txt('สำหรับศาลใช้', { underline: {} })] }));
       out.push(new Table({
@@ -274,7 +278,7 @@ function estimateBlockMm(b, k) {
   const nl = (text, w = W, first = 0) => wrapLines(text, w * 0.985, cw, first);
   const sp = (twip) => (twip / 56.693) * k;
   switch (b.t) {
-    case 'top': return Math.max(L['emblem.width'] * 1.036 * k + Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
+    case 'top': return Math.max(L['emblem.width'] * EMBLEM_ASPECT * k + Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
     case 'subtitle': return titleMm + sp(60);
     case 'center': return (b.big ? titleMm : lineMm) + sp(100);
     case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;

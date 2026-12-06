@@ -29,37 +29,49 @@
   --em-slot: max(30mm, calc(var(--em-w, 24mm) + 6mm));
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--em-slot) minmax(0, 1fr);
-  grid-template-areas:
-    "form em black"
-    "title em red"
-    "copy em .";
-  align-items: baseline;
+  grid-template-areas: "left em right";
+  align-items: stretch;
   column-gap: 2mm;
   position: relative;
   margin-bottom: 4mm;
 }
 .page .top.has-use { padding-top: calc(var(--fs, 18pt) * 1.2); }
-.page .top-form { grid-area: form; display: flex; align-items: center; gap: 6px; font-size: var(--fs-form-title, 20pt); line-height: 1.15; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; }
+.page .top-l { grid-area: left; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.page .top-form { display: flex; align-items: center; gap: 6px; font-size: var(--fs-form-title, 20pt); line-height: 1.15; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; }
 .page .form-no { line-height: 1.15; }
 .page .circle { width: 0.55em; height: 0.55em; border: 1.3px solid #000; border-radius: 50%; margin: 0; flex: none; }
-.page .top-title { grid-area: title; font-size: var(--fs-form-title, 20pt); line-height: 1.15; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; }
-.page .top.kinds .top-title { text-align: center; }
+.page .top-title { font-size: var(--fs-form-title, 20pt); line-height: 1.15; text-align: left; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; width: 100%; }
+.page .top.kinds .top-title { text-align: left; }
 .page .strike { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.page .top-c { grid-area: em; min-height: calc(var(--em-w, 24mm) * 1.036); }
+.page .top-c { grid-area: em; min-height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.13274)); }
 /* ตราครุฑกึ่งกลางหน้ากระดาษ A4 (ไม่ถูกดันด้วยคอลัมน์ซ้าย/ขวา) — ชดเชยขอบซ้าย/ขวาที่ไม่เท่ากัน */
 .page .top-c img {
   position: absolute;
   left: calc(50% + (var(--pr, 18mm) - var(--pl, 25mm)) / 2);
   top: 0;
-  width: var(--em-w, 24mm); height: auto; aspect-ratio: 720 / 747;
+  width: var(--em-w, 24mm); height: auto; aspect-ratio: 1 / var(--em-ratio, 1.13274);
   display: var(--em-show, block); margin: 0;
   transform: translate(calc(-50% + var(--em-x, 0mm)), var(--em-y, 0mm));
 }
-.page .top-black { grid-area: black; font-size: var(--fs, 18pt); text-align: left; transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); white-space: nowrap; }
-.page .top-red { grid-area: red; font-size: var(--fs, 18pt); text-align: left; transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); white-space: nowrap; }
+/* ป้ายซ้ายตรงกัน เลขคดีกับ /ปี ชิดคอลัมน์เดียวกันทั้งแถวดำและแดง */
+.page .top-cases {
+  grid-area: right;
+  align-self: center;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  column-gap: 0.45em;
+  justify-content: start;
+  font-size: var(--fs, 18pt);
+  line-height: 1.35;
+  transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm));
+  white-space: nowrap;
+}
+.page .top-case-lab { justify-self: start; }
+.page .top-case-no { justify-self: end; text-align: right; min-width: 2.6em; }
+.page .top-case-yr { justify-self: start; }
 .page .court-use { position: absolute; top: 0; right: 0; text-align: right; text-decoration: underline; margin: 0; font-size: var(--fs, 18pt); transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); }
 /* สำเนาชุดที่ 2 ขึ้นไป: “สำเนาถูกต้อง” ใต้ชื่อเอกสาร (อุทธรณ์ / ท้ายอุทธรณ์) มุมซ้ายบน — ต่อบรรทัดปกติ ไม่ทับตัวหนังสือ */
-.page .copy-mark { grid-area: copy; text-decoration: underline; margin-top: .15em; white-space: nowrap; }
+.page .copy-mark { text-decoration: underline; margin-top: .15em; white-space: nowrap; }
 .page .copy-mark.low { margin-top: 2.6em; } /* หัวแบบไม่มีตราครุฑ (ท้ายอุทธรณ์ ฯลฯ): วางลงมาในพื้นที่ว่างใต้ชื่อเอกสาร */
 .page .subtitle { text-align: center; font-weight: 700; margin: -2mm 0 2mm; font-size: var(--fs-title, 22pt); }
 .page .court { text-align: center; font-size: var(--fs, 18pt); margin: var(--ct-b, 3mm) 0 var(--ct-a, 6mm); padding: 0 max(0mm, calc(var(--ct-x, 0mm) * -2)) 0 max(0mm, calc(var(--ct-x, 0mm) * 2)); } /* เลื่อนกึ่งกลางไปขวา/ซ้าย ct-x ด้วย padding (ไม่ใช้ transform) → ชื่อศาลยาวมากไม่ล้นขอบขวา */

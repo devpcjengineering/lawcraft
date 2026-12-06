@@ -147,7 +147,7 @@ for (const [name, c] of Object.entries(CASES)) {
   assert.ok(!asciiDigitsIn(text), `${name}: HTML พรีวิวมีเลขอารบิก: ${(text.match(/.{0,20}[0-9].{0,20}/) || [''])[0]}`);
   assert.ok(text.includes(EMAIL), `${name}: อีเมลในพรีวิว`);
   // ปีแยกกันในพรีวิว: แถวเลขดำ/เลขแดง
-  if (want[0] && want[2]) assert.ok(new RegExp(`คดีหมายเลขดำที่\\s+${want[0].replace('.', '\\.')}\\s*/\\s*${want[1]}`).test(text) && new RegExp(`คดีหมายเลขแดงที่\\s+${want[2].replace('.', '\\.')}\\s*/\\s*${want[3]}`).test(text), `${name}: พรีวิวต้องแสดงเลข/ปีแยกกัน`);
+  if (want[0] && want[2]) assert.ok(new RegExp(`คดีหมายเลขดำที่\\s+${want[0].replace('.', '\\.')}\\s*/\\s*${want[1]}`).test(text) && new RegExp(`คดีหมายเลขแดง(?:ที่)?\\s+${want[2].replace('.', '\\.')}\\s*/\\s*${want[3]}`).test(text), `${name}: พรีวิวต้องแสดงเลข/ปีแยกกัน`);
   // ตัวแปรที่ไม่ได้กรอกยังเป็นช่องมาร์กสีเหลือง (ไม่ถูกทำลาย)
   assert.ok(/class="r ph"[^>]*>\[สถานที่เกิดเหตุ\]/.test(html), `${name}: ช่องตัวแปรต้องยังอยู่`);
   assert.ok(!/\{\{/.test(html), `${name}: ไม่มี {{ }} ค้าง`);
