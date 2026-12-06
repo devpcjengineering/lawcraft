@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { newCase, newParty } from '../shared/model.js';
+import { buildDocuments } from '../shared/docs.js';
+import { renderDocx } from '../server/render-docx.js';
+import JSZip from 'jszip';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const srcHtml = fs.readFileSync(path.join(here, '../public/js/render-html.js'), 'utf8').split("'/shared/").join(`'${pathToFileURL(path.join(here, '../shared')).href}/`);
+const { docsHtml } = await import('data:text/javascript;base64,' + Buffer.from(srcHtml, 'utf8').toString('base64'));
+
+function makeCase() {
+  const c = newCase('criminal');
+  c.side = 'defendant';
+  c.court = 'อาญา';
+  c.caseNoBlack = 'คม90'; c.caseYearBlack = '2569';
+  c.date = { d: '1', m: '1', y: '2569' };
+  const pl = newParty('plaintiff'); pl.kind = 'juristic'; pl.name = 'พนักงานอัยการสำนักงานอัยการคดีค้ามนุษย์ 1 สำนักงานอัยการสูงสุด';
+  const df = newParty('defendant'); df.prefix = 'นาย'; df.first = 'ณัฐวัฒน์'; df.last = 'จันทร์สว่าง';
+  c.parties = [pl, df];
+  c.counsel = {
+    ...c.counsel,
+    enabled: true, prefix: 'นาย', first: 'นฤเบศน์', last: 'รักษ์วิจิตร',
+    license: '1234/2560', idCard: '1101700207030', practice: 'ทั่วราชอาณาจักร',
+    address: { ...c.counsel.address, no: '10', moo: '1', road: 'ราชดำเนิน', sub: 'วัดราชบพิธ', district: 'พระนคร', province: 'กรุงเทพมหานคร', zip: '10200' },
+    home: { ...c.counsel.home, no: '99', moo: '2', road: 'พหลโยธิน', sub: 'ลาดยาว', district: 'จตุจักร', province: 'กรุงเทพมหานคร', zip: '10900' },
+    phone: '02-111-1111', fax: '02-111-1112', email: 'office@example.com',
+    homePhone: '081-111-2222', homeFax: '-', homeEmail: 'home@example.com',
+    powers: '',
+    date: { d: '', m: '', y: '' },
+  };
+  c.docs = { ...c.docs, attorney: true };
+  return c;
+}
+
+const data = { formText: {}, layout: {}, templates: {} };
+const docsOf = (c) => buildDocuments(c, data, ['attorney']);
+const plain = (b) => (b.runs ? b.runs.map((r) => r.text || '').join('') : (b.text || ''));
+
+const c = makeCase();
+const [d] = docsOf(c);
+assert.equal(d.id, 'attorney');
+assert.equal(d.fitFront, true, 'ใบแต่งทนายความต้องพอดีหน้าแรก (หมายเหตุอยู่หน้าแรก)');
+const i = d.blocks.findIndex((b) => b.t === 'pagebreak');
+assert.ok(i > 0, 'มีตัวแบ่งหน้าไปด้านหลัง');
+const front = d.blocks.slice(0, i);
+const back = d.blocks.slice(i + 1);
+const ft = front.map(plain).join('\n');
+const bt = back.map(plain).join('\n');
+
+assert.match(ft, /หมายเหตุ/, 'หมายเหตุอยู่หน้าแรก');
+assert.equal((ft.match(/หมายเหตุ/g) || []).length, 1, 'หมายเหตุครั้งเดียวบนหน้าแรก');
+assert.equal((ft + '\n' + bt).match(/หมายเหตุ/g).length, 1, 'ทั้งฉบับมีหมายเหตุครั้งเดียว');
+assert.match(ft, /มาตรา/, 'หมายเหตุอ้างมาตรา ๖๒');
+assert.ok(!bt.includes('หมายเหตุ'), 'ด้านหลังไม่มีหมายเหตุซ้ำ');
+assert.ok(front.some((b) => b.t === 'flip'), 'หน้าแรกมีเครื่องหมาย (พลิก)');
+assert.ok(!back.some((b) => b.t === 'flip'));
+
+assert.equal(back[0].t, 'center');
+assert.equal(back[0].text, 'คำรับเป็นทนายความ');
+assert.match(bt, /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร/);
+assert.ok(back.some((b) => b.t === 'idrow' && [...String(b.value||'')].filter((ch) => /[0-9๐-๙]/.test(ch)).length === 13), 'มีช่องเลขประจำตัว ๑๓ หลัก');
+assert.match(bt, /ใบอนุญาตให้เป็นทนายความเลขที่ (1234|๑๒๓๔)\/(2560|๒๕๖๐)/);
+assert.match(bt, /ได้รับอนุญาตให้ว่าความ ทั่วราชอาณาจักร/);
+assert.match(bt, /ที่อยู่ปัจจุบันเลขที่ (99|๙๙)/);
+assert.match(bt, /สำนักงานอยู่ที่ (10|๑๐)/);
+assert.match(bt, /ขอรับเป็นทนายความของ นายณัฐวัฒน์ จันทร์สว่าง/);
+assert.match(bt, /เพื่อดำเนินกระบวนพิจารณาต่อไปตามหน้าที่ในกฎหมาย/);
+assert.ok(back.some((b) => b.t === 'sig' && b.lines[0].label === 'ทนายความ'));
+assert.match(bt, /คำสั่ง/);
+assert.ok(back.some((b) => b.t === 'lines' && b.n === 2), 'คำสั่งมีเส้นว่างสองบรรทัด');
+assert.ok(back.some((b) => b.t === 'sig' && b.lines[0].label === 'ผู้พิพากษา'));
+
+// วันที่ใบแต่ง: ว่าง = ใช้วันที่คดี
+const court0 = front.find((b) => b.t === 'court');
+assert.match(String(court0.day), /^(1|๑)$/);
+assert.match(String(court0.year), /^(2569|๒๕๖๙)$/);
+
+// ระบุวันที่ใบแต่งเอง
+c.counsel.date = { d: '15', m: '6', y: '2570' };
+const [d2] = docsOf(c);
+const court2 = d2.blocks.find((b) => b.t === 'court');
+assert.match(String(court2.day), /^(15|๑๕)$/);
+assert.equal(court2.month, 'มิถุนายน');
+assert.match(String(court2.year), /^(2570|๒๕๗๐)$/);
+
+// HTML: กล่องเลขประจำตัว + หมายเหตุก่อนตัวแบ่งหน้า
+const html = docsHtml([d], {});
+assert.match(html, /class="idboxes"/);
+assert.match(html, /class="idb"/);
+const noteAt = html.indexOf('หมายเหตุ');
+const pbAt = html.indexOf('class="pb"');
+const acceptAt = html.indexOf('คำรับเป็นทนายความ');
+assert.ok(noteAt > 0 && pbAt > noteAt, 'HTML หมายเหตุอยู่ก่อนตัวแบ่งหน้า');
+assert.ok(acceptAt > pbAt, 'HTML คำรับเป็นทนายความอยู่หลังตัวแบ่งหน้า');
+assert.equal((html.match(/หมายเหตุ/g) || []).length, 1);
+
+// Word: ลำดับเดียวกัน และขึ้นหน้าใหม่
+const buf = await renderDocx([d2], 'ใบแต่งทนาย', { all: {}, forms: {} });
+const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+const texts = [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+const n1 = texts.indexOf('หมายเหตุ');
+const n2 = texts.indexOf('คำรับเป็นทนายความ');
+assert.ok(n1 >= 0 && n2 > n1, 'Word: หมายเหตุก่อนคำรับเป็นทนายความ');
+assert.equal((texts.match(/หมายเหตุ/g) || []).length, 1, 'Word มีหมายเหตุครั้งเดียว');
+assert.match(xml, /w:br [^>]*w:type="page"/, 'Word มีตัวแบ่งหน้า');
+assert.match(texts, /เลขประจำตัวประชาชน/);
+assert.match(texts, /๑๕|มิถุนายน/);
+const afterAccept = texts.slice(texts.indexOf('คำรับเป็นทนายความ'));
+const idDigits = [...afterAccept].filter((ch) => /[0-9๐-๙]/.test(ch)).join('');
+assert.ok(idDigits.includes('๑๑๐๑๗๐๐๒๐๗๐๓๐') || idDigits.includes('1101700207030'), 'Word มีเลขประจำตัวในช่อง');
+
+console.log('attorney ok');

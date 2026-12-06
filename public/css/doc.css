@@ -119,6 +119,10 @@
 .page .rule { border: 0; border-top: 1.5px solid #000; margin: 6mm 0 3mm; }
 .page .dline { border-bottom: 1.5px dotted #000; height: 9mm; }
 .page .pb { break-after: page; }
+.page .idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em 0.5em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
+.page .idboxes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0; }
+.page .idb { display: inline-flex; box-sizing: border-box; width: 1.15em; height: 1.3em; border: 1.2px solid #000; align-items: center; justify-content: center; margin: 0 0.06em; font-size: var(--fs, 18pt); line-height: 1; }
+.page .idhy { display: inline-block; width: 0.7em; text-align: center; }
 
 .page .tbl { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; table-layout: fixed; font-size: var(--fs, 18pt); }
 .page .tbl th, .page .tbl td { border: 1px solid #000; padding: 1.5mm 2mm; vertical-align: middle; text-align: center; font-weight: 400; font-size: var(--fs, 18pt); }

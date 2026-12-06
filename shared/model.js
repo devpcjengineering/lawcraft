@@ -29,8 +29,10 @@ export function newCase(type = 'criminal') {
     parties: [newParty('plaintiff'), newParty('defendant')],
     counsel: {
       enabled: false, prefix: 'นาย', first: '', last: '', license: '', idCard: '',
+      practice: '', date: { d: '', m: '', y: '' },
       address: { no: '', moo: '', building: '', soi: '', road: '', sub: '', district: '', province: '', zip: '' },
-      phone: '', email: '', powers: '',
+      home: { no: '', moo: '', building: '', soi: '', road: '', sub: '', district: '', province: '', zip: '' },
+      phone: '', fax: '', email: '', homePhone: '', homeFax: '', homeEmail: '', powers: '',
     },
     incidentDate: '', knownDate: '',              // วันเกิดเหตุ / วันที่รู้เรื่องและรู้ตัวผู้กระทำผิด (ISO)
     charges: [],                                  // [{itemId, related:[ref], customName, customSection}]
@@ -114,7 +116,7 @@ export function switchSide(c, side) {
   const base = newCase(c.type);
   for (const k of SIDE_KEYS) if (k in next) c[k] = next[k];
   c.parties = (c.parties || base.parties).map((p) => ({ ...newParty(p.role), ...p, address: { ...newParty().address, ...p.address } }));
-  c.counsel = { ...base.counsel, ...c.counsel, address: { ...base.counsel.address, ...c.counsel?.address } };
+  c.counsel = { ...base.counsel, ...c.counsel, address: { ...base.counsel.address, ...c.counsel?.address }, home: { ...base.counsel.home, ...c.counsel?.home }, date: { ...base.counsel.date, ...c.counsel?.date } };
   c.docs = { ...base.docs, ...c.docs };
   c.options = { ...base.options, ...c.options };
   c.date = { ...base.date, ...c.date };

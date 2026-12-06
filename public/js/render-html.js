@@ -1,5 +1,5 @@
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
-import { thaiDigitsDoc } from '/shared/thai.js';
+import { thaiDigitsDoc, toArabicDigits } from '/shared/thai.js';
 // แปลง blocks → HTML สำหรับพรีวิวและพิมพ์ PDF (ฟอนต์ TH Sarabun IT๙ ตามแบบฟอร์มศาล)
 
 const escRaw = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -26,6 +26,23 @@ const BRACE = [
   '<svg class="bl" viewBox="0 0 10 1" preserveAspectRatio="none"><path d="M5 0 L5 1"/></svg>',
   '<svg class="bc" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M5 0 L5 5 C5 8.4 6.4 10 10 10"/></svg>',
 ].join('');
+
+const ID_BOX_GROUPS = [1, 4, 5, 2, 1];
+/** ช่องเลขประจำตัวประชาชน ๑๓ หลัก ตามแบบ ⬜-⬜⬜⬜⬜-⬜⬜⬜⬜⬜-⬜⬜-⬜ */
+function idBoxesHtml(value) {
+  const s = toArabicDigits(value || '').replace(/\D/g, '').slice(0, 13);
+  const cells = [];
+  let i = 0;
+  ID_BOX_GROUPS.forEach((n, gi) => {
+    if (gi) cells.push('<span class="idhy" aria-hidden="true">-</span>');
+    for (let k = 0; k < n; k++) {
+      const ch = s[i] || '';
+      i += 1;
+      cells.push(`<span class="idb">${ch ? esc(ch) : ''}</span>`);
+    }
+  });
+  return `<span class="idboxes">${cells.join('')}</span>`;
+}
 
 const runsHtml = (runs) => (runs || []).map(runHtml).join('');
 const dotField = (v, w = 8) => (v ? `<span class="val">${esc(v)}</span>` : `<span class="dots" style="min-width:${w}em"></span>`);
@@ -101,6 +118,7 @@ function blockHtml(b, doc) {
           return `<td${cls}>${esc(val)}</td>`;
         }).join('')}</tr>`).join('')}</tbody></table>`;
     }
+    case 'idrow': return `<div class="idrow"><span>เลขประจำตัวประชาชน</span> ${idBoxesHtml(b.value)}</div>`;
     case 'pagebreak': return '<div class="pb"></div>';
     default: return '';
   }

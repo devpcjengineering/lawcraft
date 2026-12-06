@@ -2,7 +2,7 @@
 // แล้วให้ render-html (พรีวิว/พิมพ์ PDF) และ render-docx (ไฟล์ Word) แปลงต่อ จึงแก้เนื้อหาที่เดียวได้ผลทั้งสองแบบ
 import { ft, setFormTextOverrides } from './formtext.js';
 import {
-  thaiDigitsDoc, toNum, longDate, isoToThaiLong, formatCitizenId, addressText, isBkk, courtShort, THAI_MONTHS,
+  thaiDigitsDoc, toNum, longDate, isoToThaiLong, formatCitizenId, toArabicDigits, addressText, isBkk, courtShort, THAI_MONTHS,
 } from './thai.js';
 import {
   indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, chargeSectionsText, chargeNamesText,
@@ -585,12 +585,76 @@ function witnessExtraDoc(c, idx, g) {
   return { id: g.id, title, blocks };
 }
 
+/** ช่องกรอกตามแบบพิมพ์: มีค่าขีดเส้นใต้จุด, ว่างเป็นจุดไข่ปลาให้เขียนเติม */
+function formSlot(label, value, emptyLen) {
+  return [t(label + ' '), value && String(value).trim() ? val(String(value).trim()) : dots(emptyLen)];
+}
+function formSlots(items, sep = ' ') {
+  const runs = [];
+  for (const it of items) {
+    if (runs.length) runs.push(t(sep));
+    runs.push(...it);
+  }
+  return runs;
+}
+/** ที่อยู่ด้านหลังใบแต่งทนายความ (ที่อยู่ปัจจุบัน / สำนักงาน) ตามช่องในแบบ ๙ — ป้ายตำบล/แขวง และอำเภอ/เขตรวมตามต้นฉบับ */
+function attorneyAddrBlocks(addr = {}, contact = {}, firstLabel, firstEmpty = 12) {
+  const a = addr || {};
+  const phone = contact.phone, fax = contact.fax, email = contact.email;
+  return [
+    p(formSlots([
+      formSlot(firstLabel, a.no, firstEmpty),
+      formSlot('หมู่ที่', a.moo, 6),
+      formSlot('ถนน', a.road, 16),
+    ]), { indent: 1.5, justify: true }),
+    p(formSlots([
+      formSlot('ตรอก/ซอย', a.soi, 16),
+      formSlot('ตำบล/แขวง', a.sub, 16),
+    ]), { indent: 0, justify: true }),
+    p(formSlots([
+      formSlot('อำเภอ/เขต', a.district, 14),
+      formSlot('จังหวัด', a.province, 12),
+      formSlot('รหัสไปรษณีย์', a.zip, 7),
+    ]), { indent: 0, justify: true }),
+    p(formSlots([
+      formSlot('โทรศัพท์', phone, 14),
+      formSlot('โทรสาร', fax, 14),
+    ]), { indent: 0, justify: true }),
+    p(formSlots([
+      formSlot('ไปรษณีย์อิเล็กทรอนิกส์', email, 28),
+    ]), { indent: 0, justify: true }),
+  ];
+}
+
+function attorneyAcceptBlocks(c) {
+  const cn = c.counsel || {};
+  const name = counselName(cn);
+  const ofWhom = groupName(c, filerRole(c)) || filerAll(c);
+  return [
+    { t: 'center', text: 'คำรับเป็นทนายความ', b: true, u: true, big: true },
+    p([t('ข้าพเจ้า '), name ? val(name) : dots(40)], { indent: 1.5, justify: true }),
+    { t: 'idrow', value: toArabicDigits(cn.idCard || '').replace(/\D/g, '').slice(0, 13) },
+    p(formSlots([
+      formSlot('ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 16),
+      formSlot('ได้รับอนุญาตให้ว่าความ', cn.practice, 18),
+    ]), { indent: 0, justify: true }),
+    ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 12),
+    ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 12),
+    p([t('ขอรับเป็นทนายความของ '), ofWhom ? val(ofWhom) : dots(28)], { indent: 1.5, justify: true }),
+    p([t('เพื่อดำเนินกระบวนพิจารณาต่อไปตามหน้าที่ในกฎหมาย')], { indent: 0 }),
+    sigBlock([{ label: 'ทนายความ', name: name ? `(${name})` : '' }]),
+    p([{ text: 'คำสั่ง', b: true, u: true }], { indent: 0 }),
+    { t: 'lines', n: 2 },
+    sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
+  ];
+}
+
 function attorneyDoc(c, idx) {
-  const cn = c.counsel;
+  const cn = c.counsel || {};
   const pl = filers(c);
   const blocks = [
     top(c, '๙', 'ใบแต่งทนายความ'),
-    courtBlock(c),
+    courtBlock(c, undefined, cn.date),
     betweenBlock(c),
     ...pl.map((x, i) => p([t(i === 0 ? 'ข้าพเจ้า ' : 'และ '), ...personRuns(x, pl.length > 1 ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true })),
     p([t('ขอแต่งให้ '), val(counselName(cn)), ...(cn.license ? [t(' ทนายความใบอนุญาตที่ '), val(cn.license)] : []),
@@ -600,11 +664,13 @@ function attorneyDoc(c, idx) {
     p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ * '), ...(cn.powers || c.powers ? [val(cn.powers || c.powers)] : [dots(40)])], { indent: 0, justify: true }),
     p([t('ข้าพเจ้ายอมรับผิดชอบตามที่ '), val(counselName(cn)), t(' ทนายความจะได้ดำเนินกระบวนพิจารณาต่อไปตามกฎหมาย')], { indent: 1.5, justify: true }),
     sigBlock(pl.map((x) => ({ label: 'ผู้แต่งทนายความ', name: `(${partyName(x)})` }))),
-    { t: 'flip' },
-    { t: 'rule' },
+    // หมายเหตุมาตรา ๖๒ อยู่หน้าแรกครั้งเดียว (ผู้ใช้วางข้อความซ้ำสองครั้ง — ใช้ครั้งเดียวตามแบบ) แล้วค่อยพลิกไปด้านหลัง
     p([{ text: 'หมายเหตุ', b: true, u: true }, t(' ' + ft('attorney.note'))], { indent: 0, small: true, justify: true }),
+    { t: 'flip' },
+    { t: 'pagebreak' },
+    ...attorneyAcceptBlocks(c),
   ];
-  return { id: 'attorney', title: 'ใบแต่งทนายความ', blocks };
+  return { id: 'attorney', title: 'ใบแต่งทนายความ', fitFront: true, blocks };
 }
 
 function proxyDoc(c, idx) {

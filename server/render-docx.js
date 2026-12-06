@@ -7,7 +7,7 @@ import {
   ImageRun, TabStopType, PageBreak, VerticalAlign, TableLayoutType,
 } from 'docx';
 import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT } from '../shared/layout.js';
-import { thaiDigitsDoc as TD } from '../shared/thai.js';
+import { thaiDigitsDoc as TD, toArabicDigits } from '../shared/thai.js';
 import BRACE_PNG from './brace-fallback.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -75,6 +75,46 @@ const gap = (mm) => new Paragraph({ children: [new TextRun({ text: '', size: 2 }
 function shiftIndent(dx, centered = false) {
   const t = mmToTwip(Math.abs(dx)) * (centered ? 2 : 1);
   return dx >= 0 ? { left: t } : { right: t };
+}
+
+
+/** แถวเลขประจำตัวประชาชน ๑๓ ช่องตามแบบ ⬜-⬜⬜⬜⬜-⬜⬜⬜⬜⬜-⬜⬜-⬜ */
+function idRowDocx(value) {
+  const s = toArabicDigits(value || '').replace(/\D/g, '').slice(0, 13);
+  const groups = [1, 4, 5, 2, 1];
+  const boxW = mmToTwip(5.4 * FIT);
+  const dashW = mmToTwip(3.2 * FIT);
+  const BOX = { style: BorderStyle.SINGLE, size: 8, color: '000000' };
+  const box = (ch) => new TableCell({
+    width: { size: boxW, type: WidthType.DXA },
+    borders: { top: BOX, bottom: BOX, left: BOX, right: BOX },
+    margins: { top: 20, bottom: 20, left: 40, right: 40 },
+    verticalAlign: VerticalAlign.CENTER,
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0, line: lineSp() }, children: [txt(ch ? String(ch) : ' ')] })],
+  });
+  const dash = new TableCell({
+    width: { size: dashW, type: WidthType.DXA },
+    borders: NOBORDERS,
+    verticalAlign: VerticalAlign.CENTER,
+    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0, line: lineSp() }, children: [txt('-')] })],
+  });
+  const label = new TableCell({
+    borders: NOBORDERS,
+    verticalAlign: VerticalAlign.CENTER,
+    children: [new Paragraph({ spacing: { after: 0, line: lineSp() }, children: [txt('เลขประจำตัวประชาชน  ')] })],
+  });
+  const kids = [label];
+  let i = 0;
+  groups.forEach((n, gi) => {
+    if (gi) kids.push(dash);
+    for (let k = 0; k < n; k++) { kids.push(box(s[i] || '')); i += 1; }
+  });
+  return [new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: NOBORDERS,
+    layout: TableLayoutType.FIXED,
+    rows: [new TableRow({ children: kids, cantSplit: true })],
+  }), para([], { after: 60, opts: paraMark() })];
 }
 
 function blockToDocx(b) {
@@ -245,6 +285,7 @@ function blockToDocx(b) {
         ],
       }), para([], { after: 80, opts: paraMark() })];
     }
+    case 'idrow': return idRowDocx(b.value);
     // บรรทัดสูง 1pt ตายตัว: ถ้าส่วนหน้าเต็มแผ่นพอดี ย่อหน้าที่มีตัวแบ่งหน้านี้ต้องไม่ถูกดันไปแผ่นถัดไปจนเกิดแผ่นว่าง
     case 'pagebreak': return [new Paragraph({ children: [new PageBreak()], spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } })];
     default: return [];
@@ -304,6 +345,8 @@ function estimateBlockMm(b, k) {
     case 'leader': case 'amount': return lineMm + sp(60);
     case 'lines': return b.n * (lineMm + sp(200));
     case 'table': return (b.rows.length + 1) * Math.max(9.2, lineMm + 1) * k;
+    case 'idrow': return lineMm + 2 * k + sp(60);
+    case 'pagebreak': return 0;
     default: return 0;
   }
 }

@@ -398,16 +398,24 @@ function tabCounsel() {
     <button class="btn sm outline" data-act="saveCounsel">${icon('bookmark', { size: 15 })}บันทึกลงสมุดรายชื่อ</button>` : ''}</div>
     ${cn.enabled ? '' : `<div class="panel-body">${group('ผู้เรียงและเขียนหรือพิมพ์', field(`ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายเอกสาร (ว่าง = ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก)`, 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: 'พิมพ์ในบรรทัด “…ฉบับนี้ ข้าพเจ้า … ผู้เรียงและเขียนหรือพิมพ์” และใต้ช่องลงชื่อของคำฟ้อง คำร้อง คำให้การ และท้ายอุทธรณ์' }))}</div>`}
     ${cn.enabled ? `<div class="panel-body">
+      ${c.docs.attorney ? dateFields('counsel.date', 'วันที่ใบแต่งทนายความ', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี — พิมพ์บนหัวใบแต่งทนายความ (แบบ ๙)' }) : ''}
       ${group('ข้อมูลส่วนตัว', `
         ${field('คำนำหน้า', 'counsel.prefix', { cls: 's3', list: 'dl-prefix' })}
         ${field('ชื่อ', 'counsel.first', { cls: 's4', required: true })}
         ${field('นามสกุล', 'counsel.last', { cls: 's5' })}
         ${field('ใบอนุญาตทนายความเลขที่', 'counsel.license', { cls: 's6' })}
-        ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}`)}
+        ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}
+        ${field('ได้รับอนุญาตให้ว่าความ', 'counsel.practice', { cls: 's6', ph: 'เช่น ทั่วราชอาณาจักร', hint: 'ช่องด้านหลังใบแต่งทนายความ (คำรับเป็นทนายความ)' })}`)}
+      <section class="grp">${addressFields('counsel.home', { title: 'ที่อยู่ปัจจุบัน (ด้านหลังใบแต่งทนายความ)' })}</section>
+      ${group('ติดต่อที่อยู่ปัจจุบัน', `
+        ${field('โทรศัพท์', 'counsel.homePhone', { cls: 's4' })}
+        ${field('โทรสาร', 'counsel.homeFax', { cls: 's4' })}
+        ${field('อีเมล', 'counsel.homeEmail', { cls: 's4' })}`)}
       <section class="grp">${addressFields('counsel.address', { title: 'ที่อยู่สำนักงาน' })}</section>
-      ${group('ติดต่อ', `
-        ${field('โทรศัพท์', 'counsel.phone', { cls: 's6' })}
-        ${field('อีเมล', 'counsel.email', { cls: 's6' })}`)}
+      ${group('ติดต่อสำนักงาน', `
+        ${field('โทรศัพท์', 'counsel.phone', { cls: 's4' })}
+        ${field('โทรสาร', 'counsel.fax', { cls: 's4' })}
+        ${field('อีเมล', 'counsel.email', { cls: 's4' })}`)}
       ${group('อำนาจที่มอบ', field('อำนาจที่มอบให้ทนายความเพิ่มเติม (ช่อง * ในใบแต่งทนายความ)', 'counsel.powers', { cls: 's12', type: 'textarea', rows: 2, hint: 'ตาม ป.วิ.พ. มาตรา 62 ต้องระบุชัดแจ้ง เช่น ถอนฟ้อง ประนีประนอมยอมความ อุทธรณ์/ฎีกา — ไม่ระบุหากไม่ให้อำนาจ' }))}
     </div>` : ''}
   </div>
