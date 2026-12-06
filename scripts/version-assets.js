@@ -73,6 +73,8 @@ export function rewrite(text, kind, v, dateStr = formatThaiDate()) {
   s = s.replace(/(`\/articles-data\/\$\{[^}`]+\}\.json)(`)/g, (_, a, b) => `${a}?v=${v}${b}`);
   // หน้าต่าง PDF ในหน้า (iframe srcdoc) โหลด css/doc.css
   s = s.replace(/href="css\/doc\.css"/g, `href="css/doc.css?v=${v}"`);
+  // ตราครุฑในพรีวิวแบบพิมพ์: URL ไม่มี ?v= จะติดแคช CDN ไฟล์เก่าหลังเปลี่ยนลาย
+  s = s.replace(/(['"\`])(\/garuda\.png)\1/g, (_, q, u) => `${q}${addV(u, v)}${q}`);
   s = s.replace(/__APP_VERSION__/g, v);
   s = s.replace(/__APP_DATE__/g, dateStr);
   return s;
