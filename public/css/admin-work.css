@@ -698,8 +698,14 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 .motion-closing { display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--hair, rgba(0,0,0,.08)); min-width: 0; }
 .motion-closing .chk { margin: 0; align-items: center; }
 .motion-closing .f { margin: 0; min-width: 0; }
-.motion-closing .f input { width: 100%; }
+.motion-closing .f input, .motion-closing .f select { width: 100%; }
 .motion-closing .closing-off-note { margin: 0; }
+.motion-sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.motion-sigs > .f { margin: 0; min-width: 0; }
+.motion-sigs select { min-height: 44px; }
+@media (max-width: 640px) {
+  .motion-sigs { grid-template-columns: 1fr; }
+}
 @media (max-width: 760px) {
   .docrow-n { display: inline-block !important; }
   .main .docrow { flex-wrap: wrap !important; align-items: center; }

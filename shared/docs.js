@@ -159,27 +159,62 @@ function plaintiffSigs(c, role = 'โจทก์') {
   return plaintiffs(c).map((x) => ({ label: plaintiffs(c).length > 1 ? partyLabel(c, x) : role, name: `(${partyName(x)})` }));
 }
 
-function authorLine(c, noun = 'คำฟ้อง', selfParty = null) {
-  // ผู้เรียงและพิมพ์: ทนายความ (ถ้ามี) หรือโจทก์เอง
+function typistRoleOf(src) {
+  const raw = src && typeof src === 'object' ? src.typistRole : src;
+  const r = String(raw || '').trim();
+  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ') ? r : '';
+}
+
+function hasCounselTypist(c) {
+  const cn = c?.counsel;
+  return !!(cn && cn.enabled && (cn.first || cn.last));
+}
+
+function counselTypistBlocks(c, noun) {
   const cn = c.counsel;
-  if (cn.enabled && (cn.first || cn.last)) {
-    return [
-      p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
-        ...(cn.idCard ? [t(' เลขประจำตัวประชาชน '), val(formatCitizenId(cn.idCard))] : []),
-        ...(cn.license ? [t(' ทนายความใบอนุญาตที่ '), val(cn.license)] : [t(' ทนายความ')]),
-        ...fields(addrPairs(cn.address), ' ').length ? [t(' '), ...fields(addrPairs(cn.address))] : [],
-        ...(cn.phone ? [t(' โทรศัพท์ '), val(cn.phone)] : []),
-        t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
-      sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${counselName(cn)})` }]),
-    ];
-  }
-  // ไม่มีทนาย: ชื่อที่ระบุไว้ (c.author) หรือคู่ความคนแรกของฝั่งที่ยื่น — พิมพ์ชื่อใต้ช่องลงชื่อด้วย (เดิมเว้นว่าง)
-  const pl = selfParty || filers(c)[0];
-  const name = String(c.author || '').trim() || (pl ? partyName(pl) : '');
   return [
-    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
+    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
+      ...(cn.idCard ? [t(' เลขประจำตัวประชาชน '), val(formatCitizenId(cn.idCard))] : []),
+      ...(cn.license ? [t(' ทนายความใบอนุญาตที่ '), val(cn.license)] : [t(' ทนายความ')]),
+      ...fields(addrPairs(cn.address), ' ').length ? [t(' '), ...fields(addrPairs(cn.address))] : [],
+      ...(cn.phone ? [t(' โทรศัพท์ '), val(cn.phone)] : []),
+      t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
+    sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${counselName(cn)})` }]),
+  ];
+}
+
+function partyTypistBlocks(noun, name, roleWord = '') {
+  return [
+    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), ...(roleWord ? [t(` ${roleWord}`)] : []), t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
     sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: name ? `(${name})` : '' }]),
   ];
+}
+
+function typistPartyName(c, role, selfParty = null) {
+  if (role === 'จำเลย') {
+    const x = defendants(c)[0];
+    return x ? partyName(x) : '';
+  }
+  if (role === 'โจทก์') {
+    const x = plaintiffs(c)[0];
+    return x ? partyName(x) : '';
+  }
+  const pl = selfParty || filers(c)[0];
+  return String(c.author || '').trim() || (pl ? partyName(pl) : '');
+}
+
+function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc = null) {
+  // ผู้เรียงและพิมพ์: เลือกได้เป็นทนายความหรือคู่ความ (จำเลย/โจทก์) — ว่าง = ทนายความถ้ามี ไม่งั้นฝั่งยื่น
+  const choice = typistRoleOf(typistSrc);
+  if (choice === 'ทนายความ') {
+    return hasCounselTypist(c) ? counselTypistBlocks(c, noun) : partyTypistBlocks(noun, '', 'ทนายความ');
+  }
+  if (choice === 'จำเลย' || choice === 'โจทก์') {
+    return partyTypistBlocks(noun, typistPartyName(c, choice), choice);
+  }
+  if (hasCounselTypist(c)) return counselTypistBlocks(c, noun);
+  // ไม่มีทนาย: ชื่อที่ระบุไว้ (c.author) หรือคู่ความคนแรกของฝั่งที่ยื่น — พิมพ์ชื่อใต้ช่องลงชื่อด้วย (เดิมเว้นว่าง)
+  return partyTypistBlocks(noun, typistPartyName(c, '', selfParty));
 }
 
 function numbered(runsList, prefix = 'ข้อ', gap = true) {
@@ -375,10 +410,16 @@ function motionIntro(c, m) {
   return [p(filerOpeningRuns(f), { indent: 1.5, justify: true })];
 }
 
+function motionSigLabel(m, filer) {
+  const override = String(m?.sigRole || '').trim();
+  if (override && override !== 'auto') return override;
+  return filer ? (filerStatusLabel(filer) || 'ผู้ร้อง') : 'ผู้ร้อง';
+}
+
 function motionSigLines(c, m) {
   const f = motionFilerOf(c, m);
-  if (!f) return filers(c).map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }));
-  const label = filerStatusLabel(f) || 'ผู้ร้อง';
+  const label = motionSigLabel(m, f);
+  if (!f) return filers(c).map((x) => ({ label, name: `(${partyName(x)})` }));
   const name = filerFullName(f);
   if (name) return [{ label, name: `(${name})` }];
   if (f.role === 'จำเลย' || f.role === 'โจทก์') {
@@ -405,7 +446,7 @@ function motionDoc(c, idx, m, n) {
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
     sigBlock(motionSigLines(c, m)),
-    ...authorLine(c, 'คำร้อง').map((b) => (b.t === 'p' ? { ...b, runs: b.runs.map((r) => (r.text === 'คำฟ้องฉบับนี้ ข้าพเจ้า ' ? { ...r, text: 'คำร้องฉบับนี้ ข้าพเจ้า ' } : r)) } : b)),
+    ...authorLine(c, 'คำร้อง', null, m),
   );
   return { id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}`, blocks };
 }

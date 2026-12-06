@@ -49,7 +49,7 @@ export function select(label, path, options, o = {}) {
   }).join('');
   const aria = !label && o.aria ? `aria-label="${esc(o.aria)}"` : '';
   const onch = o.onchange ? `data-onchange="${esc(o.onchange)}"` : '';
-  return `<label class="f ${o.cls || ''}">${label ? `<span>${esc(label)}</span>` : ''}<select data-bind="${esc(path)}" ${onch} ${aria} ${o.rerender ? 'data-rerender="1"' : ''} ${o.attrs || ''}>${o.blank ? '<option value="">— เลือก —</option>' : ''}${opts}</select></label>`;
+  return `<label class="f ${o.cls || ''}">${label ? `<span>${esc(label)}</span>` : ''}<select data-bind="${esc(path)}" ${onch} ${aria} ${o.rerender ? 'data-rerender="1"' : ''} ${o.attrs || ''}>${o.blank ? '<option value="">— เลือก —</option>' : ''}${opts}</select>${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</label>`;
 }
 
 export function check(label, path, o = {}) {

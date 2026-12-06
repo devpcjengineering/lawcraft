@@ -14,7 +14,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
-import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
+import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -1330,8 +1330,8 @@ function tabMotions() {
       <button class="btn outline" data-act="addMotionTpl">เพิ่มจากแม่แบบ</button>
       <button class="btn outline" data-act="addMotion">${icon('plus', { size: 16 })}คำร้องเปล่า</button></div>
     <div class="caution">${icon('alert', { size: 18 })}<div>แม่แบบเขียนขึ้นเองตามโครงเอกสารทั่วไป เลขมาตราที่อ้างยังไม่ผ่านการตรวจกับแหล่งทางการ ตรวจก่อนยื่นทุกครั้ง</div></div>
-    ${S.c.counsel?.enabled ? `<p class="hint panel-foot">ผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้อง = ทนายความ (${esc([S.c.counsel.prefix, S.c.counsel.first].filter(Boolean).join('') + (S.c.counsel.last ? ' ' + S.c.counsel.last : ''))}) — แก้ที่หน้า “ผู้เรียงพิมพ์ / ทนายความ”</p>`
-    : group('ผู้เรียงและเขียนหรือพิมพ์', field(`ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้องทุกฉบับ (ว่าง = ${sideOf(S.c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก)`, 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: 'ใช้ร่วมกับคำฟ้อง คำให้การ และท้ายอุทธรณ์ด้วย (ช่องเดียวกับหน้า “ผู้เรียงพิมพ์ / ทนายความ”)' }))}</div>
+    ${S.c.counsel?.enabled ? `<p class="hint panel-foot">ค่าเริ่มต้นผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้อง = ทนายความ (${esc([S.c.counsel.prefix, S.c.counsel.first].filter(Boolean).join('') + (S.c.counsel.last ? ' ' + S.c.counsel.last : ''))}) — แก้ชื่อที่หน้า “ผู้เรียงพิมพ์ / ทนายความ” หรือเลือกเป็นจำเลย/โจทก์ในบัตรคำร้องแต่ละฉบับ</p>`
+    : group('ผู้เรียงและเขียนหรือพิมพ์', field(`ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้องทุกฉบับ (ว่าง = ${sideOf(S.c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก)`, 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: 'ใช้ร่วมกับคำฟ้อง คำให้การ และท้ายอุทธรณ์ (ช่องเดียวกับหน้า “ผู้เรียงพิมพ์ / ทนายความ”) — ในบัตรคำร้องแต่ละฉบับเลือกเป็นทนายความหรือจำเลย/โจทก์ได้' }))}</div>
   ${aiDraftPanel()}
   ${m.length > 1 ? `<div class="motion-sort"><p class="hint">${m.length} ฉบับ · ออกเอกสารตามลำดับนี้</p><button type="button" class="btn sm outline" data-act="sortMotions">${icon('calendar', { size: 15 })}<span>เรียงตามวันที่</span></button></div>` : ''}
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
@@ -1351,6 +1351,20 @@ function tabMotions() {
   { cls: 'item', open: !(x.title || x.text), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
 }
 
+function typistRoleHint(x) {
+  const r = String(x?.typistRole || '').trim();
+  if (r === 'จำเลย') return 'ใช้ชื่อจำเลยคนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์';
+  if (r === 'โจทก์') return 'ใช้ชื่อโจทก์คนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์';
+  if (r === 'ทนายความ') {
+    return S.c.counsel?.enabled
+      ? 'ใช้ชื่อทนายความจากหน้า “ผู้เรียงพิมพ์ / ทนายความ”'
+      : 'ยังไม่มีชื่อทนายความในสำนวน — จะเว้นช่องไว้ให้เขียนเอง';
+  }
+  return S.c.counsel?.enabled
+    ? 'ตอนนี้อัตโนมัติใช้ชื่อทนายความ — เปลี่ยนเป็นจำเลยได้ถ้าฉบับนี้ให้จำเลยเป็นผู้เรียงพิมพ์'
+    : 'ตอนนี้อัตโนมัติใช้ชื่อฝั่งยื่นหรือชื่อที่ระบุในหน้า “ผู้เรียงพิมพ์ / ทนายความ”';
+}
+
 function motionClosingFields(i, x) {
   const on = x.closingOff !== true;
   const text = x.closingText || '';
@@ -1359,6 +1373,10 @@ function motionClosingFields(i, x) {
     ${on
       ? `<label class="f"><span>ข้อความบรรทัดปิดท้าย</span><input data-bind="motions.${i}.closingText" value="${esc(text)}" placeholder="ขอศาลได้โปรดอนุญาต" maxlength="200"><small class="hint">ว่างไว้ใช้ข้อความมาตรฐาน «ขอศาลได้โปรดอนุญาต» — ปิดสวิตช์ถ้าไม่ต้องการบรรทัดนี้</small></label>`
       : `<p class="hint closing-off-note">ปิดไว้แล้ว จะไม่มีบรรทัดนี้ในเอกสาร</p>`}
+    <div class="motion-sigs">
+      ${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', hint: 'อัตโนมัติใช้สถานะผู้ยื่น เช่น จำเลย ทนายความ ผู้รับมอบอำนาจ' })}
+      ${select('ผู้เรียงและเขียนหรือพิมพ์', `motions.${i}.typistRole`, TYPIST_ROLE_CHOICES, { value: x.typistRole || '', rerender: true, hint: typistRoleHint(x) })}
+    </div>
   </div>`;
 }
 actions.toggleMotionClosing = (el) => {
