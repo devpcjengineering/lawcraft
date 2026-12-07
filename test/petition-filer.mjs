@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { newCase, newParty, uid } from '../shared/model.js';
 import {
-  FILER_ROLES, parseFiler, resolveDraftFiler, defaultFilerFromCase, defaultFilerNameFor,
+  FILER_ROLES, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, parseFiler, resolveDraftFiler, defaultFilerFromCase, defaultFilerNameFor,
   defaultPrincipalFor, defaultFilerCaption, filerOpeningText, filerStatusLabel, formatFilerForPrompt,
   sanitizePlain, isPlainLabel, FILER_LIMITS, filerHasDetails, filerToMotionFields,
   personFromFiler, filerFromPerson, listFilerPeople, parseExtractedFiler, FILER_PERSON_KIND,
@@ -243,7 +243,8 @@ d = buildDocuments(c, data).find((x) => x.id === 'motion-m-auto');
 assert.equal(signerSig(d).lines[0].label, 'จำเลย');
 assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันทร์สว่าง/);
 assert.match(typistSig(d).lines[0].name, /นฤเบศน์ รักษ์วิจิตร/);
-assert.match(typistPara(d), /ทนายความใบอนุญาตที่/);
+assert.match(typistPara(d), /นายนฤเบศน์ รักษ์วิจิตร ทนายความ ผู้เรียงและเขียนหรือพิมพ์/);
+assert.ok(!typistPara(d).includes('ใบอนุญาตที่') && !typistPara(d).includes('๑๒๓๔/๒๕๖๐'), 'บรรทัดผู้เรียงของทนายความไม่ใส่ใบอนุญาต');
 assert.ok(!typistPara(d).includes('จำเลย ผู้เรียง'), 'อัตโนมัติเมื่อมีทนายไม่ได้ใส่คำว่าจำเลยในบรรทัดผู้เรียง');
 
 // ผู้ยื่นเป็นทนาย/ผู้รับมอบอำนาจ → ลงชื่อตามสถานะ; บังคับผู้เรียงเป็นจำเลยแม้มีทนาย
@@ -293,5 +294,28 @@ assert.equal(typistSelf[1].lines[0].name, '(นายณัฐวัฒน์ �
 assert.match(typistPara(d), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลยผู้เรียงและพิมพ์$/);
 assert.ok(!typistPara(d).includes('นฤเบศน์'), 'เลือกจำเลยเรียงเองแล้วไม่ใช้ชื่อทนาย');
 assert.equal((typistPara(d).match(/จำเลยผู้เรียงและพิมพ์/g) || []).length, 1, 'ไม่ซ้ำป้ายในบรรทัดผู้เรียง');
+
+assert.ok(TYPIST_ROLE_CHOICES.some((x) => (Array.isArray(x) ? x[0] : x) === 'ผู้รับมอบอำนาจ'), 'ช่องผู้เรียงมีตัวเลือกผู้รับมอบอำนาจ');
+assert.ok(SIG_ROLE_CHOICES.some((x) => (Array.isArray(x) ? x[0] : x) === 'ผู้รับมอบอำนาจ'), 'ช่องลงชื่อมีตัวเลือกผู้รับมอบอำนาจ');
+
+// ผู้เรียงเป็นผู้รับมอบอำนาจ — ใช้ชื่อจากผู้ยื่นที่เป็นผู้รับมอบอำนาจ แม้มีทนาย
+c.motions = [{
+  id: 'm-proxy-typist', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ',
+  filerPrefix: 'นาย', filerFirst: 'นฤเบศน์', filerLast: 'รักษ์วิจิตร',
+  filerName: 'นายนฤเบศน์ รักษ์วิจิตร', filerRole: 'ผู้รับมอบอำนาจจำเลย', typistRole: 'ผู้รับมอบอำนาจ',
+}];
+d = buildDocuments(c, data).find((x) => x.id === 'motion-m-proxy-typist');
+assert.equal(signerSig(d).lines[0].label, 'ผู้รับมอบอำนาจจำเลย');
+const typistProxySig = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'ผู้รับมอบอำนาจ').at(-1);
+assert.ok(typistProxySig, 'ป้ายช่องลงชื่อผู้เรียงเป็นผู้รับมอบอำนาจ');
+assert.equal(typistProxySig.lines[0].name, '(นายนฤเบศน์ รักษ์วิจิตร)');
+assert.match(typistPara(d), /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ ผู้เรียงและเขียนหรือพิมพ์/);
+assert.ok(!typistPara(d).includes('ใบอนุญาตที่'), 'ไม่ใส่ใบอนุญาตในบรรทัดผู้เรียงของผู้รับมอบอำนาจ');
+
+// ไม่มีชื่อในผู้ยื่น — ใช้ชื่อผู้รับมอบอำนาจจากใบมอบอำนาจในสำนวน
+c.proxy = { ...(c.proxy || {}), holder: { ...(c.proxy?.holder || {}), prefix: 'นางสาว', first: 'มนธิรา', last: 'มณีรัตน์' } };
+c.motions = [{ id: 'm-proxy-holder', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', typistRole: 'ผู้รับมอบอำนาจ' }];
+d = buildDocuments(c, data).find((x) => x.id === 'motion-m-proxy-holder');
+assert.match(typistPara(d), /ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ผู้รับมอบอำนาจ ผู้เรียงและเขียนหรือพิมพ์/);
 
 console.log('petition-filer ok');

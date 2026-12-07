@@ -162,7 +162,7 @@ function plaintiffSigs(c, role = 'โจทก์') {
 function typistRoleOf(src) {
   const raw = src && typeof src === 'object' ? src.typistRole : src;
   const r = String(raw || '').trim();
-  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === DEFENDANT_SELF_COMPOSER) ? r : '';
+  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === 'ผู้รับมอบอำนาจ' || r === DEFENDANT_SELF_COMPOSER) ? r : '';
 }
 
 function hasCounselTypist(c) {
@@ -175,7 +175,7 @@ function counselTypistBlocks(c, noun) {
   return [
     p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
       ...(cn.idCard ? [t(' เลขประจำตัวประชาชน '), val(formatCitizenId(cn.idCard))] : []),
-      ...(cn.license ? [t(' ทนายความใบอนุญาตที่ '), val(cn.license)] : [t(' ทนายความ')]),
+      t(' ทนายความ'),
       ...fields(addrPairs(cn.address), ' ').length ? [t(' '), ...fields(addrPairs(cn.address))] : [],
       ...(cn.phone ? [t(' โทรศัพท์ '), val(cn.phone)] : []),
       t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
@@ -204,6 +204,19 @@ function typistPartyName(c, role, selfParty = null) {
   return String(c.author || '').trim() || (pl ? partyName(pl) : '');
 }
 
+function typistProxyName(c, typistSrc) {
+  const m = typistSrc && typeof typistSrc === 'object' ? typistSrc : null;
+  const f = m ? motionFilerOf(c, m) : null;
+  if (f) {
+    const role = String(f.role || '');
+    const name = filerFullName(f);
+    if (name && (role === 'ผู้รับมอบอำนาจ' || role === 'ผู้รับมอบอำนาจจำเลย' || role === 'ผู้รับมอบอำนาจโจทก์')) return name;
+  }
+  const h = c.proxy?.holder;
+  if (h && (h.first || h.last || h.name)) return partyName(h);
+  return '';
+}
+
 function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc = null) {
   // ผู้เรียงและพิมพ์: เลือกได้เป็นทนายความหรือคู่ความ (จำเลย/โจทก์) — ว่าง = ทนายความถ้ามี ไม่งั้นฝั่งยื่น
   const choice = typistRoleOf(typistSrc);
@@ -215,6 +228,9 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
   }
   if (choice === 'จำเลย' || choice === 'โจทก์') {
     return partyTypistBlocks(noun, typistPartyName(c, choice), choice);
+  }
+  if (choice === 'ผู้รับมอบอำนาจ') {
+    return partyTypistBlocks(noun, typistProxyName(c, typistSrc), 'ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ');
   }
   if (hasCounselTypist(c)) return counselTypistBlocks(c, noun);
   // ไม่มีทนาย: ชื่อที่ระบุไว้ (c.author) หรือคู่ความคนแรกของฝั่งที่ยื่น — พิมพ์ชื่อใต้ช่องลงชื่อด้วย (เดิมเว้นว่าง)

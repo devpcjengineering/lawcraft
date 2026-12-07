@@ -45,6 +45,7 @@ export const TYPIST_ROLE_CHOICES = [
   ['จำเลย', 'จำเลย'],
   ['โจทก์', 'โจทก์'],
   DEFENDANT_SELF_CHOICE,
+  ['ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ'],
 ];
 
 export const FILER_LIMITS = {
