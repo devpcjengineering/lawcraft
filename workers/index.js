@@ -96,6 +96,18 @@ export function routeRequest(request) {
     return { type: 'spa', assetPath: '/admin/', area: 'admin' };
   }
 
+  // เส้นทางที่เคยเป็น rewrite ไป api/* บน Vercel — ให้ไฟล์สถิตมาก่อน (ถ้าไม่มีไฟล์ค่อยเรียกฟังก์ชัน)
+  const mPost = /^\/(articles|portfolio)\/([a-z0-9][a-z0-9-]{2,60})$/.exec(path);
+  if (mPost) return { type: 'dynamic', handler: 'post', url: `/api/post?kind=${mPost[1] === 'articles' ? 'article' : 'portfolio'}&slug=${mPost[2]}` };
+  if (path === '/precedents/year') return { type: 'dynamic', handler: 'precedent', url: '/api/precedent?list=years' };
+  const mYear = /^\/precedents\/year\/(\d{4})(?:\/(\d{1,3}))?$/.exec(path);
+  if (mYear) return { type: 'dynamic', handler: 'precedent', url: `/api/precedent?list=year&y=${mYear[1]}${mYear[2] ? `&n=${mYear[2]}` : ''}` };
+  const mPrec = /^\/precedents\/([0-9a-z-]+-[0-9a-z]+)$/.exec(path);
+  if (mPrec) return { type: 'dynamic', handler: 'precedent', url: `/api/precedent?slug=${mPrec[1]}` };
+  if (path === '/api/precedent') return { type: 'api-node', handler: 'precedent' };
+  if (path === '/api/precedents') return { type: 'api-node', handler: 'precedents' };
+  if (path === '/api/post') return { type: 'api-node', handler: 'post' };
+
   if (path === '/api/pdf' || path.startsWith('/api/pdf/')) return { type: 'api-pdf' };
   if (path === '/api/draft-petition' || path.startsWith('/api/draft-petition/')) return { type: 'api-draft' };
   if (path === '/api/sitemap') return { type: 'sitemap', part: url.searchParams.get('part') || 'index', n: url.searchParams.get('n') };
@@ -129,48 +141,107 @@ async function handleSitemap(request, env, route) {
   return json(503, { error: 'sitemap แบบสดต้องใช้ฐานข้อมูล ซึ่งยังไม่ได้ใส่ใน Cloudflare — ไฟล์สถิตยังไม่อยู่ในชุดนี้' });
 }
 
-function handlePdf(request, env) {
-  const configured = !!(env.TYPHOON_API_KEY || '').trim(); // unused; pdf does not use typhoon
-  void configured;
+
+
+
+
+const HANDLERS = {
+  post: () => import('../api/post.js'),
+  precedent: () => import('../api/precedent.js'),
+  precedents: () => import('../api/precedents.js'),
+  sitemap: () => import('../api/sitemap.js'),
+  share: () => import('../api/share-pdf.js'),
+  draft: () => import('../api/draft-petition.js'),
+};
+
+let fetchPatched = false;
+/** fetch ไปที่เว็บตัวเอง (เช่น /_px/article.html) → อ่านจากไฟล์สถิตตรง ๆ ไม่วนออกเน็ต */
+function patchFetch() {
+  if (fetchPatched) return;
+  fetchPatched = true;
+  const real = globalThis.fetch.bind(globalThis);
+  const own = /^(www\.law-craft\.co|law-craft\.co|lawcraft\.[a-z0-9-]+\.workers\.dev)$/i;
+  globalThis.fetch = (input, init) => {
+    try {
+      const u = new URL(typeof input === 'string' ? input : input.url);
+      const env = globalThis.__ENV__;
+      if (env?.ASSETS && own.test(u.hostname) && (!init?.method || init.method === 'GET')) {
+        return env.ASSETS.fetch(new Request(u.origin + u.pathname + u.search));
+      }
+    } catch { /* ใช้ fetch จริง */ }
+    return real(input, init);
+  };
+}
+
+/** เลียนแบบ s-maxage ของ Vercel CDN ด้วย Cache API (เฉพาะ GET ที่ฟังก์ชันตอบ s-maxage) */
+async function withEdgeCache(request, ctx, produce) {
+  const canCache = request.method === 'GET' && typeof caches !== 'undefined' && caches.default;
+  const key = canCache ? new Request(new URL(request.url).toString(), { method: 'GET' }) : null;
+  if (key) { const hit = await caches.default.match(key); if (hit) return hit; }
+  const res = await produce();
+  const cc = res.headers.get('Cache-Control') || '';
+  const m = /s-maxage=(\d+)/.exec(cc);
+  if (key && m && (res.status === 200 || res.status === 301 || res.status === 404)) {
+    const h = new Headers(res.headers);
+    h.set('Cache-Control', `public, max-age=${Math.min(Number(m[1]), 86400)}`);
+    const copy = new Response(res.clone().body, { status: res.status, headers: h });
+    ctx?.waitUntil?.(caches.default.put(key, copy));
+  }
+  return res;
+}
+
+async function runApi(name, request, env, urlOverride) {
+  const mod = await HANDLERS[name]();
+  const { runNodeHandler } = await import('./vercel-compat.js');
+  const res = await runNodeHandler(mod.default, request, { urlOverride });
+  return withHeaders(res);
+}
+
+function handlePdf() {
   return json(501, {
-    error: 'สร้าง PDF บนเซิร์ฟเวอร์ต้องใช้ Chrome ซึ่งยังไม่ย้ายมาที่ Cloudflare — บันทึกหรือพิมพ์ PDF จากหน้าตัวอย่างได้ตามปกติ ส่วนไฟล์ Word ยังสร้างผ่านระบบเดิมได้',
-    code: 'PDF_CHROME_UNAVAILABLE',
+    error: 'สร้าง PDF บนเซิร์ฟเวอร์ไม่ได้ใช้แล้ว — ระบบสร้าง PDF ในเบราว์เซอร์ของผู้ใช้แทน (กำลังทำ)',
+    code: 'PDF_CLIENT_SIDE',
   });
 }
 
-function handleDraft(request, env) {
-  const url = new URL(request.url);
-  const hasKey = !!(env.TYPHOON_API_KEY || '').trim();
-  if (request.method === 'GET' && (url.searchParams.get('health') === '1' || url.searchParams.has('health'))) {
-    return json(200, { ok: true, configured: hasKey });
-  }
-  if (!hasKey) return json(503, { error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' });
-  // มีคีย์แล้วค่อยต่อ OpenTyphoon ในขั้นถัดไป (ยังไม่อัปโหลดความลับ)
-  return json(503, { error: 'ส่วนร่างคำร้องด้วย AI ยังไม่เปิดบน Cloudflare ในรอบนี้' });
-}
-
-function handleShare(route) {
-  if (!route.token || !SHARE_TOKEN.test(route.token)) {
-    return json(404, { error: 'ไม่พบลิงก์นี้ หรือลิงก์ถูกยกเลิกแล้ว' });
-  }
-  return json(503, { error: 'ลิงก์แชร์ PDF ยังต้องต่อกับ Supabase ซึ่งยังไม่ได้ใส่ความลับใน Cloudflare' });
-}
-
-export async function handleRequest(request, env) {
+export async function handleRequest(request, env, ctx) {
+  globalThis.__ENV__ = env;
+  globalThis.__HYPERDRIVE_URL__ = env?.HYPERDRIVE?.connectionString || '';
+  patchFetch();
   const route = routeRequest(request);
-  if (route.type === 'redirect') return redirect(route.location, route.status);
-  if (route.type === 'rewrite-asset') return serveAsset(request, env, route.assetPath);
-  if (route.type === 'spa') return serveAsset(request, env, route.assetPath, {}, { workspaceOrAdmin: true });
-  if (route.type === 'sitemap') return handleSitemap(request, env, route);
-  if (route.type === 'api-pdf') return handlePdf(request, env);
-  if (route.type === 'api-draft') return handleDraft(request, env);
-  if (route.type === 'share-pdf') return handleShare(route);
-  if (route.type === 'api-unknown') return json(404, { error: 'ไม่พบเส้นทางนี้' });
-  return serveAsset(request, env, undefined, cacheFor(new URL(request.url)));
+  const url = new URL(request.url);
+  try {
+    if (route.type === 'redirect') return redirect(route.location, route.status);
+    if (route.type === 'rewrite-asset') return serveAsset(request, env, route.assetPath);
+    if (route.type === 'spa') return serveAsset(request, env, route.assetPath, {}, { workspaceOrAdmin: true });
+    if (route.type === 'api-pdf') return handlePdf();
+    if (route.type === 'api-unknown') return json(404, { error: 'ไม่พบเส้นทางนี้' });
+    if (route.type === 'dynamic') {
+      const asset = await env.ASSETS.fetch(new Request(url.origin + url.pathname + (url.pathname.endsWith('/') ? '' : '/'), request));
+      if (asset.status !== 404) return withHeaders(asset, cacheFor(url));
+      return withEdgeCache(request, ctx, () => runApi(route.handler, request, env, route.url));
+    }
+    if (route.type === 'api-node') return withEdgeCache(request, ctx, () => runApi(route.handler, request, env));
+    if (route.type === 'api-draft') return runApi('draft', request, env);
+    if (route.type === 'share-pdf') {
+      const q = `/api/share-pdf?t=${encodeURIComponent(route.token || '')}${route.asPdf ? '&f=pdf' : ''}`;
+      return runApi('share', request, env, q);
+    }
+    if (route.type === 'sitemap') {
+      const q = route.part === 'index' ? '/api/sitemap' : route.part === 'pages' ? '/api/sitemap?part=pages' : `/api/sitemap?part=precedents&n=${route.n || 1}`;
+      const live = await withEdgeCache(request, ctx, () => runApi('sitemap', request, env, q).catch(() => null)).catch(() => null);
+      if (live && live.status < 500) return live;
+      return handleSitemap(request, env, route); // ฐานฎีกาล่ม → ไฟล์สถิตสำรอง
+    }
+  } catch (e) {
+    console.error('worker route', route.type, e?.message);
+    return json(500, { error: 'เกิดข้อผิดพลาดในระบบ ลองใหม่อีกครั้ง' });
+  }
+  return serveAsset(request, env, undefined, cacheFor(url));
 }
 
 export default {
-  async fetch(request, env) {
-    return handleRequest(request, env);
+  async fetch(request, env, ctx) {
+    return handleRequest(request, env, ctx);
   },
 };

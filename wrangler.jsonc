@@ -20,6 +20,10 @@
   "account_id": "9c614291653a56d697239394d39858d4",
   "compatibility_date": "2026-12-07",
   "main": "workers/index.js",
+  "compatibility_flags": ["nodejs_compat"],
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "3b557e2dc15243b0894d3f6d35f6c271" }
+  ],
   "workers_dev": true,
   "preview_urls": true,
   "observability": {
@@ -38,6 +42,7 @@
       "/sitemap.xml",
       "/sitemap-pages.xml",
       "/sitemap-precedents-*",
+      "/precedents",
       "/precedents/*",
       "/p/*",
       "/workspace",

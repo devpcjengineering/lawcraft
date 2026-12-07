@@ -17,6 +17,19 @@ export const isDbDown = (e) => DOWN.has(e?.code) || isConnErr(e);
 // ข้อผิดพลาดต้องตอบ no-store เสมอ เพื่อไม่ให้ทับของดีในแคช ; แคชของ CDN เริ่มใหม่ทุกครั้งที่ deploy
 export const STALE_IF_ERROR = 'stale-if-error=2592000';
 
+/** บน Cloudflare Workers: ใช้ Hyperdrive (env.HYPERDRIVE) — เชื่อมต่อใหม่ต่อคำขอ ไม่แชร์ pool ข้ามคำขอ (workers/index.js ตั้ง globalThis.__HYPERDRIVE_URL__) */
+function workersClient() {
+  const cs = globalThis.__HYPERDRIVE_URL__;
+  if (!cs) return null;
+  return {
+    async query(sql, params) {
+      const c = new pg.Client({ connectionString: cs, statement_timeout: 8000, query_timeout: 9000, connectionTimeoutMillis: 6000 });
+      await c.connect();
+      try { return await c.query(sql, params); } finally { c.end().catch(() => {}); }
+    },
+  };
+}
+
 function raw() {
   if (pool) return pool;
   const url = process.env.AIVEN_READER_URL;
@@ -30,6 +43,8 @@ function raw() {
 
 /** คืนตัวห่อ { query } (null = ยังไม่ได้ตั้งค่า) — การเชื่อมต่อถูกตัดกลางคัน → สร้างพูลใหม่แล้วลองซ้ำ ; โควตา connection เต็ม → รอ 1.5 วิ แล้วลองซ้ำ (รวมไม่เกิน 3 ครั้ง) */
 export function getPool() {
+  const w = workersClient();
+  if (w) return w;
   if (!raw()) return null;
   return {
     async query(sql, params) {
