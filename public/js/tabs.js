@@ -391,7 +391,7 @@ function tabCounsel() {
   const proxyFilled = !!(h.first || h.last || h.idCard || h.phone || c.proxy?.purpose);
   return `
   ${pageHead('ผู้เรียงพิมพ์ / ทนายความ', `ใช้ออกใบแต่งทนายความ (แบบ ๙) — ถ้า${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}ทำเอง ปล่อยปิดไว้ ระบบใช้ชื่อ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}เป็นผู้เรียงและพิมพ์`)}
-  <div class="panel"><div class="toolbar tight">${check(`มีทนายความ / ผู้เรียงพิมพ์ที่ไม่ใช่${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}`, 'counsel.enabled', { rerender: true, sw: true })}
+  <div class="panel"><div class="toolbar tight">${check('มีทนายความ', 'counsel.enabled', { rerender: true, sw: true })}
     ${cn.enabled ? check('ออกใบแต่งทนายความ (แบบ ๙) ในชุดเอกสาร', 'docs.attorney', { rerender: true, sw: true }) : ''}
     <span class="grow"></span>
     ${cn.enabled ? `${mine.length ? `<select class="sel-inline" data-onchange="useCounsel" aria-label="เลือกจากสมุดรายชื่อ"><option value="">เลือกจากสมุดรายชื่อ…</option>${mine.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select>` : ''}

@@ -90,8 +90,11 @@ function top(c, formNo, title, o = {}) {
 /** วันที่บนหัวเอกสาร: ใช้วันที่ของฉบับนั้นถ้ามีครบวัน/เดือน/ปี ไม่เช่นนั้นใช้วันที่ของคดี (c.date) — คดีเดิมที่ยังไม่มีวันที่รายฉบับจึงหน้าตาเหมือนเดิม */
 export function docDate(c, own) {
   const d = own && typeof own === 'object' ? own : null;
-  if (d && String(d.d || '').trim() && String(d.m || '').trim() && String(d.y || '').trim()) return d;
-  return c.date || {};
+  const part = (o, k) => String(o?.[k] ?? '').trim();
+  const hasAny = d && (part(d, 'd') || part(d, 'm') || part(d, 'y'));
+  if (!hasAny) return c.date || {};
+  const base = c.date || {};
+  return { d: part(d, 'd') || part(base, 'd'), m: part(d, 'm') || part(base, 'm'), y: part(d, 'y') || part(base, 'y') };
 }
 
 /** ข้อความ “ข้อหาหรือฐานความผิด”: ของฉบับนั้นถ้ามี ไม่เช่นนั้นใช้ของคดี (chargeText / ชื่อข้อหาที่เลือก / มูลคดีแพ่ง) — ว่าง = ขีดจุดตามแบบพิมพ์ */

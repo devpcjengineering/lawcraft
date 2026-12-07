@@ -80,7 +80,16 @@ const court0 = front.find((b) => b.t === 'court');
 assert.match(String(court0.day), /^(1|๑)$/);
 assert.match(String(court0.year), /^(2569|๒๕๖๙)$/);
 
-// ระบุวันที่ใบแต่งเอง
+// กรอกแค่วัน (เดือน/ปีในฟอร์มแสดงจากวันที่คดีแต่ยังไม่ถูกบันทึก) — ใช้วันที่กรอกกับเดือน/ปีของคดี ไม่ทิ้งทั้งก้อน
+c.date = { d: '7', m: '12', y: '2569' };
+c.counsel.date = { d: '14', m: '', y: '' };
+const [dPartial] = docsOf(c);
+const courtP = dPartial.blocks.find((b) => b.t === 'court');
+assert.match(String(courtP.day), /^(14|๑๔)$/);
+assert.equal(courtP.month, 'ธันวาคม');
+assert.match(String(courtP.year), /^(2569|๒๕๖๙)$/);
+
+// ระบุวันที่ใบแต่งเองครบทั้งวัน เดือน ปี
 c.counsel.date = { d: '15', m: '6', y: '2570' };
 const [d2] = docsOf(c);
 const court2 = d2.blocks.find((b) => b.t === 'court');

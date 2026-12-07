@@ -1,5 +1,5 @@
 // หลังบ้าน: ระบบร่างคำฟ้อง — เมนูซ้ายเลือกเอกสาร ฟอร์มกลาง ตัวอย่างเอกสารขวา, บันทึกอัตโนมัติ, ออกเอกสาร
-import { S, esc, actions, hooks, setPath } from './store.js';
+import { S, esc, actions, hooks, getPath, setPath } from './store.js';
 import { NAV, TABS, postFilingState } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
@@ -879,11 +879,17 @@ function handleBind(el) {
     if (masked !== v && (el.selectionStart ?? v.length) >= v.length) { el.value = masked; el.setSelectionRange?.(masked.length, masked.length); }
     v = masked;
   }
-  // คำร้อง/คำแถลง/คำขอ: ครั้งแรกที่แก้วันที่รายฉบับ ให้คัดลอกวันที่ของคดีมาก่อน แล้วจึงทับค่าที่แก้ (ช่องที่ไม่ได้แตะยังครบ)
-  const md = /^motions\.(\d+)\.date\.(d|m|y)$/.exec(path || '');
-  if (md) {
-    const mot = S.c.motions?.[+md[1]];
-    if (mot && (!mot.date || typeof mot.date !== 'object')) mot.date = { ...(S.c.date || {}) };
+  // วันที่ใบแต่ง/คำร้อง: ครั้งแรกที่แก้ส่วนใด ให้เติมส่วนที่ว่างจากวันที่คดีก่อน แล้วจึงทับค่าที่แก้ (ช่องที่แสดงจาก fallback แต่ยังไม่ถูกบันทึกจะครบ)
+  const dateBind = /^(counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
+  if (dateBind) {
+    const cur = getPath(S.c, dateBind[1]);
+    const base = S.c.date || {};
+    const filled = {
+      d: String(cur?.d ?? '').trim() || String(base.d || ''),
+      m: String(cur?.m ?? '').trim() || String(base.m || ''),
+      y: String(cur?.y ?? '').trim() || String(base.y || ''),
+    };
+    setPath(S.c, dateBind[1], filled);
   }
   // อุทธรณ์: ครั้งแรกที่แก้ข้อหา/ทุนทรัพย์ของฉบับ ให้คัดลอกค่าของคดีมาก่อน แล้วจึงทับค่าที่แก้ (ช่องว่างยังใช้ค่าของคดี)
   if (/^appeal\.chargeText$/.test(path || '')) {
