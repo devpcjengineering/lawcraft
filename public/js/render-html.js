@@ -75,9 +75,11 @@ function blockHtml(b, doc) {
     case 'amount': return `<div class="ldr"><span>จำนวนทุนทรัพย์</span><span class="ldr-fill">${esc(b.baht)}</span><span>บาท</span><span class="ldr-fill s">${esc(b.satang)}</span><span>สตางค์</span></div>`;
     case 'subtitle': return `<div class="subtitle">${esc(b.text)}</div>`;
     case 'court':
-      return `<div class="court"><div>ศาล ${dotField(b.court, 18)}</div>
-        <div>วันที่ ${dotField(b.day, 3)} เดือน ${dotField(b.month, 8)} พุทธศักราช ${dotField(b.year, 3)}</div>
-        <div>ความ ${dotField(b.kind, 6)}</div></div>`;
+      return `<div class="court"><div class="court-stack">
+        <div class="court-sk">ศาล ${dotField(b.court, 18)}</div>
+        <div class="court-date"><span class="court-date-m">วันที่ ${dotField(b.day, 3)} เดือน ${dotField(b.month, 8)} พุทธศักราช ${dotField(b.year, 3)}</span></div>
+        <div class="court-sk">ความ ${dotField(b.kind, 6)}</div>
+      </div></div>`;
     case 'between': {
       const rows = (list, label) => list.length
         ? list.map((x) => `<div class="bt-row"><span class="bt-name">${x.name ? `<span class="val">${esc(x.name)}</span>` : '<span class="dots"></span>'}</span><span class="bt-role">${esc(x.label)}</span></div>`).join('')
@@ -99,7 +101,10 @@ function blockHtml(b, doc) {
       const ind = (b.fillEdge && b.indent && !b.hang)
         ? `<span class="ind" style="width:calc(${b.indent}cm + var(--ind-add, 0cm))"></span>`
         : '';
-      return `<p class="${cls.join(' ')}" style="${st.join(';')}">${ind}${runsHtml(b.runs, { fillEdge: !!b.fillEdge })}</p>`;
+      const body = b.fillEdge
+        ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span><span class="edge-rules" aria-hidden="true">${'<i></i>'.repeat(28)}</span>`
+        : `${ind}${runsHtml(b.runs)}`;
+      return `<p class="${cls.join(' ')}" style="${st.join(';')}">${body}</p>`;
     }
     case 'center':
       return `<p class="p center${b.big ? ' big' : ''}${b.mid ? ' mid' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}">${esc(b.text)}</p>`;

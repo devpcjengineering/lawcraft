@@ -4,6 +4,8 @@
 .page {
   font-family: 'THSarabunIT9', 'TH Sarabun New', 'Sarabun', sans-serif;
   font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); color: #000; position: relative; background: #fff;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  --dot-gap: 0.22em; /* เส้นจุดอยู่ใต้เส้นฐาน หลบเชิงพยัญชนะ เช่น ย ไม่ทับตัวอักษร */
   width: 210mm; min-height: 297mm; box-sizing: border-box;
   padding: var(--pt, 18mm) var(--pr, 18mm) var(--pb, 20mm) var(--pl, 25mm); margin: 0 auto;
   text-align: left; word-break: normal; overflow-wrap: anywhere;
@@ -20,10 +22,10 @@
 .page .p.small { font-size: var(--fs-small, 16pt); }
 .page .b { font-weight: 700; }
 .page .u { text-decoration: underline; }
-.page .r.val { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.page .val { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.page .r.val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1.5px; }
+.page .val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1.5px; }
 .page .ph { background: #fff2a8; border-radius: 2px; padding: 0 2px; }
-.page .dots { display: inline-block; border-bottom: 1.5px dotted #000; height: .8em; vertical-align: baseline; min-width: 4em; }
+.page .dots { display: inline-block; border-bottom: 1.5px dotted #000; height: .8em; padding-bottom: var(--dot-gap, 0.22em); box-sizing: content-box; vertical-align: baseline; min-width: 4em; }
 .page .keep { break-inside: avoid; }
 
 .page .top {
@@ -86,6 +88,11 @@
 .page .copy-mark.low { margin-top: 2.6em; } /* หัวแบบไม่มีตราครุฑ (ท้ายอุทธรณ์ ฯลฯ): วางลงมาในพื้นที่ว่างใต้ชื่อเอกสาร */
 .page .subtitle { text-align: center; font-weight: 700; margin: -2mm 0 2mm; font-size: var(--fs-title, 22pt); }
 .page .court { text-align: center; font-size: var(--fs, 18pt); margin: var(--ct-b, 3mm) 0 var(--ct-a, 6mm); padding: 0 max(0mm, calc(var(--ct-x, 0mm) * -2)) 0 max(0mm, calc(var(--ct-x, 0mm) * 2)); } /* เลื่อนกึ่งกลางไปขวา/ซ้าย ct-x ด้วย padding (ไม่ใช้ transform) → ชื่อศาลยาวมากไม่ล้นขอบขวา */
+.page .court-stack { display: inline-block; text-align: left; vertical-align: top; max-width: 100%; }
+.page .court-sk { text-align: left; }
+.page .court-date { position: relative; line-height: var(--lh, 1.32); }
+.page .court-date::before { content: "\200b"; }
+.page .court-date-m { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; top: 0; }
 .page .between { display: grid; grid-template-columns: 17mm 7mm 1fr; align-items: stretch; margin: var(--bt-b, 4mm) 0 var(--bt-a, 5mm); font-size: 16pt; } /* บล็อกระหว่างโจทก์/จำเลยไม่ตามค่าที่ตั้ง — คงขนาดแบบพิมพ์ 16 pt */
 .page .bt-lab { font-weight: 700; align-self: center; text-align: right; padding-right: 2mm; }
 /* ปีกกา: กล่องปีกกาเว้นขอบบน/ล่างเท่าครึ่งความสูงบรรทัดชื่อ (--bt-half) → ปลายบนอยู่กึ่งกลางบรรทัดโจทก์ ปลายล่างอยู่กึ่งกลางบรรทัดจำเลย
@@ -100,7 +107,7 @@
 .page .bt-rows { padding-left: 1mm; }
 .page .bt-brace { border-left: 1.5px solid #000; border-radius: 10px 0 0 10px; padding-left: 5mm; position: relative; }
 .page .bt-row { display: flex; gap: 6px; align-items: baseline; }
-.page .bt-name { flex: 1; border-bottom: 1.5px dotted #000; min-height: 1.1em; padding-bottom: 1px; }
+.page .bt-name { flex: 1; border-bottom: 1.5px dotted #000; min-height: 1.1em; padding-bottom: var(--dot-gap, 0.22em); }
 .page .bt-name .val { text-decoration: none; }
 .page .bt-name .dots { border: 0; }
 .page .bt-gap { height: 7mm; }
@@ -123,24 +130,56 @@
 .page .slotrow { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0 0.55em; width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
 .page .slot { display: flex; align-items: baseline; flex: 1 1 0; min-width: auto; }
 .page .slot-lab { flex: none; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; line-height: 1; }
-.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 1.2em; line-height: 1; padding-bottom: 0.14em; background-image: repeating-linear-gradient(to right, #000 0 1.2px, transparent 1.2px 3.4px); background-size: 3.4px 1.5px; background-repeat: repeat-x; background-position: 0 0.9em; }
+.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 1.2em; line-height: 1; padding-bottom: var(--dot-gap, 0.22em); border-bottom: 1.5px dotted #000; background: none; overflow: visible; }
 .page .slot-fill .strut { flex: none; width: 0; overflow: hidden; line-height: 1; }
-.page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
+.page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1.2; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
 .page .slot-fill .dots { flex: 1 1 auto; min-width: 1.2em; height: auto; border-bottom: 0; background: none; }
 .page .slot-fill .dots.lead { flex: 0 0 3.2em; min-width: 3.2em; max-width: 3.2em; }
-/* เส้นจุดไข่ปลาเต็มความกว้างทุกบรรทัด — ข้อความปกติปิดทับด้วยพื้นขาว ค่าที่กรอก/ช่องว่างโชว์เส้นไปถึงขอบขวา */
-.page .p.edge-fill {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='132' viewBox='0 0 4 132' preserveAspectRatio='none'%3E%3Crect x='0' y='100' width='1.5' height='1.5' fill='%23000'/%3E%3C/svg%3E");
-  background-size: 3.4px calc(var(--fs, 18pt) * var(--lh, 1.32));
-  background-repeat: repeat;
-  background-position: 0 0;
+/* เส้นจุดไข่ปลาถึงขอบขวาทุกบรรทัด — ใช้เส้นขอบ (พิมพ์ได้แม้ไม่เปิด Background graphics) ไม่ใช้ภาพพื้นหลัง */
+.page .p.edge-fill { position: relative; overflow: hidden; background: none; }
+.page .p.edge-fill .edge-run { position: relative; z-index: 1; }
+.page .p.edge-fill .edge-rules {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.page .p.edge-fill .edge-rules i {
+  display: block;
+  height: calc(var(--fs, 18pt) * var(--lh, 1.32));
+  box-sizing: border-box;
+  border-bottom: 1.5px dotted #000;
 }
 .page .p.edge-fill .mask,
-.page .p.edge-fill .ind { background-color: #fff; box-shadow: 0.18em 0 0 #fff, -0.1em 0 0 #fff; }
+.page .p.edge-fill .ind {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+  box-shadow: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* ปิดเส้นจุดใต้ป้ายด้วยแถบขอบขาว (พิมพ์ได้) อยู่หลังตัวอักษร จึงไม่บังเชิง ย */
+.page .p.edge-fill .mask::after,
+.page .p.edge-fill .ind::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -0.1em;
+  right: -0.12em;
+  top: 0.85em;
+  height: 0.52em;
+  border: 0.14em solid #fff;
+  background: #fff;
+  box-sizing: border-box;
+  pointer-events: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
 .page .p.edge-fill .val,
-.page .p.edge-fill .dots { background-color: transparent; box-shadow: none; text-decoration: none; }
-.page .p.edge-fill .dots { border-bottom: 0; height: 1em; }
-.page .p.edge-fill .ind { display: inline-block; vertical-align: bottom; height: 1.35em; background-color: #fff; box-shadow: 0 0.25em 0 #fff, 0 -0.1em 0 #fff; }
+.page .p.edge-fill .dots { background-color: transparent; box-shadow: none; text-decoration: none; border-bottom: 0; }
+.page .p.edge-fill .dots { height: 1em; }
+.page .p.edge-fill .ind { display: inline-block; vertical-align: baseline; }
 .page .dline.dline-c { width: 88%; margin-left: auto; margin-right: auto; }
 
 .page .idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em 0.5em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
@@ -160,6 +199,7 @@
 }
 @page { size: A4; margin: 0; }
 @media print {
+  body, .page { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { background: #fff !important; margin: 0; }
   .page { box-shadow: none; margin: 0; break-after: page; padding: var(--pt, 18mm) var(--pr, 18mm) var(--pb, 20mm) var(--pl, 25mm); min-height: 0; }
   .page:last-child { break-after: auto; }

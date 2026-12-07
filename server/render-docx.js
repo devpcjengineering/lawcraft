@@ -77,6 +77,19 @@ function shiftIndent(dx, centered = false) {
   return dx >= 0 ? { left: t } : { right: t };
 }
 
+/** ความกว้างบรรทัดศาล/ความโดยประมาณ เพื่อจัดย่อหน้าซ้ายให้อยู่กึ่งกลางหน้า แต่จุดเริ่ม ศาล กับ ความ ตรงกัน */
+function courtSkIndent(b) {
+  const comb = /[ัิ-ฺ็-๎]/;
+  const fsMm = L['font.size'] * 0.3528 * FIT;
+  const cw = fsMm * 0.365;
+  const widthMm = (s) => [...String(s)].reduce((n, ch) => n + (comb.test(ch) ? 0 : ch === ' ' || ch === '.' ? 0.55 : 1), 0) * cw;
+  const court = b.court ? TD(String(b.court)) : '.'.repeat(18);
+  const kind = b.kind ? TD(String(b.kind)) : '.'.repeat(6);
+  const pairMm = Math.max(widthMm('ศาล ' + court), widthMm('ความ ' + kind));
+  const leftMm = Math.max(0, (textWidthMm() - pairMm) / 2 + (Number(L['court.dx']) || 0));
+  return { left: mmToTwip(leftMm) };
+}
+
 
 /** แถวเลขประจำตัวประชาชน ๑๓ ช่องตามแบบ ⬜-⬜⬜⬜⬜-⬜⬜⬜⬜⬜-⬜⬜-⬜ */
 function idRowDocx(value) {
@@ -200,10 +213,11 @@ function blockToDocx(b) {
     case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true, size: fzTitle() })] })];
     case 'court': {
       const ind = shiftIndent(L['court.dx'], true);
+      const sk = courtSkIndent(b);
       return [
-        new Paragraph({ alignment: AlignmentType.CENTER, indent: ind, children: [txt('ศาล '), dotted(b.court)], spacing: { before: mmToTwip(L['court.before'] * FIT), after: 0, line: lineSp() } }),
+        new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ศาล '), dotted(b.court)], spacing: { before: mmToTwip(L['court.before'] * FIT), after: 0, line: lineSp() } }),
         new Paragraph({ alignment: AlignmentType.CENTER, indent: ind, children: [txt('วันที่ '), dotted(b.day), txt(' เดือน '), dotted(b.month), txt(' พุทธศักราช '), dotted(b.year)], spacing: { after: 0, line: lineSp() } }),
-        new Paragraph({ alignment: AlignmentType.CENTER, indent: ind, children: [txt('ความ '), dotted(b.kind)], spacing: { after: mmToTwip(L['court.after'] * FIT), line: lineSp() } }),
+        new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ความ '), dotted(b.kind, undefined, 6)], spacing: { after: mmToTwip(L['court.after'] * FIT), line: lineSp() } }),
       ];
     }
     case 'between': {

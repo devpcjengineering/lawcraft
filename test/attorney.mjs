@@ -183,6 +183,22 @@ console.log('attorney ok');
   const frontHtml = html.slice(0, html.indexOf('คำรับเป็นทนายความ'));
   assert.match(frontHtml, /class="p just edge-fill"/, 'หน้าแรกยืดจุดไข่ปลาถึงขอบขวา');
   assert.ok((frontHtml.match(/edge-fill/g) || []).length >= 3, 'ย่อหน้าเนื้อหาหน้าแรกยืดจุดถึงขอบ');
+  assert.match(frontHtml, /class="court-stack"/, 'บล็อกศาลใช้กล่องจัดแนวร่วม');
+  assert.match(frontHtml, /class="court-sk">ศาล /, 'บรรทัดศาลอยู่ในแถวร่วม');
+  assert.match(frontHtml, /class="court-sk">ความ /, 'บรรทัดความอยู่ในแถวร่วม');
+  assert.match(frontHtml, /class="edge-run"/, 'เส้นจุดไข่ปลาเนื้อหาเป็นเส้นขอบ ไม่ใช่ภาพพื้นหลัง');
+  assert.match(frontHtml, /class="edge-rules"/, 'เส้นจุดทุกบรรทัดเป็นองค์ประกอบจริง เพื่อให้พิมพ์ได้');
+  const css = fs.readFileSync(path.join(here, '../public/css/doc.css'), 'utf8');
+  const slot = css.slice(css.indexOf('.page .slot-fill {'), css.indexOf('.page .slot-fill .strut'));
+  assert.match(slot, /border-bottom:\s*1\.5px dotted/, 'รางจุดไข่ปลาพิมพ์ด้วยเส้นขอบ');
+  assert.doesNotMatch(slot, /background-image/, 'รางจุดไข่ปลาไม่ใช้ภาพพื้นหลัง');
+  const edge = css.slice(css.indexOf('.page .p.edge-fill {'), css.indexOf('.page .p.edge-fill .edge-run'));
+  assert.doesNotMatch(edge, /background-image/, 'ย่อหน้ายืดจุดไม่ใช้ภาพพื้นหลัง');
+  assert.match(css, /print-color-adjust:\s*exact/, 'สำรองให้พิมพ์สี/เส้นตามต้นฉบับ');
+  assert.match(css, /--dot-gap:\s*0\.22em/, 'ระยะเส้นจุดใต้เส้นฐาน');
+  assert.match(css, /text-underline-offset:\s*var\(--dot-gap/, 'เส้นใต้ค่าที่กรอกอยู่ใต้ตัวอักษร');
+  assert.match(slot, /padding-bottom:\s*var\(--dot-gap/, 'รางจุดไข่ปลาเว้นใต้เชิงพยัญชนะ');
 }
+
 console.log('attorney empty-back ok');
 
