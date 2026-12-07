@@ -60,6 +60,8 @@ assert.ok(!back.some((b) => b.t === 'flip'));
 
 assert.equal(back[0].t, 'center');
 assert.equal(back[0].text, 'คำรับเป็นทนายความ');
+assert.equal(back[0].mid, true, 'หัวข้อคำรับเป็นทนายความขนาดกลาง (20pt)');
+assert.ok(!back[0].big, 'หัวข้อไม่ใช้ขนาดใหญ่ 22pt');
 assert.match(bt, /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร/);
 assert.ok(back.some((b) => b.t === 'idrow' && [...String(b.value||'')].filter((ch) => /[0-9๐-๙]/.test(ch)).length === 13), 'มีช่องเลขประจำตัว ๑๓ หลัก');
 assert.match(bt, /ใบอนุญาตให้เป็นทนายความเลขที่ (1234|๑๒๓๔)\/(2560|๒๕๖๐)/);
@@ -142,17 +144,31 @@ console.log('attorney ok');
   const ci = bk.findIndex((b) => b.t === 'center' && b.text === 'คำสั่ง');
   assert.ok(ci > 0, 'หัวข้อคำสั่งกึ่งกลาง');
   const judge = bk.find((b) => b.t === 'sig' && b.lines[0].label === 'ผู้พิพากษา');
-  assert.equal(judge.center, true, 'ลายมือชื่อผู้พิพากษากึ่งกลาง');
-  assert.match(html, /class="sig compact sig-c"/);
+  assert.ok(!judge.center, 'ลายมือชื่อผู้พิพากษาชิดขวา ไม่กึ่งกลาง');
+  assert.ok(!html.includes('sig-c'), 'HTML ผู้พิพากษาไม่ใช้คลาสกึ่งกลาง');
   assert.ok(bk.some((b) => b.t === 'lines' && b.center), 'เส้นคำสั่งกึ่งกลาง');
   assert.match(html, /dline dline-c/);
   assert.match(html, /class="slotrow"/);
-  assert.ok((html.match(/class="dots"/g) || []).length >= 12, 'HTML มีจุดไข่ปลาให้เขียน');
+  assert.ok((html.match(/class="dots tail"/g) || []).length >= 12, 'HTML จุดไข่ปลาท้ายช่องยืดเต็มแถว');
+  assert.match(html, /p center mid b u">คำรับเป็นทนายความ/);
   const buf = await renderDocx([de], 'ใบแต่งทนายว่าง', { all: {}, forms: {} });
   const zip = await JSZip.loadAsync(buf);
   const xml = await zip.file('word/document.xml').async('string');
   const jIdx = xml.indexOf('ผู้พิพากษา');
-  const pStart = xml.lastIndexOf('<w:p>', jIdx) >= 0 ? xml.lastIndexOf('<w:p', jIdx) : 0;
-  assert.match(xml.slice(pStart, jIdx), /w:jc w:val="center"/, 'Word ผู้พิพากษากึ่งกลาง');
+  const pStart = xml.lastIndexOf('<w:p', jIdx);
+  assert.ok(!/w:jc w:val="center"/.test(xml.slice(pStart, jIdx)), 'Word ผู้พิพากษาไม่กึ่งกลาง');
+}
+
+// ชื่อที่กรอกแล้วต้องเว้นจุดไข่ปลาหลังคำว่าข้าพเจ้า และหัวข้อขนาดกลาง
+{
+  const [df] = docsOf(makeCase());
+  const html = docsHtml([df], {});
+  const backHtml = html.slice(html.indexOf('คำรับเป็นทนายความ'));
+  assert.match(backHtml, /slot-lab">ข้าพเจ้า <\/span><span class="dots lead"/, 'เว้นจุดไข่ปลาหลังข้าพเจ้าก่อนชื่อ');
+  assert.match(html, /p center mid b u">คำรับเป็นทนายความ/);
+  assert.ok(!backHtml.slice(0, 200).includes(' big'), 'หัวข้อด้านหลังไม่ใช้คลาส big');
+  const judge = df.blocks.find((b) => b.t === 'sig' && b.lines[0].label === 'ผู้พิพากษา');
+  const atty = df.blocks.find((b) => b.t === 'sig' && b.lines[0].label === 'ทนายความ');
+  assert.ok(!judge.center && !atty.center, 'ลงชื่อทนายความและผู้พิพากษาชิดขวาแบบเดียวกัน');
 }
 console.log('attorney empty-back ok');

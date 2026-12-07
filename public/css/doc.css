@@ -16,6 +16,7 @@
 .page .p.just { text-align: justify; text-justify: inter-character; }
 .page .p.center { text-align: center; }
 .page .p.big { font-size: var(--fs-title, 22pt); }
+.page .p.mid { font-size: var(--fs-form-title, 20pt); }
 .page .p.small { font-size: var(--fs-small, 16pt); }
 .page .b { font-weight: 700; }
 .page .u { text-decoration: underline; }
@@ -119,11 +120,11 @@
 .page .rule { border: 0; border-top: 1.5px solid #000; margin: 6mm 0 3mm; }
 .page .dline { border-bottom: 1.5px dotted #000; height: 9mm; }
 .page .pb { break-after: page; }
-.page .slotrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7em; width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
-.page .slot { display: inline-flex; align-items: baseline; flex: 1 1 28%; min-width: 24mm; }
-.page .slot.filled { flex: 0 1 auto; }
-.page .slot-lab { flex: none; }
-.page .slot .dots { flex: 1 1 8em; min-width: 8em; }
+.page .slotrow { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0 0.55em; width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
+.page .slot { display: flex; align-items: baseline; flex: 1 1 0; min-width: auto; }
+.page .slot-lab, .page .slot .val { flex: none; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
+.page .slot .dots { flex: 1 1 auto; min-width: 1.2em; }
+.page .slot .dots.lead { flex: 0 0 3.2em; min-width: 3.2em; max-width: 3.2em; }
 .page .dline.dline-c { width: 88%; margin-left: auto; margin-right: auto; }
 .page .idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em 0.5em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
 .page .idboxes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0; }

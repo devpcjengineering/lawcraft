@@ -97,7 +97,7 @@ function blockHtml(b, doc) {
       return `<p class="${cls.join(' ')}" style="${st.join(';')}">${runsHtml(b.runs)}</p>`;
     }
     case 'center':
-      return `<p class="p center${b.big ? ' big' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}">${esc(b.text)}</p>`;
+      return `<p class="p center${b.big ? ' big' : ''}${b.mid ? ' mid' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}">${esc(b.text)}</p>`;
     case 'sig':
       return `<div class="sig${b.compact ? ' compact' : ''}${b.center ? ' sig-c' : ''}">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span>ลงชื่อ</span><span class="sig-dots"></span><span>${esc(l.label)}</span></div>${l.name ? `<div class="sig-name">${esc(l.name)}</div>` : ''}</div>`).join('')}</div>`;
     case 'flip': return b.note ? `<div class="flip flip-n"><span>${esc(b.note)}</span><span>(พลิก)</span></div>` : '<div class="flip">(พลิก)</div>';
@@ -122,10 +122,10 @@ function blockHtml(b, doc) {
       const st = [];
       if (b.indent) st.push(`padding-left:calc(${b.indent}cm + var(--ind-add, 0cm))`);
       const slots = (b.slots || []).map((s) => {
-        const fill = s.value
-          ? `<span class="val">${esc(s.value)}</span>`
-          : `<span class="dots" style="min-width:${Math.max(6, (s.emptyLen || 16) * 0.28)}em"></span>`;
-        return `<span class="slot${s.value ? ' filled' : ''}"><span class="slot-lab">${esc(s.label)} </span>${fill}</span>`;
+        const lead = s.value ? '<span class="dots lead" aria-hidden="true"></span>' : '';
+        const val = s.value ? `<span class="val">${esc(s.value)}</span>` : '';
+        const fill = '<span class="dots tail" aria-hidden="true"></span>';
+        return `<span class="slot${s.value ? ' filled' : ''}"><span class="slot-lab">${esc(s.label)} </span>${lead}${val}${fill}</span>`;
       }).join('');
       return `<div class="slotrow" style="${st.join(';')}">${slots}</div>`;
     }

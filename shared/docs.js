@@ -626,7 +626,7 @@ function attorneyAcceptBlocks(c) {
   const name = String(cn.first || '').trim() || String(cn.last || '').trim() ? counselName(cn) : '';
   const ofWhom = groupName(c, filerRole(c));
   return [
-    { t: 'center', text: 'คำรับเป็นทนายความ', b: true, u: true, big: true },
+    { t: 'center', text: 'คำรับเป็นทนายความ', b: true, u: true, mid: true },
     slotRow([['ข้าพเจ้า', name, 72]], { indent: 1.5 }),
     { t: 'idrow', value: toArabicDigits(cn.idCard || '').replace(/\D/g, '').slice(0, 13) },
     slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 22], ['ได้รับอนุญาตให้ว่าความ', cn.practice, 30]]),
@@ -635,10 +635,10 @@ function attorneyAcceptBlocks(c) {
     slotRow([['ขอรับเป็นทนายความของ', ofWhom, 56]], { indent: 1.5 }),
     p([t('เพื่อดำเนินกระบวนพิจารณาต่อไปตามหน้าที่ในกฎหมาย')], { indent: 0 }),
     sigBlock([{ label: 'ทนายความ', name: name ? `(${name})` : '' }]),
-    // คำสั่งศาล: หัวข้อ เส้นเขียนคำสั่ง และลายมือชื่อผู้พิพากษา อยู่กึ่งกลางหน้า
+    // คำสั่งกึ่งกลาง + เส้นว่างกึ่งกลาง ; ลงชื่อผู้พิพากษาชิดขวาเหมือนลงชื่อทนายความ
     { t: 'center', text: 'คำสั่ง', b: true, u: true },
     { t: 'lines', n: 2, center: true },
-    { ...sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true), center: true },
+    sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
   ];
 }
 

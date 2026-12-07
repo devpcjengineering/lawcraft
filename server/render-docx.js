@@ -4,9 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle,
-  ImageRun, TabStopType, PageBreak, VerticalAlign, TableLayoutType,
+  ImageRun, TabStopType, LeaderType, PageBreak, VerticalAlign, TableLayoutType,
 } from 'docx';
-import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT } from '../shared/layout.js';
+import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT } from '../shared/layout.js';
 import { thaiDigitsDoc as TD, toArabicDigits } from '../shared/thai.js';
 import BRACE_PNG from './brace-fallback.js';
 
@@ -248,7 +248,7 @@ function blockToDocx(b) {
     case 'leader': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`${b.label} ${'.'.repeat(60)}`)] })];
     case 'amount': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`จำนวนทุนทรัพย์ ${b.baht || '.'.repeat(30)} บาท ${b.satang || '.'.repeat(10)} สตางค์`)] })];
     case 'center':
-      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.big ? fzTitle() : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
+      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
     case 'sig': {
       const out = [];
       const left = mmToTwip(textWidthMm() * (L['sig.left'] / 100));
@@ -291,14 +291,25 @@ function blockToDocx(b) {
     }
     case 'slotrow': {
       const kids = [];
-      for (const [i, s] of (b.slots || []).entries()) {
-        if (i) kids.push(txt('  '));
-        kids.push(txt((s.label || '') + ' '));
-        if (s.value) kids.push(txt(s.value, { underline: { type: 'dotted' } }));
-        else kids.push(txt('.'.repeat(Math.max(16, Math.round((s.emptyLen || 16) * 1.25)))));
+      const slots = b.slots || [];
+      const w = mmToTwip(textWidthMm());
+      const indentTw = b.indent ? Math.max(0, cm(b.indent + L['body.indent'])) : 0;
+      const tabs = [];
+      for (let i = 1; i < slots.length; i++) {
+        tabs.push({ type: TabStopType.LEFT, position: Math.round(indentTw + (w - indentTw) * (i / slots.length)), leader: LeaderType.DOT });
       }
-      const opts = { alignment: AlignmentType.THAI_DISTRIBUTE };
-      if (b.indent) opts.indent = { firstLine: Math.max(0, cm(b.indent + L['body.indent'])) };
+      tabs.push({ type: TabStopType.RIGHT, position: w, leader: LeaderType.DOT });
+      for (const [i, s] of slots.entries()) {
+        if (i) kids.push(txt('\t'));
+        kids.push(txt((s.label || '') + ' '));
+        if (s.value) {
+          kids.push(txt('...... '));
+          kids.push(txt(s.value, { underline: { type: 'dotted' } }));
+        }
+      }
+      kids.push(txt('\t'));
+      const opts = { tabStops: tabs };
+      if (b.indent) opts.indent = { firstLine: indentTw };
       return [para(kids, { opts, after: 60 + mmToTwip(L['body.gap']) })];
     }
     case 'idrow': return idRowDocx(b.value);
@@ -342,7 +353,7 @@ function estimateBlockMm(b, k) {
   switch (b.t) {
     case 'top': return Math.max(L['emblem.width'] * EMBLEM_ASPECT * k + Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
     case 'subtitle': return titleMm + sp(60);
-    case 'center': return (b.big ? titleMm : lineMm) + sp(100);
+    case 'center': return ((b.big || b.mid) ? (b.big ? titleMm : formTitleMm) : lineMm) + sp(100);
     case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
     case 'between': {
       const cwBt = 16 * 0.3528 * k * 0.365;
