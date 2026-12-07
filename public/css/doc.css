@@ -119,6 +119,12 @@
 .page .rule { border: 0; border-top: 1.5px solid #000; margin: 6mm 0 3mm; }
 .page .dline { border-bottom: 1.5px dotted #000; height: 9mm; }
 .page .pb { break-after: page; }
+.page .slotrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7em; width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
+.page .slot { display: inline-flex; align-items: baseline; flex: 1 1 28%; min-width: 24mm; }
+.page .slot.filled { flex: 0 1 auto; }
+.page .slot-lab { flex: none; }
+.page .slot .dots { flex: 1 1 8em; min-width: 8em; }
+.page .dline.dline-c { width: 88%; margin-left: auto; margin-right: auto; }
 .page .idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em 0.5em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
 .page .idboxes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0; }
 .page .idb { display: inline-flex; box-sizing: border-box; width: 1.15em; height: 1.3em; border: 1.2px solid #000; align-items: center; justify-content: center; margin: 0 0.06em; font-size: var(--fs, 18pt); line-height: 1; }
@@ -148,6 +154,7 @@
 @media print { .pv-guides .page::after { display: none; } }
 
 .page .sig.compact { margin-top: 3mm; margin-bottom: 1mm; }
+.page .sig.sig-c { margin-left: auto; margin-right: auto; width: 62%; }
 .page .sig.compact .sig-row { margin-bottom: 1mm; }
 
 /* ---------- แผ่น A4 ที่แบ่งหน้าแล้ว (js/paginate.js) ---------- */

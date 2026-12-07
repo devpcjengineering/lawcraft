@@ -99,10 +99,10 @@ function blockHtml(b, doc) {
     case 'center':
       return `<p class="p center${b.big ? ' big' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}">${esc(b.text)}</p>`;
     case 'sig':
-      return `<div class="sig${b.compact ? ' compact' : ''}">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span>ลงชื่อ</span><span class="sig-dots"></span><span>${esc(l.label)}</span></div>${l.name ? `<div class="sig-name">${esc(l.name)}</div>` : ''}</div>`).join('')}</div>`;
+      return `<div class="sig${b.compact ? ' compact' : ''}${b.center ? ' sig-c' : ''}">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span>ลงชื่อ</span><span class="sig-dots"></span><span>${esc(l.label)}</span></div>${l.name ? `<div class="sig-name">${esc(l.name)}</div>` : ''}</div>`).join('')}</div>`;
     case 'flip': return b.note ? `<div class="flip flip-n"><span>${esc(b.note)}</span><span>(พลิก)</span></div>` : '<div class="flip">(พลิก)</div>';
     case 'rule': return '<hr class="rule">';
-    case 'lines': return Array.from({ length: b.n }, () => '<div class="dline"></div>').join('');
+    case 'lines': return Array.from({ length: b.n }, () => `<div class="dline${b.center ? ' dline-c' : ''}"></div>`).join('');
     case 'table': {
       const rows = [...b.rows];
       while (rows.length < (b.minRows || 0)) rows.push(b.head.map(() => ''));
@@ -118,7 +118,19 @@ function blockHtml(b, doc) {
           return `<td${cls}>${esc(val)}</td>`;
         }).join('')}</tr>`).join('')}</tbody></table>`;
     }
+    case 'slotrow': {
+      const st = [];
+      if (b.indent) st.push(`padding-left:calc(${b.indent}cm + var(--ind-add, 0cm))`);
+      const slots = (b.slots || []).map((s) => {
+        const fill = s.value
+          ? `<span class="val">${esc(s.value)}</span>`
+          : `<span class="dots" style="min-width:${Math.max(6, (s.emptyLen || 16) * 0.28)}em"></span>`;
+        return `<span class="slot${s.value ? ' filled' : ''}"><span class="slot-lab">${esc(s.label)} </span>${fill}</span>`;
+      }).join('');
+      return `<div class="slotrow" style="${st.join(';')}">${slots}</div>`;
+    }
     case 'idrow': return `<div class="idrow"><span>เลขประจำตัวประชาชน</span> ${idBoxesHtml(b.value)}</div>`;
+
     case 'pagebreak': return '<div class="pb"></div>';
     default: return '';
   }

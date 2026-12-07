@@ -253,6 +253,7 @@ function blockToDocx(b) {
       const out = [];
       const left = mmToTwip(textWidthMm() * (L['sig.left'] / 100));
       for (const l of b.lines) {
+        if (b.center) { out.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: Math.round((b.compact ? 120 : 360) * FIT), after: 0 }, children: [txt(`ลงชื่อ ${'.'.repeat(40)} `), txt(l.label)] })); continue; }
         out.push(new Paragraph({ indent: { left }, spacing: { before: Math.round((b.compact ? 120 : 360) * FIT), after: 0 }, children: [txt(`ลงชื่อ ${'.'.repeat(40)} `), txt(l.label)] }));
         if (l.name) out.push(new Paragraph({ indent: { left: left + cm(1.5) }, spacing: { after: b.compact ? 20 : 60 }, children: [txt(l.name)] }));
       }
@@ -260,7 +261,10 @@ function blockToDocx(b) {
     }
     case 'flip': return [new Paragraph({ alignment: AlignmentType.RIGHT, children: [txt('(พลิก)')] })];
     case 'rule': return [new Paragraph({ border: { bottom: LINE }, spacing: { before: Math.round(200 * FIT), after: Math.round(100 * FIT) }, children: [], ...paraMark() })];
-    case 'lines': return Array.from({ length: b.n }, () => new Paragraph({ border: { bottom: DOT }, spacing: { after: 200 }, children: [] }));
+    case 'lines': {
+      const side = b.center ? mmToTwip(textWidthMm() * 0.06) : 0;
+      return Array.from({ length: b.n }, () => new Paragraph({ alignment: b.center ? AlignmentType.CENTER : undefined, indent: side ? { left: side, right: side } : undefined, border: { bottom: DOT }, spacing: { after: 200 }, children: [] }));
+    }
     case 'table': {
       const rows = [...b.rows];
       while (rows.length < (b.minRows || 0)) rows.push(b.head.map(() => ''));
@@ -284,6 +288,18 @@ function blockToDocx(b) {
           ...rows.map((r) => new TableRow({ cantSplit: true, height: { value: 520, rule: 'atLeast' }, children: r.map((x, i) => mkCell(x, i, false)) })),
         ],
       }), para([], { after: 80, opts: paraMark() })];
+    }
+    case 'slotrow': {
+      const kids = [];
+      for (const [i, s] of (b.slots || []).entries()) {
+        if (i) kids.push(txt('  '));
+        kids.push(txt((s.label || '') + ' '));
+        if (s.value) kids.push(txt(s.value, { underline: { type: 'dotted' } }));
+        else kids.push(txt('.'.repeat(Math.max(16, Math.round((s.emptyLen || 16) * 1.25)))));
+      }
+      const opts = { alignment: AlignmentType.THAI_DISTRIBUTE };
+      if (b.indent) opts.indent = { firstLine: Math.max(0, cm(b.indent + L['body.indent'])) };
+      return [para(kids, { opts, after: 60 + mmToTwip(L['body.gap']) })];
     }
     case 'idrow': return idRowDocx(b.value);
     // บรรทัดสูง 1pt ตายตัว: ถ้าส่วนหน้าเต็มแผ่นพอดี ย่อหน้าที่มีตัวแบ่งหน้านี้ต้องไม่ถูกดันไปแผ่นถัดไปจนเกิดแผ่นว่าง
@@ -345,6 +361,7 @@ function estimateBlockMm(b, k) {
     case 'leader': case 'amount': return lineMm + sp(60);
     case 'lines': return b.n * (lineMm + sp(200));
     case 'table': return (b.rows.length + 1) * Math.max(9.2, lineMm + 1) * k;
+    case 'slotrow': return lineMm + sp((60)) + L['body.gap'] * k;
     case 'idrow': return lineMm + 2 * k + sp(60);
     case 'pagebreak': return 0;
     default: return 0;

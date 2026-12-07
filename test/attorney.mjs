@@ -37,7 +37,7 @@ function makeCase() {
 
 const data = { formText: {}, layout: {}, templates: {} };
 const docsOf = (c) => buildDocuments(c, data, ['attorney']);
-const plain = (b) => (b.runs ? b.runs.map((r) => r.text || '').join('') : (b.text || ''));
+const plain = (b) => (b.t === 'slotrow' ? (b.slots || []).map((s) => `${s.label} ${s.value || ''}`).join(' ') : (b.runs ? b.runs.map((r) => r.text || '').join('') : (b.text || '')));
 
 const c = makeCase();
 const [d] = docsOf(c);
@@ -113,3 +113,46 @@ const idDigits = [...afterAccept].filter((ch) => /[0-9๐-๙]/.test(ch)).join('
 assert.ok(idDigits.includes('๑๑๐๑๗๐๐๒๐๗๐๓๐') || idDigits.includes('1101700207030'), 'Word มีเลขประจำตัวในช่อง');
 
 console.log('attorney ok');
+
+// ด้านหลังว่าง: ช่องที่ไม่ได้กรอกเป็นจุดไข่ปลาให้เขียนเติม ; คำสั่ง/ผู้พิพากษาอยู่กึ่งกลาง
+{
+  const ce = makeCase();
+  ce.counsel = { ...newCase('criminal').counsel, enabled: true };
+  const [de] = docsOf(ce);
+  const k = de.blocks.findIndex((b) => b.t === 'pagebreak');
+  const bk = de.blocks.slice(k + 1);
+  const name = bk.find((b) => b.t === 'slotrow' && (b.slots || []).some((s) => s.label === 'ข้าพเจ้า'));
+  assert.ok(name && !name.slots[0].value && name.slots[0].emptyLen >= 60, 'ชื่อว่าง = จุดไข่ปลายาว (ไม่ใช่ "นาย")');
+  const rows = bk.filter((b) => b.t === 'slotrow');
+  assert.ok(rows.length >= 12, `ช่องว่างเป็นแถวจุดไข่ปลาครบ (${rows.length})`);
+  for (const b of rows) {
+    for (const s of b.slots) {
+      if (s.label.includes('ขอรับเป็นทนายความของ')) {
+        assert.match(s.value, /ณัฐวัฒน์/, 'ชื่อผู้แต่งมาจากคู่ความในคดี');
+      } else {
+        assert.equal(s.value, '', 'ช่องที่ไม่ได้กรอกต้องว่าง: ' + s.label);
+      }
+    }
+  }
+  const idr = bk.find((b) => b.t === 'idrow');
+  assert.equal(String(idr.value), '', 'เลขประจำตัวว่าง = ช่องว่าง ๑๓ ช่อง');
+  const html = docsHtml([de], {});
+  const boxes = html.match(/<span class="idb"><\/span>/g) || [];
+  assert.equal(boxes.length, 13, 'HTML มีช่องว่าง ๑๓ ช่อง');
+  const ci = bk.findIndex((b) => b.t === 'center' && b.text === 'คำสั่ง');
+  assert.ok(ci > 0, 'หัวข้อคำสั่งกึ่งกลาง');
+  const judge = bk.find((b) => b.t === 'sig' && b.lines[0].label === 'ผู้พิพากษา');
+  assert.equal(judge.center, true, 'ลายมือชื่อผู้พิพากษากึ่งกลาง');
+  assert.match(html, /class="sig compact sig-c"/);
+  assert.ok(bk.some((b) => b.t === 'lines' && b.center), 'เส้นคำสั่งกึ่งกลาง');
+  assert.match(html, /dline dline-c/);
+  assert.match(html, /class="slotrow"/);
+  assert.ok((html.match(/class="dots"/g) || []).length >= 12, 'HTML มีจุดไข่ปลาให้เขียน');
+  const buf = await renderDocx([de], 'ใบแต่งทนายว่าง', { all: {}, forms: {} });
+  const zip = await JSZip.loadAsync(buf);
+  const xml = await zip.file('word/document.xml').async('string');
+  const jIdx = xml.indexOf('ผู้พิพากษา');
+  const pStart = xml.lastIndexOf('<w:p>', jIdx) >= 0 ? xml.lastIndexOf('<w:p', jIdx) : 0;
+  assert.match(xml.slice(pStart, jIdx), /w:jc w:val="center"/, 'Word ผู้พิพากษากึ่งกลาง');
+}
+console.log('attorney empty-back ok');

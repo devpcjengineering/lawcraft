@@ -585,9 +585,19 @@ function witnessExtraDoc(c, idx, g) {
   return { id: g.id, title, blocks };
 }
 
+/** ค่าว่าง / เครื่องหมายขีดหรือจุดอย่างเดียว = ยังไม่กรอก (ไม่พิมพ์เป็นค่า) */
+function slotValue(value) {
+  const s = String(value ?? '').trim();
+  if (!s || /^[-–—._…]+$/.test(s)) return '';
+  return s;
+}
 /** ช่องกรอกตามแบบพิมพ์: มีค่าขีดเส้นใต้จุด, ว่างเป็นจุดไข่ปลาให้เขียนเติม */
 function formSlot(label, value, emptyLen) {
-  return [t(label + ' '), value && String(value).trim() ? val(String(value).trim()) : dots(emptyLen)];
+  const v = slotValue(value);
+  return [t(label + ' '), v ? val(v) : dots(emptyLen)];
+}
+function slotRow(items, o = {}) {
+  return { t: 'slotrow', slots: items.map(([label, value, emptyLen]) => ({ label, value: slotValue(value), emptyLen: emptyLen || 16 })), ...o };
 }
 function formSlots(items, sep = ' ') {
   const runs = [];
@@ -602,50 +612,33 @@ function attorneyAddrBlocks(addr = {}, contact = {}, firstLabel, firstEmpty = 12
   const a = addr || {};
   const phone = contact.phone, fax = contact.fax, email = contact.email;
   return [
-    p(formSlots([
-      formSlot(firstLabel, a.no, firstEmpty),
-      formSlot('หมู่ที่', a.moo, 6),
-      formSlot('ถนน', a.road, 16),
-    ]), { indent: 1.5, justify: true }),
-    p(formSlots([
-      formSlot('ตรอก/ซอย', a.soi, 16),
-      formSlot('ตำบล/แขวง', a.sub, 16),
-    ]), { indent: 0, justify: true }),
-    p(formSlots([
-      formSlot('อำเภอ/เขต', a.district, 14),
-      formSlot('จังหวัด', a.province, 12),
-      formSlot('รหัสไปรษณีย์', a.zip, 7),
-    ]), { indent: 0, justify: true }),
-    p(formSlots([
-      formSlot('โทรศัพท์', phone, 14),
-      formSlot('โทรสาร', fax, 14),
-    ]), { indent: 0, justify: true }),
-    p(formSlots([
-      formSlot('ไปรษณีย์อิเล็กทรอนิกส์', email, 28),
-    ]), { indent: 0, justify: true }),
+    slotRow([[firstLabel, a.no, firstEmpty], ['หมู่ที่', a.moo, 8], ['ถนน', a.road, 26]], { indent: 1.5 }),
+    slotRow([['ตรอก/ซอย', a.soi, 30], ['ตำบล/แขวง', a.sub, 30]]),
+    slotRow([['อำเภอ/เขต', a.district, 20], ['จังหวัด', a.province, 20], ['รหัสไปรษณีย์', a.zip, 12]]),
+    slotRow([['โทรศัพท์', phone, 30], ['โทรสาร', fax, 32]]),
+    slotRow([['ไปรษณีย์อิเล็กทรอนิกส์', email, 62]]),
   ];
 }
 
 function attorneyAcceptBlocks(c) {
   const cn = c.counsel || {};
-  const name = counselName(cn);
-  const ofWhom = groupName(c, filerRole(c)) || filerAll(c);
+  // ชื่อทนาย: มีแค่คำนำหน้า (ค่าเริ่มต้น "นาย") ถือว่ายังไม่กรอก → จุดไข่ปลาให้เขียนเอง
+  const name = String(cn.first || '').trim() || String(cn.last || '').trim() ? counselName(cn) : '';
+  const ofWhom = groupName(c, filerRole(c));
   return [
     { t: 'center', text: 'คำรับเป็นทนายความ', b: true, u: true, big: true },
-    p([t('ข้าพเจ้า '), name ? val(name) : dots(40)], { indent: 1.5, justify: true }),
+    slotRow([['ข้าพเจ้า', name, 72]], { indent: 1.5 }),
     { t: 'idrow', value: toArabicDigits(cn.idCard || '').replace(/\D/g, '').slice(0, 13) },
-    p(formSlots([
-      formSlot('ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 16),
-      formSlot('ได้รับอนุญาตให้ว่าความ', cn.practice, 18),
-    ]), { indent: 0, justify: true }),
-    ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 12),
-    ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 12),
-    p([t('ขอรับเป็นทนายความของ '), ofWhom ? val(ofWhom) : dots(28)], { indent: 1.5, justify: true }),
+    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 22], ['ได้รับอนุญาตให้ว่าความ', cn.practice, 30]]),
+    ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 18),
+    ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 22),
+    slotRow([['ขอรับเป็นทนายความของ', ofWhom, 56]], { indent: 1.5 }),
     p([t('เพื่อดำเนินกระบวนพิจารณาต่อไปตามหน้าที่ในกฎหมาย')], { indent: 0 }),
     sigBlock([{ label: 'ทนายความ', name: name ? `(${name})` : '' }]),
-    p([{ text: 'คำสั่ง', b: true, u: true }], { indent: 0 }),
-    { t: 'lines', n: 2 },
-    sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
+    // คำสั่งศาล: หัวข้อ เส้นเขียนคำสั่ง และลายมือชื่อผู้พิพากษา อยู่กึ่งกลางหน้า
+    { t: 'center', text: 'คำสั่ง', b: true, u: true },
+    { t: 'lines', n: 2, center: true },
+    { ...sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true), center: true },
   ];
 }
 
