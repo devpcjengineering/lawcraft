@@ -270,7 +270,7 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(firstThree[0], firstThree[2], 'คอลัมน์ซ้ายกับขวากว้างเท่ากัน ให้ครุฑอยู่กึ่งกลาง');
   const redAt = xml.indexOf('คดีหมายเลขแดง');
   assert.ok(redAt > 0, 'มีคดีหมายเลขแดง');
-  assert.ok(!xml.includes('คดีหมายเลขแดงที่'), 'ป้ายแดงในหัวแบบไม่มีคำว่า ที่ ตามแบบ');
+  assert.ok(xml.includes('คดีหมายเลขแดงที่'), 'ป้ายแดงในหัวแบบเป็นคดีหมายเลขแดงที่ ให้คู่กับคดีหมายเลขดำที่');
   const redChunk = xml.slice(redAt, xml.indexOf('</w:tbl>', redAt));
   const redText = [...redChunk.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
   assert.equal(redText.includes('/๒๕๖๙'), false, 'แถวแดงที่ยังไม่มีเลขแดงต้องไม่ดึงปีจากเลขดำ');

@@ -164,11 +164,16 @@ console.log('attorney ok');
   const [df] = docsOf(makeCase());
   const html = docsHtml([df], {});
   const backHtml = html.slice(html.indexOf('คำรับเป็นทนายความ'));
-  assert.match(backHtml, /slot-lab">ข้าพเจ้า <\/span><span class="dots lead"/, 'เว้นจุดไข่ปลาหลังข้าพเจ้าก่อนชื่อ');
+  assert.match(backHtml, /slot-lab">ข้าพเจ้า <\/span><span class="slot-fill">/, 'มีรางจุดไข่ปลาหลังข้าพเจ้า');
+  assert.match(backHtml, /dots lead/, 'เว้นจุดไข่ปลาหลังข้าพเจ้าก่อนชื่อ');
   assert.match(html, /p center mid b u">คำรับเป็นทนายความ/);
   assert.ok(!backHtml.slice(0, 200).includes(' big'), 'หัวข้อด้านหลังไม่ใช้คลาส big');
   const judge = df.blocks.find((b) => b.t === 'sig' && b.lines[0].label === 'ผู้พิพากษา');
   const atty = df.blocks.find((b) => b.t === 'sig' && b.lines[0].label === 'ทนายความ');
   assert.ok(!judge.center && !atty.center, 'ลงชื่อทนายความและผู้พิพากษาชิดขวาแบบเดียวกัน');
+  const frontHtml = html.slice(0, html.indexOf('คำรับเป็นทนายความ'));
+  assert.match(frontHtml, /class="p just edge-fill"/, 'หน้าแรกยืดจุดไข่ปลาถึงขอบขวา');
+  assert.ok((frontHtml.match(/edge-fill/g) || []).length >= 3, 'ย่อหน้าเนื้อหาหน้าแรกยืดจุดถึงขอบ');
 }
 console.log('attorney empty-back ok');
+

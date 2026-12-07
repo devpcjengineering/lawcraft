@@ -6,15 +6,16 @@ const escRaw = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;',
 /** ข้อความที่มองเห็นในเอกสาร: เลขไทยเสมอ (เว้นอีเมล/ที่อยู่เว็บ) — buildDocuments แปลงแล้ว ที่นี่กันซ้ำอีกชั้น (idempotent) */
 const esc = (s) => escRaw(thaiDigitsDoc(s));
 
-function runHtml(r) {
+function runHtml(r, o = {}) {
   if (r.kind === 'dots') return `<span class="dots" style="min-width:${(r.len || 20) * 0.28}em"></span>`;
   const cls = ['r'];
   if (r.kind === 'val') cls.push('val');
+  else if (o.fillEdge) cls.push('mask');
   if (r.kind === 'ph') cls.push('ph');
   if (r.b) cls.push('b');
   if (r.u) cls.push('u');
   const text = esc(r.text).replace(/\n/g, '<br>');
-  return cls.length === 1 ? text : `<span class="${cls.join(' ')}">${text}</span>`;
+  return (cls.length === 1 && !o.fillEdge) ? text : `<span class="${cls.join(' ')}">${text}</span>`;
 }
 
 // ปีกกา “{” ประกอบจากชิ้นส่วน: หัว (สูงคงที่) – เส้นตรงยืดได้ – ปลายแหลมกลาง (สูงคงที่) – เส้นตรงยืดได้ – ท้าย (สูงคงที่)
@@ -44,7 +45,7 @@ function idBoxesHtml(value) {
   return `<span class="idboxes">${cells.join('')}</span>`;
 }
 
-const runsHtml = (runs) => (runs || []).map(runHtml).join('');
+const runsHtml = (runs, o = {}) => (runs || []).map((r) => runHtml(r, o)).join('');
 const dotField = (v, w = 8) => (v ? `<span class="val">${esc(v)}</span>` : `<span class="dots" style="min-width:${w}em"></span>`);
 
 function blockHtml(b, doc) {
@@ -57,7 +58,7 @@ function blockHtml(b, doc) {
       const caseNo = (no) => (no ? `<span class="val">${esc(no)}</span>` : '');
       const caseYr = (year, plainEmpty = false) => (year ? `/${esc(year)}` : (plainEmpty ? '' : '/<span class="dots" style="min-width:2.4em"></span>'));
       const caseRow = (lab, no, year, plainEmpty = false) => `<span class="top-case-lab">${esc(lab)}</span><span class="top-case-no">${caseNo(no)}</span><span class="top-case-yr">${caseYr(year, plainEmpty)}</span>`;
-      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดง', b.red, b.yearRed, true) : ''}</div>`;
+      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true) : ''}</div>`;
       const cls = `top${b.kinds ? ' kinds' : ''}${b.courtUse ? ' has-use' : ''}${b.noEmblem ? ' no-em' : ''}`;
       return `<div class="${cls}">
         <div class="top-l">
@@ -85,16 +86,20 @@ function blockHtml(b, doc) {
     }
     case 'p': {
       const st = [];
-      if (b.hang) st.push(`padding-left:${b.indent}cm;text-indent:-${b.hang}cm`);
-      else if (b.indent) st.push(`text-indent:calc(${b.indent}cm + var(--ind-add, 0cm))`);
-      if (b.align) st.push(`text-align:${b.align}`);
       const cls = ['p'];
+      if (b.hang) st.push(`padding-left:${b.indent}cm;text-indent:-${b.hang}cm`);
+      else if (b.indent && !b.fillEdge) st.push(`text-indent:calc(${b.indent}cm + var(--ind-add, 0cm))`);
+      if (b.align) st.push(`text-align:${b.align}`);
       if (b.justify) cls.push('just');
       if (b.small) cls.push('small');
       if (b.gap) cls.push('gap');
       if (b.keep) cls.push('keep');
       if (b.fit) cls.push('fit1');
-      return `<p class="${cls.join(' ')}" style="${st.join(';')}">${runsHtml(b.runs)}</p>`;
+      if (b.fillEdge) cls.push('edge-fill');
+      const ind = (b.fillEdge && b.indent && !b.hang)
+        ? `<span class="ind" style="width:calc(${b.indent}cm + var(--ind-add, 0cm))"></span>`
+        : '';
+      return `<p class="${cls.join(' ')}" style="${st.join(';')}">${ind}${runsHtml(b.runs, { fillEdge: !!b.fillEdge })}</p>`;
     }
     case 'center':
       return `<p class="p center${b.big ? ' big' : ''}${b.mid ? ' mid' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}">${esc(b.text)}</p>`;
@@ -125,7 +130,7 @@ function blockHtml(b, doc) {
         const lead = s.value ? '<span class="dots lead" aria-hidden="true"></span>' : '';
         const val = s.value ? `<span class="val">${esc(s.value)}</span>` : '';
         const fill = '<span class="dots tail" aria-hidden="true"></span>';
-        return `<span class="slot${s.value ? ' filled' : ''}"><span class="slot-lab">${esc(s.label)} </span>${lead}${val}${fill}</span>`;
+        return `<span class="slot${s.value ? ' filled' : ''}"><span class="slot-lab">${esc(s.label)} </span><span class="slot-fill"><span class="strut">​</span>${lead}${val}${fill}</span></span>`;
       }).join('');
       return `<div class="slotrow" style="${st.join(';')}">${slots}</div>`;
     }

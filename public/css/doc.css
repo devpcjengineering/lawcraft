@@ -122,10 +122,27 @@
 .page .pb { break-after: page; }
 .page .slotrow { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0 0.55em; width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
 .page .slot { display: flex; align-items: baseline; flex: 1 1 0; min-width: auto; }
-.page .slot-lab, .page .slot .val { flex: none; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
-.page .slot .dots { flex: 1 1 auto; min-width: 1.2em; }
-.page .slot .dots.lead { flex: 0 0 3.2em; min-width: 3.2em; max-width: 3.2em; }
+.page .slot-lab { flex: none; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; line-height: 1; }
+.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 1.2em; line-height: 1; padding-bottom: 0.14em; background-image: repeating-linear-gradient(to right, #000 0 1.2px, transparent 1.2px 3.4px); background-size: 3.4px 1.5px; background-repeat: repeat-x; background-position: 0 0.9em; }
+.page .slot-fill .strut { flex: none; width: 0; overflow: hidden; line-height: 1; }
+.page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
+.page .slot-fill .dots { flex: 1 1 auto; min-width: 1.2em; height: auto; border-bottom: 0; background: none; }
+.page .slot-fill .dots.lead { flex: 0 0 3.2em; min-width: 3.2em; max-width: 3.2em; }
+/* เส้นจุดไข่ปลาเต็มความกว้างทุกบรรทัด — ข้อความปกติปิดทับด้วยพื้นขาว ค่าที่กรอก/ช่องว่างโชว์เส้นไปถึงขอบขวา */
+.page .p.edge-fill {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='132' viewBox='0 0 4 132' preserveAspectRatio='none'%3E%3Crect x='0' y='100' width='1.5' height='1.5' fill='%23000'/%3E%3C/svg%3E");
+  background-size: 3.4px calc(var(--fs, 18pt) * var(--lh, 1.32));
+  background-repeat: repeat;
+  background-position: 0 0;
+}
+.page .p.edge-fill .mask,
+.page .p.edge-fill .ind { background-color: #fff; box-shadow: 0.18em 0 0 #fff, -0.1em 0 0 #fff; }
+.page .p.edge-fill .val,
+.page .p.edge-fill .dots { background-color: transparent; box-shadow: none; text-decoration: none; }
+.page .p.edge-fill .dots { border-bottom: 0; height: 1em; }
+.page .p.edge-fill .ind { display: inline-block; vertical-align: bottom; height: 1.35em; background-color: #fff; box-shadow: 0 0.25em 0 #fff, 0 -0.1em 0 #fff; }
 .page .dline.dline-c { width: 88%; margin-left: auto; margin-right: auto; }
+
 .page .idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em 0.5em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
 .page .idboxes { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0; }
 .page .idb { display: inline-flex; box-sizing: border-box; width: 1.15em; height: 1.3em; border: 1.2px solid #000; align-items: center; justify-content: center; margin: 0 0.06em; font-size: var(--fs, 18pt); line-height: 1; }

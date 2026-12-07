@@ -165,7 +165,7 @@ function blockToDocx(b) {
       const caseRows = [];
       if (!(b.noEmblem && !b.black && !b.showRed)) {
         caseRows.push(caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack));
-        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดง', b.red, b.yearRed, true));
+        if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true));
       }
       const caseTbl = caseRows.length ? new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
@@ -243,7 +243,12 @@ function blockToDocx(b) {
       if (b.hang) opts.indent = { left: cm(b.indent), hanging: cm(b.hang) };
       else if (b.indent) opts.indent = { firstLine: Math.max(0, cm(b.indent + L['body.indent'])) };
       const base = b.small ? { size: fzSmall() } : {};
-      return [para((b.runs || []).map((r) => run(r, base)), { opts, after: (b.gap ? 120 : 60) + mmToTwip(L['body.gap']) })];
+      const kids = (b.runs || []).map((r) => run(r, base));
+      if (b.fillEdge) {
+        opts.tabStops = [...(opts.tabStops || []), { type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()), leader: LeaderType.DOT }];
+        kids.push(txt('\t'));
+      }
+      return [para(kids, { opts, after: (b.gap ? 120 : 60) + mmToTwip(L['body.gap']) })];
     }
     case 'leader': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`${b.label} ${'.'.repeat(60)}`)] })];
     case 'amount': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`จำนวนทุนทรัพย์ ${b.baht || '.'.repeat(30)} บาท ${b.satang || '.'.repeat(10)} สตางค์`)] })];
