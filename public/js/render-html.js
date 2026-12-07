@@ -102,7 +102,7 @@ function blockHtml(b, doc) {
         ? `<span class="ind" style="width:calc(${b.indent}cm + var(--ind-add, 0cm))"></span>`
         : '';
       const body = b.fillEdge
-        ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span><span class="edge-rules" aria-hidden="true">${'<i></i>'.repeat(28)}</span>`
+        ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span>`
         : `${ind}${runsHtml(b.runs)}`;
       return `<p class="${cls.join(' ')}" style="${st.join(';')}">${body}</p>`;
     }

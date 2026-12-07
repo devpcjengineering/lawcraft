@@ -5,10 +5,10 @@
   font-family: 'THSarabunIT9', 'TH Sarabun New', 'Sarabun', sans-serif;
   font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); color: #000; position: relative; background: #fff;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
-  --dot-gap: 0.22em; /* เส้นจุดอยู่ใต้เส้นฐาน หลบเชิงพยัญชนะ เช่น ย ไม่ทับตัวอักษร */
+  --dot-gap: 0.14em; /* เส้นจุดชิดใต้เส้นฐาน หลบเชิง ย ประมาณ 1–2px ไม่ห้อยกลางบรรทัด */
   width: 210mm; min-height: 297mm; box-sizing: border-box;
   padding: var(--pt, 18mm) var(--pr, 18mm) var(--pb, 20mm) var(--pl, 25mm); margin: 0 auto;
-  text-align: left; word-break: normal; overflow-wrap: anywhere;
+  text-align: left; word-break: normal; overflow-wrap: anywhere; overflow-x: hidden;
 }
 .page .p { margin: 0 0 calc(.15em + var(--p-gap, 0mm)); }
 .page .ldr { display: flex; align-items: flex-end; gap: .35em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); }
@@ -25,7 +25,7 @@
 .page .r.val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1.5px; }
 .page .val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1.5px; }
 .page .ph { background: #fff2a8; border-radius: 2px; padding: 0 2px; }
-.page .dots { display: inline-block; border-bottom: 1.5px dotted #000; height: .8em; padding-bottom: var(--dot-gap, 0.22em); box-sizing: content-box; vertical-align: baseline; min-width: 4em; }
+.page .dots { display: inline-block; border-bottom: 1.5px dotted #000; height: .8em; box-sizing: content-box; vertical-align: baseline; min-width: 4em; }
 .page .keep { break-inside: avoid; }
 
 .page .top {
@@ -107,7 +107,7 @@
 .page .bt-rows { padding-left: 1mm; }
 .page .bt-brace { border-left: 1.5px solid #000; border-radius: 10px 0 0 10px; padding-left: 5mm; position: relative; }
 .page .bt-row { display: flex; gap: 6px; align-items: baseline; }
-.page .bt-name { flex: 1; border-bottom: 1.5px dotted #000; min-height: 1.1em; padding-bottom: var(--dot-gap, 0.22em); }
+.page .bt-name { flex: 1; border-bottom: 1.5px dotted #000; min-height: 1.1em; padding-bottom: 1px; }
 .page .bt-name .val { text-decoration: none; }
 .page .bt-name .dots { border: 0; }
 .page .bt-gap { height: 7mm; }
@@ -127,54 +127,28 @@
 .page .rule { border: 0; border-top: 1.5px solid #000; margin: 6mm 0 3mm; }
 .page .dline { border-bottom: 1.5px dotted #000; height: 9mm; }
 .page .pb { break-after: page; }
-.page .slotrow { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0 0.55em; width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }
-.page .slot { display: flex; align-items: baseline; flex: 1 1 0; min-width: auto; }
+.page .slotrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.55em; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); overflow: hidden; }
+.page .slot { display: flex; align-items: baseline; flex: 1 1 auto; min-width: auto; }
 .page .slot-lab { flex: none; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; line-height: 1; }
-.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 1.2em; line-height: 1; padding-bottom: var(--dot-gap, 0.22em); border-bottom: 1.5px dotted #000; background: none; overflow: visible; }
+.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 0; line-height: 1; padding-bottom: 1px; border-bottom: 1.5px dotted #000; background: none; overflow: visible; }
 .page .slot-fill .strut { flex: none; width: 0; overflow: hidden; line-height: 1; }
-.page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1.2; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
-.page .slot-fill .dots { flex: 1 1 auto; min-width: 1.2em; height: auto; border-bottom: 0; background: none; }
+.page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
+.page .slot-fill .dots { flex: 1 1 auto; min-width: 0; height: auto; border-bottom: 0; background: none; }
 .page .slot-fill .dots.lead { flex: 0 0 3.2em; min-width: 3.2em; max-width: 3.2em; }
 /* เส้นจุดไข่ปลาถึงขอบขวาทุกบรรทัด — ใช้เส้นขอบ (พิมพ์ได้แม้ไม่เปิด Background graphics) ไม่ใช้ภาพพื้นหลัง */
 .page .p.edge-fill { position: relative; overflow: hidden; background: none; }
-.page .p.edge-fill .edge-run { position: relative; z-index: 1; }
-.page .p.edge-fill .edge-rules {
-  position: absolute;
-  left: 0; right: 0; top: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-.page .p.edge-fill .edge-rules i {
-  display: block;
-  height: calc(var(--fs, 18pt) * var(--lh, 1.32));
-  box-sizing: border-box;
+/* จุดเฉพาะใต้ข้อความ: ย่อหน้าแรกเริ่มหลังรอยย่อ ไม่มีจุดท้ายบรรทัดสุดท้ายที่ว่าง */
+.page .p.edge-fill .edge-run {
   border-bottom: 1.5px dotted #000;
+  padding-bottom: 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .page .p.edge-fill .mask,
 .page .p.edge-fill .ind {
   position: relative;
-  z-index: 1;
-  background-color: transparent;
+  background: none;
   box-shadow: none;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
-/* ปิดเส้นจุดใต้ป้ายด้วยแถบขอบขาว (พิมพ์ได้) อยู่หลังตัวอักษร จึงไม่บังเชิง ย */
-.page .p.edge-fill .mask::after,
-.page .p.edge-fill .ind::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: -0.1em;
-  right: -0.12em;
-  top: 0.85em;
-  height: 0.52em;
-  border: 0.14em solid #fff;
-  background: #fff;
-  box-sizing: border-box;
-  pointer-events: none;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
 }
 .page .p.edge-fill .val,
 .page .p.edge-fill .dots { background-color: transparent; box-shadow: none; text-decoration: none; border-bottom: 0; }
