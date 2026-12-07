@@ -1,0 +1,54 @@
+/**
+ * Cloudflare Workers — lawcraft
+ * ชื่อ Worker ต้องตรงกับที่สร้างในแดชบอร์ด ไม่งั้น Workers Builds จะพัง
+ *
+ * Workers Builds (ขึ้นอัตโนมัติเมื่อ push ไป GitHub) ตั้งในแดชบอร์ด ไม่เก็บในไฟล์นี้:
+ *   - Repository: devpcjengineering/lawcraft
+ *   - Production branch: main
+ *   - Build command: npm run build
+ *     (scripts/build-static.js รวมถึง scripts/version-assets.js ใส่ ?v= กันแคช)
+ *   - Deploy command: npx wrangler deploy
+ *   - Preview command: npx wrangler preview
+ *   - Root directory: /
+ * ไม่ใส่ build.command ในไฟล์นี้ เพื่อไม่ให้ build ซ้ำตอน wrangler deploy
+ *
+ * ยังไม่ผูกโดเมน law-craft.co — ทดสอบบน workers.dev ก่อน
+ * ห้ามใส่ความลับในไฟล์นี้ (ใช้ wrangler secret / แดชบอร์ด)
+ */
+{
+  "name": "lawcraft",
+  "account_id": "9c614291653a56d697239394d39858d4",
+  "compatibility_date": "2026-12-07",
+  "main": "workers/index.js",
+  "workers_dev": true,
+  "preview_urls": true,
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true }
+  },
+  "vars": {
+    "SITE_URL": "https://www.law-craft.co"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "force-trailing-slash",
+    "run_worker_first": [
+      "/api/*",
+      "/sitemap.xml",
+      "/sitemap-pages.xml",
+      "/sitemap-precedents-*",
+      "/precedents/*",
+      "/p/*",
+      "/workspace",
+      "/workspace/*",
+      "/admin",
+      "/admin/*",
+      "/articles",
+      "/articles/*",
+      "/portfolio",
+      "/portfolio/*",
+      "/"
+    ]
+  }
+}

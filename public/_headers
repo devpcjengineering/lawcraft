@@ -1,0 +1,32 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Strict-Transport-Security: max-age=63072000
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://static.cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+
+/workspace/*
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+
+/admin/*
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow
+
+# ลิงก์ใน HTML มี ?v= แฮชเนื้อหาแล้ว — แคชไฟล์นานได้ (คีย์แคชรวม query)
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/site/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/shared/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.ttf
+  Cache-Control: public, max-age=31536000, immutable

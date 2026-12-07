@@ -36,3 +36,8 @@ data/site.json
 
 data/content/
 .vercel
+
+# Cloudflare Workers
+.wrangler/
+.dev.vars
+.dev.vars.*
