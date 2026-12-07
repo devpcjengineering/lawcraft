@@ -193,6 +193,7 @@ function partyTypistBlocks(noun, name, roleWord = '', sigLabel = 'ผู้เ�
 
 function typistPartyName(c, role, selfParty = null) {
   if (role === 'จำเลย') {
+    if (selfParty) return partyName(selfParty);
     const x = defendants(c)[0];
     return x ? partyName(x) : '';
   }
@@ -224,10 +225,10 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
     return hasCounselTypist(c) ? counselTypistBlocks(c, noun) : partyTypistBlocks(noun, '', 'ทนายความ');
   }
   if (choice === DEFENDANT_SELF_COMPOSER) {
-    return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย'), DEFENDANT_SELF_COMPOSER, DEFENDANT_SELF_COMPOSER);
+    return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย', selfParty), DEFENDANT_SELF_COMPOSER, DEFENDANT_SELF_COMPOSER);
   }
   if (choice === 'จำเลย' || choice === 'โจทก์') {
-    return partyTypistBlocks(noun, typistPartyName(c, choice), choice);
+    return partyTypistBlocks(noun, typistPartyName(c, choice, selfParty), choice);
   }
   if (choice === 'ผู้รับมอบอำนาจ') {
     return partyTypistBlocks(noun, typistProxyName(c, typistSrc), 'ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ');
@@ -891,7 +892,7 @@ function answerDoc(c, idx) {
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
     sigBlock([{ label: df.length > 1 ? partyLabel(c, d) : 'จำเลย', name: `(${partyName(d)})` }]),
-    ...authorLine(c, 'คำให้การ', d),
+    ...authorLine(c, 'คำให้การ', d, c.answer),
   );
   return { id: 'answer', title: 'คำให้การจำเลย', blocks };
 }

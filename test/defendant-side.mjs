@@ -81,6 +81,49 @@ c.caseNoBlack = 'อ.123'; c.court = plCourt;
   assert.ok(!J(mdoc().blocks).includes('แนบท้ายคำฟ้อง'), 'ปิดเอกสารแนบ → ไม่อ้างถึง');
 }
 
+// ---- ผู้เรียงและเขียนหรือพิมพ์ท้ายคำให้การ เลือกได้เหมือนคำร้อง ----
+{
+  const typistPara = (doc) => doc.blocks.filter((b) => b.t === 'p').map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((x) => x.includes('ฉบับนี้ ข้าพเจ้า'));
+  const typistSigs = (doc) => doc.blocks.filter((b) => b.t === 'sig');
+  const ans = () => buildDocuments(c, data).find((x) => x.id === 'answer');
+  const keepAns = { ...c.answer };
+  const keepCounsel = c.counsel;
+  c.counsel = { ...(c.counsel || {}), enabled: true, prefix: 'นางสาว', first: 'มนธิรา', last: 'มณีรัตน์', license: '6504055' };
+  c.proxy = { ...(c.proxy || {}), holder: { ...(c.proxy?.holder || {}), prefix: 'นาย', first: 'นฤเบศน์', last: 'รักษ์วิจิตร' } };
+
+  c.answer = { ...c.answer, typistRole: '' };
+  let d = ans();
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ทนายความ ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.ok(!typistPara(d).includes('ใบอนุญาตที่') && !typistPara(d).includes('๖๕๐๔๐๕๕'), 'คำให้การกรณีทนายไม่ใส่ใบอนุญาต');
+
+  c.answer = { ...c.answer, typistRole: 'ทนายความ' };
+  d = ans();
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ทนายความ ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.equal(typistSigs(d).at(-1).lines[0].label, 'ผู้เรียงและเขียนหรือพิมพ์');
+  assert.equal(typistSigs(d).at(-1).lines[0].name, '(นางสาวมนธิรา มณีรัตน์)');
+
+  c.answer = { ...c.answer, typistRole: 'จำเลย' };
+  d = ans();
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายสมปอง จำเลยดี จำเลย ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.equal(typistSigs(d).at(-1).lines[0].label, 'ผู้เรียงและเขียนหรือพิมพ์');
+  assert.equal(typistSigs(d).at(-1).lines[0].name, '(นายสมปอง จำเลยดี)');
+
+  c.answer = { ...c.answer, typistRole: 'ผู้รับมอบอำนาจ' };
+  d = ans();
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.equal(typistSigs(d).at(-1).lines[0].label, 'ผู้รับมอบอำนาจ');
+  assert.equal(typistSigs(d).at(-1).lines[0].name, '(นายนฤเบศน์ รักษ์วิจิตร)');
+
+  c.answer = { ...c.answer, typistRole: 'จำเลยผู้เรียงและพิมพ์' };
+  d = ans();
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายสมปอง จำเลยดี จำเลยผู้เรียงและพิมพ์$/);
+  assert.equal(typistSigs(d).at(-1).lines[0].label, 'จำเลยผู้เรียงและพิมพ์');
+  assert.equal(typistSigs(d).at(-1).lines[0].name, '(นายสมปอง จำเลยดี)');
+
+  c.answer = keepAns;
+  c.counsel = keepCounsel;
+}
+
 // ---- กลับฝั่งโจทก์: ข้อมูลเดิมครบ ----
 const defSnapshot = J({ w: c.witnesses.map((w) => w.id), p: c.parties.map((p) => p.id), n: c.caseNoBlack });
 switchSide(c, 'plaintiff');

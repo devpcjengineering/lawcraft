@@ -1423,7 +1423,8 @@ function tabExtras() {
       <label class="f s6"><span>จำเลยผู้ให้การ</span><select data-bind="answer.defendantId" data-rerender="1">${dfs.map((d) => `<option value="${esc(d.id)}" ${c.answer.defendantId === d.id ? 'selected' : ''}>${esc(partyLabel(c, d))}: ${esc(partyName(d))}</option>`).join('')}</select></label>
       <label class="f s6"><span>แม่แบบ</span><select id="ans-tpl"><option value="">เลือกแม่แบบคำให้การ…</option>${ans.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
       <div class="f s12"><div><button class="btn outline" data-act="useAnswerTpl">ใช้แม่แบบนี้ (แทนที่ข้อความ)</button></div></div>`)}
-    ${group('ข้อความ', field('ข้อความคำให้การ (แยกข้อด้วยบรรทัดว่าง)', 'answer.text', { cls: 's12', type: 'textarea', rows: 9 }))}`)}
+    ${group('ข้อความ', field('ข้อความคำให้การ (แยกข้อด้วยบรรทัดว่าง)', 'answer.text', { cls: 's12', type: 'textarea', rows: 9 }))}
+    ${group('ผู้เรียงและเขียนหรือพิมพ์', select('', 'answer.typistRole', TYPIST_ROLE_CHOICES, { value: c.answer.typistRole || '', rerender: true, hint: typistRoleHint(c.answer), aria: 'ผู้เรียงและเขียนหรือพิมพ์', cls: 's12' }))}`)}
   ${docPanel(c, 'settlement', 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)', nCl ? `มีข้อตกลง ${nCl} ข้ออยู่แล้ว แต่ยังไม่ออกในชุด` : 'ยังไม่ได้ใช้', `
     ${group('แม่แบบ', `
       <label class="f s8"><span>แม่แบบ</span><select id="set-tpl"><option value="">เลือกแม่แบบสัญญา…</option>${sets.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
