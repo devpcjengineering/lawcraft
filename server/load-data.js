@@ -47,7 +47,7 @@ export function loadData() {
   };
 }
 
-const ARTICLE_ORDER = ['online-case-overview', 'digital-evidence', 'online-trading-fraud', 'online-trading-civil', 'online-defamation', 'online-threat-harassment', 'intimate-images', 'takedown-and-remedies'];
+const ARTICLE_ORDER = ['online-case-overview', 'when-to-hire-lawyer', 'online-case-mistakes', 'first-lawyer-consultation', 'digital-evidence', 'online-trading-fraud', 'online-trading-civil', 'online-defamation', 'online-threat-harassment', 'intimate-images', 'takedown-and-remedies'];
 
 /** บทความทั้งหมดจาก data/articles/*.json (เรียงตามลำดับที่กำหนด ที่เหลือตามชื่อ) */
 export function loadArticles() {

@@ -47,10 +47,22 @@ function firmBlock() {
 
 function structuredData() {
   document.querySelector('script[data-sf-ld]')?.remove();
+  // หากหน้ามี LegalService JSON-LD แบบสถิตอยู่แล้ว และหลังบ้านไม่ได้ตั้งค่าเพิ่มเติม ไม่ต้องแทรกซ้ำ
+  const hasStatic = [...document.querySelectorAll('script[type="application/ld+json"]')].some((s) => s.textContent.includes('"LegalService"'));
+  const o = config.office && config.office.entity ? config.office : null;
+  if (hasStatic && !o) return;
   const ld = document.createElement('script');
   ld.type = 'application/ld+json'; ld.dataset.sfLd = '1';
-  const o = config.office && config.office.entity ? config.office : null;
-  const data = { '@context': 'https://schema.org', '@type': 'LegalService', name: nameOf(), alternateName: config.name, url: location.origin + '/', areaServed: 'TH' };
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'LegalService',
+    name: nameOf(),
+    alternateName: config.name,
+    description: 'สำนักงานกฎหมาย LawCraft by PKT รับว่าความทั่วราชอาณาจักร ครบ 77 จังหวัด ปรึกษากฎหมายฟรี ฟ้องคดีอาญา คดีแพ่ง คดีออนไลน์ และร่างคำฟ้องตามแบบพิมพ์ศาลยุติธรรม',
+    url: location.origin + '/',
+    areaServed: { '@type': 'Country', name: 'ประเทศไทย (รับว่าความทั่วราชอาณาจักร 77 จังหวัด)' },
+    serviceType: ['ให้คำปรึกษากฎหมายฟรี', 'รับว่าความทั่วราชอาณาจักร', 'ฟ้องคดีอาญา', 'ฟ้องคดีแพ่ง', 'คดีออนไลน์', 'ร่างคำฟ้องและเอกสารยื่นศาล'],
+  };
   if (o) { data.legalName = o.entity; if (o.regNo) data.identifier = o.regNo; if (o.street || o.district || o.province) data.address = { '@type': 'PostalAddress', streetAddress: o.street, addressLocality: o.district, addressRegion: o.province, addressCountry: 'TH' }; }
   const tel = (config.contacts || []).find((c) => /^tel:/.test(c.href || ''));
   if (tel) data.telephone = tel.href.slice(4);
@@ -88,7 +100,7 @@ function footerHtml() {
   </div>`;
 }
 
-const DEFAULT_DESC = 'สำนักงานกฎหมาย LawCraft by PKT — ปรึกษาฟรี ปัญหามีทางออก และทุกทางออกเราออกแบบให้รอบคอบ ให้คำปรึกษากฎหมายฟรี ฟ้องคดี รับว่าความ ทั้งคดีอาญา คดีแพ่ง และคดีออนไลน์ ตั้งแต่ประเมินความเสี่ยง วางกลยุทธ์ ร่างคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม ไปจนถึงติดตามคดีจนถึงคำพิพากษา พร้อมฐานความรู้กฎหมายไทยให้ค้นมาตรา เขตอำนาจศาล และฎีกาได้เอง';
+const DEFAULT_DESC = 'สำนักงานกฎหมาย LawCraft by PKT — รับว่าความทั่วราชอาณาจักร ครบ 77 จังหวัด ทุกอำเภอ ทุกตำบลในไทย ให้คำปรึกษากฎหมายฟรี ฟ้องคดี รับว่าความ ทั้งคดีอาญา คดีแพ่ง และคดีออนไลน์ ตั้งแต่ประเมินความเสี่ยง วางกลยุทธ์ ร่างคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม ไปจนถึงติดตามคดีจนถึงคำพิพากษา พร้อมฐานความรู้กฎหมายไทยให้ค้นมาตรา เขตอำนาจศาล ค่านำหมาย และฎีกาได้เอง';
 
 /** ประกาศบนหัวเว็บ (ตั้งจากหลังบ้าน: เช่น วันหยุด/แจ้งข่าว) ปิดได้และจำไว้ในแท็บนี้ */
 function announce() {

@@ -105,7 +105,7 @@ async function initLibrary() {
     [entries.length, 'มาตราและมูลคดี'],
     [new Set(entries.map((e) => e.lawId)).size, 'ฉบับกฎหมาย'],
     [courts.length, 'ศาลทั่วประเทศ'],
-    [77, 'จังหวัด'],
+    [77, 'จังหวัดทั่วราชอาณาจักร'],
   ];
   $('#stats').innerHTML = stats.map(([n, l]) => `<div class="stat"><b data-n="${n}">0</b><span>${l}</span></div>`).join('');
   function countUp() {

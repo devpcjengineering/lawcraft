@@ -137,6 +137,7 @@ export function makeTemplate({ site, chrome }) {
       },
     ];
     if (page.faq?.length) graph.push({ '@type': 'FAQPage', mainEntity: page.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+    if (page.ldNodes?.length) graph.push(...page.ldNodes);
     if (page.ldExtra) graph.push(page.ldExtra); // token เช่น "@@PX_LD@@" — api/post.js แทนทั้งสตริง (รวมเครื่องหมายคำพูด) ด้วยโหนดจริง
     const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
     const t = esc(page.title), d = esc(page.description);
@@ -162,7 +163,7 @@ export function makeTemplate({ site, chrome }) {
 <meta property="og:image" content="${esc(img)}">${defaultImg ? `
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LawCraft by PKT — สำนักงานกฎหมาย ให้คำปรึกษากฎหมายฟรี ฟ้องคดี รับว่าความ">` : ''}
+<meta property="og:image:alt" content="LawCraft by PKT — สำนักงานกฎหมาย ให้คำปรึกษากฎหมายฟรี ฟ้องคดี รับว่าความทั่วราชอาณาจักร">` : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${t}">
 <meta name="twitter:description" content="${d}">

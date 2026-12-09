@@ -42,7 +42,7 @@ const mk = () => {
   const made = buildArticlePages({ dist: d, site: SITE, articles: r.articles, pages: r.pages });
   if (made.join() !== '/articles/page/2/') bad('ต้องสร้าง /articles/page/2/');
   const p1 = fs.readFileSync(path.join(d, 'articles/index.html'), 'utf8'), p2 = fs.readFileSync(path.join(d, 'articles/page/2/index.html'), 'utf8');
-  if ((p1.match(/class="ar-card"/g) || []).length !== 12 || (p2.match(/class="ar-card"/g) || []).length !== 2) bad('จำนวนการ์ดต่อหน้าไม่ถูก');
+  if ((p1.match(/class="ar-card"/g) || []).length !== 12 || (p2.match(/class="ar-card"/g) || []).length !== r.articles.length - 12) bad('จำนวนการ์ดต่อหน้าไม่ถูก');
   if (!p1.includes('rel="next"') || !p2.includes('rel="prev"') || !p2.includes(`<link rel="canonical" href="${SITE}/articles/page/2/">`) || !p2.includes('data-page="2"')) bad('หน้า 2: canonical/prev/next/data-page ไม่ครบ');
   if (!/<title>[^<]*หน้า 2<\/title>/.test(p2)) bad('หน้า 2: title ไม่มีเลขหน้า');
 }
