@@ -176,7 +176,7 @@ function plaintiffSigs(c, role = roleWord(c, 'plaintiff')) {
 function typistRoleOf(src) {
   const raw = src && typeof src === 'object' ? src.typistRole : src;
   const r = String(raw || '').trim();
-  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === 'ผู้รับมอบอำนาจ' || r === DEFENDANT_SELF_COMPOSER) ? r : '';
+  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === 'ผู้รับมอบอำนาจ' || r === 'ผู้ร้อง' || r === DEFENDANT_SELF_COMPOSER) ? r : '';
 }
 
 function hasCounselTypist(c) {
@@ -246,6 +246,13 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
   }
   if (choice === 'ผู้รับมอบอำนาจ') {
     return partyTypistBlocks(noun, typistProxyName(c, typistSrc), 'ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ');
+  }
+  if (choice === 'ผู้ร้อง') {
+    // ผู้ร้องเรียงเอง: ชื่อผู้ยื่นคำร้องฉบับนี้ (ถ้าระบุ) ไม่งั้นคู่ความฝ่ายแรกคนแรก
+    const m = typistSrc && typeof typistSrc === 'object' ? typistSrc : null;
+    const f = m ? motionFilerOf(c, m) : null;
+    const name = (f && filerFullName(f)) || (plaintiffs(c)[0] ? partyName(plaintiffs(c)[0]) : '');
+    return partyTypistBlocks(noun, name, 'ผู้ร้อง');
   }
   if (hasCounselTypist(c)) return counselTypistBlocks(c, noun);
   // ไม่มีทนาย: ชื่อที่ระบุไว้ (c.author) หรือคู่ความคนแรกของฝั่งที่ยื่น — พิมพ์ชื่อใต้ช่องลงชื่อด้วย (เดิมเว้นว่าง)

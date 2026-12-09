@@ -361,6 +361,17 @@ assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนา�
   assert.ok(sig.lines.some((l) => l.name === '(นายณัฐวัฒน์ จันทร์สว่างฯ)'), JSON.stringify(sig.lines));
 }
 
+// ผู้เรียงและเขียนหรือพิมพ์ = ผู้ร้อง (ผู้ยื่นคำร้องฉบับนี้)
+assert.ok(TYPIST_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง'));
+{
+  const x = structuredClone(c);
+  x.counsel = { ...x.counsel, enabled: false };
+  x.motions = [{ id: 'm-typ', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', typistRole: 'ผู้ร้อง', filerRole: 'ผู้ร้อง', filerPrefix: 'นาย', filerFirst: 'ณัฐวัฒน์', filerLast: 'จันทร์สว่าง' }];
+  const blocks = buildDocuments(x, data).find((y) => y.id === 'motion-m-typ').blocks;
+  const line = blocks.map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s));
+  assert.match(line, /คำร้องฉบับนี้ ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง ผู้เรียงและเขียนหรือพิมพ์/);
+}
+
 // เลือกบุคคลจากสมุดรายชื่อที่บันทึกจากการ์ดคู่ความ (role = plaintiff/defendant) ต้องใช้ได้ ไม่ขึ้น “ใช้รายการนี้ไม่ได้”
 {
   const rec = { id: 'b1', kind: 'party', label: 'นายณัฐวัฒน์ จันทร์สว่าง', data: { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', age: '19', occupation: 'นักศึกษา' } };
