@@ -79,7 +79,7 @@ for (const y of years) {
   yearLinks.set(y, set);
 }
 const pxChecked = pxSample.filter((p) => years.includes(+(/-(\d{4})-\d+\/$/.exec(p) || [])[1]));
-const pxRes = await pool(pxChecked, 6, async (p) => { const r = await get(p).catch(() => ({ status: 0, text: '' })); return { p, status: r.status, ...(r.text ? analyse(p, r.text) : {}), ctx: /class="px-context"/.test(r.text), linkedFromYear: yearLinks.get(+(/-(\d{4})-\d+\/$/.exec(p) || [])[1])?.has(p) }; });
+const pxRes = await pool(pxChecked, 6, async (p) => { const r = await get(p).catch(() => ({ status: 0, text: '' })); return { p, status: r.status, ...(r.text ? analyse(p, r.text) : {}), ctx: /class="px-(context|apply)"/.test(r.text), linkedFromYear: yearLinks.get(+(/-(\d{4})-\d+\/$/.exec(p) || [])[1])?.has(p) }; });
 issues.precedentNot200 = pxRes.filter((x) => x.status !== 200).map((x) => `${x.p} → ${x.status}`);
 issues.precedentNoCanonicalSelf = pxRes.filter((x) => x.status === 200 && !x.selfCanon).map((x) => x.p);
 issues.precedentNoBreadcrumb = pxRes.filter((x) => x.status === 200 && (!x.bc || !x.bcHtml)).map((x) => x.p);

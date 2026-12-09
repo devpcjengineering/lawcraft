@@ -26,6 +26,13 @@ assert.equal(dayOf('2026-10-04T18:30:00Z'), '2026-10-05', 'ISO UTC → วัน
 assert.equal(dayOf(new Date('2024-03-15T20:00:00Z')), '2024-03-16', 'Date object จาก pg → วันตามเวลาไทย');
 assert.equal(dayOf(''), ''); assert.equal(dayOf(undefined), ''); assert.equal(dayOf('ไม่ใช่วันที่'), '');
 assert.equal(dayOf('2999-01-01'), '', 'อนาคต = ไม่ใส่');
+// sitemap ฎีกา 10,000 แถวต่อไฟล์ต้องไม่กิน CPU จน Cloudflare Worker ตัด (error 1102) — toLocaleDateString(timeZone) ต่อแถวใช้ ~1 วินาที
+{
+  const d = new Date('2026-10-01T03:00:00Z'), t0 = performance.now();
+  for (let i = 0; i < 10000; i++) dayOf(d);
+  const ms = performance.now() - t0;
+  assert.ok(ms < 200, `dayOf 10,000 ครั้งต้องเร็ว (ได้ ${ms.toFixed(0)} ms)`);
+}
 assert.equal(maxDay('2026-01-02', '', '2026-03-04', 'x'), '2026-03-04');
 // แบ่งไฟล์ฎีกา: ครบทุกแถว ไม่เกินต่อไฟล์
 assert.equal(fileCount(0, 10000, 0), 0); assert.equal(fileCount(10000, 10000, 0), 1); assert.equal(fileCount(10001, 10000, 0), 2); assert.equal(fileCount(43000, 10000, 0), 5);

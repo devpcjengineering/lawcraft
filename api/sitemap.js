@@ -39,15 +39,19 @@ async function staticList(host, file) {
 }
 const staticIndex = (host) => staticList(host, 'articles-data/index.json');
 /** หน้าข้อมูลกฎหมายสถิต (เขตอำนาจศาล/ข้อกฎหมาย/ขั้นตอน/ฎีกา) จาก scripts/build-seo-pages.js: [{path,lastmod,priority}] */
-const TODAY = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+// วันที่ตามเวลาไทย (UTC+7 ไม่มีเวลาออมแสง) คำนวณตรง — ห้ามใช้ toLocaleDateString(timeZone) ต่อแถว:
+// ช้ามาก (~0.1 ms/ครั้ง) sitemap ฎีกา 10,000 แถวใช้ CPU ~1 วินาที จน Cloudflare Worker ตอบ 503 (error 1102 เกินโควตา CPU)
+const BKK_MS = 7 * 3600e3;
+const bkkDay = (ms) => new Date(ms + BKK_MS).toISOString().slice(0, 10);
+const TODAY = () => bkkDay(Date.now());
 /** วันที่ (YYYY-MM-DD, เวลาไทย) จากสตริงวันที่/ISO — ผิดรูปแบบหรืออยู่ในอนาคต = '' (ไม่แต่งวันที่) */
 export function dayOf(v) {
   let d = '';
-  if (v instanceof Date) { if (!isNaN(v)) d = v.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); }
+  if (v instanceof Date) { if (!isNaN(v)) d = bkkDay(v.getTime()); }
   else {
     const t = String(v || '').trim();
     d = /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '';
-    if (!d && /^\d{4}-\d{2}-\d{2}T/.test(t)) { const x = new Date(t); if (!isNaN(x)) d = x.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }); }
+    if (!d && /^\d{4}-\d{2}-\d{2}T/.test(t)) { const x = new Date(t); if (!isNaN(x)) d = bkkDay(x.getTime()); }
   }
   return d && d <= TODAY() ? d : '';
 }
@@ -123,7 +127,8 @@ export async function pagesSitemap(host) { return urlset(await pageRows(host)); 
 /** ฎีกาที่เข้า sitemap: ระเบียนหลัก (canonical) ที่ข้อความไม่บาง — ตรงกับที่หน้าฎีกาเปิด index (บาง = noindex จึงไม่ใส่) */
 export const INDEXABLE = `canonical and ${NOT_THIN}`;
 /** จำนวน URL ต่อไฟล์ (≤ 50,000 ตามข้อกำหนด; 10,000 ให้ฟังก์ชัน serverless ตอบทันเวลา) และเพดานรวม (0 = ไม่จำกัด; ใช้ถอยกลับได้ทันทีโดยตั้ง SITEMAP_PRECEDENTS_MAX=5000) */
-export const PER_FILE = Math.min(50000, Math.max(1000, parseInt(process.env.SITEMAP_PRECEDENTS_PER_FILE || '10000', 10) || 10000));
+// ไฟล์ละ 2,000 URL (เดิม 10,000): Cloudflare Worker แผนฟรีจำกัด CPU ~10 ms ต่อคำขอ — ไฟล์เล็กสร้างทันในโควตา ไม่ตอบ 503 (error 1102)
+export const PER_FILE = Math.min(50000, Math.max(1000, parseInt(process.env.SITEMAP_PRECEDENTS_PER_FILE || '2000', 10) || 2000));
 export const CAP = Math.max(0, parseInt(process.env.SITEMAP_PRECEDENTS_MAX || '0', 10) || 0);
 /** จำนวนไฟล์ฎีกาจากจำนวนฎีกา */
 export const fileCount = (total, per = PER_FILE, cap = CAP) => Math.ceil((cap ? Math.min(total, cap) : total) / per);
