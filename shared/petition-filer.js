@@ -153,6 +153,10 @@ export function detailsFromParty(p) {
     occupation: String(p.occupation || '').trim(),
     phone: String(p.phone || '').trim(),
     email: String(p.email || '').trim(),
+    ethnicity: String(p.ethnicity || '').trim(),
+    nationality: String(p.nationality || '').trim(),
+    fax: String(p.fax || '').trim(),
+    address: { ...emptyFilerAddress(), ...(p.address || {}) },
   };
 }
 
@@ -238,11 +242,20 @@ export function filerOpeningParts(filer, { secrets = true } = {}) {
 /** สถานะผู้แทนที่ไม่ระบุฝ่าย — คำขึ้นต้นพิมพ์ “…ของ {ผู้มอบอำนาจ/ผู้ที่ตนเป็นผู้แทน}” ต่อท้ายสถานะ */
 const GENERIC_REP = ['ผู้รับมอบอำนาจ', 'ผู้แทนโดยชอบธรรม'];
 
+/** ช่องที่อยู่ตามแบบพิมพ์ศาล (บ้านเลขที่ หมู่ ถนน ซอย ตำบล อำเภอ จังหวัด รหัสไปรษณีย์) */
+const ADDR_KEYS = ['no', 'moo', 'building', 'soi', 'road', 'sub', 'district', 'province', 'zip'];
+export const emptyFilerAddress = () => Object.fromEntries(ADDR_KEYS.map((k) => [k, '']));
+const cleanAddress = (a) => Object.fromEntries(ADDR_KEYS.map((k) => [k, sanitizePlain(a && typeof a === 'object' ? a[k] : '', 120)]));
+
 function readFilerInput(input) {
   if (!input || typeof input !== 'object') {
-    return { name: '', role: '', roleOther: '', principal: '', prefix: '', first: '', last: '', idCard: '', age: '', occupation: '', phone: '', email: '' };
+    return { name: '', role: '', roleOther: '', principal: '', prefix: '', first: '', last: '', idCard: '', age: '', occupation: '', phone: '', email: '', ethnicity: '', nationality: '', fax: '', address: null };
   }
   return {
+    ethnicity: input.ethnicity ?? input.filerEthnicity ?? '',
+    nationality: input.nationality ?? input.filerNationality ?? '',
+    fax: input.fax ?? input.filerFax ?? '',
+    address: input.address ?? input.filerAddress ?? null,
     name: input.name ?? input.filerName ?? '',
     role: input.role ?? input.filerRole ?? '',
     roleOther: input.roleOther ?? input.filerRoleOther ?? '',
@@ -335,10 +348,13 @@ export function parseFiler(input, c = {}, { required = false } = {}) {
   const email = String(raw.email || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, '').trim().slice(0, FILER_LIMITS.email);
   if (email && !EMAIL_RE.test(email)) return { ok: false, error: 'อีเมลไม่ถูกต้อง' };
 
+  // เชื้อชาติ สัญชาติ โทรสาร ที่อยู่ — พิมพ์ในคำขึ้นต้นเต็มรูปแบบตามแบบพิมพ์ศาล (ไม่ส่งให้โมเดล)
   const filer = {
     name, role, roleOther, principal,
     prefix: prefixC.value, first: firstC.value, last: lastC.value,
     idCard, age, occupation: occC.value, phone, email,
+    ethnicity: sanitizePlain(raw.ethnicity, 40), nationality: sanitizePlain(raw.nationality, 40), fax: cleanPhone(raw.fax),
+    address: cleanAddress(raw.address),
   };
   if (required && !name) return { ok: false, error: 'กรอกชื่อผู้ยื่นคำร้อง' };
   return { ok: true, filer };
@@ -396,6 +412,10 @@ export function filerToMotionFields(filer) {
     filerOccupation: filer.occupation || '',
     filerPhone: filer.phone || '',
     filerEmail: filer.email || '',
+    filerEthnicity: filer.ethnicity || '',
+    filerNationality: filer.nationality || '',
+    filerFax: filer.fax || '',
+    filerAddress: { ...emptyFilerAddress(), ...(filer.address || {}) },
   };
 }
 
@@ -421,7 +441,8 @@ export function filerFromPerson(rec, fallbackRole = '') {
   filerFromPerson.lastError = '';
   if (!rec) return null;
   const d = rec.data || {};
-  const role = filerRoleOf(d.role, fallbackRole);
+  // บุคคลจากการ์ดคู่ความ: ฐานะในคดีที่บันทึกมา (โจทก์/จำเลยของคดีอื่น) ไม่เกี่ยวกับคำร้องนี้ — ใช้สถานะที่เลือกอยู่ก่อน
+  const role = rec.kind === FILER_PERSON_KIND ? filerRoleOf(d.role, fallbackRole) : filerRoleOf(FILER_ROLES.includes(fallbackRole) ? fallbackRole : d.role, fallbackRole);
   const r = rec.kind === FILER_PERSON_KIND
     ? parseFiler({ ...d, role }, {}, { required: false })
     : parseFiler({ ...detailsFromParty(d), role }, {}, { required: false });

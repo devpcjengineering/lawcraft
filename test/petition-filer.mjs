@@ -336,6 +336,20 @@ c.motions = [{ id: 'm-rep', kind: 'คำร้อง', title: 'ทดสอบ'
   assert.match(open, /^ข้าพเจ้า นางสมศรี ใจดี ผู้แทนโดยชอบธรรมของ เด็กชายสมชาย ใจดี/, 'คำขึ้นต้น: ชื่อผู้แทน + ผู้แทนโดยชอบธรรมของ …');
 }
 assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนาจ', prefix: 'นาย', first: 'ก', last: 'ข', principal: 'บริษัท ค จำกัด' }), /ผู้รับมอบอำนาจของ บริษัท ค จำกัด/);
+// คำขึ้นต้นผู้ยื่นแบบเต็มตามแบบพิมพ์ศาล: เลขบัตร เชื้อชาติ สัญชาติ อาชีพ อายุ ที่อยู่ทุกช่อง โทรศัพท์ โทรสาร อีเมล (ว่าง = “-”)
+{
+  const party = { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', idCard: '1429900608075', age: '19', occupation: 'นักศึกษา', phone: '0937535407', email: 'cheerga50@gmail.com',
+    address: { no: '119/1', moo: '', building: '', soi: '', road: 'เลย-เชียงคาน', sub: 'กุดป่อง', district: 'เมืองเลย', province: 'เลย', zip: '42000' } };
+  const f = filerFromPerson({ id: 'p', kind: 'party', label: 'x', data: party }, 'ผู้ร้อง');
+  assert.equal(f.address.sub, 'กุดป่อง', 'ที่อยู่ติดมากับผู้ยื่นจากสมุดรายชื่อ');
+  c.motions = [{ id: 'm-full', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', ...filerToMotionFields(f) }];
+  const blocks = buildDocuments(c, data).find((x) => x.id === 'motion-m-full').blocks;
+  const open = blocks.map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((s) => s.startsWith('ข้าพเจ้า'));
+  for (const w of ['นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง', 'เลขประจำตัวประชาชน', 'เชื้อชาติ', 'สัญชาติ', 'อาชีพ นักศึกษา', 'อายุ', 'อยู่บ้านเลขที่ 119/1', 'หมู่ที่ -', 'ถนน เลย-เชียงคาน', 'ตรอก/ซอย -', 'กุดป่อง', 'เมืองเลย', 'จังหวัด เลย', 'รหัสไปรษณีย์ 42000', 'โทรศัพท์', 'โทรสาร -', 'ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com']) {
+    assert.ok(open.replace(/[๐-๙]/g, (d) => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d)).includes(w), `คำขึ้นต้นต้องมี “${w}”: ${open}`);
+  }
+}
+
 // เลือกบุคคลจากสมุดรายชื่อที่บันทึกจากการ์ดคู่ความ (role = plaintiff/defendant) ต้องใช้ได้ ไม่ขึ้น “ใช้รายการนี้ไม่ได้”
 {
   const rec = { id: 'b1', kind: 'party', label: 'นายณัฐวัฒน์ จันทร์สว่าง', data: { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', age: '19', occupation: 'นักศึกษา' } };

@@ -10,7 +10,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
 } from './model.js';
-import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, DEFENDANT_SELF_COMPOSER } from './petition-filer.js';
+import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -418,17 +418,23 @@ function motionFilerOf(c, m) {
   return r.ok ? r.filer : null;
 }
 
+/**
+ * คำขึ้นต้นของผู้ยื่นแบบเต็มตามแบบพิมพ์ศาล (เหมือนคู่ความในสำนวน):
+ * “ข้าพเจ้า {ชื่อ} {สถานะ} เลขประจำตัวประชาชน … เชื้อชาติ … สัญชาติ … อาชีพ … อายุ … ปี อยู่บ้านเลขที่ … หมู่ที่ … ถนน … ตรอก/ซอย …
+ *  ตำบล … อำเภอ … จังหวัด … รหัสไปรษณีย์ … โทรศัพท์ … โทรสาร … ไปรษณีย์อิเล็กทรอนิกส์ …” — ช่องที่ไม่มีข้อมูลพิมพ์ “-”
+ */
 function filerOpeningRuns(f) {
   const o = filerOpeningParts(f, { secrets: true });
-  const runs = [t('ข้าพเจ้า ')];
-  runs.push(o.name ? val(o.name) : dots(24));
-  if (o.status) runs.push(t(` ${o.status}`));
-  if (o.ofPrincipal) runs.push(t('ของ '), val(o.ofPrincipal)); // ผู้รับมอบอำนาจ/ผู้แทนโดยชอบธรรม (ไม่ระบุฝ่าย) ของใคร
-  for (const d of o.details) {
-    runs.push(t(' ' + d.label), val(d.value));
-    if (d.tail) runs.push(t(d.tail));
-  }
-  return runs.filter(Boolean);
+  const nm = filerFullName(f);
+  const named = !!(f.first || f.last);
+  const asParty = {
+    kind: 'person', prefix: named ? f.prefix || '' : '', first: named ? f.first || '' : nm, last: named ? f.last || '' : '',
+    idCard: f.idCard || '', ethnicity: f.ethnicity || '', nationality: f.nationality || '', occupation: f.occupation || '', age: f.age || '',
+    address: { ...emptyFilerAddress(), ...(f.address || {}) }, phone: f.phone ? formatFilerPhone(f.phone) : '', fax: f.fax || '', email: f.email || '',
+  };
+  if (!nm) return [t('ข้าพเจ้า '), dots(24), ...(o.status ? [t(` ${o.status}`)] : [])];
+  const label = `${o.status || ''}${o.ofPrincipal ? `ของ ${o.ofPrincipal}` : ''}`;
+  return [t('ข้าพเจ้า '), ...personRuns(asParty, label)];
 }
 
 function motionIntro(c, m) {

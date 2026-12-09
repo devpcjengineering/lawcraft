@@ -15,7 +15,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
-import { FILER_ROLES, isLegalRep, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
+import { FILER_ROLES, isLegalRep, emptyFilerAddress, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -937,6 +937,10 @@ function applyFilerObj(target, filer, { profileId = '', autoFrom = '' } = {}) {
     filerOccupation: f.occupation || '',
     filerPhone: f.phone || '',
     filerEmail: f.email || '',
+    filerEthnicity: f.ethnicity || '',
+    filerNationality: f.nationality || '',
+    filerFax: f.fax || '',
+    filerAddress: { ...emptyFilerAddress(), ...(f.address || {}) },
     filerProfileId: profileId,
     autoFrom,
   });
@@ -953,13 +957,16 @@ function autoFilerForRole(role, c) {
     || { ...d, name, role: r, roleOther: '', principal: defaultPrincipalFor(r, c) };
 }
 function defendantFiler(c) {
+  // คดีที่ฝ่ายที่สองเป็นผู้ตาย (จัดการมรดก) หรือไม่มีฝ่ายที่สอง: ผู้ยื่นเริ่มต้นคือฝ่ายแรก (ผู้ร้อง) ไม่ใช่ “จำเลย”
+  const B = roleWord(c, 'defendant');
+  if (!B || B === 'ผู้ตาย') return autoFilerForRole('โจทก์', c);
   return autoFilerForRole('จำเลย', c) || defaultFilerFromCase(c);
 }
 function applyDefendantDefault(target) {
-  applyFilerObj(target, defendantFiler(S.c), { autoFrom: 'จำเลย', profileId: '' });
+  const f = defendantFiler(S.c); applyFilerObj(target, f, { autoFrom: f?.role || 'จำเลย', profileId: '' });
 }
 function applyDefendantDefaultToMotion(m) {
-  applyFilerToMotion(m, defendantFiler(S.c), { filerProfileId: '', filerAutoFrom: 'จำเลย' });
+  const f = defendantFiler(S.c); applyFilerToMotion(m, f, { filerProfileId: '', filerAutoFrom: f?.role || 'จำเลย' });
 }
 function ensureAiFilerDefaults() {
   if (aiSt.filerName == null) applyDefendantDefault(aiSt);
@@ -998,6 +1005,7 @@ function aiFilerPayload() {
     name: aiSt.filerName, role: aiSt.filerRole || 'จำเลย', roleOther: aiSt.filerRoleOther,
     principal: aiSt.filerPrincipal, idCard: aiSt.filerIdCard, age: aiSt.filerAge,
     occupation: aiSt.filerOccupation, phone: aiSt.filerPhone, email: aiSt.filerEmail,
+    ethnicity: aiSt.filerEthnicity, nationality: aiSt.filerNationality, fax: aiSt.filerFax, address: aiSt.filerAddress,
   }, S.c, { required: true });
 }
 function filerProfileSelectHtml(selectedId, { id, onchange, disabled, i, autoFrom = '' }) {
@@ -1054,6 +1062,17 @@ function filerDetailHint(f) {
   if (String(idCard || '').replace(/\D/g, '').length === 13) bits.push(maskFilerId(idCard));
   return bits.join(' · ') || 'เลขบัตร อายุ อาชีพ โทรศัพท์ อีเมล';
 }
+/** ช่องเพิ่มของผู้ยื่นคำร้อง (เชื้อชาติ สัญชาติ โทรสาร ที่อยู่) — ใช้พิมพ์คำขึ้นต้นเต็มตามแบบพิมพ์ศาล */
+function filerMoreFields(i) {
+  const m = S.c.motions[i];
+  if (!m) return '';
+  if (!m.filerAddress || typeof m.filerAddress !== 'object') m.filerAddress = emptyFilerAddress();
+  const base = `motions.${i}`;
+  return `${field('เชื้อชาติ', base + '.filerEthnicity', { cls: 's4', ph: 'ไทย' })}
+    ${field('สัญชาติ', base + '.filerNationality', { cls: 's4', ph: 'ไทย' })}
+    ${field('โทรสาร', base + '.filerFax', { cls: 's4' })}
+    ${addressFields(base + '.filerAddress', { title: 'ที่อยู่ผู้ยื่น', building: false })}`;
+}
 function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseKey, includeBlankRole = false }) {
   const dis = disabled ? 'disabled' : '';
   const role = st.filerRole || (includeBlankRole ? '' : 'จำเลย');
@@ -1091,7 +1110,7 @@ function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseK
     <label class="f s3"><span>อาชีพ</span><input id="${prefix}-occ" ${i != null ? `data-bind="motions.${i}.filerOccupation"` : ''} value="${esc(st.filerOccupation || '')}" maxlength="${FILER_LIMITS.occupation}" placeholder="เช่น ค้าขาย" autocomplete="off" ${dis}></label>
     <label class="f s6"><span>เบอร์โทร</span><input id="${prefix}-phone" ${i != null ? `data-bind="motions.${i}.filerPhone"` : ''} value="${esc(st.filerPhone || '')}" maxlength="${FILER_LIMITS.phone}" inputmode="tel" placeholder="เช่น 0812345678" autocomplete="off" ${dis}></label>
     <label class="f s6"><span>อีเมล</span><input id="${prefix}-email" type="email" ${i != null ? `data-bind="motions.${i}.filerEmail"` : ''} value="${esc(st.filerEmail || '')}" maxlength="${FILER_LIMITS.email}" inputmode="email" placeholder="name@example.com" autocomplete="off" ${dis}></label>
-    ${other}${principal}
+    ${other}${principal}${i != null ? filerMoreFields(i) : ''}
     <div class="filer-extract s12"><button type="button" class="btn sm outline" data-act="extractFilerFromCase" ${iAttr} ${disabled || st.extractBusy ? 'disabled' : ''}>${st.extractBusy ? 'กำลังอ่านสำนวน…' : 'เติมจากสำนวน'}</button>
       <small class="hint">อ่านชื่อและรายละเอียดของสถานะที่เลือกจากสำนวนนี้ แล้วใส่ให้ตรวจก่อนใช้</small></div>`;
   const hint = filerDetailHint(st);
@@ -1548,7 +1567,7 @@ actions.motionFilerRole = (el) => {
     // ผู้รับมอบอำนาจ / ผู้แทนโดยชอบธรรม / ทนาย: ชื่อและรายละเอียดต้องเป็นของผู้ยื่นเอง ไม่ใช่ของคู่ความ
     // ล้างข้อมูลคู่ความที่เติมไว้ แล้วย้ายชื่อคู่ความไปเป็น “ผู้มอบอำนาจ / ผู้แทนของ”
     const partyWas = name;
-    Object.assign(m, { filerName: '', filerPrefix: 'นาย', filerFirst: '', filerLast: '', filerIdCard: '', filerAge: '', filerOccupation: '', filerPhone: '', filerEmail: '', filerProfileId: '' });
+    Object.assign(m, { filerName: '', filerPrefix: 'นาย', filerFirst: '', filerLast: '', filerIdCard: '', filerAge: '', filerOccupation: '', filerPhone: '', filerEmail: '', filerProfileId: '', filerEthnicity: '', filerNationality: '', filerFax: '', filerAddress: emptyFilerAddress() });
     if (!String(m.filerPrincipal || '').trim()) m.filerPrincipal = defaultPrincipalFor(m.filerRole, S.c) || partyWas || '';
   } else if (wasAuto) {
     m.filerName = defaultFilerNameFor(m.filerRole, S.c) || '';

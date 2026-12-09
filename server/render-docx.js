@@ -216,7 +216,7 @@ function blockToDocx(b) {
       const sk = courtSkIndent(b);
       return [
         new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ศาล '), dotted(b.court)], spacing: { before: mmToTwip(L['court.before'] * FIT), after: 0, line: lineSp() } }),
-        new Paragraph({ alignment: AlignmentType.CENTER, indent: ind, children: [txt('วันที่ '), dotted(b.day), txt(' เดือน '), dotted(b.month), txt(' พุทธศักราช '), dotted(b.year)], spacing: { after: 0, line: lineSp() } }),
+        new Paragraph({ alignment: AlignmentType.CENTER, indent: ind, children: [txt('วันที่ '), dotted(b.day, undefined, 6), txt(' เดือน '), dotted(b.month, undefined, 14), txt(' พุทธศักราช '), dotted(b.year, undefined, 8)], spacing: { after: 0, line: lineSp() } }),
         new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ความ '), dotted(b.kind, undefined, 6)], spacing: { after: mmToTwip(L['court.after'] * FIT), line: lineSp() } }),
       ];
     }
