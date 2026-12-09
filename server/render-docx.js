@@ -224,7 +224,7 @@ function blockToDocx(b) {
       const rows = [];
       const mk = (list, label) => (list.length ? list : [{ name: '', label }]);
       const wMm = textWidthMm();
-      const sides = [...mk(b.pl, 'โจทก์'), null, ...mk(b.df, 'จำเลย')];
+      const sides = b.single && !b.df.length ? mk(b.pl, b.plLabel || 'โจทก์') : [...mk(b.pl, b.plLabel || 'โจทก์'), null, ...mk(b.df, b.dfLabel || 'จำเลย')];
       let lines = 0;
       for (const x of sides) {
         if (!x) { rows.push(new Paragraph({ children: [], spacing: { after: Math.round(120 * FIT) }, ...paraMark() })); continue; }
@@ -375,7 +375,7 @@ function estimateBlockMm(b, k) {
       const cwBt = 16 * 0.3528 * k * 0.365;
       const nlBt = (text, w = W) => wrapLines(text, w * 0.985, cwBt, 0);
       const side = (list) => (list.length ? list : [{ name: '', label: 'โจทก์' }]).reduce((h, x) => h + nlBt(x.name || '', W * 0.68) * (betweenMm + sp(40)), 0);
-      return Math.max(16 * k, side(b.pl) + sp(120) + side(b.df)) + (L['between.before'] + L['between.after']) * k;
+      return Math.max(16 * k, side(b.pl) + (b.single && !b.df.length ? 0 : sp(120) + side(b.df))) + (L['between.before'] + L['between.after']) * k;
     }
     case 'p': {
       const hang = b.hang ? b.indent * 10 : 0, first = !b.hang && b.indent ? b.indent * 10 : 0;

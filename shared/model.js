@@ -27,6 +27,8 @@ export function newCase(type = 'criminal') {
     date: todayParts(),
     amount: { baht: '', satang: '' },
     parties: [newParty('plaintiff'), newParty('defendant')],
+    partyPreset: 'pd',                            // รูปแบบคำเรียกคู่ความ (PARTY_PRESETS): pd = โจทก์/จำเลย · estate = ผู้ร้อง/ผู้ตาย · objector · single · accused · contempt · rehab · custom
+    partyWords: { first: '', second: '' },        // custom: คำเรียกฝ่ายแรก/ฝ่ายที่สอง (ฝ่ายที่สองว่าง = คดีฝ่ายเดียว)
     counsel: {
       enabled: false, prefix: 'นาย', first: '', last: '', license: '', idCard: '',
       practice: '', date: { d: '', m: '', y: '' },
@@ -138,18 +140,63 @@ export function ensureBasePrayer(c) {
   return c;
 }
 
+// ---------- ฐานะคู่ความ ----------
+// คู่ความไม่ได้มีแค่โจทก์/จำเลย — ภายในยังเก็บเป็น 2 ฝ่ายเหมือนเดิม (role: 'plaintiff' = ฝ่ายที่ยื่น/ฝ่ายแรก, 'defendant' = ฝ่ายที่สอง)
+// แต่คำเรียกในเอกสารเปลี่ยนตามรูปแบบคดี (c.partyPreset) และแต่ละคนตั้งฐานะเฉพาะตัวได้ (p.title เช่น โจทก์ร่วม ผู้ร้องสอด)
+// second: null = คดีฝ่ายเดียว (ไม่มีฝ่ายที่สอง — เช่น คดีไม่มีข้อพิพาท ป.วิ.พ. ม.188)
+export const PARTY_PRESETS = [
+  { key: 'pd', first: 'โจทก์', second: 'จำเลย', label: 'โจทก์ / จำเลย', hint: 'คดีแพ่งและคดีอาญาทั่วไป (คดีมีข้อพิพาท)' },
+  { key: 'estate', first: 'ผู้ร้อง', second: 'ผู้ตาย', label: 'ผู้ร้อง / ผู้ตาย (จัดการมรดก)', hint: 'ร้องขอตั้งผู้จัดการมรดก (ป.พ.พ. ม.1713) — ฝ่ายที่สองคือเจ้ามรดกผู้ตาย ระบุชื่อพอ ; มีผู้คัดค้านให้เพิ่มคนแล้วตั้งฐานะเป็น “ผู้คัดค้าน”' },
+  { key: 'objector', first: 'ผู้ร้อง', second: 'ผู้คัดค้าน', label: 'ผู้ร้อง / ผู้คัดค้าน', hint: 'คดีที่เริ่มด้วยคำร้องขอแล้วมีผู้คัดค้าน เช่น คัดค้านการตั้งผู้จัดการมรดก เพิกถอนคำชี้ขาดอนุญาโตตุลาการ ยึดทรัพย์ตามกฎหมายฟอกเงิน' },
+  { key: 'single', first: 'ผู้ร้อง', second: null, label: 'ผู้ร้อง (ฝ่ายเดียว)', hint: 'คดีไม่มีข้อพิพาท (ป.วิ.พ. ม.188) เช่น ขอเป็นผู้ปกครอง ขอให้เป็นคนสาบสูญ ขอเปลี่ยนชื่อในทะเบียน — ไม่มีคู่ความอีกฝ่าย' },
+  { key: 'accused', first: 'ผู้ร้อง', second: 'ผู้ต้องหา', label: 'ผู้ร้อง / ผู้ต้องหา', hint: 'คำร้องขอฝากขัง/ผัดฟ้อง (ป.วิ.อ. ม.87) — ผู้ร้องคือพนักงานสอบสวนหรือพนักงานอัยการ' },
+  { key: 'contempt', first: 'ผู้กล่าวหา', second: 'ผู้ถูกกล่าวหา', label: 'ผู้กล่าวหา / ผู้ถูกกล่าวหา', hint: 'คดีละเมิดอำนาจศาล (ป.วิ.พ. ม.31–33)' },
+  { key: 'rehab', first: 'ผู้ร้องขอ', second: 'ลูกหนี้', label: 'ผู้ร้องขอ / ลูกหนี้ (ฟื้นฟูกิจการ)', hint: 'คดีฟื้นฟูกิจการของลูกหนี้ (พ.ร.บ.ล้มละลาย หมวด 3/1)' },
+  { key: 'custom', first: '', second: '', label: 'กำหนดเอง', hint: 'พิมพ์คำเรียกฝ่ายแรกและฝ่ายที่สองเอง (เว้นฝ่ายที่สองว่าง = คดีฝ่ายเดียว)' },
+];
+/** ฐานะเฉพาะตัวที่ตั้งให้คู่ความแต่ละคนได้ (นอกเหนือคำเรียกหลักของฝ่าย) — แสดงในหัวเอกสาร “ระหว่าง” และป้ายลงชื่อ */
+export const PARTY_TITLES = [
+  ['', 'ตามคำเรียกของฝ่าย'],
+  ['โจทก์ร่วม', 'โจทก์ร่วม (ป.วิ.อ. ม.30)'],
+  ['จำเลยร่วม', 'จำเลยร่วม (ป.วิ.พ. ม.57(3))'],
+  ['ผู้ร้องสอด', 'ผู้ร้องสอด (ป.วิ.พ. ม.57)'],
+  ['ผู้ร้อง', 'ผู้ร้อง (เช่น ร้องขอให้ปล่อยทรัพย์ ม.323 ขอคืนของกลาง ป.อ. ม.36)'],
+  ['ผู้คัดค้าน', 'ผู้คัดค้าน'],
+  ['ผู้ตาย', 'ผู้ตาย (เจ้ามรดก)'],
+  ['ผู้ร้องขอ', 'ผู้ร้องขอ'],
+  ['ผู้ถูกกล่าวหา', 'ผู้ถูกกล่าวหา'],
+  ['ผู้ต้องหา', 'ผู้ต้องหา'],
+];
+export const partyPreset = (c) => PARTY_PRESETS.find((x) => x.key === c?.partyPreset) || PARTY_PRESETS[0];
+/** คำเรียกของฝ่าย role ('plaintiff' | 'defendant') ในคดีนี้ ; ฝ่ายที่สองของคดีฝ่ายเดียว = '' */
+export function roleWord(c, role) {
+  const pr = partyPreset(c);
+  if (pr.key === 'custom') {
+    const w = String((role === 'defendant' ? c?.partyWords?.second : c?.partyWords?.first) || '').trim();
+    return role === 'defendant' ? w : (w || 'โจทก์');
+  }
+  return (role === 'defendant' ? pr.second : pr.first) || '';
+}
+/** คดีฝ่ายเดียว (ไม่มีฝ่ายที่สอง) */
+export const singleSided = (c) => !roleWord(c, 'defendant');
+
 export function plaintiffs(c) { return c.parties.filter((p) => p.role === 'plaintiff'); }
 export function defendants(c) { return c.parties.filter((p) => p.role === 'defendant'); }
 
 export function partyLabel(c, p) {
-  const list = c.parties.filter((x) => x.role === p.role);
-  const base = p.role === 'plaintiff' ? 'โจทก์' : p.role === 'defendant' ? 'จำเลย' : p.role;
+  const own = String(p.title || '').trim();
+  if (own) { // ฐานะเฉพาะตัว: นับลำดับเฉพาะคนที่มีฐานะเดียวกัน
+    const same = c.parties.filter((x) => String(x.title || '').trim() === own);
+    return same.length > 1 ? `${own}ที่ ${same.indexOf(p) + 1}` : own;
+  }
+  const list = c.parties.filter((x) => x.role === p.role && !String(x.title || '').trim());
+  const base = p.role === 'plaintiff' || p.role === 'defendant' ? roleWord(c, p.role) : p.role;
   return list.length > 1 ? `${base}ที่ ${list.indexOf(p) + 1}` : base;
 }
 
 /** ชื่อฝั่งที่มีหลายคน: ใช้คนแรกเป็นหลัก เช่น "นายกันต์กร ตระกูลศรี ที่ 1 กับพวกรวม 3 คน" */
 export function groupName(c, role) {
-  const list = c.parties.filter((x) => x.role === role);
+  const list = c.parties.filter((x) => x.role === role && !String(x.title || '').trim());
   if (!list.length) return '';
   const first = partyName(list[0]);
   return list.length > 1 ? `${first} ที่ 1 กับพวกรวม ${list.length} คน` : first;
@@ -530,7 +577,7 @@ export function validateCase(c, idx) {
   if (sideOf(c) === 'defendant') {
     // ฝั่งจำเลย: ตรวจเฉพาะข้อมูลที่ใช้ในเอกสารของจำเลย (ไม่มีข้อหา/ข้อเท็จจริง/คำขอ/เลขประชาชนโจทก์/การส่งหมาย)
     if (!c.court) add('error', 'ยังไม่ได้ระบุศาล', 'case');
-    if (!pl.length || !df.length || ![...pl, ...df].every((p) => partyName(p))) add('error', 'ยังไม่ได้ระบุชื่อโจทก์/จำเลย', 'parties');
+    if (!pl.length || !df.length || ![...pl, ...df].every((p) => partyName(p))) add('error', `ยังไม่ได้ระบุชื่อ${roleWord(c, 'plaintiff')}/${roleWord(c, 'defendant') || 'คู่ความ'}`, 'parties');
     if (!filledStr(c.caseNoBlack)) add('warn', 'ยังไม่ได้ระบุเลขคดีดำ — เอกสารจะเว้นจุดไข่ปลาให้เขียนเติม', 'case');
     if (!filledStr(c.receivedDate)) add('warn', 'ยังไม่ได้ระบุวันที่รับฟ้อง', 'case');
     const unnamed = (c.witnesses || []).filter((w) => !wFilled(w.name));
@@ -546,12 +593,14 @@ export function validateCase(c, idx) {
     return out;
   }
   if (!c.court) add('error', 'ยังไม่ได้เลือกศาล', 'case');
-  if (!pl.length) add('error', 'ยังไม่มีโจทก์', 'parties');
-  if (!df.length) add('error', 'ยังไม่มีจำเลย', 'parties');
+  if (!pl.length) add('error', `ยังไม่มี${roleWord(c, 'plaintiff')}`, 'parties');
+  if (!df.length && !singleSided(c)) add('error', `ยังไม่มี${roleWord(c, 'defendant')}`, 'parties');
   for (const p of c.parties) {
+    if (p.role === 'defendant' && singleSided(c) && !String(p.title || '').trim() && !partyName(p)) continue; // คดีฝ่ายเดียว: การ์ดฝ่ายที่สองที่ว่างไว้ไม่ใช้
     const lbl = partyLabel(c, p);
     if (!partyName(p)) add('error', `${lbl}: ยังไม่ได้กรอกชื่อ`, 'parties');
     if (p.role === 'plaintiff' && p.kind === 'person' && !p.idCard) add('warn', `${lbl}: ไม่ได้ระบุเลขประจำตัวประชาชน`, 'parties');
+    if (lbl === 'ผู้ตาย' || String(p.title || '').trim() === 'ผู้ตาย') continue; // ผู้ตาย (เจ้ามรดก) ระบุชื่อพอ
     if (!p.address.province && !p.address.no) add('warn', `${lbl}: ยังไม่ได้ระบุที่อยู่/ภูมิลำเนา`, 'parties');
   }
   if (c.type === 'criminal' && !c.charges.length) add('error', 'ยังไม่ได้เลือกข้อหา/ฐานความผิด', 'charges');

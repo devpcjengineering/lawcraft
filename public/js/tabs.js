@@ -6,6 +6,7 @@ import {
   WITNESS_KINDS, newWitness, emptyAddress, witnessKind, witnessSummonsPlan, witnessWantsSummons, witnessAddrText, witnessWho,
   witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
   applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
+  PARTY_PRESETS, PARTY_TITLES, partyPreset, roleWord, singleSided,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
 import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder } from '/shared/docs.js';
@@ -14,7 +15,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
-import { FILER_ROLES, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
+import { FILER_ROLES, isLegalRep, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -252,7 +253,8 @@ function partyCard(p, i) {
       ${field('อาคาร/หมู่บ้าน', base + '.address.building', { cls: 's12' })}`;
   const body = `
     <div class="item-toolbar">
-      ${sideOf(S.c) === 'defendant' ? '' : select('', base + '.role', [['plaintiff', 'โจทก์'], ['defendant', 'จำเลย']], { rerender: true, aria: 'บทบาทในคดี' })}
+      ${sideOf(S.c) === 'defendant' ? '' : select('', base + '.role', [['plaintiff', `ฝ่าย${roleWord(S.c, 'plaintiff')}`], ['defendant', singleSided(S.c) ? 'ฝ่ายอื่น' : `ฝ่าย${roleWord(S.c, 'defendant')}`]], { rerender: true, aria: 'ฝ่ายในคดี' })}
+      ${select('', base + '.title', PARTY_TITLES, { rerender: true, aria: 'ฐานะเฉพาะตัว (เช่น โจทก์ร่วม ผู้ร้องสอด ผู้คัดค้าน)', value: p.title || '' })}
       ${select('', base + '.kind', [['person', 'บุคคลธรรมดา'], ['juristic', 'นิติบุคคล']], { rerender: true, aria: 'ประเภทบุคคล' })}
       <span class="grow"></span>
       <div class="tb-book">${mine.length ? `<select data-onchange="usePerson" data-i="${i}" aria-label="เลือกจากสมุดรายชื่อ"><option value="">เลือกจากสมุดรายชื่อ…</option>${mine.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select>` : ''}
@@ -294,8 +296,8 @@ function addressBookPanel() {
   const list = all.filter((x) => !q || `${x.label} ${x.data?.idCard || ''} ${x.data?.address?.province || ''} ${x.data?.occupation || ''}`.toLowerCase().includes(q));
   const row = (x) => `<div class="book-row"><div class="book-info"><b>${esc(x.label)}</b>
       <small>${[x.data?.kind === 'juristic' ? 'นิติบุคคล' : '', maskId(x.data?.idCard), x.data?.address?.province && 'จ.' + x.data.address.province, x.data?.occupation].filter(Boolean).map(esc).join(' · ')}</small></div>
-    <div class="book-act"><button class="btn sm outline" data-act="addFromBook" data-id="${esc(x.id)}" data-role="plaintiff">${icon('plus', { size: 14 })}เป็นโจทก์</button>
-      <button class="btn sm outline" data-act="addFromBook" data-id="${esc(x.id)}" data-role="defendant">${icon('plus', { size: 14 })}เป็นจำเลย</button>
+    <div class="book-act"><button class="btn sm outline" data-act="addFromBook" data-id="${esc(x.id)}" data-role="plaintiff">${icon('plus', { size: 14 })}เป็น${esc(roleWord(S.c, 'plaintiff'))}</button>
+      <button class="btn sm outline" data-act="addFromBook" data-id="${esc(x.id)}" data-role="defendant">${icon('plus', { size: 14 })}เป็น${esc(roleWord(S.c, 'defendant') || 'คู่ความอื่น')}</button>
       <button class="btn sm danger" data-act="delBook" data-id="${esc(x.id)}" aria-label="ลบ ${esc(x.label)} ออกจากสมุดรายชื่อ">ลบ</button></div></div>`;
   const body = all.length
     ? `<div class="book-search"><input type="search" id="pb-q" data-oninput="setPbQ" value="${esc(S.ui.pbQ || '')}" placeholder="ค้นหาชื่อ / เลขบัตร / จังหวัด" aria-label="ค้นหาในสมุดรายชื่อ"></div>
@@ -304,26 +306,40 @@ function addressBookPanel() {
   return disclose('book', `<span class="book-ico" aria-hidden="true">${icon('bookmark', { size: 18 })}</span><b>สมุดรายชื่อ</b><span class="hint">${all.length} รายการ · เลือกเป็นโจทก์/จำเลยได้ทันที</span>`, body + `<div class="book-more"><button type="button" class="btn sm outline" data-act="openBook">${icon('users', { size: 15 })}จัดการสมุดรายชื่อ — เพิ่มบุคคล/ทนายโดยตรง</button></div>`, { cls: 'book', open: false });
 }
 
+/** รูปแบบคู่ความของคดี (โจทก์/จำเลย · ผู้ร้อง/ผู้ตาย · ผู้ร้อง/ผู้คัดค้าน · ผู้ร้องฝ่ายเดียว …) */
+function partyPresetPanel(c) {
+  const pr = partyPreset(c);
+  const custom = pr.key === 'custom';
+  if (!c.partyWords || typeof c.partyWords !== 'object') c.partyWords = { first: '', second: '' }; // คดีเก่ายังไม่มีช่องนี้
+  return `<div class="panel"><h3>ฐานะคู่ความในคดี</h3>
+    <div class="grid">${select('รูปแบบคู่ความ', 'partyPreset', PARTY_PRESETS.map((x) => [x.key, x.label]), { cls: 's6', rerender: true, value: pr.key, hint: pr.hint })}
+      ${custom ? `${field('คำเรียกฝ่ายแรก (ฝ่ายที่ยื่น)', 'partyWords.first', { cls: 's3', ph: 'เช่น ผู้ร้อง', rerender: true })}${field('คำเรียกฝ่ายที่สอง (ว่าง = ฝ่ายเดียว)', 'partyWords.second', { cls: 's3', ph: 'เช่น ผู้คัดค้าน', rerender: true })}` : ''}</div>
+    <p class="hint">คำเรียกนี้ใช้ในหัว “ระหว่าง” ป้ายลงชื่อ และถ้อยคำในเอกสารทุกฉบับ · คู่ความแต่ละคนตั้งฐานะเฉพาะตัวได้อีก (เช่น โจทก์ร่วม ผู้ร้องสอด ผู้คัดค้าน) ในการ์ดของคนนั้น</p></div>`;
+}
+
 function tabParties() {
   const c = S.c;
   const pl = plaintiffs(c), df = defendants(c);
   const defSide = sideOf(c) === 'defendant';
+  const A = roleWord(c, 'plaintiff'), B = roleWord(c, 'defendant');
+  const single = singleSided(c);
   const multi = !defSide && (pl.length > 1 || df.length > 1);
-  const side = (title, list, role) => `<h3 class="sec-h">${title} <span class="cnt">${list.length} คน</span></h3>
-    ${list.length ? list.map((p) => partyCard(p, c.parties.indexOf(p))).join('') : emptyBox(`ยังไม่มี${title} — กด “เพิ่ม${title}”`, 'user')}`;
+  const side = (title, list, role) => `<h3 class="sec-h">${esc(title)} <span class="cnt">${list.length} คน</span></h3>
+    ${list.length ? list.map((p) => partyCard(p, c.parties.indexOf(p))).join('') : emptyBox(`ยังไม่มี${esc(title)} — กด “เพิ่ม${esc(title)}”`, 'user')}`;
   return `
-  ${pageHead('คู่ความ', defSide ? 'ฝั่งจำเลย: ระบุชื่อโจทก์แค่ชื่อพอ · ข้อมูลจำเลยกรอกละเอียด (ที่อยู่ เลขประจำตัว ฯลฯ)' : 'ระบุโจทก์และจำเลย ระบบนำไปเติมทุกแบบฟอร์มให้')}
+  ${pageHead('คู่ความ', defSide ? `ฝั่ง${esc(B || 'จำเลย')}: ระบุชื่อ${esc(A)}แค่ชื่อพอ · ข้อมูล${esc(B || 'จำเลย')}กรอกละเอียด (ที่อยู่ เลขประจำตัว ฯลฯ)` : `ระบุ${esc(A)}${single ? '' : `และ${esc(B)}`} ระบบนำไปเติมทุกแบบฟอร์มให้`)}
+  ${defSide ? '' : partyPresetPanel(c)}
   <div class="toolbar">
-    <button class="btn outline" data-act="addParty" data-role="plaintiff">${icon('plus', { size: 16 })}เพิ่มโจทก์</button>
-    <button class="btn outline" data-act="addParty" data-role="defendant">${icon('plus', { size: 16 })}เพิ่มจำเลย</button>
+    <button class="btn outline" data-act="addParty" data-role="plaintiff">${icon('plus', { size: 16 })}เพิ่ม${esc(A)}</button>
+    <button class="btn outline" data-act="addParty" data-role="defendant">${icon('plus', { size: 16 })}${single ? 'เพิ่มผู้คัดค้าน/คู่ความอื่น' : `เพิ่ม${esc(B)}`}</button>
     <span class="grow"></span>
-    ${defSide ? '' : `<button class="btn" data-act="swapRoles" title="สลับสถานะ โจทก์ ↔ จำเลย ทั้งหมด">${icon('swap', { size: 16 })}สลับโจทก์/จำเลย</button>`}
+    ${defSide || single ? '' : `<button class="btn" data-act="swapRoles" title="สลับสถานะ ${esc(A)} ↔ ${esc(B)} ทั้งหมด">${icon('swap', { size: 16 })}สลับ${esc(A)}/${esc(B)}</button>`}
   </div>
   ${multi ? `<div class="caution note-multi">${icon('info', { size: 18 })}<div>มีคู่ความหลายคน — หัวเอกสารใช้คนแรกเป็นหลัก (“นาย… ที่ ๑ กับพวกรวม … คน”) และระบบสร้างเอกสารแนบท้ายคำฟ้องที่มีรายละเอียดทุกคนให้
     <div class="caution-act">${check('ออกเอกสารแนบท้ายคำฟ้องในชุด', 'docs.attachment', { sw: true })}</div></div></div>` : ''}
   ${addressBookPanel()}
-  ${side('โจทก์', pl, 'plaintiff')}
-  ${side('จำเลย', df, 'defendant')}`;
+  ${side(A, pl, 'plaintiff')}
+  ${single && !df.length ? '' : side(single ? 'คู่ความอื่น (ผู้คัดค้าน ฯลฯ)' : B, df, 'defendant')}`;
 }
 
 actions.addParty = (el) => { S.c.parties.push(newParty(el.dataset.role)); rerender(); hooks.changed(); };
@@ -356,7 +372,7 @@ actions.usePerson = (el) => {
   const rec = S.people.find((x) => x.id === el.value);
   if (!rec) return;
   const i = +el.dataset.i, old = S.c.parties[i];
-  S.c.parties[i] = fromRecord(rec, old.role, old.id);
+  S.c.parties[i] = { ...fromRecord(rec, old.role, old.id), title: old.title || '' }; // คงฐานะเฉพาะตัวเดิม (เช่น โจทก์ร่วม)
   rerender(); hooks.changed();
 };
 
@@ -367,7 +383,7 @@ actions.addFromBook = (el) => {
   const blank = S.c.parties.findIndex((x) => x.role === role && !partyName(x));
   if (blank >= 0) S.c.parties[blank] = fromRecord(rec, role, S.c.parties[blank].id);
   else S.c.parties.push(fromRecord(rec, role));
-  hooks.toast(`เพิ่ม “${rec.label}” เป็น${role === 'plaintiff' ? 'โจทก์' : 'จำเลย'}แล้ว`);
+  hooks.toast(`เพิ่ม “${rec.label}” เป็น${roleWord(S.c, role) || 'คู่ความอื่น'}แล้ว`);
   rerender(); hooks.changed();
 };
 actions.delBook = async (el) => {
@@ -1046,11 +1062,26 @@ function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseK
     ? `<label class="f s12"><span>ระบุสถานะ</span><input id="${prefix}-other" ${i != null ? `data-bind="motions.${i}.filerRoleOther"` : ''} value="${esc(st.filerRoleOther || '')}" maxlength="${FILER_LIMITS.roleOther}" placeholder="เช่น ผู้จัดการมรดก" autocomplete="off" ${dis}></label>`
     : '';
   const principal = filerNeedsPrincipal(role)
-    ? `<label class="f s12"><span>ผู้มอบอำนาจ</span><input id="${prefix}-principal" ${i != null ? `data-bind="motions.${i}.filerPrincipal"` : ''} value="${esc(st.filerPrincipal || '')}" maxlength="${FILER_LIMITS.principal}" placeholder="${esc(defaultPrincipalFor(role, S.c) || 'ชื่อผู้มอบอำนาจ')}" autocomplete="off" ${dis}></label>`
+    ? `<label class="f s12"><span>${isLegalRep(role) ? 'เป็นผู้แทนโดยชอบธรรมของ (ผู้เยาว์/ผู้ไร้ความสามารถ)' : 'ผู้มอบอำนาจ'}</span><input id="${prefix}-principal" ${i != null ? `data-bind="motions.${i}.filerPrincipal"` : ''} value="${esc(st.filerPrincipal || '')}" maxlength="${FILER_LIMITS.principal}" placeholder="${esc(defaultPrincipalFor(role, S.c) || (isLegalRep(role) ? 'เช่น เด็กชายสมชาย ใจดี' : 'ชื่อผู้มอบอำนาจ'))}" autocomplete="off" ${dis}></label>`
     : '';
-  const roleOpts = (includeBlankRole ? [['', 'ตามฝั่งสำนวน'], ...FILER_ROLES] : FILER_ROLES)
+  // ตัวเลือกสถานะแสดงตามคำเรียกคู่ความของคดี (เช่น “ผู้รับมอบอำนาจโจทก์” → “ผู้รับมอบอำนาจผู้ร้อง”) ค่าที่เก็บคงเดิม
+  const A = roleWord(S.c, 'plaintiff'), B = roleWord(S.c, 'defendant');
+  const pd = partyPreset(S.c).key === 'pd';
+  const showRole = (s) => s.replace(/โจทก์|จำเลย/g, (m) => (m === 'โจทก์' ? A : (B || m)));
+  // ตัดตัวเลือกที่ไม่เข้ากับรูปแบบคดี: ฝ่ายที่สองเป็นผู้ตายหรือไม่มี → ไม่มีสถานะของฝ่ายนั้น ; โจทก์ร่วม/จำเลยร่วมเฉพาะคดีโจทก์-จำเลย ; คำที่ซ้ำกันเหลืออันเดียว
+  const seenRole = new Set();
+  const roleList = FILER_ROLES.filter((x) => {
+    if (x === role) return true;
+    if (!pd && (x === 'โจทก์ร่วม' || x === 'จำเลยร่วม')) return false;
+    if ((!B || B === 'ผู้ตาย') && /จำเลย/.test(x)) return false;
+    const shown = showRole(x);
+    if (seenRole.has(shown)) return false;
+    seenRole.add(shown); return true;
+  });
+  const roleOpts = (includeBlankRole ? [['', 'ตามฝั่งสำนวน'], ...roleList] : roleList)
     .map((x) => {
-      const [val, text] = Array.isArray(x) ? x : [x, x];
+      const [val, text0] = Array.isArray(x) ? x : [x, x];
+      const text = showRole(text0);
       return `<option value="${esc(val)}" ${String(val) === String(role) ? 'selected' : ''}>${esc(text)}</option>`;
     }).join('');
   const onRole = i != null ? 'motionFilerRole' : 'changeAiFilerRole';
@@ -1202,7 +1233,7 @@ actions.pickAiFilerProfile = (el) => {
   if (!id) { applyDefendantDefault(aiSt); rerender(); return; }
   const rec = peopleList().find((x) => x.id === id);
   const f = filerFromPerson(rec, aiSt.filerRole || 'จำเลย');
-  if (!f) return hooks.toast('ใช้รายการนี้ไม่ได้');
+  if (!f) return hooks.toast(`ใช้รายการนี้ไม่ได้${filerFromPerson.lastError ? ' — ' + filerFromPerson.lastError : ''}`);
   applyFilerObj(aiSt, { ...f, role: f.role || aiSt.filerRole || 'จำเลย' }, { profileId: rec.kind === FILER_PERSON_KIND ? rec.id : '', autoFrom: '' });
   rerender();
 };
@@ -1213,7 +1244,7 @@ actions.pickMotionFilerProfile = (el) => {
   if (!id) { applyDefendantDefaultToMotion(m); rerender(); hooks.changed(); return; }
   const rec = peopleList().find((x) => x.id === id);
   const f = filerFromPerson(rec, m.filerRole || 'จำเลย');
-  if (!f) return hooks.toast('ใช้รายการนี้ไม่ได้');
+  if (!f) return hooks.toast(`ใช้รายการนี้ไม่ได้${filerFromPerson.lastError ? ' — ' + filerFromPerson.lastError : ''}`);
   applyFilerToMotion(m, { ...f, role: f.role || m.filerRole || 'จำเลย' }, { filerProfileId: rec.kind === FILER_PERSON_KIND ? rec.id : '', filerAutoFrom: '' });
   rerender(); hooks.changed();
 };
@@ -1513,6 +1544,12 @@ actions.motionFilerRole = (el) => {
   if (wasAuto && (m.filerRole === 'จำเลย' || m.filerRole === 'โจทก์')) {
     const f = autoFilerForRole(m.filerRole, S.c);
     if (f) applyFilerToMotion(m, f, { filerProfileId: m.filerProfileId || '' });
+  } else if (wasAuto && filerNeedsPrincipal(m.filerRole)) {
+    // ผู้รับมอบอำนาจ / ผู้แทนโดยชอบธรรม / ทนาย: ชื่อและรายละเอียดต้องเป็นของผู้ยื่นเอง ไม่ใช่ของคู่ความ
+    // ล้างข้อมูลคู่ความที่เติมไว้ แล้วย้ายชื่อคู่ความไปเป็น “ผู้มอบอำนาจ / ผู้แทนของ”
+    const partyWas = name;
+    Object.assign(m, { filerName: '', filerPrefix: 'นาย', filerFirst: '', filerLast: '', filerIdCard: '', filerAge: '', filerOccupation: '', filerPhone: '', filerEmail: '', filerProfileId: '' });
+    if (!String(m.filerPrincipal || '').trim()) m.filerPrincipal = defaultPrincipalFor(m.filerRole, S.c) || partyWas || '';
   } else if (wasAuto) {
     m.filerName = defaultFilerNameFor(m.filerRole, S.c) || '';
   }

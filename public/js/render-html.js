@@ -84,7 +84,9 @@ function blockHtml(b, doc) {
       const rows = (list, label) => list.length
         ? list.map((x) => `<div class="bt-row"><span class="bt-name">${x.name ? `<span class="val">${esc(x.name)}</span>` : '<span class="dots"></span>'}</span><span class="bt-role">${esc(x.label)}</span></div>`).join('')
         : `<div class="bt-row"><span class="bt-name"><span class="dots"></span></span><span class="bt-role">${label}</span></div>`;
-      return `<div class="between"><div class="bt-lab">ระหว่าง</div><div class="brace" aria-hidden="true">${BRACE}</div><div class="bt-rows">${rows(b.pl, 'โจทก์')}<div class="bt-gap"></div>${rows(b.df, 'จำเลย')}</div></div>`;
+      // คดีฝ่ายเดียว (ผู้ร้องอย่างเดียว): ไม่มีแถวฝ่ายที่สอง (เว้นแต่มีคนที่ตั้งฐานะไว้)
+      const second = b.single && !b.df.length ? '' : `<div class="bt-gap"></div>${rows(b.df, esc(b.dfLabel || 'จำเลย'))}`;
+      return `<div class="between"><div class="bt-lab">ระหว่าง</div><div class="brace" aria-hidden="true">${BRACE}</div><div class="bt-rows">${rows(b.pl, esc(b.plLabel || 'โจทก์'))}${second}</div></div>`;
     }
     case 'p': {
       const st = [];

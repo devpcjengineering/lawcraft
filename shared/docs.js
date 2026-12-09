@@ -5,7 +5,7 @@ import {
   thaiDigitsDoc, toNum, longDate, isoToThaiLong, formatCitizenId, toArabicDigits, addressText, isBkk, courtShort, THAI_MONTHS,
 } from './thai.js';
 import {
-  indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, chargeSectionsText, chargeNamesText,
+  indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, roleWord, singleSided, chargeSectionsText, chargeNamesText,
   resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
@@ -144,21 +144,30 @@ function courtBlock(c, kindOverride, dateParts) {
 
 function betweenBlock(c) {
   // หลายคน: แสดงคนแรกเป็นหลัก "นาย… ที่ 1 กับพวกรวม N คน" แถวเดียวต่อฝ่าย (รายละเอียดทั้งหมดอยู่ในเอกสารแนบท้ายคำฟ้อง)
-  const side = (list, role) => (list.length > 1
-    ? [{ name: groupName(c, role), label: role === 'plaintiff' ? 'โจทก์' : 'จำเลย', role }]
-    : list.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role })));
-  return { t: 'between', pl: side(plaintiffs(c), 'plaintiff'), df: side(defendants(c), 'defendant') };
+  // คนที่ตั้งฐานะเฉพาะตัว (โจทก์ร่วม ผู้ร้องสอด ผู้คัดค้าน …) แยกแถวของตัวเองต่อท้ายฝ่ายนั้น
+  // คดีฝ่ายเดียว (ผู้ร้องอย่างเดียว): ไม่มีแถวฝ่ายที่สอง เว้นแต่มีคนที่ตั้งฐานะไว้
+  const titled = (x) => !!String(x.title || '').trim();
+  const side = (all, role) => {
+    const list = all.filter((x) => !titled(x)), extra = all.filter(titled);
+    const main = list.length > 1
+      ? [{ name: groupName(c, role), label: roleWord(c, role), role }]
+      : list.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role }));
+    return [...main, ...extra.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role }))];
+  };
+  const single = singleSided(c);
+  const df = single ? defendants(c).filter(titled) : defendants(c);
+  return { t: 'between', pl: side(plaintiffs(c), 'plaintiff'), df: side(df, 'defendant'), plLabel: roleWord(c, 'plaintiff'), dfLabel: roleWord(c, 'defendant'), single };
 }
 
 // ฝ่ายผู้ยื่นเอกสาร: ฝั่งโจทก์ (ค่าเริ่มต้น) หรือฝั่งจำเลย (c.side === 'defendant') — เอกสารที่ยื่นโดยคู่ความ (คำร้อง บัญชีพยาน ใบแต่งทนาย หมายเรียกพยาน) ใช้ฝ่ายนี้เป็นผู้ยื่น
 export const filerRole = (c) => (c.side === 'defendant' ? 'defendant' : 'plaintiff');
-const filerWord = (c) => (filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์');
+const filerWord = (c) => roleWord(c, filerRole(c)) || (filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์');
 const filers = (c) => (filerRole(c) === 'defendant' ? defendants(c) : plaintiffs(c));
 const filerAll = (c) => `${filerWord(c)}${filers(c).length > 1 ? 'ทั้งหมด' : ''}`;
 
 function sigBlock(lines, compact = false) { return { t: 'sig', lines, compact }; }
 
-function plaintiffSigs(c, role = 'โจทก์') {
+function plaintiffSigs(c, role = roleWord(c, 'plaintiff')) {
   return plaintiffs(c).map((x) => ({ label: plaintiffs(c).length > 1 ? partyLabel(c, x) : role, name: `(${partyName(x)})` }));
 }
 
@@ -414,6 +423,7 @@ function filerOpeningRuns(f) {
   const runs = [t('ข้าพเจ้า ')];
   runs.push(o.name ? val(o.name) : dots(24));
   if (o.status) runs.push(t(` ${o.status}`));
+  if (o.ofPrincipal) runs.push(t('ของ '), val(o.ofPrincipal)); // ผู้รับมอบอำนาจ/ผู้แทนโดยชอบธรรม (ไม่ระบุฝ่าย) ของใคร
   for (const d of o.details) {
     runs.push(t(' ' + d.label), val(d.value));
     if (d.tail) runs.push(t(d.tail));
@@ -927,8 +937,8 @@ function settlementDoc(c, idx) {
   blocks.push(
     p([t(ft('settlement.closing'))], { indent: 1.5, justify: true, gap: true }),
     sigBlock([
-      ...pl.map((x) => ({ label: pl.length > 1 ? partyLabel(c, x) : 'โจทก์', name: `(${partyName(x)})` })),
-      ...df.map((x) => ({ label: df.length > 1 ? partyLabel(c, x) : 'จำเลย', name: `(${partyName(x)})` })),
+      ...pl.map((x) => ({ label: pl.length > 1 || x.title ? partyLabel(c, x) : roleWord(c, 'plaintiff'), name: `(${partyName(x)})` })),
+      ...df.map((x) => ({ label: df.length > 1 || x.title ? partyLabel(c, x) : roleWord(c, 'defendant'), name: `(${partyName(x)})` })),
       { label: 'พยาน', name: '' },
     ]),
   );
@@ -1283,7 +1293,35 @@ export function buildDocuments(c, data, only) {
   docs.sort((a, b) => rank(a) - rank(b));
   const arranged = mergeDocItemOrder(docs, c);
   const clean = arranged.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.runs ? { ...b, runs: b.runs.filter(Boolean) } : b)) }));
-  return clean.map(deepDigits);
+  return clean.map((d) => relabelParties(d, c)).map(deepDigits);
+}
+
+/**
+ * คำเรียกคู่ความตามรูปแบบคดี: ถ้อยคำตายตัวในแบบพิมพ์ (“โจทก์ขอ…”, “ให้จำเลย…”) เปลี่ยนเป็นคำเรียกของคดีนี้ เช่น ผู้ร้อง / ผู้คัดค้าน
+ * เปลี่ยนเฉพาะข้อความของระบบ — ค่าที่ผู้ใช้กรอก (run ชนิด val) ไม่แตะ ; คดีโจทก์/จำเลยปกติไม่เปลี่ยนอะไร
+ * คดีฝ่ายเดียวไม่มีคำแทน “จำเลย” จึงคงไว้ (เอกสารที่อ้างจำเลยไม่ใช้กับคดีประเภทนี้)
+ */
+function relabelParties(d, c) {
+  const a = roleWord(c, 'plaintiff'), b = roleWord(c, 'defendant');
+  const map = {};
+  if (a && a !== 'โจทก์') map['โจทก์'] = a;
+  if (b && b !== 'จำเลย') map['จำเลย'] = b;
+  const keys = Object.keys(map);
+  if (!keys.length) return d;
+  const re = new RegExp(keys.join('|'), 'g');
+  const fix = (s) => (typeof s === 'string' ? s.replace(re, (m) => map[m]) : s);
+  const walk = (o) => {
+    if (Array.isArray(o)) return o.map(walk);
+    if (!o || typeof o !== 'object') return o;
+    if (o.kind === 'val') return o; // ค่าที่ผู้ใช้กรอก
+    const out = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'between' || k === 'pl' || k === 'df') { out[k] = v; continue; } // ชื่อ/ป้ายในหัว “ระหว่าง” ตั้งไว้แล้ว
+      out[k] = (k === 'text' || k === 'label' || k === 'title' || k === 'name') && typeof v === 'string' ? fix(v) : walk(v);
+    }
+    return out;
+  };
+  return { ...d, title: fix(d.title), blocks: walk(d.blocks) };
 }
 
 

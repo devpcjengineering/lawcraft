@@ -8,15 +8,28 @@ export const FILER_ROLES = [
   'ผู้ร้อง',
   'ผู้รับมอบอำนาจจำเลย',
   'ผู้รับมอบอำนาจโจทก์',
+  'ผู้แทนโดยชอบธรรมจำเลย',
+  'ผู้แทนโดยชอบธรรมโจทก์',
+  'ผู้รับมอบอำนาจ',
+  'ผู้แทนโดยชอบธรรม',
   'ทนายจำเลย',
   'ทนายโจทก์',
   'ผู้ร้องสอด',
+  'ผู้คัดค้าน',
+  'โจทก์ร่วม',
+  'จำเลยร่วม',
+  'ผู้ต้องหา',
+  'ผู้ถูกกล่าวหา',
   'อื่น ๆ',
 ];
 
 export const FILER_ROLES_WITH_PRINCIPAL = [
   'ผู้รับมอบอำนาจจำเลย',
   'ผู้รับมอบอำนาจโจทก์',
+  'ผู้แทนโดยชอบธรรมจำเลย',
+  'ผู้แทนโดยชอบธรรมโจทก์',
+  'ผู้รับมอบอำนาจ',
+  'ผู้แทนโดยชอบธรรม',
   'ทนายจำเลย',
   'ทนายโจทก์',
 ];
@@ -35,7 +48,11 @@ export const SIG_ROLE_CHOICES = [
   ['ทนายความ', 'ทนายความ'],
   DEFENDANT_SELF_CHOICE,
   ['ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ'],
+  ['ผู้แทนโดยชอบธรรม', 'ผู้แทนโดยชอบธรรม'],
   ['ผู้ร้อง', 'ผู้ร้อง / ผู้แถลง / ผู้ขอ (ตามประเภทเอกสาร)'],
+  ['ผู้คัดค้าน', 'ผู้คัดค้าน'],
+  ['ผู้ร้องสอด', 'ผู้ร้องสอด'],
+  ['โจทก์ร่วม', 'โจทก์ร่วม'],
 ];
 
 /** ผู้เรียงและเขียนหรือพิมพ์ท้ายคำร้อง — ว่าง = มีทนายใช้ทนายความ ไม่มีใช้ฝั่งยื่น */
@@ -61,6 +78,8 @@ const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 export function filerNeedsPrincipal(role) {
   return FILER_ROLES_WITH_PRINCIPAL.includes(role);
 }
+/** ผู้แทนโดยชอบธรรม (ของผู้เยาว์/ผู้ไร้ความสามารถ ป.พ.พ. ม.1569) — ช่องตัวการเรียกว่า “ผู้แทนโดยชอบธรรมของ” แทน “ผู้มอบอำนาจ” */
+export const isLegalRep = (role) => /^ผู้แทนโดยชอบธรรม/.test(String(role || ''));
 
 export function sanitizePlain(s, max) {
   return String(s || '')
@@ -99,8 +118,8 @@ export function defaultFilerNameFor(role, c) {
 }
 
 export function defaultPrincipalFor(role, c) {
-  if (role === 'ผู้รับมอบอำนาจจำเลย' || role === 'ทนายจำเลย') return filerPartyNames(c, 'defendant');
-  if (role === 'ผู้รับมอบอำนาจโจทก์' || role === 'ทนายโจทก์') return filerPartyNames(c, 'plaintiff');
+  if (role === 'ผู้รับมอบอำนาจจำเลย' || role === 'ผู้แทนโดยชอบธรรมจำเลย' || role === 'ทนายจำเลย') return filerPartyNames(c, 'defendant');
+  if (role === 'ผู้รับมอบอำนาจโจทก์' || role === 'ผู้แทนโดยชอบธรรมโจทก์' || role === 'ทนายโจทก์') return filerPartyNames(c, 'plaintiff');
   return '';
 }
 
@@ -201,6 +220,8 @@ export function filerOpeningText(filer, { secrets = true } = {}) {
   let s = 'ข้าพเจ้า';
   if (name) s += ` ${name}`;
   if (status) s += ` ${status}`;
+  const of = String(filer?.principal || '').trim();
+  if (status && of && GENERIC_REP.includes(filer?.role)) s += `ของ ${of}`;
   for (const parts of detailBits(filer || {}, secrets)) s += ` ${parts.join('')}`;
   return s;
 }
@@ -211,8 +232,11 @@ export function filerOpeningParts(filer, { secrets = true } = {}) {
   const principal = String(filer?.principal || '').trim();
   const details = detailBits(filer || {}, secrets).map((p) => ({ label: p[0], value: p[1], tail: p[2] || '' }));
   // needsPrincipal ใช้เฉพาะฟอร์มเลือกผู้มอบอำนาจ ไม่พิมพ์ "ของ …" ในคำขึ้นต้น
-  return { name, status, principal, details, needsPrincipal: !!(principal && filerNeedsPrincipal(filer?.role)) };
+  // ยกเว้นสถานะที่ไม่บอกฝ่าย (ผู้รับมอบอำนาจ / ผู้แทนโดยชอบธรรม เฉย ๆ) — ต้องบอกว่าเป็นผู้แทนของใคร: ofPrincipal
+  return { name, status, principal, details, needsPrincipal: !!(principal && filerNeedsPrincipal(filer?.role)), ofPrincipal: principal && GENERIC_REP.includes(filer?.role) ? principal : '' };
 }
+/** สถานะผู้แทนที่ไม่ระบุฝ่าย — คำขึ้นต้นพิมพ์ “…ของ {ผู้มอบอำนาจ/ผู้ที่ตนเป็นผู้แทน}” ต่อท้ายสถานะ */
+const GENERIC_REP = ['ผู้รับมอบอำนาจ', 'ผู้แทนโดยชอบธรรม'];
 
 function readFilerInput(input) {
   if (!input || typeof input !== 'object') {
@@ -384,16 +408,24 @@ export function personFromFiler(filer, id) {
   };
 }
 
+/** สถานะผู้ยื่นจากข้อมูลที่บันทึกไว้: บุคคลจากการ์ดคู่ความเก็บฐานะเป็นค่าภายใน (plaintiff/defendant) → แปลงเป็นโจทก์/จำเลย ;
+ *  ค่าที่ไม่รู้จักใช้สถานะที่เลือกอยู่แทน (ไม่ทำให้เลือกบุคคลนั้นไม่ได้) */
+function filerRoleOf(raw, fallbackRole) {
+  const r = String(raw || '').trim();
+  const mapped = r === 'plaintiff' ? 'โจทก์' : r === 'defendant' ? 'จำเลย' : r;
+  if (FILER_ROLES.includes(mapped)) return mapped;
+  return FILER_ROLES.includes(fallbackRole) ? fallbackRole : '';
+}
+/** null = ใช้ไม่ได้ — เหตุผลอยู่ที่ filerFromPerson.lastError */
 export function filerFromPerson(rec, fallbackRole = '') {
+  filerFromPerson.lastError = '';
   if (!rec) return null;
   const d = rec.data || {};
-  const role = d.role || fallbackRole || '';
-  if (rec.kind === FILER_PERSON_KIND) {
-    const r = parseFiler({ ...d, role: d.role || fallbackRole }, {}, { required: false });
-    return r.ok ? r.filer : null;
-  }
-  const det = detailsFromParty(d);
-  const r = parseFiler({ ...det, role }, {}, { required: false });
+  const role = filerRoleOf(d.role, fallbackRole);
+  const r = rec.kind === FILER_PERSON_KIND
+    ? parseFiler({ ...d, role }, {}, { required: false })
+    : parseFiler({ ...detailsFromParty(d), role }, {}, { required: false });
+  if (!r.ok) filerFromPerson.lastError = r.error || '';
   return r.ok ? r.filer : null;
 }
 

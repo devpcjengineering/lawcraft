@@ -1,5 +1,5 @@
 // ขั้นตอนทีละหน้า: ต้องกรอกข้อมูลที่จำเป็นของหน้าก่อนหน้าให้ครบ จึงไปหน้าถัดไปได้ (ย้อนกลับได้เสมอ)
-import { plaintiffs, defendants, partyName, partyLabel, isFiled, sideOf } from '/shared/model.js';
+import { plaintiffs, defendants, partyName, partyLabel, isFiled, sideOf, partyPreset, roleWord, singleSided } from '/shared/model.js';
 import { validCitizenId, toNum } from '/shared/thai.js';
 import { esc } from './store.js';
 import { morphInto } from './morph.js';
@@ -39,14 +39,20 @@ export function stepMissing(key, c) {
     if (key === 'counsel' && c.counsel?.enabled && !filled(c.counsel.first)) m.push('ชื่อทนายความ (หรือปิดตัวเลือก “มีทนายความ”)');
     return m;
   }
+  const pd = partyPreset(c).key === 'pd';
   if (key === 'case') {
     if (!filled(c.court)) m.push('ศาลที่ยื่นฟ้อง');
-    if (!crim && !(toNum(c.amount?.baht) > 0)) m.push('ทุนทรัพย์ (คดีแพ่ง)');
+    // คดีผู้ร้อง (จัดการมรดก คดีไม่มีข้อพิพาท ฯลฯ) ส่วนใหญ่ไม่มีทุนทรัพย์ — ไม่บังคับ
+    if (!crim && pd && !(toNum(c.amount?.baht) > 0)) m.push('ทุนทรัพย์ (คดีแพ่ง)');
   }
   if (key === 'parties') {
-    const pl = plaintiffs(c), df = defendants(c);
-    if (!pl.length) m.push('โจทก์อย่างน้อย 1 คน');
-    if (!df.length) m.push('จำเลยอย่างน้อย 1 คน');
+    const pl = plaintiffs(c);
+    const single = singleSided(c);
+    // คดีฝ่ายเดียว: การ์ดฝ่ายที่สองที่ว่างไว้ไม่นับ ; ผู้ตาย (เจ้ามรดก) ระบุชื่อพอ ไม่ต้องมีที่อยู่ส่งหมาย
+    const df = defendants(c).filter((p) => !single || filled(p.first) || filled(p.name) || filled(p.title));
+    if (!pl.length) m.push(`${roleWord(c, 'plaintiff')}อย่างน้อย 1 คน`);
+    if (!df.length && !single) m.push(`${roleWord(c, 'defendant')}อย่างน้อย 1 คน`);
+    const deceased = (p) => partyLabel(c, p).startsWith('ผู้ตาย');
     pl.forEach((p) => {
       const tag = partyLabel(c, p);
       if (!filled(p.kind === 'juristic' ? p.name : p.first)) m.push(`ชื่อ${tag}`);
@@ -58,7 +64,7 @@ export function stepMissing(key, c) {
       const tag = partyLabel(c, p);
       if (!filled(p.kind === 'juristic' ? p.name : p.first)) m.push(`ชื่อ${tag}`);
       const a = p.address || {};
-      if (!filled(a.province) || !filled(a.district)) m.push(`ที่อยู่ของ${tag} (จังหวัด อำเภอ/เขต — ใช้กำหนดการส่งหมาย)`);
+      if (!deceased(p) && (!filled(a.province) || !filled(a.district))) m.push(`ที่อยู่ของ${tag} (จังหวัด อำเภอ/เขต — ใช้กำหนดการส่งหมาย)`);
       if (p.kind !== 'juristic' && filled(p.idCard) && !validCitizenId(p.idCard)) m.push(`เลขประจำตัวประชาชนของ${tag} ไม่ถูกต้อง (หรือเว้นว่างถ้าไม่ทราบ)`);
     });
   }

@@ -327,4 +327,44 @@ for (const [kind, signer] of [['คำร้อง', 'ผู้ร้อง'], [
 }
 assert.ok(SIG_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง' && /ผู้แถลง/.test(x[1])), 'ตัวเลือกลงชื่อบอกว่าตามประเภทเอกสาร');
 
+// ผู้แทนโดยชอบธรรม / ผู้รับมอบอำนาจ (ไม่ระบุฝ่าย): ชื่อเป็นของผู้แทนเอง และบอกว่าเป็นผู้แทนของใคร
+assert.ok(FILER_ROLES.includes('ผู้แทนโดยชอบธรรม') && FILER_ROLES.includes('ผู้แทนโดยชอบธรรมจำเลย') && FILER_ROLES.includes('ผู้รับมอบอำนาจ'));
+c.motions = [{ id: 'm-rep', kind: 'คำร้อง', title: 'ทดสอบ', text: 'ข้อความ', filerRole: 'ผู้แทนโดยชอบธรรม', filerPrefix: 'นาง', filerFirst: 'สมศรี', filerLast: 'ใจดี', filerPrincipal: 'เด็กชายสมชาย ใจดี' }];
+{
+  const blocks = buildDocuments(c, data).find((x) => x.id === 'motion-m-rep').blocks;
+  const open = blocks.map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((s) => s.startsWith('ข้าพเจ้า'));
+  assert.match(open, /^ข้าพเจ้า นางสมศรี ใจดี ผู้แทนโดยชอบธรรมของ เด็กชายสมชาย ใจดี/, 'คำขึ้นต้น: ชื่อผู้แทน + ผู้แทนโดยชอบธรรมของ …');
+}
+assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนาจ', prefix: 'นาย', first: 'ก', last: 'ข', principal: 'บริษัท ค จำกัด' }), /ผู้รับมอบอำนาจของ บริษัท ค จำกัด/);
+// เลือกบุคคลจากสมุดรายชื่อที่บันทึกจากการ์ดคู่ความ (role = plaintiff/defendant) ต้องใช้ได้ ไม่ขึ้น “ใช้รายการนี้ไม่ได้”
+{
+  const rec = { id: 'b1', kind: 'party', label: 'นายณัฐวัฒน์ จันทร์สว่าง', data: { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', age: '19', occupation: 'นักศึกษา' } };
+  const f = filerFromPerson(rec, 'จำเลย');
+  assert.ok(f, 'บุคคลจากการ์ดคู่ความเลือกเป็นผู้ยื่นได้: ' + filerFromPerson.lastError);
+  assert.equal(f.role, 'จำเลย'); assert.equal(f.first, 'ณัฐวัฒน์');
+  assert.equal(filerFromPerson({ ...rec, data: { ...rec.data, role: 'plaintiff' } }, '').role, 'โจทก์');
+}
+
+// ฐานะคู่ความตามรูปแบบคดี: จัดการมรดก (ผู้ร้อง/ผู้ตาย) · ผู้ร้องฝ่ายเดียว · ผู้คัดค้าน · โจทก์ร่วม
+{
+  const base = structuredClone(c);
+  const bt = (preset, parties) => {
+    const x = { ...structuredClone(base), partyPreset: preset, parties, motions: [{ id: 'm-p', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ' }] };
+    const d = buildDocuments(x, data).find((y) => y.id === 'motion-m-p');
+    const b = d.blocks.find((y) => y.t === 'between');
+    return { rows: [...b.pl, ...b.df].map((r) => `${r.name}|${r.label}`), single: b.single, text: JSON.stringify(d.blocks) };
+  };
+  const P = (role, first, title = '') => ({ ...newParty(role), first, last: 'ใจดี', title });
+  let r = bt('estate', [P('plaintiff', 'สมชาย'), P('defendant', 'สมปอง')]);
+  assert.deepEqual(r.rows, ['นายสมชาย ใจดี|ผู้ร้อง', 'นายสมปอง ใจดี|ผู้ตาย']);
+  assert.ok(!/โจทก์|จำเลย/.test(r.text), 'คดีจัดการมรดกไม่มีคำว่าโจทก์/จำเลยเหลือในคำร้อง');
+  r = bt('estate', [P('plaintiff', 'สมชาย'), P('defendant', 'สมปอง'), P('defendant', 'สมศรี', 'ผู้คัดค้าน')]);
+  assert.deepEqual(r.rows, ['นายสมชาย ใจดี|ผู้ร้อง', 'นายสมปอง ใจดี|ผู้ตาย', 'นายสมศรี ใจดี|ผู้คัดค้าน']);
+  r = bt('single', [P('plaintiff', 'สมชาย'), P('defendant', '')]);
+  assert.deepEqual(r.rows, ['นายสมชาย ใจดี|ผู้ร้อง']); assert.equal(r.single, true);
+  r = bt('pd', [P('plaintiff', 'ก'), P('plaintiff', 'ข', 'โจทก์ร่วม'), P('defendant', 'ค')]);
+  assert.deepEqual(r.rows, ['นายก ใจดี|โจทก์', 'นายข ใจดี|โจทก์ร่วม', 'นายค ใจดี|จำเลย']);
+}
+assert.doesNotMatch(filerOpeningText({ role: 'ผู้รับมอบอำนาจจำเลย', prefix: 'นาย', first: 'ก', last: 'ข', principal: 'นาย ง' }), /ของ/, 'สถานะที่ระบุฝ่ายแล้วไม่ต่อ “ของ …” (คงแบบเดิม)');
+
 console.log('petition-filer ok');
