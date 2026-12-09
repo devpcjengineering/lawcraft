@@ -93,24 +93,24 @@ c.caseNoBlack = 'อ.123'; c.court = plCourt;
 
   c.answer = { ...c.answer, typistRole: '' };
   let d = ans();
-  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ทนายความ ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์$/);
   assert.ok(!typistPara(d).includes('ใบอนุญาตที่') && !typistPara(d).includes('๖๕๐๔๐๕๕'), 'คำให้การกรณีทนายไม่ใส่ใบอนุญาต');
 
   c.answer = { ...c.answer, typistRole: 'ทนายความ' };
   d = ans();
-  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ทนายความ ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์$/);
   assert.equal(typistSigs(d).at(-1).lines[0].label, 'ผู้เรียงและเขียนหรือพิมพ์');
   assert.equal(typistSigs(d).at(-1).lines[0].name, '(นางสาวมนธิรา มณีรัตน์)');
 
   c.answer = { ...c.answer, typistRole: 'จำเลย' };
   d = ans();
-  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายสมปอง จำเลยดี จำเลย ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายสมปอง จำเลยดี จำเลย เป็นผู้เรียงและเขียนหรือพิมพ์$/);
   assert.equal(typistSigs(d).at(-1).lines[0].label, 'ผู้เรียงและเขียนหรือพิมพ์');
   assert.equal(typistSigs(d).at(-1).lines[0].name, '(นายสมปอง จำเลยดี)');
 
   c.answer = { ...c.answer, typistRole: 'ผู้รับมอบอำนาจ' };
   d = ans();
-  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ ผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ เป็นผู้เรียงและเขียนหรือพิมพ์$/);
   assert.equal(typistSigs(d).at(-1).lines[0].label, 'ผู้รับมอบอำนาจ');
   assert.equal(typistSigs(d).at(-1).lines[0].name, '(นายนฤเบศน์ รักษ์วิจิตร)');
 

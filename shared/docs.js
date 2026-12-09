@@ -195,7 +195,7 @@ function counselTypistBlocks(c, noun) {
       t(' ทนายความ'),
       ...fields(addrPairs(cn.address), ' ').length ? [t(' '), ...fields(addrPairs(cn.address))] : [],
       ...(cn.phone ? [t(' โทรศัพท์ '), val(cn.phone)] : []),
-      t(' ผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
+      t(' เป็นผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
     sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${counselName(cn)})` }]),
   ];
 }
@@ -204,7 +204,7 @@ function partyTypistBlocks(noun, name0, roleWord = '', sigLabel = 'ผู้เ�
   const name = shortName(name0);
   const roleHasComposer = roleWord.includes('ผู้เรียง');
   return [
-    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), ...(roleWord ? [t(` ${roleWord}`)] : []), ...(roleHasComposer ? [] : [t(' ผู้เรียงและเขียนหรือพิมพ์')])], { align: 'center', keep: true }),
+    p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), ...(roleWord ? [t(` ${roleWord}`)] : []), ...(roleHasComposer ? [] : [t(' เป็นผู้เรียงและเขียนหรือพิมพ์')])], { align: 'center', keep: true }),
     sigBlock([{ label: sigLabel, name: name ? `(${name})` : '' }]),
   ];
 }
