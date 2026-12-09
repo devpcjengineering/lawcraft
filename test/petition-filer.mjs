@@ -318,4 +318,13 @@ c.motions = [{ id: 'm-proxy-holder', kind: 'คำร้อง', title: 'คำ�
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-proxy-holder');
 assert.match(typistPara(d), /ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ผู้รับมอบอำนาจ ผู้เรียงและเขียนหรือพิมพ์/);
 
+// ประเภทเอกสาร: ประโยคนำ “ขอยื่น…” และป้ายลงชื่อ (ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ”) เปลี่ยนตามคำร้อง/คำแถลง/คำขอ
+for (const [kind, signer] of [['คำร้อง', 'ผู้ร้อง'], ['คำแถลง', 'ผู้แถลง'], ['คำขอ', 'ผู้ขอ']]) {
+  c.motions = [{ id: 'm-kind', kind, title: 'ทดสอบ', text: 'ข้อความ', sigRole: 'ผู้ร้อง' }];
+  const all = JSON.stringify(buildDocuments(c, data).find((x) => x.id === 'motion-m-kind').blocks);
+  assert.ok(all.includes(`ขอยื่น${kind} มีข้อความตามที่จะกล่าวต่อไปนี้`), `${kind}: ประโยคนำต้องเป็น ขอยื่น${kind}`);
+  assert.ok(all.includes(`"${signer}"`), `${kind}: ลงชื่อต้องเป็น ${signer}`);
+}
+assert.ok(SIG_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง' && /ผู้แถลง/.test(x[1])), 'ตัวเลือกลงชื่อบอกว่าตามประเภทเอกสาร');
+
 console.log('petition-filer ok');

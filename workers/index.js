@@ -199,7 +199,7 @@ async function runApi(name, request, env, urlOverride) {
 
 function handlePdf() {
   return json(501, {
-    error: 'สร้าง PDF บนเซิร์ฟเวอร์ไม่ได้ใช้แล้ว — ระบบสร้าง PDF ในเบราว์เซอร์ของผู้ใช้แทน (กำลังทำ)',
+    error: 'ไม่มีบริการนี้ — PDF สร้างในเบราว์เซอร์',
     code: 'PDF_CLIENT_SIDE',
   });
 }

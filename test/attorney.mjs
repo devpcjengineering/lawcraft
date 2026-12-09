@@ -190,7 +190,7 @@ console.log('attorney ok');
   assert.ok(!frontHtml.includes('edge-rules'), 'ไม่ใช้เส้นเต็มความกว้างทับรอยย่อและท้ายบรรทัดสุดท้าย');
   const css = fs.readFileSync(path.join(here, '../public/css/doc.css'), 'utf8');
   const slot = css.slice(css.indexOf('.page .slot-fill {'), css.indexOf('.page .slot-fill .strut'));
-  assert.match(slot, /border-bottom:\s*1\.5px dotted/, 'รางจุดไข่ปลาพิมพ์ด้วยเส้นขอบ');
+  assert.match(slot, /border-bottom:\s*1px dotted/, 'รางจุดไข่ปลาพิมพ์ด้วยเส้นขอบ (จุดเล็ก 1px)');
   assert.doesNotMatch(slot, /background-image/, 'รางจุดไข่ปลาไม่ใช้ภาพพื้นหลัง');
   const edge = css.slice(css.indexOf('.page .p.edge-fill {'), css.indexOf('.page .p.edge-fill .edge-run'));
   assert.doesNotMatch(edge, /background-image/, 'ย่อหน้ายืดจุดไม่ใช้ภาพพื้นหลัง');

@@ -1,6 +1,6 @@
 // แชร์คดี & PDF ชุดเอกสาร — แผงในหน้า “ออกเอกสาร” (ใช้ได้เมื่อหลังบ้านเป็น Supabase เท่านั้น)
-//   1) สร้าง PDF รวมทุกฉบับในชุดบนเซิร์ฟเวอร์ด้วย Chrome (POST /api/pdf → api/_pdf-render.js ใช้ขั้นตอนเดียวกับหน้าตัวอย่าง) แล้วอัปโหลดทับไฟล์เดิมของคดี (ไฟล์เดียวต่อคดี)
-//      (js/pdf-export.js ตัวสร้างฝั่งเบราว์เซอร์ยังอยู่สำหรับทดสอบ/สำรอง — ไม่ใช้กับการอัปโหลด เพราะ Safari บน iPhone ให้ผลไม่ตรงตัวอย่าง)
+//   1) สร้าง PDF รวมทุกฉบับในชุดในเบราว์เซอร์ (js/pdf-export.js จากแผ่นชุดเดียวกับหน้าตัวอย่าง) แล้วอัปโหลดทับไฟล์เดิมของคดี (ไฟล์เดียวต่อคดี)
+//      เว็บอยู่บน Cloudflare Workers แล้ว /api/pdf (Chrome บนเซิร์ฟเวอร์) ไม่มีแล้ว
 //   2) ลิงก์ดู PDF (ไม่ต้องล็อกอิน) เปิด/ปิด/ออกใหม่ได้ — ชี้ไฟล์ล่าสุดเสมอ
 //   3) เชิญผู้อื่นด้วยอีเมลให้เข้ามาแก้ไขคดี (เจ้าของ/แอดมินเชิญ ถอน หรือผู้ถูกเชิญออกเอง)
 // สิทธิ์จริงบังคับที่ฐานข้อมูล (supabase/migrations/20261006000000_case_sharing.sql) — หน้านี้เป็นเพียงตัวควบคุม
@@ -96,7 +96,7 @@ export function panelHtml() {
       <p class="hint">เชิญแล้วระบบส่งอีเมลแจ้งให้อัตโนมัติ (ผู้ส่ง alert@law-craft.co) · ผู้ที่ถูกเชิญเข้าสู่ระบบด้วย Google ด้วยอีเมลนี้ แล้วเปิดลิงก์คดี (หรือเลือกคดีนี้จากรายการ) จะเห็นและแก้คดีนี้ได้ · ลบคดี/เชิญคนอื่นไม่ได้ · ถ้ามีคนแก้พร้อมกัน ระบบจะเตือนก่อนเขียนทับ</p>`
     : '<p class="hint">เฉพาะเจ้าของคดีหรือผู้ดูแลระบบเท่านั้นที่เชิญหรือถอนผู้ร่วมแก้ไขได้</p>';
   return `<div class="panel share-panel"><h3>PDF ชุดเอกสาร &amp; แชร์</h3>
-    <p class="hint panel-note">สร้าง PDF รวมทั้งชุดบนเซิร์ฟเวอร์ (หน้าตาตรงกับตัวอย่าง ไม่ขึ้นกับเครื่องที่ใช้) แล้วอัปโหลดขึ้น Supabase ทับไฟล์เดิมของคดีนี้ จากนั้นแชร์ลิงก์ดู หรือเชิญคนอื่นเข้ามาช่วยแก้คดี</p>
+    <p class="hint panel-note">สร้าง PDF รวมทั้งชุด (หน้าตาตรงกับตัวอย่าง) แล้วอัปโหลดขึ้น Supabase ทับไฟล์เดิมของคดีนี้ จากนั้นแชร์ลิงก์ดู หรือเชิญคนอื่นเข้ามาช่วยแก้คดี</p>
     ${s.err ? `<div class="share-err" role="alert">${icon('alertCircle', { size: 16 })}<span>${esc(s.err)}</span></div>` : ''}
     <ul class="rows"><li>${s.loading && !s.loaded ? `<span class="r-main">กำลังโหลด…</span>` : status}
       <span class="r-act"></span></li></ul>
@@ -128,24 +128,14 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   const t0 = Date.now();
   setBusy('กำลังบันทึกคดี…');
   await ctx.flush();
-  // สร้าง PDF บนเซิร์ฟเวอร์ด้วย Chrome (POST /api/pdf — api/_pdf-render.js) จากข้อมูลคดีชุดเดียวกับหน้าตัวอย่าง
-  // → ไฟล์ไม่ขึ้นกับเครื่อง/เบราว์เซอร์ของผู้ใช้ (Safari บน iPhone เคยสร้างไฟล์ที่ตัดคำ/ตำแหน่งตัวอักษรไม่ตรงตัวอย่าง)
-  setBusy('กำลังสร้าง PDF บนเซิร์ฟเวอร์… (ครั้งแรกอาจใช้เวลา 10–20 วินาที)');
-  const token = await ctx.backend().accessToken?.();
-  if (!token) { const e = new Error('หมดเวลาเข้าสู่ระบบ'); e.status = 401; throw e; }
+  // สร้าง PDF ในเบราว์เซอร์ (js/pdf-export.js) จากแผ่น A4 ชุดเดียวกับหน้าตัวอย่าง
+  setBusy('กำลังสร้าง PDF…');
   const title = S.c.title || 'ชุดเอกสาร';
-  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 90000);
-  let res;
-  try {
-    res = await fetch('/api/pdf', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ case: slimCase(S.c), title }), signal: ctl.signal });
-  } catch (e) {
-    throw new Error(e?.name === 'AbortError' ? 'เซิร์ฟเวอร์ใช้เวลานานเกินไป — ลองกดสร้างใหม่อีกครั้ง' : 'เชื่อมต่อเซิร์ฟเวอร์สร้าง PDF ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่');
-  } finally { clearTimeout(timer); }
-  if (res.status === 401) { const e = new Error('หมดเวลาเข้าสู่ระบบ'); e.status = 401; throw e; }
-  if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `สร้าง PDF บนเซิร์ฟเวอร์ไม่สำเร็จ (${res.status})`); }
-  const blob = await res.blob();
-  const pages = +res.headers.get('X-Pdf-Pages') || countSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))).join(''));
-  s.diag = `สร้างบนเซิร์ฟเวอร์ (Chrome) ${pages} แผ่น · ${fmtSize(blob.size)} · ${((+res.headers.get('X-Pdf-Ms') || (Date.now() - t0)) / 1000).toFixed(1)} วินาที`;
+  const sheetsHtml = docs.map((d) => paginateHtml(docHtml(d, S.data.layout))).join('');
+  const { buildPdf } = await import('./pdf-export.js');
+  const blob = await buildPdf(sheetsHtml, { title, onProgress: (done, total) => setBusy(`กำลังสร้าง PDF… ${done}/${total} แผ่น`) });
+  const pages = countSheets(sheetsHtml);
+  s.diag = `สร้าง PDF ${pages} แผ่น · ${fmtSize(blob.size)} · ${((Date.now() - t0) / 1000).toFixed(1)} วินาที`;
   setBusy(`กำลังอัปโหลด… (${fmtSize(blob.size)})`);
   s.pdf = await ctx.backend().uploadCasePdf(S.c.id, blob, { pages });
   s.err = '';

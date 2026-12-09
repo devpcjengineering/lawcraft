@@ -434,10 +434,19 @@ function motionIntro(c, m) {
   return [p(filerOpeningRuns(f), { indent: 1.5, justify: true })];
 }
 
+/** ประเภทเอกสารของคำร้อง (คำร้อง/คำแถลง/คำขอ/คำบอกกล่าว) — ค่าอื่นหรือว่าง = คำร้อง */
+const motionKind = (m) => (MOTION_KINDS_ALL.includes(String(m?.kind || '').trim()) ? String(m.kind).trim() : 'คำร้อง');
+/** ป้ายลงชื่อตามประเภทเอกสาร: คำร้อง → ผู้ร้อง · คำแถลง → ผู้แถลง · คำขอ → ผู้ขอ · คำบอกกล่าว → ผู้บอกกล่าว */
+const KIND_SIGNER = { 'คำร้อง': 'ผู้ร้อง', 'คำแถลง': 'ผู้แถลง', 'คำขอ': 'ผู้ขอ', 'คำบอกกล่าว': 'ผู้บอกกล่าว' };
+const kindSigner = (m) => KIND_SIGNER[motionKind(m)];
+/** ประโยคนำ “ขอยื่นคำร้อง มีข้อความ…” — คำว่าคำร้องเปลี่ยนตามประเภทที่เลือก */
+const motionIntroText = (m) => { const k = motionKind(m); const s = ft('motion.intro'); return k === 'คำร้อง' ? s : s.replace(/คำร้อง/, k); };
+
 function motionSigLabel(m, filer) {
   const override = String(m?.sigRole || '').trim();
+  if (override === 'ผู้ร้อง') return kindSigner(m); // ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ” ตามประเภทเอกสาร
   if (override && override !== 'auto') return override;
-  return filer ? (filerStatusLabel(filer) || 'ผู้ร้อง') : 'ผู้ร้อง';
+  return filer ? (filerStatusLabel(filer) || kindSigner(m)) : kindSigner(m);
 }
 
 function motionSigLines(c, m) {
@@ -460,7 +469,7 @@ function motionDoc(c, idx, m, n) {
     courtBlock(c, undefined, m.date),
     betweenBlock(c),
     ...motionIntro(c, m),
-    p([t(ft('motion.intro'))], { indent: 0 }),
+    p([t(motionIntroText(m))], { indent: 0 }),
   ];
   if (items.length) {
     items.forEach((it, i) => blocks.push(...itemParas(i + 1, it, c, idx)));
@@ -470,7 +479,7 @@ function motionDoc(c, idx, m, n) {
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
     sigBlock(motionSigLines(c, m)),
-    ...authorLine(c, 'คำร้อง', null, m),
+    ...authorLine(c, motionKind(m), null, m),
   );
   return { id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}`, blocks };
 }

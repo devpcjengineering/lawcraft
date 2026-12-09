@@ -89,7 +89,8 @@ function evidenceHtml(all) {
     const states = js.map(stateOf), s = !fl.length ? '' : states.every((x) => x === 'done') ? 'done' : states.some((x) => x === 'stale') ? 'stale' : 'todo';
     const big = js.some((j) => st.stamped.get(j.key) && tooBig(st.stamped.get(j.key).size));
     const fit = st.fit.get(r.id);
-    const dl = s === 'done' ? `<button type="button" class="btn sm outline" data-act="lfDl" data-key="${esc(js[0].key)}">${icon('download', { size: 15 })}<span>ดาวน์โหลด${js.length > 1 ? ` (${T(js.length)} ไฟล์)` : ''}</span></button>` : '';
+    const dl = s === 'done' ? `<button type="button" class="btn sm outline" data-act="lfDl" data-key="${esc(js[0].key)}">${icon('download', { size: 15 })}<span>ดาวน์โหลด${js.length > 1 ? ` (${T(js.length)} ไฟล์)` : ''}</span></button>`
+      : fl.length ? `<button type="button" class="btn sm primary" data-act="lfStampOne" data-row="${esc(r.id)}"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}<span>${s === 'stale' ? 'ประทับใหม่' : 'ประทับ'}</span></button>` : '';
     const showMore = fl.length > 1 || !!st.meta?.stampName?.[r.id] || !!fit?.small;
     const more = fl.length ? disclose(`lf:o:${r.id}`, `<span class="more-t">${fl.length > 1 ? 'ชื่อบนตรา · แยกเลขย่อย' : 'ย่อชื่อบนตรา'}</span>`, `<div class="grid">
         <label class="f s8"><span>ชื่อบนตรา (เว้นว่าง = ชื่อในบัญชีพยาน)</span><input type="text" value="${esc(st.meta?.stampName?.[r.id] || '')}" data-onchange="lfStampName" data-id="${esc(r.id)}" placeholder="${esc(r.name)}" autocomplete="off"></label>
@@ -111,7 +112,7 @@ function attachHtml(all) {
   const groups = used.map(([pid, label]) => {
     const fl = slotFiles(`a:${pid}`);
     return `<li class="lf-row" data-drop-slot="a:${esc(pid)}"><div class="lf-head"><span class="lf-name">แนบท้าย${esc(label)}</span><span class="pill">${T(fl.length)} ฉบับ</span></div>
-      <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa">${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : ''}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>
+      <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa">${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : `<button type="button" class="btn sm icon ghost" data-act="lfStampOne" data-key="${esc(j.key)}" aria-label="ประทับ ${esc(f.name)}" title="ประทับไฟล์นี้"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}</button>`}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>
       <div class="lf-acts">${addBtn(`a:${pid}`)}</div></li>`;
   }).join('');
   return `<div class="panel lf-panel"><h3>เอกสารแนบท้าย</h3>
@@ -266,26 +267,28 @@ actions.lfStampAll = async () => {
   finally { st.busy = ''; rerender(); }
 };
 
-// ---------- zip ----------
-let pdfLibP = null;
-const loadPdfLib = () => (window.PDFLib ? Promise.resolve(window.PDFLib) : (pdfLibP ||= new Promise((res, rej) => { const s = document.createElement('script'); s.src = '/js/vendor/pdf-lib.min.js'; s.onload = () => res(window.PDFLib); s.onerror = () => { pdfLibP = null; rej(new Error('โหลดตัวแยก PDF ไม่สำเร็จ')); }; document.head.appendChild(s); })));
+/** ประทับทีละรายการ: data-row = พยานเอกสารเลขนั้น (ทุกไฟล์/เลขย่อย) · data-key = ไฟล์เดียว (เอกสารแนบท้าย) */
+actions.lfStampOne = async (el) => {
+  if (st.busy) return;
+  const row = el?.dataset?.row, key = el?.dataset?.key;
+  const list = jobs().filter((j) => (row ? j.row?.id === row : j.key === key) && stateOf(j) !== 'done');
+  if (!list.length) return;
+  st.cancel = false; st.err = ''; setBusy('เริ่มประทับ…'); rerender();
+  try { await stampPending(list); hooks.toast?.(`ประทับแล้ว ${T(list.length)} ไฟล์`, { type: 'success' }); }
+  catch (e) { st.err = e?.message || 'ประทับไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
 
-/** PDF เอกสารที่ระบบสร้าง แยกรายฉบับ: ให้เซิร์ฟเวอร์สร้างทั้งชุดครั้งเดียว (Chrome) แล้วตัดเป็นไฟล์ตามจำนวนแผ่นของแต่ละฉบับ */
+// ---------- zip ----------
+/** PDF เอกสารที่ระบบสร้าง แยกรายฉบับ: สร้างในเบราว์เซอร์ (js/pdf-export.js) จากแผ่นชุดเดียวกับหน้าตัวอย่าง ทีละฉบับ */
 async function generatedPdfs(docs) {
-  const token = await backend.accessToken?.();
-  const res = await fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ case: slimCase(S.c), title: S.c.title || 'ชุดเอกสาร', split: true }) });
-  if (!res.ok) throw new Error(`สร้าง PDF ไม่สำเร็จ (${res.status})`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  let parts = []; try { parts = JSON.parse(decodeURIComponent(res.headers.get('X-Pdf-Docs') || '')); } catch { /* ไม่มีข้อมูลแยก */ }
-  const { PDFDocument } = await loadPdfLib();
-  const src = await PDFDocument.load(bytes);
-  const total = src.getPageCount();
-  if (!parts.length || parts.reduce((a, p) => a + p.sheets, 0) !== total || parts.length !== docs.length) return { whole: bytes };
-  const out = new Map(); let at = 0;
-  for (const p of parts) {
-    const d = await PDFDocument.create();
-    (await d.copyPages(src, Array.from({ length: p.sheets }, (_, i) => at + i))).forEach((pg) => d.addPage(pg));
-    at += p.sheets; out.set(p.id, await d.save());
+  const [{ buildPdf }, { docHtml }, { paginateHtml }] = await Promise.all([import('./pdf-export.js'), import('./render-html.js'), import('./paginate.js')]);
+  const out = new Map();
+  for (let i = 0; i < docs.length; i++) {
+    if (st.cancel) throw new Error('หยุดแล้ว');
+    setBusy(`กำลังสร้าง PDF ${T(i + 1)}/${T(docs.length)}`);
+    const blob = await buildPdf(paginateHtml(docHtml(docs[i], S.data.layout)), { title: docs[i].title || S.c.title || 'เอกสาร' });
+    out.set(docs[i].id, new Uint8Array(await blob.arrayBuffer()));
   }
   return { byId: out };
 }
@@ -336,11 +339,10 @@ actions.lfZip = async () => {
     // ๒) เอกสารที่ระบบสร้าง: PDF รายฉบับ + Word
     const docs = buildDocuments(c, S.data), names = generatedDocNames(c, docs);
     if (docs.length) {
-      setBusy('กำลังสร้าง PDF เอกสารในชุด… (ครั้งแรกอาจใช้เวลา 10–20 วินาที)');
+      setBusy('กำลังสร้าง PDF เอกสารในชุด…');
       try {
         const g = await generatedPdfs(docs);
-        if (g.whole) { add(ZIP_DIRS.set, '๐๐_ชุดเอกสารทั้งหมด.pdf', g.whole); notes.push('แยกรายฉบับไม่ได้ จึงใส่เป็นไฟล์รวมไฟล์เดียว'); }
-        else names.forEach((n) => add(n.dir, `${n.base}.pdf`, g.byId.get(n.id)));
+        names.forEach((n) => { const b = g.byId.get(n.id); if (b) add(n.dir, `${n.base}.pdf`, b); });
       } catch (e) { notes.push(`PDF เอกสารในชุด: ${e.message}`); }
       for (let i = 0; i < names.length; i++) {
         if (st.cancel) throw new Error('หยุดแล้ว');

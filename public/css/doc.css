@@ -12,7 +12,7 @@
 }
 .page .p { margin: 0 0 calc(.15em + var(--p-gap, 0mm)); }
 .page .ldr { display: flex; align-items: flex-end; gap: .35em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); }
-.page .ldr-fill { flex: 1; min-width: 0; border-bottom: 1.5px dotted #000; min-height: 1.15em; text-align: center; }
+.page .ldr-fill { flex: 1; min-width: 0; border-bottom: 1px dotted #000; min-height: 1.15em; text-align: center; }
 .page .ldr-fill.s { flex: 0 0 24mm; }
 .page .p.gap { margin-bottom: calc(.3em + var(--p-gap, 0mm)); }
 .page .p.just { text-align: justify; text-justify: inter-character; }
@@ -22,10 +22,10 @@
 .page .p.small { font-size: var(--fs-small, 16pt); }
 .page .b { font-weight: 700; }
 .page .u { text-decoration: underline; }
-.page .r.val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1.5px; }
-.page .val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1.5px; }
+.page .r.val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1px; }
+.page .val { text-decoration: underline dotted; text-underline-offset: var(--dot-gap, 0.22em); text-decoration-thickness: 1px; }
 .page .ph { background: #fff2a8; border-radius: 2px; padding: 0 2px; }
-.page .dots { display: inline-block; border-bottom: 1.5px dotted #000; height: .8em; box-sizing: content-box; vertical-align: baseline; min-width: 4em; }
+.page .dots { display: inline-block; border-bottom: 1px dotted #000; height: .8em; box-sizing: content-box; vertical-align: baseline; min-width: 4em; }
 .page .keep { break-inside: avoid; }
 
 .page .top {
@@ -49,7 +49,7 @@
 .page .top.kinds .top-title { text-align: center; }
 .page .top.kinds .top-sub { display: block; text-align: center; width: 100%; }
 .page .top.kinds .copy-mark { align-self: flex-start; } /* สำเนาถูกต้องยังชิดซ้าย */
-.page .strike { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.page .strike { text-decoration: line-through; text-decoration-thickness: 1px; }
 .page .top-c {
   grid-area: em;
   align-self: start;
@@ -107,7 +107,7 @@
 .page .bt-rows { padding-left: 1mm; }
 .page .bt-brace { border-left: 1.5px solid #000; border-radius: 10px 0 0 10px; padding-left: 5mm; position: relative; }
 .page .bt-row { display: flex; gap: 6px; align-items: baseline; }
-.page .bt-name { flex: 1; border-bottom: 1.5px dotted #000; min-height: 1.1em; padding-bottom: 1px; }
+.page .bt-name { flex: 1; border-bottom: 1px dotted #000; min-height: 1.1em; padding-bottom: 1px; }
 .page .bt-name .val { text-decoration: none; }
 .page .bt-name .dots { border: 0; }
 .page .bt-gap { height: 7mm; }
@@ -118,19 +118,19 @@
 .page .sig-line { display: flex; gap: 6px; align-items: baseline; }
 .page .sig-line > span:first-child { flex: none; overflow-wrap: normal; word-break: keep-all; } /* ลงชื่อ ไม่หักกลางคำ */
 .page .sig-line > span:last-child { flex: none; max-width: 48mm; overflow-wrap: normal; word-break: keep-all; line-height: 1.25; } /* ป้ายยาวให้ขึ้นบรรทัดในคอลัมน์ขวา */
-.page .sig-dots { flex: 1; border-bottom: 1.5px dotted #000; min-width: 28mm; }
+.page .sig-dots { flex: 1; border-bottom: 1px dotted #000; min-width: 28mm; }
 .page .sig-name { text-align: center; margin-left: 12mm; }
 .page .flip { text-align: right; margin: 2mm 0 6mm; font-size: var(--fs, 18pt); }
 .page .flip.flip-n { display: flex; justify-content: space-between; align-items: baseline; text-align: left; gap: 8mm; margin: 1mm 0 2mm; }
 .page .flip.flip-n + .rule { margin: 2mm 0 2mm; }
 .page .flip.flip-n > span:first-child { font-size: .9em; }
 .page .rule { border: 0; border-top: 1.5px solid #000; margin: 6mm 0 3mm; }
-.page .dline { border-bottom: 1.5px dotted #000; height: 9mm; }
+.page .dline { border-bottom: 1px dotted #000; height: 9mm; }
 .page .pb { break-after: page; }
 .page .slotrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.55em; width: 100%; max-width: 100%; box-sizing: border-box; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); overflow: hidden; }
 .page .slot { display: flex; align-items: baseline; flex: 1 1 auto; min-width: auto; }
 .page .slot-lab { flex: none; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; line-height: 1; }
-.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 0; line-height: 1; padding-bottom: 1px; border-bottom: 1.5px dotted #000; background: none; overflow: visible; }
+.page .slot-fill { display: flex; align-items: baseline; flex: 1 1 auto; min-width: 0; line-height: 1; padding-bottom: 1px; border-bottom: 1px dotted #000; background: none; overflow: visible; }
 .page .slot-fill .strut { flex: none; width: 0; overflow: hidden; line-height: 1; }
 .page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
 .page .slot-fill .dots { flex: 1 1 auto; min-width: 0; height: auto; border-bottom: 0; background: none; }
@@ -139,7 +139,7 @@
 .page .p.edge-fill { position: relative; overflow: hidden; background: none; }
 /* จุดเฉพาะใต้ข้อความ: ย่อหน้าแรกเริ่มหลังรอยย่อ ไม่มีจุดท้ายบรรทัดสุดท้ายที่ว่าง */
 .page .p.edge-fill .edge-run {
-  border-bottom: 1.5px dotted #000;
+  border-bottom: 1px dotted #000;
   padding-bottom: 1px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
