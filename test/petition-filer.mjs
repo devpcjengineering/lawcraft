@@ -350,6 +350,17 @@ assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนา�
   }
 }
 
+// ใต้ช่องลงชื่อ: ชื่อที่มี “โดย … ผู้แทนโดยชอบธรรม” เหลือ “(ชื่อเจ้าตัวฯ)”
+{
+  const x = structuredClone(c);
+  x.partyPreset = 'pd';
+  x.parties = [{ ...newParty('plaintiff'), first: 'ก', last: 'ข' }, { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง โดยนางสาวแพรวนภา ช้อนจันดี ผู้แทนโดยชอบธรรม' }];
+  x.side = 'defendant';
+  x.motions = [{ id: 'm-sig', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ' }];
+  const sig = buildDocuments(x, data).find((y) => y.id === 'motion-m-sig').blocks.find((b) => b.t === 'sig');
+  assert.ok(sig.lines.some((l) => l.name === '(นายณัฐวัฒน์ จันทร์สว่างฯ)'), JSON.stringify(sig.lines));
+}
+
 // เลือกบุคคลจากสมุดรายชื่อที่บันทึกจากการ์ดคู่ความ (role = plaintiff/defendant) ต้องใช้ได้ ไม่ขึ้น “ใช้รายการนี้ไม่ได้”
 {
   const rec = { id: 'b1', kind: 'party', label: 'นายณัฐวัฒน์ จันทร์สว่าง', data: { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', age: '19', occupation: 'นักศึกษา' } };

@@ -165,7 +165,9 @@ const filerWord = (c) => roleWord(c, filerRole(c)) || (filerRole(c) === 'defenda
 const filers = (c) => (filerRole(c) === 'defendant' ? defendants(c) : plaintiffs(c));
 const filerAll = (c) => `${filerWord(c)}${filers(c).length > 1 ? 'ทั้งหมด' : ''}`;
 
-function sigBlock(lines, compact = false) { return { t: 'sig', lines, compact }; }
+/** ชื่อใต้ช่องลงชื่อ: ถ้ามี “… โดย {ผู้แทน/ผู้รับมอบอำนาจ}” ต่อท้าย ให้เหลือชื่อเจ้าตัวแล้วต่อ “ฯ” เช่น “(นายณัฐวัฒน์ จันทร์สว่างฯ)” */
+const sigName = (s) => (typeof s === 'string' ? s.replace(/^\((.+?)\s+โดย\s*\S.*\)$/, '($1ฯ)') : s);
+function sigBlock(lines, compact = false) { return { t: 'sig', lines: lines.map((l) => (l && l.name ? { ...l, name: sigName(l.name) } : l)), compact }; }
 
 function plaintiffSigs(c, role = roleWord(c, 'plaintiff')) {
   return plaintiffs(c).map((x) => ({ label: plaintiffs(c).length > 1 ? partyLabel(c, x) : role, name: `(${partyName(x)})` }));
