@@ -245,6 +245,17 @@ app.post('/api/draft-petition', async (req, res) => {
       ? texts.slice(0, 40).map((x) => ({ name: String(x?.name || 'เอกสารแนบ').slice(0, 200), text: String(x?.text || '').slice(0, 80_000) })).filter((x) => x.text.trim())
       : [];
     const c = slimCase(raw);
+    if (action === 'draft-complaint') {
+      const { draftComplaint } = await import('../shared/complaint-ai.js');
+      const b = req.body || {};
+      const nameOf = (p) => (p.kind === 'juristic' ? p.name : [p.prefix, p.first].filter(Boolean).join('') + (p.last ? ' ' + p.last : '')) || '';
+      const out = await draftComplaint({
+        story: String(b.story || '').slice(0, 12000), charges: b.charges, acts: String(b.acts || 'auto'),
+        when: b.when && typeof b.when === 'object' ? b.when : {},
+        parties: { plaintiff: c.parties.filter((p) => p.role === 'plaintiff').map(nameOf).filter(Boolean).join(' และ '), defendant: c.parties.filter((p) => p.role === 'defendant').map(nameOf).filter(Boolean).join(' และ ') },
+      });
+      return res.status(200).json(out);
+    }
     if (action === 'extract-filer') {
       const out = await extractFilerFromCase({ case: c, role: String(role || filer?.role || 'จำเลย').trim().slice(0, 80), texts: extra });
       return res.status(200).json({ filer: out.filer });
@@ -259,6 +270,7 @@ app.post('/api/draft-petition', async (req, res) => {
     const code = e?.code || '';
     if (code === 'NO_KEY') return res.status(503).json({ error: 'ยังไม่ได้ตั้งค่า TYPHOON_API_KEY' });
     if (code === 'BAD_KEY') return res.status(503).json({ error: 'คีย์ Typhoon บนเซิร์ฟเวอร์ใช้ไม่ได้ กรุณาติดต่อผู้ดูแลระบบ' });
+    if (code === 'BAD_INPUT' || code === 'BAD_OUTPUT') return res.status(400).json({ error: e?.message || 'ร่างคำฟ้องไม่สำเร็จ' });
     if (code === 'BAD_FILER' || code === 'BAD_EXTRACT') return res.status(400).json({ error: e?.message || 'ข้อมูลผู้ยื่นไม่ถูกต้อง' });
     if (e?.name === 'AbortError') return res.status(504).json({ error: 'ร่างคำร้องใช้เวลานานเกินไป กรุณาลองใหม่' });
     console.error('draft-petition', code || e?.name || 'error');

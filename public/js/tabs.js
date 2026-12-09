@@ -28,6 +28,7 @@ import { officerFeeOf, suggestDeliver } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
 import { backend } from './api.js';
+import { whenPhrase } from '/shared/complaint-ai.js';
 
 const kindOf = () => (S.c.type === 'civil' ? 'civil' : 'criminal');
 const rerender = () => hooks.rerender();
@@ -684,8 +685,108 @@ function tailPanel() {
     ${on ? `<ol class="tail-list" start="${n + 1}">${items.map((t) => `<li>${resolveRuns(t, S.c, S.idx).map((r) => (r.kind === 'ph' ? `<mark>${esc(r.text)}</mark>` : esc(r.text))).join('')}</li>`).join('')}</ol>` : ''}</div>`;
 }
 
+// ===================== AI ช่วยบรรยายฟ้อง (Typhoon) — คดีอาญา =====================
+// ส่งเรื่องเล่า + มาตราที่เลือก (องค์ประกอบความผิด + แนวบรรยาย) + วันเวลาเกิดเหตุ → ได้ข้อเท็จจริงในคำฟ้องที่ครบองค์ประกอบ
+// กลางวัน/กลางคืนคำนวณจากพระอาทิตย์ขึ้น-ตกของวันเกิดเหตุ (ป.อ. ม.1(11)) · กรรมเดียว (ม.90) / หลายกรรม (ม.91)
+function aiComplaintState() {
+  const c = S.c;
+  if (!S.ui.aiComplaint || S.ui.aiComplaint.caseId !== c.id) {
+    S.ui.aiComplaint = { caseId: c.id, story: '', acts: 'auto', mode: c.incidentDate ? 'exact' : 'unknown', date: c.incidentDate || '', time: '', month: '', year: '', from: '', to: '', place: c.vars?.['สถานที่เกิดเหตุ'] || '', busy: false, result: null, err: '' };
+  }
+  return S.ui.aiComplaint;
+}
+function aiChargePayload() {
+  return (S.c.charges || []).map((ch) => {
+    const it = S.idx?.items?.get(ch.itemId);
+    if (!it) return ch.customName || ch.customSection ? { law: '', section: ch.customSection || '', name: ch.customName || '', elements: [], template: [] } : null;
+    const law = S.idx.laws.get(it.lawId);
+    return { law: law?.name || law?.short || '', section: it.section, name: it.name, elements: it.elements || [], template: it.factTemplate || [], penalty: it.penalty || '' };
+  }).filter(Boolean);
+}
+function aiComplaintPanel() {
+  if (S.c.type !== 'criminal') return '';
+  const st = aiComplaintState();
+  const dis = st.busy ? 'disabled' : '';
+  const when = { mode: st.mode, date: st.date, time: st.time, month: st.month, year: st.year, from: st.from, to: st.to };
+  const w = whenPhrase(when);
+  const inp = (k, label, o = {}) => `<label class="f ${o.cls || 's4'}"><span>${label}</span><input type="${o.type || 'text'}" data-aic="${k}" value="${esc(st[k] || '')}" ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} ${dis}></label>`;
+  const dateFields = st.mode === 'exact' ? `${inp('date', 'วันที่เกิดเหตุ', { type: 'date' })}${inp('time', 'เวลา (ถ้าทราบ)', { type: 'time' })}`
+    : st.mode === 'month' ? `${inp('month', 'เดือน (1–12)', { ph: 'เช่น 3' })}${inp('year', 'ปี พ.ศ.', { ph: 'เช่น 2569' })}`
+      : st.mode === 'range' ? `${inp('from', 'ตั้งแต่วันที่', { type: 'date' })}${inp('to', 'ถึงวันที่', { type: 'date' })}` : '';
+  const chs = aiChargePayload();
+  const r = st.result;
+  const issueList = r ? `<ul class="rows ai-check">${r.issues.map((x) => `<li><span class="st-ico ${x.ok ? 'ok' : 'todo'}" aria-hidden="true">${icon(x.ok ? 'check' : 'alertCircle', { size: 14 })}</span><span class="r-main">${esc(x.item)}<span class="r-note">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '';
+  const result = r ? `<div class="ai-result">
+      <h4>ฉบับร่าง (${r.acts === 'multiple' ? 'หลายกรรมต่างกัน — ป.อ. ม.91' : 'กรรมเดียว'}) ${badge(`${r.issues.filter((x) => x.ok).length}/${r.issues.length} ผ่าน`, r.issues.every((x) => x.ok) ? 'ok' : 'warn')}</h4>
+      <ol class="ai-facts">${r.facts.map((t) => `<li>${esc(t).replace(/\{\{([^}]+)\}\}/g, '<mark>[$1]</mark>')}</li>`).join('')}</ol>
+      <div class="dl-sub">ตรวจองค์ประกอบ</div>${issueList}
+      ${r.missing?.length ? `<div class="dl-sub">ข้อเท็จจริงที่ควรเติม</div><ul class="hint">${r.missing.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="toolbar"><button type="button" class="btn primary" data-act="useAiComplaint">${icon('check', { size: 16 })}ใช้ข้อความนี้แทนข้อเท็จจริงจากแม่แบบ</button>
+        <button type="button" class="btn outline" data-act="clearAiComplaint">ล้างฉบับร่าง</button></div></div>` : '';
+  return `<div class="panel ai-complaint"><h3>ให้ AI ช่วยบรรยายฟ้อง (Typhoon)</h3>
+    <p class="hint panel-note">เล่าเหตุการณ์ตามจริง ระบบส่งองค์ประกอบความผิดของ ${chs.length ? chs.map((x) => `ม.${esc(x.section)}`).join(' · ') : '(ยังไม่ได้เลือกข้อหา)'} ไปให้ร่างคำบรรยายที่ครบทุกองค์ประกอบ แล้วตรวจซ้ำให้ — ข้อมูลที่ไม่ได้เล่าจะเว้นเป็น [ช่อง] ให้เติม</p>
+    <div class="grid">
+      <label class="f s12"><span>เล่าข้อเท็จจริง (ใคร ทำอะไร เมื่อไร ที่ไหน อย่างไร เสียหายเท่าไร)</span><textarea rows="6" data-aic="story" placeholder="เช่น จำเลยโพสต์ขายโทรศัพท์ iPhone ในเฟซบุ๊กกลุ่ม … โจทก์โอนเงิน 25,000 บาท เข้าบัญชี … แล้วจำเลยไม่ส่งของ บล็อกการติดต่อ" ${dis}>${esc(st.story)}</textarea></label>
+      <label class="f s6"><span>วันเวลาเกิดเหตุ</span><select data-aic="mode" data-aic-rerender="1" ${dis}>${[['exact', 'ทราบวันที่'], ['month', 'ไม่ทราบวันที่ — ทราบเดือน/ปี'], ['range', 'เกิดต่อเนื่องหลายวัน (ระหว่างวันที่…ถึง…)'], ['unknown', 'ไม่ทราบวันเวลา']].map(([v, t]) => `<option value="${v}" ${st.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="f s6"><span>การกระทำ</span><select data-aic="acts" ${dis}>${[['auto', 'ให้ AI พิจารณาเอง'], ['single', 'กรรมเดียว (ผิดหลายบท ป.อ. ม.90)'], ['multiple', 'หลายกรรมต่างกัน (ป.อ. ม.91)']].map(([v, t]) => `<option value="${v}" ${st.acts === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${dateFields}
+      ${inp('place', 'สถานที่เกิดเหตุ', { cls: 's12', ph: 'เช่น บ้านเลขที่ 119/1 ตำบลกุดป่อง อำเภอเมืองเลย จังหวัดเลย / ผ่านเฟซบุ๊ก' })}
+    </div>
+    <p class="hint ai-when">ขึ้นต้นคำบรรยาย: <b>${esc(w.lead)}</b> จำเลยได้บังอาจ…${w.dn.note ? `<br>${esc(w.dn.note)}` : ''}</p>
+    <div class="toolbar"><button type="button" class="btn primary" data-act="draftAiComplaint" ${dis || (!chs.length ? 'disabled' : '')}>${st.busy ? 'กำลังร่าง… (อาจใช้เวลา 1–2 นาที)' : `${icon('send', { size: 16 })}ให้ AI ร่างคำบรรยายฟ้อง`}</button></div>
+    ${st.err ? `<div class="share-err" role="alert">${esc(st.err)}</div>` : ''}
+    ${result}</div>`;
+}
+document.addEventListener('input', (e) => {
+  const k = e.target?.dataset?.aic;
+  if (!k || !S.ui?.aiComplaint) return;
+  S.ui.aiComplaint[k] = e.target.value;
+  // วันเวลาเปลี่ยน → อัปเดตวลีขึ้นต้นและกลางวัน/กลางคืนทันที (ไม่วาดใหม่ทั้งหน้า เพื่อไม่ให้ช่องที่พิมพ์หลุดโฟกัส)
+  if (['date', 'time', 'month', 'year', 'from', 'to'].includes(k)) {
+    const w = whenPhrase(S.ui.aiComplaint), box = document.querySelector('.ai-complaint .ai-when');
+    if (box) box.innerHTML = `ขึ้นต้นคำบรรยาย: <b>${esc(w.lead)}</b> จำเลยได้บังอาจ…${w.dn.note ? `<br>${esc(w.dn.note)}` : ''}`;
+  }
+});
+document.addEventListener('change', (e) => { if (e.target?.dataset?.aicRerender) rerender(); });
+actions.draftAiComplaint = async () => {
+  const st = aiComplaintState();
+  if (st.busy) return;
+  const charges = aiChargePayload();
+  if (!charges.length) return hooks.toast('เลือกข้อหา/มาตราก่อน');
+  if (String(st.story || '').trim().length < 20) return hooks.toast('เล่าข้อเท็จจริงให้มากกว่านี้ — ใคร ทำอะไร เมื่อไร ที่ไหน อย่างไร');
+  const token = await backend.accessToken?.();
+  if (!token && backend.mode !== 'local') return hooks.toast('เข้าสู่ระบบก่อนจึงจะให้ Typhoon ร่างได้');
+  st.busy = true; st.err = ''; st.result = null; rerender();
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const when = { mode: st.mode, date: st.date, time: st.time, month: st.month, year: st.year, from: st.from, to: st.to, place: st.place };
+    const res = await fetch('/api/draft-petition', { method: 'POST', headers, body: JSON.stringify({ action: 'draft-complaint', case: slimCase(S.c), story: st.story, charges, acts: st.acts, when }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { st.err = data.error || 'ร่างคำฟ้องไม่สำเร็จ'; hooks.toast(st.err); return; }
+    st.result = data;
+    hooks.toast('ร่างคำบรรยายฟ้องแล้ว — ตรวจองค์ประกอบด้านล่างก่อนใช้');
+  } catch {
+    st.err = 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่'; hooks.toast(st.err);
+  } finally { st.busy = false; rerender(); }
+};
+actions.useAiComplaint = () => {
+  const st = aiComplaintState();
+  if (!st.result?.facts?.length) return;
+  // แทนข้อเท็จจริงที่มาจากแม่แบบของข้อหา/ร่าง AI ครั้งก่อน — ข้อที่พิมพ์เอง/เขตอำนาจ/ข้อความสำเร็จรูปคงไว้ต่อท้าย
+  const fromCharge = new Set((S.c.charges || []).map((ch) => ch.itemId).filter(Boolean));
+  const keep = S.c.facts.filter((f) => !(fromCharge.has(f.src) || f.src === 'ai'));
+  S.c.facts = [...st.result.facts.map((text) => ({ id: uid(), text, src: 'ai' })), ...keep];
+  if (st.mode === 'exact' && st.date) S.c.incidentDate = st.date;
+  if (st.place && !S.c.vars['สถานที่เกิดเหตุ']) S.c.vars['สถานที่เกิดเหตุ'] = st.place;
+  rerender(); hooks.changed();
+  hooks.toast('ใส่คำบรรยายฟ้องแล้ว — ตรวจและแก้ถ้อยคำได้ในรายการข้อเท็จจริงด้านล่าง');
+};
+actions.clearAiComplaint = () => { const st = aiComplaintState(); st.result = null; st.err = ''; rerender(); };
+
 function tabFacts() {
   return `${pageHead('ข้อเท็จจริงในคำฟ้อง', 'แต่ละช่องคือ “ข้อ ๑, ๒ …” ของคำฟ้อง ร่างจากข้อหาที่เลือก ปรับถ้อยคำได้')}
+  ${aiComplaintPanel()}
   ${varsPanel()}
   <div class="panel"><h3>รายการข้อเท็จจริง</h3>
     <p class="hint panel-note">ใช้ <code>{{โจทก์}}</code> <code>{{จำเลย}}</code> <code>{{ศาล}}</code> <code>{{มาตรา}}</code> แทนชื่อคู่ความ/ศาล/บทมาตราโดยอัตโนมัติ</p>
