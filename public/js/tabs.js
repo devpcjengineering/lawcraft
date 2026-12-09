@@ -328,7 +328,7 @@ function tabParties() {
     ${list.length ? list.map((p) => partyCard(p, c.parties.indexOf(p))).join('') : emptyBox(`ยังไม่มี${esc(title)} — กด “เพิ่ม${esc(title)}”`, 'user')}`;
   return `
   ${pageHead('คู่ความ', defSide ? `ฝั่ง${esc(B || 'จำเลย')}: ระบุชื่อ${esc(A)}แค่ชื่อพอ · ข้อมูล${esc(B || 'จำเลย')}กรอกละเอียด (ที่อยู่ เลขประจำตัว ฯลฯ)` : `ระบุ${esc(A)}${single ? '' : `และ${esc(B)}`} ระบบนำไปเติมทุกแบบฟอร์มให้`)}
-  ${defSide ? '' : partyPresetPanel(c)}
+  ${partyPresetPanel(c)}
   <div class="toolbar">
     <button class="btn outline" data-act="addParty" data-role="plaintiff">${icon('plus', { size: 16 })}เพิ่ม${esc(A)}</button>
     <button class="btn outline" data-act="addParty" data-role="defendant">${icon('plus', { size: 16 })}${single ? 'เพิ่มผู้คัดค้าน/คู่ความอื่น' : `เพิ่ม${esc(B)}`}</button>
