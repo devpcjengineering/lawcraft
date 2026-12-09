@@ -359,6 +359,12 @@ assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนา�
   x.motions = [{ id: 'm-sig', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ' }];
   const sig = buildDocuments(x, data).find((y) => y.id === 'motion-m-sig').blocks.find((b) => b.t === 'sig');
   assert.ok(sig.lines.some((l) => l.name === '(นายณัฐวัฒน์ จันทร์สว่างฯ)'), JSON.stringify(sig.lines));
+  // คำขึ้นต้นและบรรทัดผู้เรียงพิมพ์ก็ใช้ชื่อย่อเหมือนกัน
+  x.motions[0] = { ...x.motions[0], typistRole: 'จำเลย' };
+  const lines = buildDocuments(x, data).find((y) => y.id === 'motion-m-sig').blocks.map((b) => (b.runs || []).map((r) => r.text || '').join(''));
+  assert.ok(lines.find((s) => s.startsWith('ข้าพเจ้า')).startsWith('ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่างฯ '), lines.find((s) => s.startsWith('ข้าพเจ้า')));
+  assert.match(lines.find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s)), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่างฯ /);
+  assert.ok(!lines.join('').includes('แพรวนภา'), 'ไม่มีชื่อผู้แทนในคำขึ้นต้น/ผู้เรียงพิมพ์');
 }
 
 // ผู้เรียงและเขียนหรือพิมพ์ = ผู้ร้อง (ผู้ยื่นคำร้องฉบับนี้)

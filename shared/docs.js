@@ -49,9 +49,12 @@ function addrPairs(a = {}) {
  * o.afterId: ป้ายบทบาท (โจทก์/จำเลย) ต่อท้ายเลขประจำตัวประชาชน แบบ ๔ คำฟ้อง; ไม่ตั้ง = ต่อท้ายชื่อ แบบ ๗ ฯลฯ
  * o.suffix: ต่อท้ายชื่อเมื่อมีหลายคน เช่น "ที่ 1 กับพวกรวม 3 คน"
  */
+/** ชื่อแบบย่อในคำขึ้นต้น/บรรทัดผู้เรียงพิมพ์: “นาย ก โดย นาง ข ผู้แทนโดยชอบธรรม” → “นาย กฯ” */
+const shortName = (s) => (typeof s === 'string' ? s.replace(/\s+โดย\s*\S.*$/, 'ฯ') : s);
+
 function personRuns(p, label, o = {}) {
   const { afterId = false, suffix = '' } = o;
-  const nameRuns = [val(partyName(p)), ...(suffix ? [t(' ' + suffix)] : [])];
+  const nameRuns = [val(shortName(partyName(p))), ...(suffix ? [t(' ' + suffix)] : [])];
   const lbl = label ? [t(' ' + label)] : [];
   if (p.kind === 'juristic') {
     return [
@@ -197,7 +200,8 @@ function counselTypistBlocks(c, noun) {
   ];
 }
 
-function partyTypistBlocks(noun, name, roleWord = '', sigLabel = 'ผู้เรียงและเขียนหรือพิมพ์') {
+function partyTypistBlocks(noun, name0, roleWord = '', sigLabel = 'ผู้เรียงและเขียนหรือพิมพ์') {
+  const name = shortName(name0);
   const roleHasComposer = roleWord.includes('ผู้เรียง');
   return [
     p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), name ? val(name) : dots(24), ...(roleWord ? [t(` ${roleWord}`)] : []), ...(roleHasComposer ? [] : [t(' ผู้เรียงและเขียนหรือพิมพ์')])], { align: 'center', keep: true }),

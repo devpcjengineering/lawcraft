@@ -77,7 +77,7 @@ function blockHtml(b, doc) {
     case 'court':
       return `<div class="court"><div class="court-stack">
         <div class="court-sk">ศาล ${dotField(b.court, 18)}</div>
-        <div class="court-date"><span class="court-date-m">วันที่ ${dotField(b.day, 2.2)} เดือน ${dotField(b.month, 6)} พุทธศักราช ${dotField(b.year, 3)}</span></div>
+        <div class="court-date"><span class="court-date-m">วันที่ ${dotField(b.day, 1.5)} เดือน ${dotField(b.month, 6)} พุทธศักราช ${dotField(b.year, 3)}</span></div>
         <div class="court-sk">ความ ${dotField(b.kind, 6)}</div>
       </div></div>`;
     case 'between': {
