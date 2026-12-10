@@ -161,6 +161,38 @@ export function detailsFromParty(p) {
   };
 }
 
+const FILL_KEYS = ['idCard', 'age', 'occupation', 'phone', 'email', 'ethnicity', 'nationality', 'fax'];
+const nameKey = (s) => String(s || '').replace(/\s+โดย\s*\S.*$/, '').replace(/\s+/g, '');
+/** บุคคลในรายการที่เป็นคนเดียวกับผู้ยื่น (เลขบัตรตรงกัน หรือชื่อเต็มตรงกันเมื่อไม่มีเลขบัตรขัดกัน) */
+export function matchFilerPerson(filer, list = []) {
+  if (!filer) return null;
+  const id = String(filer.idCard || '').replace(/\D/g, '');
+  const nm = nameKey(filerFullName(filer));
+  const people = (list || []).filter((p) => p && p.kind !== 'juristic');
+  if (id.length === 13) {
+    const byId = people.find((p) => String(p.idCard || '').replace(/\D/g, '') === id);
+    if (byId) return byId;
+  }
+  if (!nm) return null;
+  return people.find((p) => {
+    const pid = String(p.idCard || '').replace(/\D/g, '');
+    return nameKey(partyName(p)) === nm && !(id.length === 13 && pid.length === 13 && pid !== id);
+  }) || null;
+}
+/**
+ * เติมช่องที่ผู้ยื่นยังว่าง (เลขบัตร อายุ อาชีพ ติดต่อ เชื้อชาติ สัญชาติ ที่อยู่) จากข้อมูลบุคคลเดียวกัน — ช่องที่กรอกไว้แล้วไม่ทับ
+ * ใช้เมื่อคำร้องคัดลอกข้อมูลผู้ยื่นไว้ก่อนที่จะกรอกที่อยู่ในการ์ดคู่ความ/สมุดรายชื่อ
+ */
+export function fillFilerFrom(filer, person) {
+  if (!filer || !person) return filer;
+  const d = detailsFromParty(person);
+  const out = { ...filer, address: { ...emptyFilerAddress(), ...(filer.address || {}) } };
+  for (const k of FILL_KEYS) if (!String(out[k] || '').trim() && String(d[k] || '').trim()) out[k] = d[k];
+  const addrEmpty = !Object.values(out.address).some((v) => String(v || '').trim());
+  if (addrEmpty && d.address) out.address = { ...emptyFilerAddress(), ...d.address };
+  return out;
+}
+
 export function defaultFilerFromCase(c = {}) {
   const d = detailsFromParty(firstPartyForRole('จำเลย', c));
   return { ...d, name: d.name || defaultFilerNameFor('จำเลย', c), role: 'จำเลย', roleOther: '', principal: '' };

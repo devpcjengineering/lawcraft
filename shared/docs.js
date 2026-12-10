@@ -10,7 +10,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts,
 } from './model.js';
-import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER } from './petition-filer.js';
+import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -428,7 +428,9 @@ export const MOTION_KINDS_ALL = [...MOTION_KINDS, 'คำบอกกล่า�
 
 function motionFilerOf(c, m) {
   const r = parseFiler(m, c);
-  return r.ok ? r.filer : null;
+  if (!r.ok || !r.filer) return null;
+  // ช่องที่ยังว่าง (เช่น ที่อยู่) เติมจากคู่ความคนเดียวกันในสำนวน
+  return fillFilerFrom(r.filer, matchFilerPerson(r.filer, c.parties));
 }
 
 /**

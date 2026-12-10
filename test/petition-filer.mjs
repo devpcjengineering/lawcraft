@@ -409,4 +409,27 @@ assert.ok(TYPIST_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง'));
 }
 assert.doesNotMatch(filerOpeningText({ role: 'ผู้รับมอบอำนาจจำเลย', prefix: 'นาย', first: 'ก', last: 'ข', principal: 'นาย ง' }), /ของ/, 'สถานะที่ระบุฝ่ายแล้วไม่ต่อ “ของ …” (คงแบบเดิม)');
 
+// ผู้ยื่นที่คัดลอกไว้ก่อนกรอกที่อยู่: เติมช่องที่ว่างจากคู่ความคนเดียวกัน (ไม่ทับช่องที่กรอกแล้ว)
+{
+  const { matchFilerPerson, fillFilerFrom } = await import('../shared/petition-filer.js');
+  const per = { ...newParty('plaintiff'), prefix: 'นาย', first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', idCard: '1429900608075', occupation: 'นักศึกษา', nationality: 'ไทย',
+    address: { ...newParty().address, no: '119/1', road: 'เลย-เชียงคาน', sub: 'กุดป่อง', district: 'เมืองเลย', province: 'เลย', zip: '42000' } };
+  const f = parseFiler({ role: 'ผู้ร้อง', prefix: 'นาย', first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', occupation: 'นักเรียน', phone: '0937535407' }).filer;
+  assert.equal(matchFilerPerson(f, [per]), per, 'ชื่อตรงกัน');
+  assert.equal(matchFilerPerson({ ...f, idCard: '1101700207366' }, [per]), null, 'เลขบัตรขัดกัน = คนละคน');
+  const g = fillFilerFrom(f, per);
+  assert.equal(g.address.no, '119/1'); assert.equal(g.address.province, 'เลย');
+  assert.equal(g.occupation, 'นักเรียน', 'ช่องที่กรอกแล้วไม่ทับ');
+  assert.equal(g.nationality, 'ไทย'); assert.equal(g.idCard, '1429900608075');
+  const kept = fillFilerFrom({ ...f, address: { no: '9' } }, per);
+  assert.equal(kept.address.no, '9'); assert.equal(kept.address.province, '', 'ที่อยู่ที่กรอกบางส่วนไม่ผสม');
+  // ในคำร้อง: คู่ความในสำนวนเป็นคนเดียวกัน → พิมพ์ที่อยู่
+  const ce = newCase('civil');
+  ce.parties = [per];
+  ce.motions = [{ id: uid(), kind: 'คำร้อง', title: 'ทดสอบ', text: 'ข้อความ', filerRole: 'ผู้ร้อง', filerPrefix: 'นาย', filerFirst: 'ณัฐวัฒน์', filerLast: 'จันทร์สว่าง' }];
+  const md = buildDocuments(ce, data).find((d) => /motion/.test(d.id));
+  assert.ok(md, 'มีคำร้อง');
+  assert.match(textOf(md), /๑๑๙\/๑/); assert.match(textOf(md), /กุดป่อง/); assert.match(textOf(md), /เลย-เชียงคาน/);
+}
+
 console.log('petition-filer ok');

@@ -15,7 +15,7 @@ import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
-import { FILER_ROLES, isLegalRep, emptyFilerAddress, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId } from '/shared/petition-filer.js';
+import { FILER_ROLES, isLegalRep, emptyFilerAddress, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId, matchFilerPerson, fillFilerFrom } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -1480,7 +1480,25 @@ document.addEventListener('focusout', (e) => {
   if (chk) chk.innerHTML = idStateHtml(digits);
 });
 
+/** คำร้องที่คัดลอกผู้ยื่นไว้ก่อนกรอกที่อยู่ ฯลฯ ในการ์ดคู่ความ/สมุดรายชื่อ: เติมช่องที่ยังว่างจากบุคคลเดียวกัน (ไม่ทับช่องที่กรอกแล้ว) */
+function fillMotionFilersFromPeople() {
+  const pool = [...(S.c.parties || []), ...peopleList().filter((r) => r.kind === 'party' || r.kind === FILER_PERSON_KIND).map((r) => r.data || {})];
+  let changed = false;
+  for (const m of S.c.motions || []) {
+    if (!String(m.filerName || m.filerFirst || m.filerLast || '').trim()) continue; // ไม่ได้ตั้งผู้ยื่น = ใช้คู่ความฝั่งสำนวน ไม่แตะ
+    const r = parseFiler(m, S.c);
+    if (!r.ok || !r.filer) continue;
+    const before = filerToMotionFields(r.filer);
+    const after = filerToMotionFields(fillFilerFrom(r.filer, matchFilerPerson(r.filer, pool)));
+    for (const k of ['filerIdCard', 'filerAge', 'filerOccupation', 'filerPhone', 'filerEmail', 'filerEthnicity', 'filerNationality', 'filerFax']) {
+      if (after[k] !== before[k]) { m[k] = after[k]; changed = true; }
+    }
+    if (JSON.stringify(after.filerAddress) !== JSON.stringify(before.filerAddress)) { m.filerAddress = after.filerAddress; changed = true; }
+  }
+  if (changed) queueMicrotask(() => hooks.changed());
+}
 function tabMotions() {
+  fillMotionFilersFromPeople();
   const m = S.c.motions;
   return `${pageHead('คำร้อง / คำแถลง / คำขอ', 'นอกเหนือจากคำร้องส่งหมาย — แต่ละฉบับออกเป็นเอกสารแยก')}
   ${varsPanel(true)}
