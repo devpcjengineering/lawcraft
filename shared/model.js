@@ -36,6 +36,7 @@ export function newCase(type = 'criminal') {
       address: { no: '', moo: '', building: '', soi: '', road: '', sub: '', district: '', province: '', zip: '' },
       home: { no: '', moo: '', building: '', soi: '', road: '', sub: '', district: '', province: '', zip: '' },
       phone: '', fax: '', email: '', homePhone: '', homeFax: '', homeEmail: '', powers: '',
+      officeSame: false, // ที่อยู่สำนักงาน = ที่อยู่ปัจจุบัน
     },
     incidentDate: '', knownDate: '',              // วันเกิดเหตุ / วันที่รู้เรื่องและรู้ตัวผู้กระทำผิด (ISO)
     charges: [],                                  // [{itemId, related:[ref], customName, customSection}]
@@ -209,6 +210,13 @@ export function partyName(p) { return p.kind === 'juristic' ? (p.name || '').tri
 
 // ---------- ใบมอบฉันทะ ----------
 /** สิ่งที่มอบให้ทำแทน (เลือกได้หลายข้อ) — key: ข้อความในเอกสาร */
+/** ที่อยู่/ติดต่อสำนักงานทนายความ — เลือก “ที่อยู่เดียวกับที่อยู่ปัจจุบัน” = ใช้ที่อยู่ปัจจุบัน ; ติดต่อสำนักงานที่ว่างใช้ของที่อยู่ปัจจุบัน */
+export function counselOffice(cn = {}) {
+  if (!cn.officeSame) return { address: cn.address || {}, phone: cn.phone, fax: cn.fax, email: cn.email };
+  const or = (a, b) => (String(a || '').trim() ? a : b);
+  return { address: cn.home || {}, phone: or(cn.phone, cn.homePhone), fax: or(cn.fax, cn.homeFax), email: or(cn.email, cn.homeEmail) };
+}
+
 export const MANDATE_ACTS = [
   ['file', 'ยื่น{{doc}} ต่อศาล'],
   ['receive', 'รับหมาย คำสั่ง สำเนาคำคู่ความ และเอกสารต่าง ๆ ของศาล'],

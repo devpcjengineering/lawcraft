@@ -8,7 +8,7 @@ import {
   indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, roleWord, singleSided, chargeSectionsText, chargeNamesText,
   resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
-  caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate,
+  caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice,
 } from './model.js';
 import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
@@ -190,12 +190,13 @@ function hasCounselTypist(c) {
 
 function counselTypistBlocks(c, noun) {
   const cn = c.counsel;
+  const off = counselOffice(cn);
   return [
     p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
       ...(cn.idCard ? [t(' เลขประจำตัวประชาชน '), val(formatCitizenId(cn.idCard))] : []),
       t(' ทนายความ'),
-      ...fields(addrPairs(cn.address), ' ').length ? [t(' '), ...fields(addrPairs(cn.address))] : [],
-      ...(cn.phone ? [t(' โทรศัพท์ '), val(cn.phone)] : []),
+      ...fields(addrPairs(off.address), ' ').length ? [t(' '), ...fields(addrPairs(off.address))] : [],
+      ...(off.phone ? [t(' โทรศัพท์ '), val(off.phone)] : []),
       t(' เป็นผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
     sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${counselName(cn)})` }]),
   ];
@@ -696,7 +697,7 @@ function attorneyAcceptBlocks(c) {
       // บรรทัดเดียวเมื่อค่าสั้นพอ (เช่น ๔๐๕๕/๒๕๖๕ + ทั่วราชอาณาจักร) — ยาวเกินจะตัดหาย จึงยอมขึ้นบรรทัดใหม่
       { nowrap: String(cn.license || '').trim().length + String(cn.practice || '').trim().length <= 26 }),
     ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 18),
-    ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 22),
+    ...attorneyAddrBlocks(counselOffice(cn).address, counselOffice(cn), 'สำนักงานอยู่ที่', 22),
     slotRow([['ขอรับเป็นทนายความของ', ofWhom, 56]], { indent: 1.5 }),
     p([t('เพื่อดำเนินกระบวนพิจารณาต่อไปตามหน้าที่ในกฎหมาย')], { indent: 0 }),
     sigBlock([{ label: 'ทนายความ', name: name ? `(${name})` : '' }]),
@@ -1104,8 +1105,8 @@ function appealDocs(c, idx) {
     p(ftRuns('appeal.copies', { n: String(a.copies || '').trim() }), { indent: 1.5, justify: true, gap: true }),
     sigBlock(list.map((x) => ({ label: 'ผู้อุทธรณ์', name: `(${partyName(x)})` }))),
     p([t('อุทธรณ์ฉบับนี้ข้าพเจ้า '), val(composer),
-      ...(hasCounsel ? [t(' ทนายความใบอนุญาตที่ '), cn.license ? val(cn.license) : dots(10), ...(fields(addrPairs(cn.address)).length ? [t(' '), ...fields(addrPairs(cn.address))] : []),
-        ...(cn.phone ? [t(' โทรศัพท์ '), val(cn.phone)] : []), ...(cn.fax ? [t(' โทรสาร '), val(cn.fax)] : []), ...(cn.email ? [t(' ไปรษณีย์อิเล็กทรอนิกส์ '), val(cn.email)] : [])] : []),
+      ...(hasCounsel ? (() => { const off = counselOffice(cn); return [t(' ทนายความใบอนุญาตที่ '), cn.license ? val(cn.license) : dots(10), ...(fields(addrPairs(off.address)).length ? [t(' '), ...fields(addrPairs(off.address))] : []),
+        ...(off.phone ? [t(' โทรศัพท์ '), val(off.phone)] : []), ...(off.fax ? [t(' โทรสาร '), val(off.fax)] : []), ...(off.email ? [t(' ไปรษณีย์อิเล็กทรอนิกส์ '), val(off.email)] : [])]; })() : []),
       t(' เป็นผู้เรียงและเขียนหรือพิมพ์')], { indent: 0, justify: true, keep: true }),
     sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${composer})` }]),
   ];

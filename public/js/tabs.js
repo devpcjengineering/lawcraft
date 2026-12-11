@@ -436,11 +436,13 @@ function tabCounsel() {
         ${field('โทรศัพท์', 'counsel.homePhone', { cls: 's4' })}
         ${field('โทรสาร', 'counsel.homeFax', { cls: 's4' })}
         ${field('อีเมล', 'counsel.homeEmail', { cls: 's4' })}`)}
-      <section class="grp">${addressFields('counsel.address', { title: 'ที่อยู่สำนักงาน' })}</section>
+      <div class="toolbar tight">${check('ที่อยู่สำนักงานเป็นที่อยู่เดียวกับที่อยู่ปัจจุบัน', 'counsel.officeSame', { rerender: true, sw: true })}</div>
+      ${cn.officeSame ? '' : `<section class="grp">${addressFields('counsel.address', { title: 'ที่อยู่สำนักงาน' })}</section>`}
       ${group('ติดต่อสำนักงาน', `
-        ${field('โทรศัพท์', 'counsel.phone', { cls: 's4' })}
-        ${field('โทรสาร', 'counsel.fax', { cls: 's4' })}
-        ${field('อีเมล', 'counsel.email', { cls: 's4' })}`)}
+        ${field('โทรศัพท์', 'counsel.phone', { cls: 's4', ph: cn.officeSame ? (cn.homePhone || '') : '' })}
+        ${field('โทรสาร', 'counsel.fax', { cls: 's4', ph: cn.officeSame ? (cn.homeFax || '') : '' })}
+        ${field('อีเมล', 'counsel.email', { cls: 's4', ph: cn.officeSame ? (cn.homeEmail || '') : '' })}
+        ${cn.officeSame ? '<p class="hint s12">ช่องที่ว่างใช้ของที่อยู่ปัจจุบัน</p>' : ''}`)}
       ${group('อำนาจที่มอบ', field('อำนาจที่มอบให้ทนายความเพิ่มเติม (ช่อง * ในใบแต่งทนายความ)', 'counsel.powers', { cls: 's12', type: 'textarea', rows: 2, hint: 'ตาม ป.วิ.พ. มาตรา 62 ต้องระบุชัดแจ้ง เช่น ถอนฟ้อง ประนีประนอมยอมความ อุทธรณ์/ฎีกา — ไม่ระบุหากไม่ให้อำนาจ' }))}
     </div>` : ''}
   </div>

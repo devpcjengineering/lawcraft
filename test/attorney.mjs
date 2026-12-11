@@ -218,3 +218,17 @@ console.log('attorney empty-back ok');
   console.log('civil kind ok');
 }
 
+
+// ที่อยู่สำนักงาน = ที่อยู่ปัจจุบัน (ติดต่อสำนักงานที่ว่างใช้ของที่อยู่ปัจจุบัน)
+{
+  const c = newCase('civil');
+  c.parties = [{ ...newParty('plaintiff'), first: 'ก' }, { ...newParty('defendant'), first: 'ข' }];
+  c.counsel = { ...c.counsel, enabled: true, first: 'มนิธรา', last: 'ม', officeSame: true, home: { ...c.counsel.home, no: '99/1', province: 'เลย' }, address: { ...c.counsel.address, no: '5' }, homePhone: '0811111111' };
+  const rows = () => buildDocuments(c, { formText: {}, layout: {}, templates: { motions: [] } }, ['attorney'])[0].blocks.filter((b) => b.t === 'slotrow').map((b) => b.slots[0]);
+  const office = () => rows().find((s) => s.label === 'สำนักงานอยู่ที่').value;
+  assert.equal(office(), '๙๙/๑', 'เลือกที่อยู่เดียวกัน = ใช้ที่อยู่ปัจจุบัน');
+  assert.equal(rows().filter((s) => s.label === 'โทรศัพท์').map((s) => s.value).join(','), '๐๘๑๑๑๑๑๑๑๑,๐๘๑๑๑๑๑๑๑๑');
+  c.counsel.officeSame = false;
+  assert.equal(office(), '๕', 'ไม่เลือก = ที่อยู่สำนักงานเดิม');
+  console.log('office same ok');
+}
