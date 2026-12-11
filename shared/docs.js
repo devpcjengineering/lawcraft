@@ -689,7 +689,9 @@ function attorneyAcceptBlocks(c) {
     { t: 'center', text: 'คำรับเป็นทนายความ', b: true, u: true, mid: true },
     slotRow([['ข้าพเจ้า', name, 72]], { indent: 1.5 }),
     { t: 'idrow', value: toArabicDigits(cn.idCard || '').replace(/\D/g, '').slice(0, 13) },
-    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 22], ['ได้รับอนุญาตให้ว่าความ', cn.practice, 30]]),
+    // ป้ายเลขใบอนุญาตยาว — ช่อง “ได้รับอนุญาตให้ว่าความ” แยกบรรทัดเต็มความกว้าง (อยู่แถวเดียวกันแล้วแคบจนเขียนไม่ได้)
+    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 40]]),
+    slotRow([['ได้รับอนุญาตให้ว่าความ', cn.practice, 50]]),
     ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 18),
     ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 22),
     slotRow([['ขอรับเป็นทนายความของ', ofWhom, 56]], { indent: 1.5 }),
@@ -712,7 +714,7 @@ function attorneyDoc(c, idx) {
     // ตามแบบ ๙: “ข้าพเจ้า …ชื่อ…” / “ขอแต่งให้ …ชื่อทนาย… ทนายความใบอนุญาตที่ …” — จุดใต้เฉพาะช่องที่กรอก (ไม่พิมพ์รายละเอียดบุคคล/ที่อยู่สำนักงานในหน้านี้)
     ...pl.map((x, i) => slotRow([[i === 0 ? 'ข้าพเจ้า' : 'และ', partyName(x), 48]], { indent: 1.5 })),
     slotRow([['ขอแต่งให้', counselName(cn), 30], ['ทนายความใบอนุญาตที่', cn.license, 14]]),
-    p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ '), ...(cn.powers || c.powers ? [val('* ' + (cn.powers || c.powers))] : [t('* '), dots(40)])], { indent: 0, justify: true }),
+    p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ '), ...(cn.powers || c.powers ? [val('* ' + (cn.powers || c.powers))] : [t('* '), dots(40)])], { indent: 0, justify: true, tailFill: true }),
     p([t('ข้าพเจ้ายอมรับผิดชอบตามที่ '), ...(counselName(cn) ? [val(counselName(cn))] : [dots(30)]), t(' ทนายความจะได้ดำเนินกระบวนพิจารณาต่อไปตามกฎหมาย')], { indent: 1.5, justify: true }),
     sigBlock(pl.map((x) => ({ label: 'ผู้แต่งทนายความ', name: `(${partyName(x)})` }))),
     // หมายเหตุมาตรา ๖๒ อยู่หน้าแรกครั้งเดียว (ผู้ใช้วางข้อความซ้ำสองครั้ง — ใช้ครั้งเดียวตามแบบ) แล้วค่อยพลิกไปด้านหลัง

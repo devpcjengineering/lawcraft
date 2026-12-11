@@ -258,6 +258,8 @@ function blockToDocx(b) {
       else if (b.indent) opts.indent = { firstLine: Math.max(0, cm(b.indent + L['body.indent'])) };
       const base = b.small ? { size: fzSmall() } : {};
       const kids = (b.runs || []).map((r) => run(r, base));
+      // tailFill: แท็บจุดนำไปถึงขอบขวา ต่อจากคำสุดท้าย
+      if (b.tailFill) { kids.push(txt('\t', base)); opts.tabStops = [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()), leader: LeaderType.DOT }]; }
       // fillEdge: จุดเฉพาะใต้ข้อความ (ขีดเส้นใต้แบบ dotted ของค่าที่กรอก) — ไม่ยืดจุดท้ายบรรทัดสุดท้ายถึงขอบ และไม่จุดในรอยย่อหน้า
       return [para(kids, { opts, after: (b.gap ? 120 : 60) + mmToTwip(L['body.gap']) })];
     }

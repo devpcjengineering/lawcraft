@@ -103,9 +103,12 @@ function blockHtml(b, doc) {
       const ind = (b.fillEdge && b.indent && !b.hang)
         ? `<span class="ind" style="width:calc(${b.indent}cm + var(--ind-add, 0cm))"></span>`
         : '';
+      if (b.tailFill) cls.push('tail-fill');
+      // tailFill: เส้นจุดต่อจากคำสุดท้ายไปถึงขอบขวาของบรรทัดสุดท้าย (ตัดที่ขอบย่อหน้า)
+      const tail = b.tailFill ? '<span class="tail-dots" aria-hidden="true">​<span></span></span>' : '';
       const body = b.fillEdge
-        ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span>`
-        : `${ind}${runsHtml(b.runs)}`;
+        ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span>${tail}`
+        : `${ind}${runsHtml(b.runs)}${tail}`;
       return `<p class="${cls.join(' ')}" style="${st.join(';')}">${body}</p>`;
     }
     case 'center':
