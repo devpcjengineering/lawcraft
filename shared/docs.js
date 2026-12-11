@@ -709,13 +709,11 @@ function attorneyDoc(c, idx) {
     top(c, '๙', 'ใบแต่งทนายความ'),
     courtBlock(c, undefined, cn.date),
     betweenBlock(c),
-    ...pl.map((x, i) => p([t(i === 0 ? 'ข้าพเจ้า ' : 'และ '), ...personRuns(x, pl.length > 1 ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true, fillEdge: true })),
-    p([t('ขอแต่งให้ '), val(counselName(cn)), ...(cn.license ? [t(' ทนายความใบอนุญาตที่ '), val(cn.license)] : []),
-      ...fields(addrPairs(cn.address).map(([l, v]) => [l === 'อยู่บ้านเลขที่' ? 'สำนักงานอยู่เลขที่' : l, v]), ' ').length
-        ? [t(' '), ...fields(addrPairs(cn.address).map(([l, v]) => [l === 'อยู่บ้านเลขที่' ? 'สำนักงานอยู่เลขที่' : l, v]))] : [],
-    ], { indent: 0, justify: true, fillEdge: true }),
-    p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ * '), ...(cn.powers || c.powers ? [val(cn.powers || c.powers)] : [dots(40)])], { indent: 0, justify: true, fillEdge: true }),
-    p([t('ข้าพเจ้ายอมรับผิดชอบตามที่ '), val(counselName(cn)), t(' ทนายความจะได้ดำเนินกระบวนพิจารณาต่อไปตามกฎหมาย')], { indent: 1.5, justify: true, fillEdge: true }),
+    // ตามแบบ ๙: “ข้าพเจ้า …ชื่อ…” / “ขอแต่งให้ …ชื่อทนาย… ทนายความใบอนุญาตที่ …” — จุดใต้เฉพาะช่องที่กรอก (ไม่พิมพ์รายละเอียดบุคคล/ที่อยู่สำนักงานในหน้านี้)
+    ...pl.map((x, i) => slotRow([[i === 0 ? 'ข้าพเจ้า' : 'และ', partyName(x), 48]], { indent: 1.5 })),
+    slotRow([['ขอแต่งให้', counselName(cn), 30], ['ทนายความใบอนุญาตที่', cn.license, 14]]),
+    p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ '), ...(cn.powers || c.powers ? [val('* ' + (cn.powers || c.powers))] : [t('* '), dots(40)])], { indent: 0, justify: true }),
+    p([t('ข้าพเจ้ายอมรับผิดชอบตามที่ '), ...(counselName(cn) ? [val(counselName(cn))] : [dots(30)]), t(' ทนายความจะได้ดำเนินกระบวนพิจารณาต่อไปตามกฎหมาย')], { indent: 1.5, justify: true }),
     sigBlock(pl.map((x) => ({ label: 'ผู้แต่งทนายความ', name: `(${partyName(x)})` }))),
     // หมายเหตุมาตรา ๖๒ อยู่หน้าแรกครั้งเดียว (ผู้ใช้วางข้อความซ้ำสองครั้ง — ใช้ครั้งเดียวตามแบบ) แล้วค่อยพลิกไปด้านหลัง
     p([{ text: 'หมายเหตุ', b: true, u: true }, t(' ' + ft('attorney.note'))], { indent: 0, small: true, justify: true }),
