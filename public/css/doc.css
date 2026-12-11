@@ -156,8 +156,9 @@
 .page .p.edge-fill .ind { display: inline-block; vertical-align: baseline; }
 /* เส้นจุดต่อท้ายข้อความถึงขอบขวา (ช่องอำนาจในใบแต่งทนายความ) — เส้นยาวเกินแล้วถูกตัดที่ขอบย่อหน้า */
 .page .p.tail-fill { overflow: hidden; }
-.page .tail-dots { position: relative; display: inline; }
-.page .tail-dots > span { position: absolute; left: 0; width: 200mm; bottom: 0.02em; height: 0; border-bottom: 1px dotted #000; pointer-events: none; }
+/* จุดต่อท้ายย่อหน้า: จุดยึดสูง 0 ที่เส้นฐาน แล้ววางเส้นห่างลงมาเท่า text-underline-offset ของ .val → ระดับเดียวกับเส้นจุดใต้ข้อความ */
+.page .tail-dots { position: relative; display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+.page .tail-dots > span { position: absolute; left: 0; top: var(--dot-gap, 0.22em); width: 200mm; height: 0; border-top: 1px dotted #000; pointer-events: none; }
 .page .dline.dline-c { width: 88%; margin-left: auto; margin-right: auto; }
 
 .page .idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em 0.5em; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); }

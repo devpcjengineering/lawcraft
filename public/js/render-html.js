@@ -105,7 +105,7 @@ function blockHtml(b, doc) {
         : '';
       if (b.tailFill) cls.push('tail-fill');
       // tailFill: เส้นจุดต่อจากคำสุดท้ายไปถึงขอบขวาของบรรทัดสุดท้าย (ตัดที่ขอบย่อหน้า)
-      const tail = b.tailFill ? '<span class="tail-dots" aria-hidden="true">​<span></span></span>' : '';
+      const tail = b.tailFill ? '<span class="tail-dots" aria-hidden="true"><span></span></span>' : '';
       const body = b.fillEdge
         ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span>${tail}`
         : `${ind}${runsHtml(b.runs)}${tail}`;
