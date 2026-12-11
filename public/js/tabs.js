@@ -14,7 +14,7 @@ import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILIN
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
-import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId } from '/shared/thai.js';
+import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId, THAI_MONTHS, toNum } from '/shared/thai.js';
 import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/events.js';
 import { FILER_ROLES, isLegalRep, emptyFilerAddress, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId, matchFilerPerson, fillFilerFrom } from '/shared/petition-filer.js';
 import { confirmBox } from './modal.js';
@@ -476,11 +476,14 @@ function mandatePanel() {
       ${field('ชื่อ', 'mandate.holder.first', { cls: 's4' })}
       ${field('นามสกุล', 'mandate.holder.last', { cls: 's5' })}
       ${idField('เลขประจำตัวประชาชน', 'mandate.holder.idCard', { cls: 's6' })}
-      ${field('โทรศัพท์', 'mandate.holder.phone', { cls: 's6' })}`)}
+      ${field('โทรศัพท์', 'mandate.holder.phone', { cls: 's4' })}
+      ${field('โทรสาร', 'mandate.holder.fax', { cls: 's4' })}
+      ${field('ไปรษณีย์อิเล็กทรอนิกส์', 'mandate.holder.email', { cls: 's4' })}`)}
+    <section class="grp">${addressFields('mandate.holder.address', { title: 'ที่อยู่ผู้รับมอบฉันทะ', building: false })}</section>
     ${group('มอบให้ทำแทน', `<div class="f s12 chk-col">${acts}</div>
       ${field('เอกสารที่ไปยื่น', 'mandate.docText', { cls: 's12', ph: 'เช่น คำร้องขอเลื่อนคดี ฉบับลงวันที่ 14 ธันวาคม 2569', hint: 'ว่างไว้ = “คำร้อง คำแถลง และเอกสารต่าง ๆ”' })}
       ${field('ทำแทนอย่างอื่นเพิ่มเติม (ถ้ามี)', 'mandate.extra', { cls: 's12', ph: 'เช่น และรับคืนต้นฉบับเอกสาร' })}`)}
-    ${group('วันที่', dateFields('mandate.date', 'วันที่ใบมอบฉันทะ', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี' }))}`,
+    ${group('วันที่', dateFields('mandate.date', 'วันที่ใบมอบฉันทะ (ไม่บังคับ)', { cls: 's12', hint: 'ว่างไว้ = เว้นวันที่เป็นจุดให้เขียนเอง' }))}`,
   { cls: 'item', open });
 }
 function mandatePicker() {
@@ -496,7 +499,7 @@ actions.pickMandate = (el) => {
   if (!src) return;
   const base = newParty('plaintiff');
   S.c.mandate = normMandate(S.c.mandate);
-  S.c.mandate.holder = { ...S.c.mandate.holder, prefix: src.prefix || '', first: src.first || '', last: src.last || '', idCard: src.idCard || '', phone: src.phone || '', address: { ...base.address, ...structuredClone(src.address || {}) } };
+  S.c.mandate.holder = { ...S.c.mandate.holder, prefix: src.prefix || '', first: src.first || '', last: src.last || '', idCard: src.idCard || '', phone: src.phone || '', fax: src.fax || '', email: src.email || '', address: { ...base.address, ...structuredClone(src.address || {}) } };
   rerender(); hooks.changed();
 };
 actions.toggleMandateAct = (el) => {
@@ -1060,7 +1063,8 @@ actions.witFromParty = (el) => {
 
 // ===================== 8) คำร้อง =====================
 function motionSummary(x, i) {
-  const when = longDate(docDate(S.c, x.date));
+  const dd = docDate(S.c, x.date);
+  const when = dd.d ? longDate(dd) : (dd.m && dd.y ? `${THAI_MONTHS[toNum(dd.m) - 1] || ''} ${dd.y}` : '');
   return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>`;
 }
 

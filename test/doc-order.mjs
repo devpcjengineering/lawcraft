@@ -108,6 +108,7 @@ function assertStandard(keys, label) {
   assert.deepEqual(docDate(c, {}), c.date);
   assert.deepEqual(docDate(c, { d: '2', m: '', y: '2570' }), { d: '2', m: '6', y: '2570' }, 'ส่วนที่กรอกใช้ค่าที่กรอก ส่วนที่ว่างใช้วันที่ของคดี');
   assert.deepEqual(docDate(c, { d: '1', m: '1', y: '2570' }), { d: '1', m: '1', y: '2570' });
+  assert.deepEqual(docDate(c, { d: '', m: '12', y: '2569' }), { d: '', m: '12', y: '2569' }, 'วันว่าง = เว้นให้เขียนเอง ไม่ใช้วันของคดี');
   c.motions[0].date = { d: '3', m: '7', y: '2569' };
   const docs = buildDocuments(c, data);
   const courtOf = (id) => docs.find((d) => d.id === id).blocks.find((b) => b.t === 'court');

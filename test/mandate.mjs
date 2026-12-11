@@ -4,6 +4,7 @@ import { newCase, newParty, normMandate, MANDATE_ACTS } from '../shared/model.js
 import { buildDocuments, mandateActsText, mandateGrantor, DOC_TYPES, DOC_ORDER, DOC_STAGE } from '../shared/docs.js';
 import { renderDocx } from '../server/render-docx.js';
 import JSZip from 'jszip';
+import { toArabicDigits } from '../shared/thai.js';
 
 const data = { formText: {}, layout: {}, templates: { motions: [] } };
 const plain = (b) => (b.runs ? b.runs.map((r) => r.text || '').join('') : (b.text || ''));
@@ -29,12 +30,20 @@ function makeCase() {
   const [d] = buildDocuments(c, data);
   assert.equal(d.id, 'mandate');
   const txt = d.blocks.map(plain).join('\n');
-  assert.match(txt, /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง โจทก์/);
-  assert.match(txt, /ขอมอบฉันทะให้ นายสมชาย ส่งเอกสาร เลขประจำตัวประชาชน/);
-  assert.match(txt, /เป็นผู้มีอำนาจยื่นคำร้องขอเลื่อนคดี ต่อศาล และลงลายมือชื่อรับทราบคำสั่งและวันนัดของศาล แทนข้าพเจ้าในคดีนี้/);
-  assert.match(txt, /ขอรับผิดชอบในการที่ผู้รับมอบฉันทะ/);
+  const slots = d.blocks.filter((b) => b.t === 'slotrow').map((b) => b.slots.map((s) => `${s.label}=${s.value}`).join('|'));
+  assert.ok(slots.includes('ข้าพเจ้า=นายณัฐวัฒน์ จันทร์สว่าง โจทก์'), slots.join('\n'));
+  assert.ok(slots.includes('ขอมอบฉันทะให้=นายสมชาย ส่งเอกสาร'));
+  assert.ok(slots.some((s) => s.startsWith('อยู่บ้านเลขที่=|หมู่ที่=|ถนน=')), 'ที่อยู่ว่าง = ช่องจุดตามแบบ');
+  assert.ok(slots.includes('โทรศัพท์=|โทรสาร=|ไปรษณีย์อิเล็กทรอนิกส์='));
+  const ids = d.blocks.filter((b) => b.t === 'idrow');
+  assert.equal(ids.length, 2, 'ช่องเลขบัตร ผู้มอบ + ผู้รับมอบ');
+  assert.equal(toArabicDigits(ids[1].value), '1101700207030');
+  assert.match(txt, /ทำการแทน โดยข้าพเจ้ายอมรับผิดชอบในการที่ผู้รับมอบฉันทะของข้าพเจ้าได้ทำการไปนั้นทุกประการ ในกิจการดังที่จะกล่าวต่อไปนี้/);
+  assert.match(txt, /ยื่นคำร้องขอเลื่อนคดี ต่อศาล และลงลายมือชื่อรับทราบคำสั่งและวันนัดของศาล ในคดีนี้/);
+  const ct = d.blocks.find((b) => b.t === 'court');
+  assert.deepEqual([ct.day || '', ct.month || '', ct.year || ''], ['', '', ''], 'ไม่กรอกวันที่ใบมอบ = เว้นว่าง ไม่ใช้วันที่ของคดี');
   const sig = d.blocks.find((b) => b.t === 'sig');
-  assert.deepEqual(sig.lines.map((l) => l.label), ['ผู้มอบฉันทะ', 'ผู้รับมอบฉันทะ']);
+  assert.deepEqual(sig.lines.map((l) => l.label), ['ผู้มอบฉันทะ', 'ผู้รับมอบฉันทะ', 'พยาน', 'พยาน']);
   assert.equal(sig.lines[1].name, '(นายสมชาย ส่งเอกสาร)');
   assert.equal(d.blocks.find((b) => b.t === 'court').kind, 'แพ่ง');
 }
@@ -45,9 +54,9 @@ function makeCase() {
   c.counsel = { ...c.counsel, enabled: true, prefix: 'นางสาว', first: 'มนิธรา', last: 'มณีรัตน์', license: '6504055' };
   let g = mandateGrantor(c);
   assert.equal(g.kind, 'counsel');
-  const txt = buildDocuments(c, data)[0].blocks.map(plain).join('\n');
-  assert.match(txt, /ข้าพเจ้า นางสาวมนิธรา มณีรัตน์ ทนายความโจทก์ ใบอนุญาตให้เป็นทนายความเลขที่ ๖๕๐๔๐๕๕/);
-  assert.match(txt, /บัตรประจำตัวทนายความ/);
+  const bl = buildDocuments(c, data)[0].blocks;
+  const txt = bl.map(plain).join('\n');
+  assert.equal(bl.find((b) => b.t === 'slotrow').slots[0].value, 'นางสาวมนิธรา มณีรัตน์ ทนายความโจทก์');
   c.mandate.grantor = 'party';
   g = mandateGrantor(c);
   assert.equal(g.name, 'นายณัฐวัฒน์ จันทร์สว่าง');
@@ -62,7 +71,7 @@ function makeCase() {
   const c = makeCase();
   c.mandate.acts = [];
   const d = buildDocuments(c, data)[0];
-  assert.ok(d.blocks.some((b) => b.runs && b.runs.some((r) => r.kind === 'dots')), 'ไม่เลือกอะไร = เว้นจุดให้เขียน');
+  assert.ok(d.blocks.some((b) => b.t === 'lines' && b.n === 3), 'ไม่เลือกอะไร = เส้นจุด ๓ บรรทัดให้เขียน');
   assert.deepEqual(normMandate({ acts: ['file', 'bogus'] }).acts, ['file'], 'ตัดค่าที่ไม่รู้จัก');
 }
 

@@ -97,7 +97,8 @@ export function docDate(c, own) {
   const hasAny = d && (part(d, 'd') || part(d, 'm') || part(d, 'y'));
   if (!hasAny) return c.date || {};
   const base = c.date || {};
-  return { d: part(d, 'd') || part(base, 'd'), m: part(d, 'm') || part(base, 'm'), y: part(d, 'y') || part(base, 'y') };
+  // ฉบับนี้กรอกวันที่เองแล้ว: ช่อง “วัน” ว่าง = เว้นจุดไว้ให้เขียนเอง (ไม่เติมวันของคดี) · เดือน/ปีว่างยังใช้ของคดี
+  return { d: part(d, 'd'), m: part(d, 'm') || part(base, 'm'), y: part(d, 'y') || part(base, 'y') };
 }
 
 /** ข้อความ “ข้อหาหรือฐานความผิด”: ของฉบับนั้นถ้ามี ไม่เช่นนั้นใช้ของคดี (chargeText / ชื่อข้อหาที่เลือก / มูลคดีแพ่ง) — ว่าง = ขีดจุดตามแบบพิมพ์ */
@@ -753,11 +754,11 @@ export function mandateGrantor(c) {
   const cn = c.counsel || {};
   const who = m.grantor === 'counsel' || m.grantor === 'party' ? m.grantor : (cn.enabled ? 'counsel' : 'party');
   if (who === 'counsel') {
-    return { kind: 'counsel', name: counselName(cn), status: `ทนายความ${filerWord(c)}`, license: String(cn.license || '').trim() };
+    return { kind: 'counsel', name: counselName(cn), status: `ทนายความ${filerWord(c)}`, license: String(cn.license || '').trim(), idCard: cn.idCard || '' };
   }
   const pl = filers(c);
   const x = pl[0];
-  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status: x && pl.length > 1 ? partyLabel(c, x) : filerWord(c), license: '' };
+  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status: x && pl.length > 1 ? partyLabel(c, x) : filerWord(c), license: '', idCard: x?.idCard || '' };
 }
 /** ข้อความสิ่งที่มอบให้ทำแทน: “ยื่น… ต่อศาล รับ… และลงลายมือชื่อ…” */
 export function mandateActsText(m = {}) {
@@ -765,6 +766,18 @@ export function mandateActsText(m = {}) {
   const parts = MANDATE_ACTS.filter(([k]) => (m.acts || []).includes(k)).map(([, s]) => s.replace('{{doc}}', doc));
   if (parts.length > 1) parts[parts.length - 1] = 'และ' + parts[parts.length - 1];
   return parts.join(' ');
+}
+
+const idDigits = (v) => toArabicDigits(v || '').replace(/\D/g, '').slice(0, 13);
+/** ที่อยู่ผู้รับมอบฉันทะตามแบบ: บ้านเลขที่/หมู่/ถนน · ซอย/ตำบล · อำเภอ/จังหวัด/รหัส · โทรศัพท์/โทรสาร/อีเมล */
+function mandateAddrBlocks(h = {}) {
+  const a = h.address || {};
+  return [
+    slotRow([['อยู่บ้านเลขที่', a.no, 18], ['หมู่ที่', a.moo, 8], ['ถนน', a.road, 34]]),
+    slotRow([['ตรอก/ซอย', a.soi, 28], ['ตำบล/แขวง', a.sub, 32]]),
+    slotRow([['อำเภอ/เขต', a.district, 22], ['จังหวัด', a.province, 22], ['รหัสไปรษณีย์', a.zip, 12]]),
+    slotRow([['โทรศัพท์', h.phone, 18], ['โทรสาร', h.fax, 16], ['ไปรษณีย์อิเล็กทรอนิกส์', h.email, 20]]),
+  ];
 }
 
 /** ใบมอบฉันทะ — มอบให้ผู้ถือไปยื่น/รับเอกสารแทนในคดีนี้ */
@@ -779,21 +792,26 @@ function mandateDoc(c) {
     id: 'mandate', title: 'ใบมอบฉันทะ',
     blocks: [
       top(c, '', 'ใบมอบฉันทะ'),
-      courtBlock(c, undefined, m.date),
+      // ใบมอบฉันทะไม่ต้องลงวันที่: ไม่กรอกวันที่ของใบนี้ = เว้นจุดทั้งวัน เดือน ปี (ไม่ใช้วันที่ของคดี)
+      courtBlock({ ...c, date: {} }, undefined, m.date),
       betweenBlock(c),
-      p([t('ข้าพเจ้า '), g.name ? val(g.name) : dots(30), t(' ' + g.status),
-        ...(g.license ? [t(' ใบอนุญาตให้เป็นทนายความเลขที่ '), val(g.license)] : [])], { indent: 1.5, justify: true }),
-      p([t('ขอมอบฉันทะให้ '), hName ? val(hName) : dots(30),
-        t(' เลขประจำตัวประชาชน '), h.idCard ? val(formatCitizenId(h.idCard)) : dots(20),
-        ...(String(h.phone || '').trim() ? [t(' โทรศัพท์ '), val(h.phone)] : []),
-        t(' เป็นผู้มีอำนาจ'), ...(acts ? [val(acts)] : [dots(50)]), ...(extra ? [t(' '), val(extra)] : []),
-        t(' แทนข้าพเจ้าในคดีนี้')], { indent: 0, justify: true }),
-      p([t('ข้าพเจ้าขอรับผิดชอบในการที่ผู้รับมอบฉันทะได้กระทำไปตามที่มอบฉันทะนี้ทุกประการ')], { indent: 1.5, justify: true }),
+      // ตามแบบ: ข้าพเจ้า …… / เลขประจำตัวประชาชน ⬜-⬜⬜⬜⬜-… / ขอมอบฉันทะให้ …… / เลขบัตร / ที่อยู่ ๔ บรรทัด
+      slotRow([['ข้าพเจ้า', g.name ? `${g.name} ${g.status}` : '', 72]], { indent: 1.5 }),
+      { t: 'idrow', value: idDigits(g.idCard) },
+      slotRow([['ขอมอบฉันทะให้', hName, 70]]),
+      { t: 'idrow', value: idDigits(h.idCard) },
+      ...mandateAddrBlocks(h),
+      p([t('ทำการแทน โดยข้าพเจ้ายอมรับผิดชอบในการที่ผู้รับมอบฉันทะของข้าพเจ้าได้ทำการไปนั้นทุกประการ ในกิจการดังที่จะกล่าวต่อไปนี้')], { indent: 0, justify: true }),
+      // กิจการที่มอบ: ติ๊กไว้ = พิมพ์บนเส้นจุด ; ไม่ติ๊ก = เส้นจุดว่าง ๓ บรรทัดให้เขียนเอง
+      ...(acts || extra
+        ? [p([val([acts, extra].filter(Boolean).join(' ') + ' ในคดีนี้')], { indent: 0, justify: true })]
+        : [{ t: 'lines', n: 3 }]),
       sigBlock([
         { label: 'ผู้มอบฉันทะ', name: g.name ? `(${g.name})` : '' },
         { label: 'ผู้รับมอบฉันทะ', name: hName ? `(${hName})` : '' },
+        { label: 'พยาน', name: '' },
+        { label: 'พยาน', name: '' },
       ]),
-      p([{ text: 'หมายเหตุ', b: true, u: true }, t(` แนบสำเนาบัตรประจำตัวประชาชน${g.kind === 'counsel' ? 'หรือบัตรประจำตัวทนายความ' : ''}ของผู้มอบฉันทะ และสำเนาบัตรประจำตัวประชาชนของผู้รับมอบฉันทะ`)], { indent: 0, small: true, justify: true }),
     ],
   };
 }
