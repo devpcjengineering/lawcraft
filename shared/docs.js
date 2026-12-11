@@ -657,7 +657,8 @@ function formSlot(label, value, emptyLen) {
   return [t(label + ' '), v ? val(v) : dots(emptyLen)];
 }
 function slotRow(items, o = {}) {
-  return { t: 'slotrow', slots: items.map(([label, value, emptyLen]) => ({ label, value: slotValue(value), emptyLen: emptyLen || 16 })), ...o };
+  // fit: ช่องกว้างเท่าค่าที่กรอก + จุดหน้า/หลัง pad em (ไม่ยืดเต็มแถว) — ช่องถัดไปในแถวได้ที่ว่างที่เหลือ
+  return { t: 'slotrow', slots: items.map(([label, value, emptyLen, so = {}]) => ({ label, value: slotValue(value), emptyLen: emptyLen || 16, ...(so.fit ? { fit: true, pad: so.pad ?? 1 } : {}) })), ...o };
 }
 function formSlots(items, sep = ' ') {
   const runs = [];
@@ -689,9 +690,8 @@ function attorneyAcceptBlocks(c) {
     { t: 'center', text: 'คำรับเป็นทนายความ', b: true, u: true, mid: true },
     slotRow([['ข้าพเจ้า', name, 72]], { indent: 1.5 }),
     { t: 'idrow', value: toArabicDigits(cn.idCard || '').replace(/\D/g, '').slice(0, 13) },
-    // ป้ายเลขใบอนุญาตยาว — ช่อง “ได้รับอนุญาตให้ว่าความ” แยกบรรทัดเต็มความกว้าง (อยู่แถวเดียวกันแล้วแคบจนเขียนไม่ได้)
-    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 40]]),
-    slotRow([['ได้รับอนุญาตให้ว่าความ', cn.practice, 50]]),
+    // บรรทัดเดียวกันตามแบบ ๙ — ช่องเลขใบอนุญาตกว้างพอดีเลข ช่อง “ได้รับอนุญาตให้ว่าความ” ได้ที่ที่เหลือทั้งหมด
+    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 16, { fit: true, pad: 0.6 }], ['ได้รับอนุญาตให้ว่าความ', cn.practice, 30]]),
     ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 18),
     ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 22),
     slotRow([['ขอรับเป็นทนายความของ', ofWhom, 56]], { indent: 1.5 }),
@@ -714,8 +714,8 @@ function attorneyDoc(c, idx) {
     // ตามแบบ ๙: “ข้าพเจ้า …ชื่อ…” / “ขอแต่งให้ …ชื่อทนาย… ทนายความใบอนุญาตที่ …” — จุดใต้เฉพาะช่องที่กรอก (ไม่พิมพ์รายละเอียดบุคคล/ที่อยู่สำนักงานในหน้านี้)
     ...pl.map((x, i) => slotRow([[i === 0 ? 'ข้าพเจ้า' : 'และ', partyName(x), 48]], { indent: 1.5 })),
     slotRow([['ขอแต่งให้', counselName(cn), 30], ['ทนายความใบอนุญาตที่', cn.license, 14]]),
-    p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ '), ...(cn.powers || c.powers ? [val('* ' + (cn.powers || c.powers))] : [t('* '), dots(40)])], { indent: 0, justify: true, tailFill: true }),
-    p([t('ข้าพเจ้ายอมรับผิดชอบตามที่ '), ...(counselName(cn) ? [val(counselName(cn))] : [dots(30)]), t(' ทนายความจะได้ดำเนินกระบวนพิจารณาต่อไปตามกฎหมาย')], { indent: 1.5, justify: true }),
+    p([t('เป็นทนายความของข้าพเจ้าในคดีนี้ และให้มีอำนาจ '), ...(cn.powers || c.powers ? [val('* ' + (cn.powers || c.powers))] : [t('* '), dots(40)])], { indent: 0, justify: true }),
+    p([t('ข้าพเจ้ายอมรับผิดชอบตามที่ '), ...(counselName(cn) ? [val(counselName(cn))] : [dots(30)]), t(' ทนายความจะได้ดำเนินกระบวน⁠พิจารณาต่อไปตามกฎหมาย')], { indent: 1.5, justify: true }), // ⁠ = ไม่ตัดบรรทัดกลาง “กระบวนพิจารณา”
     sigBlock(pl.map((x) => ({ label: 'ผู้แต่งทนายความ', name: `(${partyName(x)})` }))),
     // หมายเหตุมาตรา ๖๒ อยู่หน้าแรกครั้งเดียว (ผู้ใช้วางข้อความซ้ำสองครั้ง — ใช้ครั้งเดียวตามแบบ) แล้วค่อยพลิกไปด้านหลัง
     p([{ text: 'หมายเหตุ', b: true, u: true }, t(' ' + ft('attorney.note'))], { indent: 0, small: true, justify: true }),

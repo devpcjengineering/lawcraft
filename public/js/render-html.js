@@ -137,10 +137,12 @@ function blockHtml(b, doc) {
       const st = [];
       if (b.indent) st.push(`padding-left:calc(${b.indent}cm + var(--ind-add, 0cm))`);
       const slots = (b.slots || []).map((s) => {
-        const lead = s.value ? '<span class="dots lead" aria-hidden="true"></span>' : '';
+        // fit: กว้างพอดีค่า + จุดหน้า/หลังเท่ากัน (ว่าง = ยาวตาม emptyLen) ไม่ยืดเต็มแถว
+        const padW = s.fit ? `flex:0 0 ${+s.pad || 1}em;min-width:${+s.pad || 1}em;max-width:${+s.pad || 1}em` : '';
+        const lead = s.value ? `<span class="dots lead" aria-hidden="true"${padW ? ` style="${padW}"` : ''}></span>` : '';
         const val = s.value ? `<span class="val">${esc(s.value)}</span>` : '';
-        const fill = '<span class="dots tail" aria-hidden="true"></span>';
-        return `<span class="slot${s.value ? ' filled' : ''}"><span class="slot-lab">${esc(s.label)} </span><span class="slot-fill"><span class="strut">​</span>${lead}${val}${fill}</span></span>`;
+        const fill = `<span class="dots tail" aria-hidden="true"${s.fit ? ` style="${s.value ? padW : `flex:0 0 ${(s.emptyLen || 16) * 0.28}em`}"` : ''}></span>`;
+        return `<span class="slot${s.value ? ' filled' : ''}"${s.fit ? ' style="flex:0 0 auto"' : ''}><span class="slot-lab">${esc(s.label)} </span><span class="slot-fill"><span class="strut">​</span>${lead}${val}${fill}</span></span>`;
       }).join('');
       return `<div class="slotrow" style="${st.join(';')}">${slots}</div>`;
     }

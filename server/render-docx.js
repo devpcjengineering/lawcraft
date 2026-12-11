@@ -313,19 +313,24 @@ function blockToDocx(b) {
       const w = mmToTwip(textWidthMm());
       const indentTw = b.indent ? Math.max(0, cm(b.indent + L['body.indent'])) : 0;
       const tabs = [];
-      for (let i = 1; i < slots.length; i++) {
+      const anyFit = slots.some((s) => s.fit);
+      for (let i = 1; i < slots.length && !anyFit; i++) {
         tabs.push({ type: TabStopType.LEFT, position: Math.round(indentTw + (w - indentTw) * (i / slots.length)), leader: LeaderType.DOT });
       }
       tabs.push({ type: TabStopType.RIGHT, position: w, leader: LeaderType.DOT });
       for (const [i, s] of slots.entries()) {
-        if (i) kids.push(txt('\t'));
+        // แถวที่มีช่อง fit: ต่อช่องถัดไปด้วยช่องว่าง (ไม่ใช้แท็บกึ่งแถว ซึ่งป้ายยาวจะเลยไปจนขึ้นบรรทัดใหม่)
+        if (i) kids.push(txt(anyFit ? ' ' : '\t'));
         kids.push(txt((s.label || '') + ' '));
+        const dotsN = Math.max(2, Math.round((+s.pad || 1) * 3));
         if (s.value) {
-          kids.push(txt('...... '));
+          kids.push(txt(s.fit ? '.'.repeat(dotsN) + ' ' : '...... '));
           kids.push(txt(s.value, { underline: { type: 'dotted' } }));
-        }
+          if (s.fit) kids.push(txt(' ' + '.'.repeat(dotsN)));
+        } else if (s.fit) kids.push(txt('.'.repeat(s.emptyLen || 16)));
       }
-      kids.push(txt('\t'));
+      // ช่องเดียวแบบ fit: ไม่ยืดจุดถึงขอบขวา
+      if (!(slots.length === 1 && slots[0].fit)) kids.push(txt('\t'));
       const opts = { tabStops: tabs };
       if (b.indent) opts.indent = { firstLine: indentTw };
       return [para(kids, { opts, after: 60 + mmToTwip(L['body.gap']) })];
