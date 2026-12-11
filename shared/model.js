@@ -210,11 +210,10 @@ export function partyName(p) { return p.kind === 'juristic' ? (p.name || '').tri
 
 // ---------- ใบมอบฉันทะ ----------
 /** สิ่งที่มอบให้ทำแทน (เลือกได้หลายข้อ) — key: ข้อความในเอกสาร */
-/** ที่อยู่/ติดต่อสำนักงานทนายความ — เลือก “ที่อยู่เดียวกับที่อยู่ปัจจุบัน” = ใช้ที่อยู่ปัจจุบัน ; ติดต่อสำนักงานที่ว่างใช้ของที่อยู่ปัจจุบัน */
+/** ที่อยู่/ติดต่อสำนักงานทนายความ — เลือก “ที่อยู่เดียวกับที่อยู่ปัจจุบัน” = ใช้ที่อยู่และติดต่อของที่อยู่ปัจจุบันทั้งหมด (ช่องสำนักงานซ่อนอยู่) */
 export function counselOffice(cn = {}) {
   if (!cn.officeSame) return { address: cn.address || {}, phone: cn.phone, fax: cn.fax, email: cn.email };
-  const or = (a, b) => (String(a || '').trim() ? a : b);
-  return { address: cn.home || {}, phone: or(cn.phone, cn.homePhone), fax: or(cn.fax, cn.homeFax), email: or(cn.email, cn.homeEmail) };
+  return { address: cn.home || {}, phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail };
 }
 
 export const MANDATE_ACTS = [
