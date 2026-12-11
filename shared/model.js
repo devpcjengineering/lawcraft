@@ -23,6 +23,7 @@ export const newAppeal = () => ({ partyIds: [], against: 'คำพิพาก�
 export function newCase(type = 'criminal') {
   return {
     id: uid(), title: '', type, side: 'plaintiff', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    civilKind: '',                                // คดีแพ่ง: “ความ” บนหัวเอกสาร — '' = แพ่ง · 'พินัย' = ความพินัย (พ.ร.บ.ว่าด้วยการปรับเป็นพินัย พ.ศ. 2565)
     court: '', caseNoBlack: '', caseYearBlack: '', caseNoRed: '', caseYearRed: '',
     date: todayParts(),
     amount: { baht: '', satang: '' },
@@ -51,12 +52,13 @@ export function newCase(type = 'criminal') {
     service: { auto: true, mode: 'post', custom: false, text: '', fee: '', deliver: 'ems', court: '' },   // mode: cross-post | post | cross | none
     powers: '',
     proxy: { holder: newParty('proxy'), purpose: '' },
+    mandate: newMandate(),                        // ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน) — ผู้มอบ: grantor '' = อัตโนมัติ (มีทนาย = ทนายความ ไม่มี = คู่ความคนแรกฝั่งที่ยื่น)
     hearing: { date: '', time: '' },
     answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, // คำให้การจำเลย (แบบ ๑๑) — typistRole ว่าง = อัตโนมัติ (มีทนาย=ทนายความ)
     settlement: { templateId: '', subject: '', clauses: [] },            // สัญญาประนีประนอมยอมความ (แบบ ๒๙)
     appeal: newAppeal(),                                                 // อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓) — ผู้อุทธรณ์ = คู่ความฝั่งที่เปิดอยู่
     author: '',                                                          // ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายเอกสารเมื่อไม่มีทนายความ (ว่าง = โจทก์/จำเลยคนแรกของฝั่งที่ยื่น)
-    docs: { complaint: true, prayer: true, attachment: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, attorney: true, proxy: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
+    docs: { complaint: true, prayer: true, attachment: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
     docOrder: [],                                 // ลำดับชนิดเอกสารในชุดที่ผู้ใช้จัดเอง (คีย์ใน DOC_ORDER) — ว่าง = ลำดับมาตรฐานตามชั้น (ดู docs.js docOrderKeys)
     docItemOrder: [],                             // ลำดับฉบับในชุด (id จาก buildDocuments) — ว่าง = ตามชนิดใน docOrder
     options: { thaiDigits: true, autoFill: true, selfWitness: true, duplex: true },   // duplex: เติมแผ่นเปล่าท้ายเอกสารหน้าคี่เมื่อพิมพ์/ออก PDF ทั้งชุด (พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่)
@@ -79,11 +81,11 @@ export function slimCase(c) {
   return { ...c, attachments: list.map((a) => { if (!a || typeof a !== 'object') return a; const { pageImages, blobUrl, ...rest } = a; return rest; }) };
 }
 
-export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'powers', 'attachments'];
+export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'mandate', 'powers', 'attachments'];
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');
 /** ชุดเอกสารเริ่มต้นของฝั่งจำเลย: บัญชีพยานจำเลย · คำร้อง/คำแถลง · หมายเรียกพยาน · คำให้การ (ไม่มีคำฟ้อง/คำขอท้ายฟ้อง/หมายนัดไต่สวน) */
-const DEF_DOCS = { complaint: false, prayer: false, attachment: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, attorney: true, proxy: false, motions: true, answer: true, settlement: false, appeal: false };
+const DEF_DOCS = { complaint: false, prayer: false, attachment: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false };
 
 /** ข้อมูลฝั่งจำเลยเริ่มต้น: คัดชื่อโจทก์/จำเลย ศาล เลขคดีดำ จากฝั่งโจทก์มาให้ก่อน (แก้ได้) ; วันที่รับฟ้องว่างไว้ให้กรอก */
 export function defaultDefendantSlots(c) {
@@ -94,7 +96,7 @@ export function defaultDefendantSlots(c) {
     date: fresh.date, receivedDate: '',
     parties: copy(c.parties || fresh.parties).map((p) => ({ ...p, id: uid() })),
     counsel: fresh.counsel, witnesses: [], witnessExtraRound: '', motions: [], answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, appeal: newAppeal(), author: '',
-    docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, powers: '',
+    docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, mandate: fresh.mandate, powers: '',
     attachments: [],
   };
 }
@@ -125,6 +127,7 @@ export function switchSide(c, side) {
   c.answer = { ...base.answer, ...c.answer };
   c.appeal = { ...base.appeal, ...c.appeal };
   c.proxy = { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } };
+  c.mandate = normMandate(c.mandate);
   c.witnesses = c.witnesses || []; c.motions = c.motions || [];
   c.stash = cur;
   c.side = to;
@@ -204,7 +207,33 @@ export function groupName(c, role) {
 
 export function partyName(p) { return p.kind === 'juristic' ? (p.name || '').trim() : fullName(p); }
 
-export function caseKindLabel(c) { return c.type === 'civil' ? 'แพ่ง' : 'อาญา'; }
+// ---------- ใบมอบฉันทะ ----------
+/** สิ่งที่มอบให้ทำแทน (เลือกได้หลายข้อ) — key: ข้อความในเอกสาร */
+export const MANDATE_ACTS = [
+  ['file', 'ยื่น{{doc}} ต่อศาล'],
+  ['receive', 'รับหมาย คำสั่ง สำเนาคำคู่ความ และเอกสารต่าง ๆ ของศาล'],
+  ['ack', 'ลงลายมือชื่อรับทราบคำสั่งและวันนัดของศาล'],
+  ['copy', 'ขอคัดถ่ายและขอรับรองสำเนาเอกสารในสำนวน'],
+  ['money', 'วางเงินค่าธรรมเนียมศาลและค่าใช้จ่ายต่าง ๆ'],
+];
+export const MANDATE_ACT_LABELS = { file: 'ยื่นเอกสารต่อศาล', receive: 'รับหมาย/คำสั่ง/เอกสาร', ack: 'ลงชื่อรับทราบคำสั่ง/วันนัด', copy: 'คัดถ่าย/รับรองสำเนาเอกสาร', money: 'วางเงินค่าธรรมเนียม/ค่าใช้จ่าย' };
+export function newMandate() {
+  return { grantor: '', holder: { ...newParty('proxy') }, acts: ['file', 'ack'], docText: '', extra: '', date: { d: '', m: '', y: '' } };
+}
+export function normMandate(m) {
+  const base = newMandate();
+  const src = m && typeof m === 'object' ? m : {};
+  return {
+    ...base, ...src,
+    holder: { ...base.holder, ...(src.holder || {}), address: { ...base.holder.address, ...(src.holder?.address || {}) } },
+    acts: Array.isArray(src.acts) ? src.acts.filter((k) => MANDATE_ACTS.some(([x]) => x === k)) : base.acts,
+    date: { ...base.date, ...(src.date || {}) },
+  };
+}
+
+export const CIVIL_KINDS = ['แพ่ง', 'พินัย'];
+/** “ความ …” บนหัวเอกสาร: คดีอาญา = อาญา · คดีแพ่ง = แพ่ง หรือ พินัย ตามที่เลือก */
+export function caseKindLabel(c) { return c.type === 'civil' ? (c.civilKind === 'พินัย' ? 'พินัย' : 'แพ่ง') : 'อาญา'; }
 
 // ---------- พยาน (บัญชีพยาน แบบ ๑๕ + หมายเรียกพยาน แบบ ๑๖ / ๑๗ / ๑๘) ----------
 export const WITNESS_KINDS = { person: 'พยานบุคคล', document: 'พยานเอกสาร', object: 'พยานวัตถุ' };

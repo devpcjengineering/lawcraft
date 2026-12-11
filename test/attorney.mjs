@@ -205,3 +205,16 @@ console.log('attorney ok');
 
 console.log('attorney empty-back ok');
 
+// คดีแพ่ง: ความ แพ่ง (ค่าเริ่มต้น) / พินัย
+{
+  const cv = makeCase();
+  cv.type = 'civil';
+  const kindOf = (x) => docsOf(x)[0].blocks.find((b) => b.t === 'court').kind;
+  assert.equal(kindOf(cv), 'แพ่ง');
+  cv.civilKind = 'พินัย';
+  assert.equal(kindOf(cv), 'พินัย');
+  cv.type = 'criminal';
+  assert.equal(kindOf(cv), 'อาญา', 'คดีอาญาไม่ใช้ค่าพินัย');
+  console.log('civil kind ok');
+}
+

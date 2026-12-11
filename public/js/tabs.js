@@ -7,9 +7,10 @@ import {
   witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
   applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
   PARTY_PRESETS, PARTY_TITLES, partyPreset, roleWord, singleSided,
+  MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor } from '/shared/docs.js';
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
@@ -118,6 +119,13 @@ function eventsPanel() {
 actions.addEvent = () => { (S.c.events ||= []).push(newEvent(uid())); rerender(); hooks.changed(); };
 actions.delEvent = (el) => { S.c.events.splice(+el.dataset.i, 1); rerender(); hooks.changed(); };
 
+/** คดีแพ่ง: เลือก “ความ” บนหัวเอกสาร — แพ่ง หรือ พินัย (คดีปรับเป็นพินัย) */
+function civilKindField() {
+  if (S.c.type !== 'civil') return '';
+  if (S.c.civilKind == null) S.c.civilKind = '';
+  return `<div class="f s12"><span>ความ (บนหัวเอกสาร)</span>${seg('civilKind', [['', 'แพ่ง'], ['พินัย', 'พินัย']], { label: 'ความ' })}
+    <small class="hint">พินัย = คดีความผิดทางพินัยตาม พ.ร.บ.ว่าด้วยการปรับเป็นพินัย พ.ศ. 2565 — หัวเอกสารพิมพ์ “ความ พินัย”</small></div>`;
+}
 function tabCaseDefendant() {
   const c = S.c;
   return `
@@ -135,7 +143,7 @@ function tabCaseDefendant() {
     ${group('เลขคดี (เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
-    ${group('ประเภทคดี', `<div class="f s12">${seg('type', [['criminal', 'คดีอาญา'], ['civil', 'คดีแพ่ง']], { rerender: true, label: 'ประเภทคดี' })}</div>`)}
+    ${group('ประเภทคดี', `<div class="f s12">${seg('type', [['criminal', 'คดีอาญา'], ['civil', 'คดีแพ่ง']], { rerender: true, label: 'ประเภทคดี' })}</div>${civilKindField()}`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
   <div class="panel"><h3>ข้อหาและทุนทรัพย์</h3>
     ${chargeAmountFields('', { title: 'แสดงในอุทธรณ์และเอกสารที่มีบรรทัดนี้', amountHint: 'ว่างไว้ = ขีดจุดตามแบบพิมพ์ · สตางค์แสดงสองหลัก · แก้เฉพาะฉบับได้ที่หน้าอุทธรณ์' })}
@@ -158,7 +166,7 @@ function tabCase() {
   ${eventsPanel()}
   <div class="panel"><h3>คดีและศาล</h3>
     ${group('ประเภทคดี', `<div class="f s12">${seg('type', [['criminal', 'คดีอาญา (ราษฎรเป็นโจทก์ฟ้องเอง)'], ['civil', 'คดีแพ่ง']], { rerender: true, label: 'ประเภทคดี' })}
-      <small class="hint">${crim ? 'ฟ้องตาม ป.วิ.อ. มาตรา 28(2) — ศาลต้องไต่สวนมูลฟ้องก่อนประทับฟ้อง (ม.162)' : 'ฟ้องตาม ป.วิ.พ. — ระบุทุนทรัพย์เพื่อคำนวณค่าขึ้นศาล'}</small></div>`)}
+      <small class="hint">${crim ? 'ฟ้องตาม ป.วิ.อ. มาตรา 28(2) — ศาลต้องไต่สวนมูลฟ้องก่อนประทับฟ้อง (ม.162)' : 'ฟ้องตาม ป.วิ.พ. — ระบุทุนทรัพย์เพื่อคำนวณค่าขึ้นศาล'}</small></div>${civilKindField()}`)}
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
       ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12' })}`)}
@@ -446,8 +454,58 @@ function tabCounsel() {
       ${field('โทรศัพท์', 'proxy.holder.phone', { cls: 's6' })}`)}
     <section class="grp">${addressFields('proxy.holder.address', { title: 'ที่อยู่' })}</section>
     ${group('กิจการที่มอบอำนาจ', field('กิจการที่มอบอำนาจ', 'proxy.purpose', { cls: 's12', type: 'textarea', rows: 2, ph: 'เช่น ไปยื่นคำฟ้อง รับหมายและเอกสารต่าง ๆ ของศาลแทนข้าพเจ้า' }))}`,
-  { cls: 'item', open: proxyFilled })}`;
+  { cls: 'item', open: proxyFilled })}
+  ${mandatePanel()}`;
 }
+
+// ใบมอบฉันทะ: มอบให้ผู้ถือไปยื่น/รับเอกสารแทน (ผู้มอบ = ทนายความ หรือคู่ความคนแรกฝั่งที่ยื่น)
+function mandatePanel() {
+  const c = S.c;
+  c.mandate = normMandate(c.mandate);
+  const m = c.mandate, g = mandateGrantor(c);
+  const side = sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
+  const open = !!(c.docs.mandate || m.holder.first || m.holder.last);
+  const acts = MANDATE_ACTS.map(([k]) => `<label class="chk"><input type="checkbox" data-onchange="toggleMandateAct" data-k="${k}" ${m.acts.includes(k) ? 'checked' : ''}><span>${esc(MANDATE_ACT_LABELS[k])}</span></label>`).join('');
+  return disclose('mandate', `<span class="sum-main"><span class="sum-title">ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน)</span><span class="sum-meta">ผู้มอบฉันทะ = ${esc(g.name || (g.kind === 'counsel' ? 'ทนายความ' : side + 'คนแรก'))}</span></span>`, `
+    <div class="toolbar tight">${check('ออกใบมอบฉันทะในชุดเอกสาร', 'docs.mandate', { rerender: true, sw: true })}</div>
+    ${group('ผู้มอบฉันทะ', `<div class="f s12">${seg('mandate.grantor', [['', `อัตโนมัติ (${c.counsel?.enabled ? 'ทนายความ' : side})`], ['counsel', 'ทนายความ'], ['party', side]], { rerender: true, label: 'ผู้มอบฉันทะ' })}
+      <small class="hint">ข้าพเจ้า ${esc(g.name || '…')} ${esc(g.status)}${g.license ? ` ใบอนุญาตเลขที่ ${esc(g.license)}` : ''}</small></div>`)}
+    ${group('ผู้รับมอบฉันทะ (ผู้ถือใบนี้ไปศาล)', `
+      ${mandatePicker()}
+      ${field('คำนำหน้า', 'mandate.holder.prefix', { cls: 's3', list: 'dl-prefix' })}
+      ${field('ชื่อ', 'mandate.holder.first', { cls: 's4' })}
+      ${field('นามสกุล', 'mandate.holder.last', { cls: 's5' })}
+      ${idField('เลขประจำตัวประชาชน', 'mandate.holder.idCard', { cls: 's6' })}
+      ${field('โทรศัพท์', 'mandate.holder.phone', { cls: 's6' })}`)}
+    ${group('มอบให้ทำแทน', `<div class="f s12 chk-col">${acts}</div>
+      ${field('เอกสารที่ไปยื่น', 'mandate.docText', { cls: 's12', ph: 'เช่น คำร้องขอเลื่อนคดี ฉบับลงวันที่ 14 ธันวาคม 2569', hint: 'ว่างไว้ = “คำร้อง คำแถลง และเอกสารต่าง ๆ”' })}
+      ${field('ทำแทนอย่างอื่นเพิ่มเติม (ถ้ามี)', 'mandate.extra', { cls: 's12', ph: 'เช่น และรับคืนต้นฉบับเอกสาร' })}`)}
+    ${group('วันที่', dateFields('mandate.date', 'วันที่ใบมอบฉันทะ', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี' }))}`,
+  { cls: 'item', open });
+}
+function mandatePicker() {
+  const inCase = S.c.parties.filter((p) => partyName(p)).map((p) => `<option value="case:${esc(p.id)}">${esc(partyLabel(S.c, p))} · ${esc(partyName(p))}</option>`).join('');
+  const book = S.people.filter((x) => x.kind === 'party' || x.kind === 'counsel' || x.kind === FILER_PERSON_KIND).map((x) => `<option value="book:${esc(x.id)}">${esc(x.label)}${x.kind === 'counsel' ? ' (ทนายความ)' : ''}</option>`).join('');
+  if (!inCase && !book) return '';
+  return `<label class="f s12"><span>เลือกจากคู่ความในคดี / สมุดรายชื่อ</span><select data-onchange="pickMandate" aria-label="เลือกผู้รับมอบฉันทะ"><option value="">เลือกแล้วระบบเติมข้อมูลให้…</option>
+    ${inCase ? `<optgroup label="คู่ความในคดีนี้">${inCase}</optgroup>` : ''}${book ? `<optgroup label="สมุดรายชื่อ">${book}</optgroup>` : ''}</select></label>`;
+}
+actions.pickMandate = (el) => {
+  const [kind, id] = String(el.value).split(':');
+  const src = kind === 'case' ? S.c.parties.find((p) => p.id === id) : S.people.find((x) => x.id === id)?.data;
+  if (!src) return;
+  const base = newParty('plaintiff');
+  S.c.mandate = normMandate(S.c.mandate);
+  S.c.mandate.holder = { ...S.c.mandate.holder, prefix: src.prefix || '', first: src.first || '', last: src.last || '', idCard: src.idCard || '', phone: src.phone || '', address: { ...base.address, ...structuredClone(src.address || {}) } };
+  rerender(); hooks.changed();
+};
+actions.toggleMandateAct = (el) => {
+  S.c.mandate = normMandate(S.c.mandate);
+  const set = new Set(S.c.mandate.acts);
+  if (el.checked) set.add(el.dataset.k); else set.delete(el.dataset.k);
+  S.c.mandate.acts = MANDATE_ACTS.map(([k]) => k).filter((k) => set.has(k));
+  rerender(); hooks.changed();
+};
 // ผู้รับมอบอำนาจ: เลือกจากโจทก์/จำเลยในคดี หรือสมุดรายชื่อ (บุคคล · ทนายความ) แทนการพิมพ์ใหม่
 function proxyPicker() {
   const inCase = S.c.parties.filter((p) => partyName(p)).map((p) => `<option value="case:${esc(p.id)}">${esc(partyLabel(S.c, p))} · ${esc(partyName(p))}</option>`).join('');
@@ -2071,7 +2129,7 @@ const LAYOUT_FORMS = [
   ['all', 'ทุกแบบ (ค่ากลาง)', ''], ['complaint', 'คำฟ้อง (แบบ ๔)', 'complaint'], ['prayer', 'คำขอท้ายคำฟ้อง', 'prayer'],
   ['attachment', 'เอกสารแนบท้ายคำฟ้อง', 'attachment'], ['service', 'คำร้องส่งหมาย / ปิดหมาย', 'service'], ['motion', 'คำร้อง / คำแถลงอื่น', 'motion'],
   ['witness', 'บัญชีพยาน', 'witness'], ['witnessExtra', 'บัญชีพยาน (เพิ่มเติม) ครั้งที่ …', 'witnessExtra'], ['witnessRequest', 'คำร้องขอให้ศาลออกหมายเรียกพยาน', 'witnessRequest'], ['witnessSummons', 'หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', 'witnessSummons'], ['summons', 'หมายนัดไต่สวนมูลฟ้อง', 'summons'], ['attorney', 'ใบแต่งทนายความ', 'attorney'],
-  ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)', 'appeal'],
+  ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['mandate', 'ใบมอบฉันทะ', 'mandate'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)', 'appeal'],
 ];
 const LAYOUT_PRESETS = {
   'emblem.width': [['เล็ก', 18], ['มาตรฐาน', 24], ['ใหญ่', 32]],

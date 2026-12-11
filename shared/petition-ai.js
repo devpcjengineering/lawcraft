@@ -1,5 +1,5 @@
 // ร่างคำร้องจากข้อมูลในสำนวน ด้วย OpenTyphoon (ใช้ฝั่งเซิร์ฟเวอร์เท่านั้น — ห้ามนำคีย์ไปไว้ในเบราว์เซอร์)
-import { partyName, plaintiffs, defendants, witnessList, witnessKind, witnessAddrText } from './model.js';
+import { partyName, plaintiffs, defendants, witnessList, witnessKind, witnessAddrText, caseKindLabel } from './model.js';
 import { addressText, isBkk, toThaiDigits } from './thai.js';
 import { formatFilerForPrompt, resolveDraftFiler, parseExtractedFiler } from './petition-filer.js';
 
@@ -98,7 +98,7 @@ export function headerFromCase(c = {}) {
     black: toThaiDigitsSafe(black),
     red: toThaiDigitsSafe(red),
     court: court ? (/^ศาล/.test(court) ? court : 'ศาล' + court) : '',
-    nature: c.type === 'civil' ? 'แพ่ง' : 'อาญา',
+    nature: caseKindLabel(c),
     plaintiff: plaintiffs(c).map(partyName).filter(Boolean).join(' และ '),
     defendant: defendants(c).map(partyName).filter(Boolean).join(' และ '),
   };

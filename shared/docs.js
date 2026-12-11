@@ -8,7 +8,7 @@ import {
   indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, roleWord, singleSided, chargeSectionsText, chargeNamesText,
   resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
-  caseNoParts,
+  caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate,
 } from './model.js';
 import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
@@ -141,7 +141,7 @@ function courtBlock(c, kindOverride, dateParts) {
     t: 'court',
     court: courtShort(c.court),
     day: d.d, month: THAI_MONTHS[toNum(d.m) - 1] || '', year: d.y,
-    kind: kindOverride || (c.type === 'civil' ? 'แพ่ง' : 'อาญา'),
+    kind: kindOverride || caseKindLabel(c),
   };
 }
 
@@ -747,6 +747,57 @@ function proxyDoc(c, idx) {
   };
 }
 
+/** ผู้มอบฉันทะ: grantor '' = มีทนาย → ทนายความ ไม่มี → คู่ความคนแรกฝั่งที่ยื่น ; 'counsel' | 'party' บังคับเอง */
+export function mandateGrantor(c) {
+  const m = c.mandate || {};
+  const cn = c.counsel || {};
+  const who = m.grantor === 'counsel' || m.grantor === 'party' ? m.grantor : (cn.enabled ? 'counsel' : 'party');
+  if (who === 'counsel') {
+    return { kind: 'counsel', name: counselName(cn), status: `ทนายความ${filerWord(c)}`, license: String(cn.license || '').trim() };
+  }
+  const pl = filers(c);
+  const x = pl[0];
+  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status: x && pl.length > 1 ? partyLabel(c, x) : filerWord(c), license: '' };
+}
+/** ข้อความสิ่งที่มอบให้ทำแทน: “ยื่น… ต่อศาล รับ… และลงลายมือชื่อ…” */
+export function mandateActsText(m = {}) {
+  const doc = String(m.docText || '').trim() || 'คำร้อง คำแถลง และเอกสารต่าง ๆ';
+  const parts = MANDATE_ACTS.filter(([k]) => (m.acts || []).includes(k)).map(([, s]) => s.replace('{{doc}}', doc));
+  if (parts.length > 1) parts[parts.length - 1] = 'และ' + parts[parts.length - 1];
+  return parts.join(' ');
+}
+
+/** ใบมอบฉันทะ — มอบให้ผู้ถือไปยื่น/รับเอกสารแทนในคดีนี้ */
+function mandateDoc(c) {
+  const m = normMandate(c.mandate);
+  const g = mandateGrantor(c);
+  const h = m.holder || {};
+  const hName = partyName(h);
+  const acts = mandateActsText(m);
+  const extra = String(m.extra || '').trim();
+  return {
+    id: 'mandate', title: 'ใบมอบฉันทะ',
+    blocks: [
+      top(c, '', 'ใบมอบฉันทะ'),
+      courtBlock(c, undefined, m.date),
+      betweenBlock(c),
+      p([t('ข้าพเจ้า '), g.name ? val(g.name) : dots(30), t(' ' + g.status),
+        ...(g.license ? [t(' ใบอนุญาตให้เป็นทนายความเลขที่ '), val(g.license)] : [])], { indent: 1.5, justify: true }),
+      p([t('ขอมอบฉันทะให้ '), hName ? val(hName) : dots(30),
+        t(' เลขประจำตัวประชาชน '), h.idCard ? val(formatCitizenId(h.idCard)) : dots(20),
+        ...(String(h.phone || '').trim() ? [t(' โทรศัพท์ '), val(h.phone)] : []),
+        t(' เป็นผู้มีอำนาจ'), ...(acts ? [val(acts)] : [dots(50)]), ...(extra ? [t(' '), val(extra)] : []),
+        t(' แทนข้าพเจ้าในคดีนี้')], { indent: 0, justify: true }),
+      p([t('ข้าพเจ้าขอรับผิดชอบในการที่ผู้รับมอบฉันทะได้กระทำไปตามที่มอบฉันทะนี้ทุกประการ')], { indent: 1.5, justify: true }),
+      sigBlock([
+        { label: 'ผู้มอบฉันทะ', name: g.name ? `(${g.name})` : '' },
+        { label: 'ผู้รับมอบฉันทะ', name: hName ? `(${hName})` : '' },
+      ]),
+      p([{ text: 'หมายเหตุ', b: true, u: true }, t(` แนบสำเนาบัตรประจำตัวประชาชน${g.kind === 'counsel' ? 'หรือบัตรประจำตัวทนายความ' : ''}ของผู้มอบฉันทะ และสำเนาบัตรประจำตัวประชาชนของผู้รับมอบฉันทะ`)], { indent: 0, small: true, justify: true }),
+    ],
+  };
+}
+
 /** “วันที่ … เวลา … นาฬิกา” — ไม่ระบุวันนัด ให้เว้นเป็น วันที่ ........ เดือน ................ พ.ศ. .................. */
 function whenRuns(hd, time, tw = 10) {
   return [hd ? t(' วันที่ ') : t(' วันที่ ........ เดือน ................ พ.ศ. ..................'), ...(hd ? [val(hd)] : []), t(' เวลา '), time ? val(time) : dots(tw), t(' นาฬิกา')];
@@ -1130,6 +1181,7 @@ export const DOC_TYPES = [
   { key: 'witnessSummons', label: 'หมายเรียกพยานบุคคล / เอกสาร / วัตถุ (แบบ ๑๖ · ๑๗ · ๑๘ — สร้างอัตโนมัติจากบัญชีพยาน ฉบับละพยาน)' },
   { key: 'attorney', label: 'ใบแต่งทนายความ (แบบ ๙)' },
   { key: 'proxy', label: 'ใบมอบอำนาจ (แบบ ๑๐)' },
+  { key: 'mandate', label: 'ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน)' },
   { key: 'summons', label: 'ร่างหมายนัดไต่สวนมูลฟ้อง (แบบ ๑๙ ตรี)' },
   { key: 'answer', label: 'คำให้การจำเลย (แบบ ๑๑)' },
   { key: 'settlement', label: 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)' },
@@ -1172,9 +1224,9 @@ export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-)/.test(d.id) ||
  * ชั้น 'pre' / 'trial' ใช้จัดกลุ่มในเมนูและหน้าออกเอกสาร ไม่สลับลำดับมาตรฐานในชุดอีกต่อไป (คดีที่ฟ้องแล้วก็ใช้ลำดับเดียวกัน)
  */
 export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'witness', 'witnessExtra', 'summons', 'service',
-  'attorney', 'proxy', 'witnessRequest', 'witnessSummons', 'motions', 'answer', 'settlement', 'appeal'];
+  'attorney', 'proxy', 'mandate', 'witnessRequest', 'witnessSummons', 'motions', 'answer', 'settlement', 'appeal'];
 export const DOC_STAGE = {
-  complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', attorney: 'pre', proxy: 'pre',
+  complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', attorney: 'pre', proxy: 'pre', mandate: 'pre',
   motions: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial',
 };
 /** id เอกสาร (หรือ object เอกสาร) → คีย์ชนิดเอกสาร : 'motion-x' → 'motions' · 'witnessSummons-p-…' → 'witnessSummons' · 'summons-<id>' → 'summons' · 'appeal-tail' → 'appeal' */
@@ -1304,6 +1356,7 @@ export function buildDocuments(c, data, only) {
   // ใบแต่งทนายความ (แบบ ๙): ฝั่งโจทก์/จำเลยใช้ข้อมูลทนายของฝั่งตนเอง — ออกอัตโนมัติเมื่อเปิด “มีทนายความ” ; เลือกออกเองจากหน้าออกเอกสาร (only) ได้แม้ยังไม่เปิด (ได้แบบฟอร์มเว้นว่าง)
   if (want('attorney') && (only || c.counsel?.enabled)) docs.push(attorneyDoc(c, idx));
   if (want('proxy')) docs.push(proxyDoc(c, idx));
+  if (want('mandate')) docs.push(mandateDoc(c));
   if (want('answer')) { const a = answerDoc(c, idx); if (a) docs.push(a); }
   if (want('settlement')) docs.push(settlementDoc(c, idx));
   if (want('appeal')) docs.push(...appealDocs(c, idx));
