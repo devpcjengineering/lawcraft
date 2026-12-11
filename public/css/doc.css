@@ -134,7 +134,10 @@
 .page .slot-fill .strut { flex: none; width: 0; overflow: hidden; line-height: 1; }
 .page .slot-fill .val { flex: none; text-decoration: none; padding: 0 0.12em; line-height: 1; overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
 .page .slot-fill .dots { flex: 1 1 auto; min-width: 0; height: auto; border-bottom: 0; background: none; }
-.page .slot-fill .dots.lead { flex: 0 0 3.2em; min-width: 3.2em; max-width: 3.2em; }
+/* ค่าอยู่กึ่งกลางช่อง: จุดหน้า/หลังยืดเท่ากัน (อย่างน้อยข้างละ 0.6em) */
+.page .slot-fill .dots.lead, .page .slot.filled .slot-fill .dots.tail { flex: 1 1 0; min-width: 0.6em; }
+.page .slotrow.nowrap { flex-wrap: nowrap; }
+.page .slotrow.nowrap .slot { min-width: 0; }
 /* เส้นจุดไข่ปลาถึงขอบขวาทุกบรรทัด — ใช้เส้นขอบ (พิมพ์ได้แม้ไม่เปิด Background graphics) ไม่ใช้ภาพพื้นหลัง */
 .page .p.edge-fill { position: relative; overflow: hidden; background: none; }
 /* จุดเฉพาะใต้ข้อความ: ย่อหน้าแรกเริ่มหลังรอยย่อ ไม่มีจุดท้ายบรรทัดสุดท้ายที่ว่าง */

@@ -144,7 +144,7 @@ function blockHtml(b, doc) {
         const fill = `<span class="dots tail" aria-hidden="true"${s.fit ? ` style="${s.value ? padW : `flex:0 0 ${(s.emptyLen || 16) * 0.28}em`}"` : ''}></span>`;
         return `<span class="slot${s.value ? ' filled' : ''}"${s.fit ? ' style="flex:0 0 auto"' : ''}><span class="slot-lab">${esc(s.label)} </span><span class="slot-fill"><span class="strut">​</span>${lead}${val}${fill}</span></span>`;
       }).join('');
-      return `<div class="slotrow" style="${st.join(';')}">${slots}</div>`;
+      return `<div class="slotrow${b.nowrap ? ' nowrap' : ''}" style="${st.join(';')}">${slots}</div>`;
     }
     case 'idrow': return `<div class="idrow"><span>เลขประจำตัวประชาชน</span> ${idBoxesHtml(b.value)}</div>`;
 

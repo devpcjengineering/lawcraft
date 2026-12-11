@@ -692,7 +692,9 @@ function attorneyAcceptBlocks(c) {
     slotRow([['ข้าพเจ้า', name, 72]], { indent: 1.5 }),
     { t: 'idrow', value: toArabicDigits(cn.idCard || '').replace(/\D/g, '').slice(0, 13) },
     // บรรทัดเดียวกันตามแบบ ๙ — ช่องเลขใบอนุญาตกว้างพอดีเลข ช่อง “ได้รับอนุญาตให้ว่าความ” ได้ที่ที่เหลือทั้งหมด
-    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 16, { fit: true, pad: 0.6 }], ['ได้รับอนุญาตให้ว่าความ', cn.practice, 30]]),
+    slotRow([['ใบอนุญาตให้เป็นทนายความเลขที่', cn.license, 16, { fit: true, pad: 0.6 }], ['ได้รับอนุญาตให้ว่าความ', cn.practice, 30]],
+      // บรรทัดเดียวเมื่อค่าสั้นพอ (เช่น ๔๐๕๕/๒๕๖๕ + ทั่วราชอาณาจักร) — ยาวเกินจะตัดหาย จึงยอมขึ้นบรรทัดใหม่
+      { nowrap: String(cn.license || '').trim().length + String(cn.practice || '').trim().length <= 26 }),
     ...attorneyAddrBlocks(cn.home, { phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail }, 'ที่อยู่ปัจจุบันเลขที่', 18),
     ...attorneyAddrBlocks(cn.address, { phone: cn.phone, fax: cn.fax, email: cn.email }, 'สำนักงานอยู่ที่', 22),
     slotRow([['ขอรับเป็นทนายความของ', ofWhom, 56]], { indent: 1.5 }),
