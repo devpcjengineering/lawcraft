@@ -41,6 +41,7 @@
   else if (a === 'new') n = 'คดีใหม่';
   else if (a === 'case') n = T[p[2] || 'case'] || 'ข้อมูลคดี';
   else if (a === 'contacts') n = 'สมุดรายชื่อ';
+  else if (a === 'letters') n = p[1] ? 'หนังสือบอกกล่าว' : 'เลือกแบบหนังสือ';
   else if (a === 'inbox') n = 'กล่องข้อความปรึกษา';
   else if (a === 'site') n = 'จัดการเว็บไซต์';
   else if (a === 'content') n = p[2] && p[1] === 'articles' ? 'แก้ไขบทความ' : p[2] && p[1] === 'portfolio' ? 'แก้ไขผลงาน' : 'จัดการเนื้อหา · ' + (C[p[1]] || C.articles);

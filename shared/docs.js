@@ -1,6 +1,7 @@
 // ตัวสร้างเอกสารยื่นศาลจากข้อมูลคดี → "blocks" กลาง
 // แล้วให้ render-html (พรีวิว/พิมพ์ PDF) และ render-docx (ไฟล์ Word) แปลงต่อ จึงแก้เนื้อหาที่เดียวได้ผลทั้งสองแบบ
 import { ft, setFormTextOverrides } from './formtext.js';
+import { buildLetterDocs } from './letter-docs.js';
 import {
   thaiDigitsDoc, toNum, longDate, isoToThaiLong, formatCitizenId, toArabicDigits, addressText, isBkk, courtShort, THAI_MONTHS,
 } from './thai.js';
@@ -1354,6 +1355,8 @@ function deepDigits(o) {
 }
 
 export function buildDocuments(c, data, only) {
+  // หนังสือบอกกล่าว/เอกสารกฎหมายทั่วไป (ไม่ใช่คดี) — ใช้เส้นทางพรีวิว/PDF/Word เดียวกัน
+  if (c && c.type === 'letter') return deepDigits(buildLetterDocs(c));
   setFormTextOverrides(data.formText);
   const idx = indexLaw(data);
   const want = (k) => (only ? only.includes(k) : c.docs[k]);

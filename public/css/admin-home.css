@@ -2422,3 +2422,29 @@ a.brand {
     mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
   }
 }
+/* ===== หนังสือบอกกล่าว (โนติส) ===== */
+.letterpage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; max-width: 1500px; margin: 0 auto; padding: 24px var(--gut) 80px; align-items: start; }
+.lt-form { min-width: 0; }
+.lt-head h1 { font-size: 1.35rem; margin: 0 0 10px; }
+.lt-basis { font-size: .9rem; color: var(--muted); background: rgba(127,127,127,.07); border-radius: 10px; padding: 10px 14px; }
+.lt-basis ul { margin: 4px 0 0; padding-left: 1.2em; }
+.lt-min, .lt-warn p { display: flex; gap: 6px; align-items: flex-start; font-size: .92rem; margin: 8px 0 0; }
+.lt-min { color: #8a5a00; }
+.lt-warn { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #fff4e5; color: #8a3b00; border: 1px solid #f3c58a; }
+.lt-warn p { margin: 4px 0; }
+.lt-h { font-size: 1.05rem; margin: 26px 0 8px; padding-top: 14px; border-top: 1px solid rgba(127,127,127,.2); }
+.lt-person { margin-bottom: 10px; }
+.lt-person .item-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.lt-tips { margin: 0; padding-left: 1.2em; font-size: .9rem; color: var(--muted); }
+.lt-tips li + li { margin-top: 4px; }
+.lt-foot { margin-top: 28px; }
+.lt-pv { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 90px); }
+.lt-pv-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+.lt-pv-scroll { overflow-y: auto; overflow-x: hidden; background: #d9d9de; border-radius: 12px; padding: 14px 0; }
+.lt-pv-scroll .page { zoom: .62; margin: 0 auto 14px; }
+@media (max-width: 1000px) {
+  .letterpage { grid-template-columns: 1fr; padding: 16px 16px 56px; }
+  .lt-pv { position: static; max-height: none; }
+  .lt-pv-scroll { max-height: 80vh; }
+  .lt-pv-scroll .page { zoom: .45; }
+}

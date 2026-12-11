@@ -1,0 +1,175 @@
+// หนังสือบอกกล่าว/เอกสารกฎหมายทั่วไป → เอกสาร (blocks) สำหรับพรีวิว/PDF/Word
+// เก็บร่วมกับคดี (type: 'letter') แต่ไม่ใช้ข้อมูลคดี
+import { letterById, letterDefaults } from './letters.js';
+import { fullName, addressText, isBkk, longDate, formatCitizenId, todayParts } from './thai.js';
+import { newParty, uid } from './model.js';
+
+export const LETTER_DELIVERY = ['ไปรษณีย์ลงทะเบียนตอบรับ (EMS)', 'ส่งมอบด้วยตนเอง (ให้ผู้รับลงชื่อรับ)', 'ไปรษณีย์ลงทะเบียน', 'อีเมล'];
+
+export function newLetter(tplId) {
+  const tpl = letterById(tplId);
+  const s = { ...newParty('plaintiff') }, r = { ...newParty('defendant') };
+  return {
+    id: uid(), type: 'letter', tpl: tpl ? tpl.id : '', title: '', customTitle: '', createdAt: new Date().toISOString(),
+    senders: [s], recipients: [r],
+    lawyer: { enabled: false, prefix: 'นาย', first: '', last: '', license: '', office: '', address: '', phone: '', email: '' },
+    date: todayParts(), refNo: '', subject: '', refTo: '', attach: '', payTo: '', extra: '', cc: '', place: '',
+    signer: '', signerTitle: '', delivery: LETTER_DELIVERY[0],
+    f: letterDefaults(tpl),
+  };
+}
+
+/** เติมช่องที่ขาด (ข้อมูลเก่า/นำเข้า) */
+export function normLetter(L) {
+  const base = newLetter(L?.tpl);
+  const x = { ...base, ...L, lawyer: { ...base.lawyer, ...(L?.lawyer || {}) }, f: { ...letterDefaults(letterById(L?.tpl)), ...(L?.f || {}) } };
+  const fix = (list, role) => (Array.isArray(list) && list.length ? list : [newParty(role)]).map((p) => ({ ...newParty(role), ...p, address: { ...newParty().address, ...(p.address || {}) } }));
+  x.senders = fix(L?.senders, 'plaintiff');
+  x.recipients = fix(L?.recipients, 'defendant');
+  x.type = 'letter';
+  return x;
+}
+
+/** ชื่อเต็ม — มีแต่คำนำหน้า (ค่าเริ่มต้น “นาย”) ถือว่ายังไม่กรอก */
+export const personName = (p) => {
+  if (!p) return '';
+  if (p.kind === 'juristic') return String(p.name || '').trim();
+  return String(p.first || '').trim() || String(p.last || '').trim() ? fullName(p) : '';
+};
+const addrOf = (p) => { const a = p?.address || {}; const s = addressText(a, isBkk(a.province)); return s ? `อยู่${s}` : ''; };
+const joinNames = (list) => list.map(personName).filter(Boolean).join(' และ ');
+const lawyerName = (lw) => `${lw.prefix || ''}${lw.first || ''}${lw.last ? ' ' + lw.last : ''}`.trim();
+
+/** ชื่อที่แสดงในรายการ */
+export function letterLabel(L) {
+  const tpl = letterById(L?.tpl);
+  const who = joinNames((L?.recipients || []).filter((p) => personName(p)));
+  return (String(L?.customTitle || '').trim()) || `${tpl ? tpl.title : 'หนังสือ'}${who ? ' — ถึง ' + who : ''}`;
+}
+
+/** คำเตือนก่อนส่ง (กำหนดเวลาตามกฎหมาย ฯลฯ) */
+export function letterWarnings(L) {
+  const tpl = letterById(L?.tpl);
+  if (!tpl) return [];
+  const out = [...(tpl.warn ? tpl.warn(L.f || {}, L) : [])];
+  if (tpl.kind === 'notice' && !(L.recipients || []).some((p) => personName(p))) out.push('ยังไม่ได้ระบุชื่อผู้รับ');
+  if (!(L.senders || []).some((p) => personName(p))) out.push('ยังไม่ได้ระบุชื่อผู้ส่ง');
+  return out;
+}
+
+// ---------- runs ----------
+const T = (text, o = {}) => ({ text, ...o });
+function toRuns(parts) {
+  const out = [];
+  const walk = (x) => {
+    if (x == null || x === false || x === '') return;
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    if (typeof x === 'string') { out.push(T(x)); return; }
+    if (typeof x === 'object' && 'text' in x) { out.push(x); return; }
+    if (typeof x === 'object' && 'v' in x) { out.push(x.v ? { text: x.v, kind: 'val' } : { text: '', kind: 'dots', len: x.len || 20 }); }
+  };
+  walk(parts);
+  return out;
+}
+const P = (parts, o = {}) => ({ t: 'p', runs: toRuns(parts), ...o });
+const HANG = { indent: 2.2, hang: 2.2 };
+
+function ctxOf(L, tpl, recipient) {
+  const lw = L.lawyer || {};
+  const useLawyer = !!lw.enabled && !tpl.noLawyer && tpl.kind === 'notice';
+  const senderName = joinNames(L.senders);
+  const self = tpl.selfWord || (tpl.group === 'labour' ? 'นายจ้าง' : 'ข้าพเจ้า');
+  const client = useLawyer ? 'ลูกความของข้าพเจ้า' : self;
+  const days = String(L.f?.days ?? '').trim();
+  const s0 = L.senders[0], r0 = recipient || L.recipients[0];
+  return {
+    useLawyer, lw, senderName,
+    client, me: useLawyer ? 'ข้าพเจ้าในฐานะทนายความของลูกความ' : self,
+    within: ['ภายใน ', { v: days, len: 4 }, ' วัน นับแต่วันที่ท่านได้รับหนังสือฉบับนี้'],
+    payTo: String(L.payTo || '').trim() ? [' โดย', { v: L.payTo.trim() }] : '',
+    recipientName: recipient ? personName(recipient) : joinNames(L.recipients),
+    recipientAddr: addrOf(r0), recipientId: r0?.idCard ? formatCitizenId(r0.idCard) : '',
+    senderAddr: addrOf(s0), senderId: s0?.idCard ? formatCitizenId(s0.idCard) : '',
+    date: L.date,
+  };
+}
+
+const dateLine = (d) => longDate(d || {}) || '.......... เดือน .................... พ.ศ. ..........';
+
+function signLines(L, tpl, x) {
+  const name = (who) => (who === 'r' ? x.recipientName : who === 's' ? (String(L.signer || '').trim() || x.senderName) : '');
+  const labels = tpl.sign || [];
+  const who = tpl.signWho || (tpl.kind === 'deed' ? ['s', 'r'] : ['s', 'r']);
+  return labels.map((label, i) => ({ label, name: name(who[i]) ? `(${name(who[i])})` : '' }));
+}
+
+function noticeDoc(L, tpl, recipient, i) {
+  const f = L.f || {};
+  const x = ctxOf(L, tpl, recipient);
+  const blocks = [];
+  if (tpl.letterTitle) blocks.push({ t: 'center', text: tpl.letterTitle, big: true, b: true });
+  // หัวจดหมาย (ขวา): ทนาย = สำนักงาน/ทนาย ; ไม่มีทนาย = ผู้ส่ง
+  const head = x.useLawyer
+    ? [String(x.lw.office || '').trim() || `${lawyerName(x.lw)} ทนายความ`, x.lw.address, [x.lw.phone ? 'โทร. ' + x.lw.phone : '', x.lw.email].filter(Boolean).join('  ')]
+    : [x.senderName, addressTextShort(L.senders[0]), L.senders[0]?.phone ? 'โทร. ' + L.senders[0].phone : ''];
+  for (const line of head.map((s) => String(s || '').trim()).filter(Boolean)) blocks.push(P([line], { align: 'right' }));
+  if (String(L.refNo || '').trim()) blocks.push(P(['ที่ ', L.refNo.trim()]));
+  blocks.push(P([dateLine(L.date)], { align: 'right', gap: true }));
+  const subject = String(L.subject || '').trim() || (tpl.subject ? tpl.subject(f) : tpl.title);
+  blocks.push(P([T('เรื่อง', { b: true }), '  ', subject], HANG));
+  blocks.push(P([T('เรียน', { b: true }), '  ', x.recipientName ? x.recipientName : { v: '', len: 30 }], HANG));
+  if (String(L.refTo || '').trim()) blocks.push(P([T('อ้างถึง', { b: true }), '  ', L.refTo.trim()], HANG));
+  const att = String(L.attach || '').split('\n').map((s) => s.trim()).filter(Boolean);
+  if (att.length) {
+    blocks.push(P([T('สิ่งที่ส่งมาด้วย', { b: true }), '  ', att.length > 1 ? `1. ${att[0]}` : att[0]], { indent: 3.2, hang: 3.2 }));
+    att.slice(1).forEach((a, j) => blocks.push(P([`${j + 2}. ${a}`], { indent: 3.2, hang: 0.01 })));
+  }
+  if (x.useLawyer) {
+    blocks.push(P(['ข้าพเจ้า ', lawyerName(x.lw) || { v: '', len: 24 }, ' ทนายความ', ...(x.lw.license ? [' ใบอนุญาตเลขที่ ', x.lw.license] : []), ' ได้รับมอบอำนาจจาก ', x.senderName || { v: '', len: 24 },
+      ' (ต่อไปในหนังสือนี้เรียกว่า “ลูกความของข้าพเจ้า”) ให้มีหนังสือฉบับนี้ถึงท่าน ดังมีรายละเอียดต่อไปนี้'], { indent: 1.5, justify: true, gap: true }));
+  }
+  tpl.body(f, x).forEach((parts, j) => blocks.push(P(parts, { indent: 1.5, justify: true, gap: !x.useLawyer && j === 0 })));
+  if (String(L.extra || '').trim()) String(L.extra).split('\n').filter((s) => s.trim()).forEach((s) => blocks.push(P([s.trim()], { indent: 1.5, justify: true })));
+  if (tpl.demand) {
+    blocks.push(P([x.useLawyer
+      ? 'หากท่านเพิกเฉยไม่ปฏิบัติตามภายในกำหนดเวลาดังกล่าว ข้าพเจ้าได้รับมอบหมายจากลูกความให้ดำเนินคดีตามกฎหมายแก่ท่านต่อไปโดยไม่ต้องบอกกล่าวอีก ซึ่งท่านอาจต้องรับผิดชดใช้ค่าเสียหาย ดอกเบี้ย ค่าฤชาธรรมเนียม และค่าทนายความเพิ่มขึ้นอีก'
+      : `หากท่านเพิกเฉยไม่ปฏิบัติตามภายในกำหนดเวลาดังกล่าว ${x.client}มีความจำเป็นต้องดำเนินคดีตามกฎหมายแก่ท่านต่อไปโดยไม่ต้องบอกกล่าวอีก ซึ่งท่านอาจต้องรับผิดชดใช้ค่าเสียหาย ดอกเบี้ย ค่าฤชาธรรมเนียม และค่าทนายความเพิ่มขึ้นอีก`], { indent: 1.5, justify: true }));
+  }
+  blocks.push(P([tpl.group === 'labour' ? 'จึงแจ้งมาเพื่อทราบและถือปฏิบัติ' : tpl.id === 'reply' ? 'จึงเรียนมาเพื่อทราบ' : 'จึงเรียนมาเพื่อโปรดดำเนินการ'], { indent: 1.5, gap: true }));
+  if (tpl.sign) {
+    blocks.push({ t: 'sig', lines: signLines(L, tpl, x) });
+  } else {
+    blocks.push({ t: 'center', text: 'ขอแสดงความนับถือ', mid: true });
+    const who = x.useLawyer ? lawyerName(x.lw) : (String(L.signer || '').trim() || x.senderName);
+    const label = x.useLawyer ? 'ทนายความผู้รับมอบอำนาจ' : (String(L.signerTitle || '').trim() || 'ผู้ส่ง');
+    blocks.push({ t: 'sig', lines: [{ label, name: who ? `(${who})` : '' }] });
+  }
+  if (String(L.cc || '').trim()) blocks.push(P([T('สำเนาเรียน', { b: true }), '  ', L.cc.trim()], { small: true }));
+  return { id: `letter-${i + 1}`, title: `${tpl.letterTitle || 'หนังสือ'}${x.recipientName ? ' ถึง ' + x.recipientName : ''}`, blocks };
+}
+
+function addressTextShort(p) { const a = p?.address || {}; return addressText(a, isBkk(a.province)); }
+
+function deedDoc(L, tpl) {
+  const f = L.f || {};
+  const x = ctxOf(L, tpl, null);
+  const blocks = [
+    { t: 'center', text: tpl.letterTitle || tpl.title, big: true, b: true },
+    P(['ทำที่ ', String(L.place || '').trim() || { v: '', len: 30 }], { align: 'right', gap: true }),
+    P(['วันที่ ', dateLine(L.date)], { align: 'right' }),
+  ];
+  tpl.body(f, x).forEach((parts, j) => blocks.push(P(parts, { indent: 1.5, justify: true, gap: j === 0 })));
+  if (String(L.extra || '').trim()) String(L.extra).split('\n').filter((s) => s.trim()).forEach((s) => blocks.push(P([s.trim()], { indent: 1.5, justify: true })));
+  blocks.push({ t: 'sig', lines: signLines(L, tpl, x) });
+  return { id: 'letter-1', title: tpl.letterTitle || tpl.title, blocks };
+}
+
+/** เอกสารของหนังสือ — หนังสือบอกกล่าวที่มีผู้รับหลายคน ออกแยกฉบับละคน */
+export function buildLetterDocs(L0) {
+  const L = normLetter(L0);
+  const tpl = letterById(L.tpl);
+  if (!tpl) return [];
+  if (tpl.kind === 'deed') return [deedDoc(L, tpl)];
+  const rs = L.recipients.filter((p) => personName(p));
+  return (rs.length ? rs : [null]).map((r, i) => noticeDoc(L, tpl, r, i));
+}

@@ -9,6 +9,7 @@ import { docsHtml, docHtml } from './render-html.js';
 import { ageFromBirth, validCitizenId, maskCitizenId, toThaiDigits } from '/shared/thai.js';
 import { selectBackend } from './api.js';
 import { showBook, leaveBook } from './book.js';
+import { showLetterNew, showLetter, leaveLetter } from './letters-ui.js';
 import { showSiteAdmin, leaveSiteAdmin } from './site-admin.js';
 import { showContentAdmin, contentGoto, contentOpen, leaveContentAdmin } from './content-admin.js';
 import { mergeLawEdits } from '/shared/content-merge.js';
@@ -264,11 +265,32 @@ const partyLine = (label, name, more) => {
   const txt = name ? `${name}${more ? ` และอีก ${more} คน` : ''}` : '';
   return `<div class="ci-line"><b>${label}:</b><span class="ci-name" ${txt ? `title="${esc(txt)}"` : ''}>${txt ? esc(txt) : '<em>ยังไม่ระบุ</em>'}</span></div>`;
 };
+const actCard = (cls, data, ico, title, hint, extra = '', href = '#') => `<a href="${href}" class="card newcase act-card ${cls}" ${data}><span class="ac-ico">${ico}</span><span class="ac-body"><span class="ac-t">${title}${extra}</span><span class="hint">${hint}</span></span><span class="ac-go" aria-hidden="true">${ico2('arrowRight')}</span></a>`;
+
+/** /workspace/new/<type> ไม่ระบุฝั่ง → เลือกว่าเป็นผู้ฟ้อง (โจทก์) หรือผู้ถูกฟ้อง (จำเลย) ก่อนสร้างคดี — เลือกแล้วสลับภายหลังไม่ได้ */
+function showPickSide(type) {
+  view = 'pickSide'; S.c = null; S.bookMode = false;
+  const civil = type === 'civil', kind = civil ? 'คดีแพ่ง' : 'คดีอาญา';
+  setTitle(`${kind} — เลือกฝั่ง`);
+  app.innerHTML = `
+  <header class="topbar">${brandHtml('ระบบร่างคำฟ้อง')}<span class="grow"></span>${authUi.userBar()}</header>
+  <main class="home">
+    <section class="home-hero"><h1>${kind}</h1><p class="lead">คุณอยู่ฝั่งไหนในคดีนี้ — ระบบจัดชุดเอกสารให้ตามฝั่งที่เลือก (1 คดีเป็นฝั่งเดียว เปลี่ยนภายหลังไม่ได้ ถ้าต้องการอีกฝั่งให้สร้างคดีใหม่)</p></section>
+    <section class="home-sec" aria-label="เลือกฝั่ง"><div class="cards">
+      ${actCard('is-new', `data-act="newCase" data-type="${type}" data-side="plaintiff"`, ico2(civil ? 'scale' : 'gavel'), civil ? 'ฟ้องเขา — เป็นโจทก์' : 'ฟ้องเอง — เป็นโจทก์',
+        civil ? 'คำฟ้องแพ่ง คำขอท้ายฟ้อง ทุนทรัพย์และค่าขึ้นศาล คำร้องส่งหมาย บัญชีพยาน' : 'ราษฎรเป็นโจทก์ (ป.วิ.อ. มาตรา 28(2)) — คำฟ้อง คำขอท้ายฟ้อง คำร้องส่งหมาย บัญชีพยาน หมายนัดไต่สวนมูลฟ้อง', '', urls.newCase(type, '', 'plaintiff'))}
+      ${actCard('is-new', `data-act="newCase" data-type="${type}" data-side="defendant"`, ico2('shield'), 'ถูกฟ้อง — เป็นจำเลย',
+        civil ? 'คำให้การ บัญชีพยานจำเลย คำร้อง/คำแถลง หมายเรียกพยาน อุทธรณ์' : 'คำให้การ คำแถลงต่อสู้คดี บัญชีพยานจำเลย คำร้อง หมายเรียกพยาน อุทธรณ์', '', urls.newCase(type, '', 'defendant'))}
+    </div></section>
+    <p><a href="${urls.home()}" class="btn outline" data-act="goHome">${ico2('arrowLeft')}กลับหน้าแรก</a></p>
+  </main>`;
+}
+
 async function showHome() {
   view = 'home'; S.c = null; S.bookMode = false;
   let list = [];
-  try { list = authUi.filterCases(await backend.listCases()); } catch (e) { if (e.status === 401) return showLogin(); }
-  const act = (cls, data, ico, title, hint, extra = '', href = '#') => `<a href="${href}" class="card newcase act-card ${cls}" ${data}><span class="ac-ico">${ico}</span><span class="ac-body"><span class="ac-t">${title}${extra}</span><span class="hint">${hint}</span></span><span class="ac-go" aria-hidden="true">${ico2('arrowRight')}</span></a>`;
+  try { list = authUi.filterCases(await backend.listCases()).filter((x) => x.type !== 'letter'); } catch (e) { if (e.status === 401) return showLogin(); }
+  const act = actCard;
   app.innerHTML = `
   <header class="topbar">${brandHtml('ระบบร่างคำฟ้อง')}<span class="grow"></span>
     ${authUi.userBar()}
@@ -278,10 +300,9 @@ async function showHome() {
     <p class="lead">กรอกข้อมูลคู่ความและข้อเท็จจริงครั้งเดียว ระบบสร้างคำฟ้อง คำขอท้ายฟ้อง คำร้อง บัญชีพยาน หมายนัดไต่สวนมูลฟ้อง ตามแบบพิมพ์ศาลยุติธรรมให้ครบชุด เปิดคดีเดิมแล้วทำสำเนาเพื่อใช้ข้อมูลซ้ำได้</p></section>
     <section class="home-sec" aria-labelledby="hs-work"><h2 class="section-title" id="hs-work">เริ่มงาน</h2>
     <div class="cards">
-      ${act('is-new', 'data-act="newCase" data-type="criminal"', ico2('gavel'), 'คดีอาญา', 'ราษฎรเป็นโจทก์ฟ้องเอง (ป.วิ.อ. มาตรา 28(2)) — คำฟ้อง คำขอท้ายฟ้อง คำร้องส่งหมาย บัญชีพยาน หมายนัดไต่สวนมูลฟ้อง', '', '/workspace/new/criminal')}
-      ${act('is-new', 'data-act="newCase" data-type="civil"', ico2('scale'), 'คดีแพ่ง', 'คำฟ้องแพ่ง คำขอท้ายฟ้อง ทุนทรัพย์และค่าขึ้นศาล มูลหนี้ตาม ป.พ.พ.', '', '/workspace/new/civil')}
-      ${act('is-new', 'data-act="newCase" data-type="criminal" data-side="defendant"', ico2('shield'), 'คดีอาญา — ฝั่งจำเลย', 'ถูกฟ้องเป็นจำเลย — คำให้การ คำแถลงต่อสู้คดี บัญชีพยานจำเลย คำร้อง หมายเรียกพยาน (1 คดีเป็นโจทก์หรือจำเลยอย่างเดียว)', '', '/workspace/new/criminal?side=defendant')}
-      ${act('is-new', 'data-act="newCase" data-type="civil" data-side="defendant"', ico2('shield'), 'คดีแพ่ง — ฝั่งจำเลย', 'ถูกฟ้องเป็นจำเลย — คำให้การ บัญชีพยานจำเลย คำร้อง หมายเรียกพยาน', '', '/workspace/new/civil?side=defendant')}
+      ${act('is-new', 'data-act="newCase" data-type="criminal"', ico2('gavel'), 'คดีอาญา', 'ฟ้องเอง (ป.วิ.อ. มาตรา 28(2)) หรือถูกฟ้องเป็นจำเลย — เลือกฝั่งในขั้นถัดไป', '', '/workspace/new/criminal')}
+      ${act('is-new', 'data-act="newCase" data-type="civil"', ico2('scale'), 'คดีแพ่ง', 'ฟ้องเรียกหนี้/ค่าเสียหาย หรือถูกฟ้องเป็นจำเลย — เลือกฝั่งในขั้นถัดไป', '', '/workspace/new/civil')}
+      ${act('is-new', 'data-act="openLetters"', ico2('mail'), 'หนังสือบอกกล่าว (โนติส) · เอกสารกฎหมาย', 'ทวงหนี้ บอกกล่าวผู้ค้ำประกัน บังคับจำนอง ค่าเช่า เลิกสัญญา หมิ่นประมาท หนังสือเตือน/เลิกจ้าง รับสภาพหนี้ สัญญากู้ ประนีประนอม มอบอำนาจ', '', '/workspace/letters')}
       ${act('', 'data-act="openBook"', ico2('users'), 'สมุดรายชื่อ', 'เพิ่ม/แก้ไขบุคคล นิติบุคคล และทนายความไว้ล่วงหน้า แล้วกดเลือกเป็นโจทก์ จำเลย หรือทนายในคดีใดก็ได้', '', '/workspace/contacts')}
     </div></section>
     <section class="home-sec" data-admin-only aria-labelledby="hs-site"><h2 class="section-title" id="hs-site">จัดการเว็บไซต์ <span class="sec-note">เฉพาะผู้ดูแลระบบ</span></h2>
@@ -396,6 +417,7 @@ function switchTab(tab) {
 // ---- การนำทาง: ทุกปุ่มเรียก go(url) → dispatch() ; ปุ่มย้อนกลับ/ไปข้างหน้าของเบราว์เซอร์ก็เข้า dispatch() ที่เดียวกัน ----
 actions.goHome = () => { go(urls.home()); };
 actions.openBook = () => { go(urls.contacts()); };
+actions.openLetters = () => { go(urls.letters()); };
 actions.openSite = () => { go(urls.site()); };
 actions.openContent = () => { go(urls.content('articles')); };
 actions.openInbox = () => { go(urls.inbox()); };
@@ -969,7 +991,7 @@ function geoChanged(el) {
   }
 }
 
-const NAV_ACTS = new Set(['goHome', 'openBook', 'openSite', 'openContent', 'openInbox', 'newCase', 'openCase', 'goTab', 'goTabClose', 'wizGo', 'wizNext']);
+const NAV_ACTS = new Set(['goHome', 'openBook', 'openLetters', 'letterNew', 'letterOpen', 'letterList', 'openSite', 'openContent', 'openInbox', 'newCase', 'openCase', 'goTab', 'goTabClose', 'wizGo', 'wizNext']);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -993,6 +1015,7 @@ async function leaveCurrent() {
   view = 'none';
   if (was === 'case') await flushCase();
   else if (was === 'book') await leaveBook();
+  else if (was === 'letter') await leaveLetter();
   else if (was === 'site') await leaveSiteAdmin();
   else if (was === 'content') await leaveContentAdmin();
 }
@@ -1061,9 +1084,24 @@ async function runRoute(r, seq) {
     case 'new':
       await leaveCurrent(); if (stale(seq)) return;
       createCase(r.type, r.charge, r.side); return;
+    case 'pickSide':
+      await leaveCurrent(); if (stale(seq)) return;
+      showPickSide(r.type); return;
     case 'contacts':
       await leaveCurrent(); if (stale(seq)) return;
       view = 'book'; showBook(app); return;
+    case 'letterNew':
+      await leaveCurrent(); if (stale(seq)) return;
+      view = 'letters'; await showLetterNew(app, backend, r.tpl); return;
+    case 'letter':
+      if (view === 'letter' && S.c?.id === r.id) return;
+      await leaveCurrent(); if (stale(seq)) return;
+      view = 'letter';
+      try { await showLetter(app, backend, r.id); } catch (e) {
+        if (e.status === 401) throw e;
+        hooks.toast('เปิดหนังสือไม่สำเร็จ', { type: 'error' }); replaceUrl(urls.letters()); view = 'none'; return runRoute(parseRoute(), seq);
+      }
+      return;
     case 'inbox':
       await leaveCurrent(); if (stale(seq)) return;
       view = 'inbox'; await showInbox(app); return;

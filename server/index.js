@@ -85,7 +85,7 @@ app.get('/api/cases', (req, res) => {
   const list = fs.readdirSync(CASES_DIR).filter((f) => f.endsWith('.json') && !f.startsWith('_')).map((f) => {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(CASES_DIR, f), 'utf8'));
-      return { id: c.id, title: caseTitle(c), ...caseListInfo(c), type: c.type, side: c.side === 'defendant' ? 'defendant' : 'plaintiff', court: c.court, updatedAt: c.updatedAt };
+      return { id: c.id, title: c.type === 'letter' ? (c.title || 'หนังสือ') : caseTitle(c), ...caseListInfo(c), type: c.type, side: c.side === 'defendant' ? 'defendant' : 'plaintiff', court: c.court, updatedAt: c.updatedAt };
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   res.json(list);
@@ -197,7 +197,7 @@ app.post('/api/docx', async (req, res) => {
     if (docId) docs = docs.filter((d) => d.id === docId);
     if (!docs.length) return res.status(400).json({ error: 'ไม่มีเอกสารที่เลือก' });
     const buf = await renderDocx(docs, c.title || caseTitle(c), getData().layout);
-    const name = docId ? docs[0].title : 'ชุดเอกสารยื่นศาล';
+    const name = docId ? docs[0].title : c.type === 'letter' ? (c.title || 'หนังสือ') : 'ชุดเอกสารยื่นศาล';
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}.docx`,

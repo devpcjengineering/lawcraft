@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     if (!docs.length) return jsonRes({ error: 'ไม่มีเอกสารที่เลือก' }, 400);
 
     const buf = await renderDocx(docs, c.title || caseTitle(c), fm.layout ?? null);
-    const name = (docId ? docs[0].title : 'ชุดเอกสารยื่นศาล') + '.docx';
+    const name = (docId ? docs[0].title : c.type === 'letter' ? (c.title || 'หนังสือ') : 'ชุดเอกสารยื่นศาล') + '.docx';
     return new Response(buf, {
       headers: {
         ...cors,

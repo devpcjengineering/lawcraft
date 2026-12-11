@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildListings, buildArticlePages } from '../scripts/build-listings.js';
+import { ARTICLES_PAGE_SIZE } from '../shared/post-seo.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fails = 0;
@@ -20,7 +21,10 @@ const mk = () => {
   const r = await buildListings({ dist: d, site: SITE, live: { portfolio: {}, articles: {} } });
   const h = fs.readFileSync(path.join(d, 'portfolio/index.html'), 'utf8');
   if (!h.includes('กำลังรวบรวมผลงาน') || /class="pf-card/.test(h) || /ต้องเปิดใช้ JavaScript/.test(h)) bad('ผลงานว่าง: ข้อความไม่ถูกต้อง');
-  if (r.pages !== 1 || /class="ar-pager"/.test(fs.readFileSync(path.join(d, 'articles/index.html'), 'utf8'))) bad('บทความ 9 รายการต้องมีหน้าเดียว ไม่มี pager');
+  // จำนวนหน้าตามจำนวนบทความจริง: หน้าเดียว = ไม่มี pager ; หลายหน้า = มี pager
+  const wantPages = Math.max(1, Math.ceil(r.articles.length / ARTICLES_PAGE_SIZE));
+  const hasPager = /class="ar-pager"/.test(fs.readFileSync(path.join(d, 'articles/index.html'), 'utf8'));
+  if (r.pages !== wantPages || hasPager !== (wantPages > 1)) bad(`บทความ ${r.articles.length} รายการต้องมี ${wantPages} หน้า (pager ${wantPages > 1 ? 'มี' : 'ไม่มี'})`);
   if (!/href="\/articles\/[a-z0-9-]+\//.test(fs.readFileSync(path.join(d, 'articles/index.html'), 'utf8'))) bad('ไม่มีลิงก์บทความ');
 }
 // 2) มีผลงานที่เผยแพร่ + ยินยอม เท่านั้นที่แสดง

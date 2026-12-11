@@ -27,9 +27,12 @@ export const urls = {
   login: () => BASE + '/login',
   setup: () => BASE + '/setup',
   // side = 'defendant' → เปิดคดีฝั่งจำเลย (1 คดีเป็นโจทก์หรือจำเลยอย่างใดอย่างหนึ่งเท่านั้น เลือกตอนสร้างแล้วสลับไม่ได้)
-  newCase: (type, charge, side) => `${BASE}/new/${type === 'civil' ? 'civil' : 'criminal'}${charge ? '?charge=' + encodeURIComponent(charge) : side === 'defendant' ? '?side=defendant' : ''}`,
+  // ไม่ระบุ side (และไม่มี charge) = หน้าเลือกฝั่งก่อนสร้างคดี
+  newCase: (type, charge, side) => `${BASE}/new/${type === 'civil' ? 'civil' : 'criminal'}${charge ? '?charge=' + encodeURIComponent(charge) : side === 'defendant' || side === 'plaintiff' ? '?side=' + side : ''}`,
   caseTab: (id, tab = 'case') => `${BASE}/case/${encodeURIComponent(id)}/${tab}`,
   contacts: () => BASE + '/contacts',
+  letters: (tpl = '') => BASE + '/letters' + (tpl ? '?tpl=' + encodeURIComponent(tpl) : ''),
+  letter: (id) => `${BASE}/letters/${encodeURIComponent(id)}`,
   inbox: () => BASE + '/inbox',
   site: () => BASE + '/site',
   content: (tab = 'articles', slug = '') => `${BASE}/content/${tab}${CONTENT_WITH_SLUG.has(tab) && slug ? '/' + encodeURIComponent(slug) : ''}`,
@@ -46,7 +49,10 @@ export function parseRoute(pathname = location.pathname, search = location.searc
   if (a === 'login' && !b) return r({ name: 'login', canonical: urls.login() });
   if (a === 'setup' && !b) return r({ name: 'setup', canonical: urls.setup() });
   if (a === 'new' && (b === 'criminal' || b === 'civil') && !c) {
-    const charge = q.get('charge') || '', side = q.get('side') === 'defendant' ? 'defendant' : 'plaintiff';
+    const charge = q.get('charge') || '', qs = q.get('side');
+    // มีข้อหาจากบทความ = ฝั่งโจทก์ ; ไม่ระบุฝั่ง = หน้าเลือกฝั่ง (pickSide)
+    const side = qs === 'defendant' || qs === 'plaintiff' ? qs : (charge ? 'plaintiff' : '');
+    if (!side) return r({ name: 'pickSide', type: b, canonical: urls.newCase(b) });
     return r({ name: 'new', type: b, charge, side, canonical: urls.newCase(b, charge, side) });
   }
   if (a === 'case' && b && ID.test(b)) {
@@ -55,6 +61,8 @@ export function parseRoute(pathname = location.pathname, search = location.searc
     return r({ name: 'case', id: b, tab, canonical: urls.caseTab(b, tab) });
   }
   if (a === 'contacts' && !b) return r({ name: 'contacts', canonical: urls.contacts() });
+  if (a === 'letters' && !b) return r({ name: 'letterNew', tpl: q.get('tpl') || '', canonical: urls.letters() });
+  if (a === 'letters' && b && ID.test(b)) return r({ name: 'letter', id: b, canonical: urls.letter(b) });
   if (a === 'inbox' && !b) return r({ name: 'inbox', canonical: urls.inbox() });
   if (a === 'site' && !b) return r({ name: 'site', canonical: urls.site() });
   if (a === 'content') {
@@ -74,6 +82,9 @@ export function routeLabel(r) {
     case 'new': return 'คดีใหม่';
     case 'case': return TAB_NAMES[r.tab] || 'ข้อมูลคดี';
     case 'contacts': return 'สมุดรายชื่อ';
+    case 'pickSide': return 'คดีใหม่ — เลือกฝั่ง';
+    case 'letterNew': return 'เลือกแบบหนังสือ';
+    case 'letter': return 'หนังสือบอกกล่าว';
     case 'inbox': return 'กล่องข้อความปรึกษา';
     case 'site': return 'จัดการเว็บไซต์';
     case 'content': return r.slug ? (r.tab === 'portfolio' ? 'แก้ไขผลงาน' : 'แก้ไขบทความ') : 'จัดการเนื้อหา · ' + CONTENT_NAMES[r.tab];
