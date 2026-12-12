@@ -47,6 +47,7 @@ function run(r, base = {}) {
   return new TextRun({
     text: TD(r.text), font: FONT, size: base.size || fz(), bold: !!(r.b || base.bold), underline: r.kind === 'val' || r.u || base.underline ? { type: r.kind === 'val' ? 'dotted' : 'single' } : undefined,
     highlight: r.kind === 'ph' ? 'yellow' : undefined,
+    strike: r.s ? true : undefined,
   });
 }
 

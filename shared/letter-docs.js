@@ -47,13 +47,17 @@ export function letterLabel(L) {
   return (String(L?.customTitle || '').trim()) || `${tpl ? tpl.title : 'หนังสือ'}${who ? ' — ถึง ' + who : ''}`;
 }
 
+/** ชื่อฝ่าย [ผู้ส่ง, ผู้รับ] ของแบบ — ใช้ทั้งหัวข้อในหน้ากรอกและคำเตือน */
+export const letterRoles = (tpl) => tpl?.roles || (tpl?.group === 'labour' ? ['นายจ้าง', 'ลูกจ้าง'] : ['ผู้ส่ง', 'ผู้รับ']);
+
 /** คำเตือนก่อนส่ง (กำหนดเวลาตามกฎหมาย ฯลฯ) */
 export function letterWarnings(L) {
   const tpl = letterById(L?.tpl);
   if (!tpl) return [];
   const out = [...(tpl.warn ? tpl.warn(L.f || {}, L) : [])];
-  if (tpl.kind === 'notice' && !(L.recipients || []).some((p) => personName(p))) out.push('ยังไม่ได้ระบุชื่อผู้รับ');
-  if (!(L.senders || []).some((p) => personName(p))) out.push('ยังไม่ได้ระบุชื่อผู้ส่ง');
+  const [sRole, rRole] = letterRoles(tpl);
+  if (!(L.senders || []).some((p) => personName(p))) out.push(`ยังไม่ได้ระบุชื่อ${sRole}`);
+  if (!(L.recipients || []).some((p) => personName(p))) out.push(`ยังไม่ได้ระบุชื่อ${rRole}`);
   return out;
 }
 
@@ -72,6 +76,33 @@ function toRuns(parts) {
   return out;
 }
 const P = (parts, o = {}) => ({ t: 'p', runs: toRuns(parts), ...o });
+
+/**
+ * ช่องว่าง (จุด) ในย่อหน้าชิดขอบ: กล่องจุดยาวที่ตกบรรทัดใหม่ทำให้บรรทัดก่อนหน้าถูกยืดห่างทีละตัวอักษร
+ *  - จุดท้ายย่อหน้า → ลากเส้นจุดถึงขอบขวา (tailFill) + ช่องยาวเพิ่มเส้นจุดอีกบรรทัดให้เขียน
+ *  - จุดกลางย่อหน้า → สั้นลงพอเขียนได้แต่ไม่ดันบรรทัด
+ */
+function tidyDots(blocks) {
+  const out = [];
+  for (const b of blocks) {
+    if (b.t !== 'p' || !b.runs?.length) { out.push(b); continue; }
+    const runs = b.runs.map((r) => (r.kind === 'dots' ? { ...r, len: Math.min(r.len || 20, 14) } : r));
+    const last = b.runs[b.runs.length - 1];
+    if (last.kind === 'dots' && b.align !== 'right') {
+      // ช่องว่างหลายช่องติดกันท้ายย่อหน้า (เช่น วันที่ + เหตุการณ์) รวมเป็นเส้นจุดเดียวถึงขอบ + บรรทัดเพิ่ม
+      let tailLen = 0;
+      while (runs.length && (runs[runs.length - 1].kind === 'dots' || !String(runs[runs.length - 1].text || '').trim())) {
+        const r = runs.pop();
+        if (r.kind === 'dots') tailLen += b.runs[runs.length]?.len || 14;
+      }
+      out.push({ ...b, runs: runs.length ? runs : [{ text: '' }], tailFill: true });
+      if (tailLen >= 30) out.push({ t: 'lines', n: 1 });
+      continue;
+    }
+    out.push({ ...b, runs });
+  }
+  return out;
+}
 const HANG = { indent: 2.2, hang: 2.2 };
 
 function ctxOf(L, tpl, recipient) {
@@ -117,7 +148,7 @@ function noticeDoc(L, tpl, recipient, i) {
   blocks.push(P([dateLine(L.date)], { align: 'right', gap: true }));
   const subject = String(L.subject || '').trim() || (tpl.subject ? tpl.subject(f) : tpl.title);
   blocks.push(P([T('เรื่อง', { b: true }), '  ', subject], HANG));
-  blocks.push(P([T('เรียน', { b: true }), '  ', x.recipientName ? x.recipientName : { v: '', len: 30 }], HANG));
+  blocks.push(P([T('เรียน', { b: true }), '  ', x.recipientName ? x.recipientName : { v: '', len: 24 }], HANG));
   if (String(L.refTo || '').trim()) blocks.push(P([T('อ้างถึง', { b: true }), '  ', L.refTo.trim()], HANG));
   const att = String(L.attach || '').split('\n').map((s) => s.trim()).filter(Boolean);
   if (att.length) {
@@ -145,7 +176,7 @@ function noticeDoc(L, tpl, recipient, i) {
     blocks.push({ t: 'sig', lines: [{ label, name: who ? `(${who})` : '' }] });
   }
   if (String(L.cc || '').trim()) blocks.push(P([T('สำเนาเรียน', { b: true }), '  ', L.cc.trim()], { small: true }));
-  return { id: `letter-${i + 1}`, title: `${tpl.letterTitle || 'หนังสือ'}${x.recipientName ? ' ถึง ' + x.recipientName : ''}`, blocks };
+  return { id: `letter-${i + 1}`, title: `${tpl.letterTitle || 'หนังสือ'}${x.recipientName ? ' ถึง ' + x.recipientName : ''}`, blocks: tidyDots(blocks) };
 }
 
 function addressTextShort(p) { const a = p?.address || {}; return addressText(a, isBkk(a.province)); }
@@ -161,7 +192,7 @@ function deedDoc(L, tpl) {
   tpl.body(f, x).forEach((parts, j) => blocks.push(P(parts, { indent: 1.5, justify: true, gap: j === 0 })));
   if (String(L.extra || '').trim()) String(L.extra).split('\n').filter((s) => s.trim()).forEach((s) => blocks.push(P([s.trim()], { indent: 1.5, justify: true })));
   blocks.push({ t: 'sig', lines: signLines(L, tpl, x) });
-  return { id: 'letter-1', title: tpl.letterTitle || tpl.title, blocks };
+  return { id: 'letter-1', title: tpl.letterTitle || tpl.title, blocks: tidyDots(blocks) };
 }
 
 /** เอกสารของหนังสือ — หนังสือบอกกล่าวที่มีผู้รับหลายคน ออกแยกฉบับละคน */

@@ -40,7 +40,12 @@ for (const t of LETTERS) {
   assert.ok(!/[0-9]/.test(txt), `${t.id}: ต้องเป็นเลขไทย`);
   assert.ok(txt.includes('สมชาย') && txt.includes('สมศรี'), `${t.id}: ชื่อผู้ส่ง/ผู้รับ`);
   // ช่องว่าง = จุดให้เขียนเอง
-  assert.ok(docs[0].blocks.some((b) => b.runs?.some((r) => r.kind === 'dots')), `${t.id}: ช่องว่างต้องเป็นจุด`);
+  assert.ok(docs[0].blocks.some((b) => b.tailFill || b.runs?.some((r) => r.kind === 'dots')), `${t.id}: ช่องว่างต้องเป็นจุด`);
+  // จุดกลางย่อหน้าสั้นพอไม่ดันบรรทัด · ไม่มีย่อหน้าที่จบด้วยกล่องจุด (ใช้เส้นจุดถึงขอบขวาแทน)
+  for (const b of docs[0].blocks.filter((x) => x.t === 'p' && x.align !== 'right')) {
+    assert.ok(b.runs.every((r) => r.kind !== 'dots' || r.len <= 14), `${t.id}: จุดยาวเกิน`);
+    assert.notEqual(b.runs[b.runs.length - 1]?.kind, 'dots', `${t.id}: ย่อหน้าจบด้วยกล่องจุด`);
+  }
 }
 assert.ok(LETTERS.length >= 20);
 

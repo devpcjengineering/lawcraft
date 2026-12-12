@@ -14,6 +14,7 @@ function runHtml(r, o = {}) {
   if (r.kind === 'ph') cls.push('ph');
   if (r.b) cls.push('b');
   if (r.u) cls.push('u');
+  if (r.s) cls.push('strike');
   const text = esc(r.text).replace(/\n/g, '<br>');
   return (cls.length === 1 && !o.fillEdge) ? text : `<span class="${cls.join(' ')}">${text}</span>`;
 }

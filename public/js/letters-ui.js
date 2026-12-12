@@ -3,7 +3,7 @@
 import { S, esc, actions, hooks } from './store.js';
 import { field, select, addressFields, group, provinceList, idField, dateFields } from './ui.js';
 import { LETTERS, LETTER_GROUPS, letterById } from '/shared/letters.js';
-import { newLetter, normLetter, letterLabel, letterWarnings, LETTER_DELIVERY } from '/shared/letter-docs.js';
+import { newLetter, normLetter, letterLabel, letterRoles, letterWarnings, LETTER_DELIVERY } from '/shared/letter-docs.js';
 import { buildDocuments } from '/shared/docs.js';
 import { docHtml } from './render-html.js';
 import { paginateHtml, joinSheets, documentFontsReady } from './paginate.js';
@@ -107,7 +107,7 @@ function render() {
   const L = S.c, tpl = tplOf();
   if (!tpl) { box.innerHTML = '<p>ไม่พบแบบหนังสือนี้</p>'; return; }
   const deed = tpl.kind === 'deed';
-  const roles = tpl.roles || (tpl.group === 'labour' ? ['นายจ้าง (ผู้ออกหนังสือ)', 'ลูกจ้าง'] : ['ผู้ส่ง', 'ผู้รับ']);
+  const roles = letterRoles(tpl);
   const warns = letterWarnings(L);
   box.innerHTML = `
     <div class="lt-head"><h1>${esc(tpl.title)}</h1>

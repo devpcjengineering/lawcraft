@@ -226,8 +226,31 @@ assert.equal(
   opening,
   'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล กุดป่อง อำเภอ เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
 );
-assert.match(paras.join('\n'), /ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้/);
+assert.match(paras.join('\n'), /ขอยื่นคำร้อง \/ คำแถลง \/ คำขอ มีข้อความตามที่จะกล่าวต่อไปนี้/);
 assert.equal(opening.includes('ของ'), false);
+// ประโยคนำ: แสดงครบสามคำตามแบบพิมพ์ ขีดฆ่าคำที่ไม่ใช้
+{
+  const introRuns = (kind) => {
+    c.motions = [{ id: 'm-k', kind, title: kind, text: 'ข้อความ', ...defFields }];
+    const doc = buildDocuments(c, data).find((x) => x.id === 'motion-m-k');
+    return doc.blocks.find((b) => b.t === 'p' && (b.runs || []).some((r) => /มีข้อความตามที่จะกล่าวต่อไปนี้/.test(r.text || ''))).runs;
+  };
+  const struck = (runs) => runs.filter((r) => r.s).map((r) => r.text);
+  assert.deepEqual(struck(introRuns('คำร้อง')), ['คำแถลง', 'คำขอ']);
+  assert.deepEqual(struck(introRuns('คำแถลง')), ['คำร้อง', 'คำขอ']);
+  assert.deepEqual(struck(introRuns('คำขอ')), ['คำร้อง', 'คำแถลง']);
+  const notice = introRuns('คำบอกกล่าว');
+  assert.deepEqual(struck(notice), []);
+  assert.equal(notice.map((r) => r.text).join(''), 'ขอยื่นคำบอกกล่าว มีข้อความตามที่จะกล่าวต่อไปนี้');
+  // Word: คำที่ไม่ใช้มีขีดฆ่า
+  const { renderDocx } = await import('../server/render-docx.js');
+  const JSZip = (await import('jszip')).default;
+  c.motions = [{ id: 'm-k', kind: 'คำแถลง', title: 'คำแถลง', text: 'ข้อความ', ...defFields }];
+  const buf = await renderDocx(buildDocuments(c, data).filter((x) => x.id === 'motion-m-k'), 'x', null);
+  const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
+  const strikeRun = (w) => new RegExp(`<w:r>(?:(?!</w:r>).)*<w:strike/>(?:(?!</w:r>).)*>${w}</w:t>`).test(xml);
+  assert.ok(strikeRun('คำร้อง') && strikeRun('คำขอ') && !strikeRun('คำแถลง'), 'Word ขีดฆ่าคำที่ไม่ใช้');
+}
 
 
 // ลงชื่อผู้ยื่นและผู้เรียงพิมพ์ท้ายคำร้อง: เลือกทนายความหรือจำเลยได้ (หรืออัตโนมัติตามผู้ยื่น/มีทนาย)
@@ -321,8 +344,11 @@ assert.match(typistPara(d), /ข้าพเจ้า นางสาวมน�
 // ประเภทเอกสาร: ประโยคนำ “ขอยื่น…” และป้ายลงชื่อ (ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ”) เปลี่ยนตามคำร้อง/คำแถลง/คำขอ
 for (const [kind, signer] of [['คำร้อง', 'ผู้ร้อง'], ['คำแถลง', 'ผู้แถลง'], ['คำขอ', 'ผู้ขอ']]) {
   c.motions = [{ id: 'm-kind', kind, title: 'ทดสอบ', text: 'ข้อความ', sigRole: 'ผู้ร้อง' }];
-  const all = JSON.stringify(buildDocuments(c, data).find((x) => x.id === 'motion-m-kind').blocks);
-  assert.ok(all.includes(`ขอยื่น${kind} มีข้อความตามที่จะกล่าวต่อไปนี้`), `${kind}: ประโยคนำต้องเป็น ขอยื่น${kind}`);
+  const blocks = buildDocuments(c, data).find((x) => x.id === 'motion-m-kind').blocks;
+  const all = JSON.stringify(blocks);
+  const intro = blocks.find((b) => b.t === 'p' && (b.runs || []).some((r) => /มีข้อความตามที่จะกล่าวต่อไปนี้/.test(r.text || '')));
+  const kept = intro.runs.filter((r) => /^คำ(ร้อง|แถลง|ขอ)$/.test(r.text) && !r.s).map((r) => r.text);
+  assert.deepEqual(kept, [kind], `${kind}: ประโยคนำไม่ขีดเฉพาะ ${kind}`);
   assert.ok(all.includes(`"${signer}"`), `${kind}: ลงชื่อต้องเป็น ${signer}`);
 }
 assert.ok(SIG_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง' && /ผู้แถลง/.test(x[1])), 'ตัวเลือกลงชื่อบอกว่าตามประเภทเอกสาร');

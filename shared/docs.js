@@ -473,8 +473,17 @@ const motionKind = (m) => (MOTION_KINDS_ALL.includes(String(m?.kind || '').trim(
 /** ป้ายลงชื่อตามประเภทเอกสาร: คำร้อง → ผู้ร้อง · คำแถลง → ผู้แถลง · คำขอ → ผู้ขอ · คำบอกกล่าว → ผู้บอกกล่าว */
 const KIND_SIGNER = { 'คำร้อง': 'ผู้ร้อง', 'คำแถลง': 'ผู้แถลง', 'คำขอ': 'ผู้ขอ', 'คำบอกกล่าว': 'ผู้บอกกล่าว' };
 const kindSigner = (m) => KIND_SIGNER[motionKind(m)];
-/** ประโยคนำ “ขอยื่นคำร้อง มีข้อความ…” — คำว่าคำร้องเปลี่ยนตามประเภทที่เลือก */
-const motionIntroText = (m) => { const k = motionKind(m); const s = ft('motion.intro'); return k === 'คำร้อง' ? s : s.replace(/คำร้อง/, k); };
+/**
+ * ประโยคนำตามแบบพิมพ์: “ขอยื่นคำร้อง / คำแถลง / คำขอ มีข้อความ…” — ขีดฆ่าคำที่ไม่ใช้ (เหมือนหัวเอกสาร)
+ * คำบอกกล่าวไม่มีในแบบสามคำ → ใช้คำเดียวไม่ขีด ; แอดมินแก้ข้อความจนไม่มีคำว่า “คำร้อง” → ใช้ข้อความนั้นตามเดิม
+ */
+function motionIntroRuns(kind) {
+  const s = ft('motion.intro');
+  const at = s.indexOf('คำร้อง');
+  if (kind === 'คำบอกกล่าว' || at < 0) return [t(kind === 'คำบอกกล่าว' && at >= 0 ? s.replace('คำร้อง', kind) : s)];
+  const on = MOTION_KINDS.includes(kind) ? kind : 'คำร้อง';
+  return [t(s.slice(0, at)), ...MOTION_KINDS.flatMap((k, i) => [...(i ? [t(' / ')] : []), { text: k, ...(k === on ? {} : { s: true }) }]), t(s.slice(at + 'คำร้อง'.length))];
+}
 
 function motionSigLabel(m, filer) {
   const override = String(m?.sigRole || '').trim();
@@ -503,7 +512,7 @@ function motionDoc(c, idx, m, n) {
     courtBlock(c, undefined, m.date),
     betweenBlock(c),
     ...motionIntro(c, m),
-    p([t(motionIntroText(m))], { indent: 0 }),
+    p(motionIntroRuns(motionKind(m)), { indent: 0 }),
   ];
   if (items.length) {
     items.forEach((it, i) => blocks.push(...itemParas(i + 1, it, c, idx)));
@@ -569,7 +578,7 @@ function witnessRequestDoc(c, idx) {
     courtBlock(c),
     betweenBlock(c),
     ...sideIntro(c, filerRole(c)),
-    p([t(ft('motion.intro'))], { indent: 0 }),
+    p(motionIntroRuns('คำร้อง'), { indent: 0 }),
     ...list.map((w, i) => p([itemLabel(i + 1), t(' '), ...witnessRequestItemRuns(c, w)], { indent: 1.5, justify: true, gap: true })),
     ...motionClosingBlocks(c, 'witnessRequest'),
     { t: 'rule' },
