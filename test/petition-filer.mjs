@@ -268,6 +268,13 @@ assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันท�
 assert.match(typistSig(d).lines[0].name, /นฤเบศน์ รักษ์วิจิตร/);
 assert.match(typistPara(d), /นายนฤเบศน์ รักษ์วิจิตร ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์/);
 assert.ok(!typistPara(d).includes('ใบอนุญาตที่') && !typistPara(d).includes('๑๒๓๔/๒๕๖๐'), 'บรรทัดผู้เรียงของทนายความไม่ใส่ใบอนุญาต');
+{
+  const saved = c.counsel;
+  c.counsel = { ...saved, address: { houseNo: '140/1', moo: '6', province: 'เลย' }, officeSameAsHome: false, office: { houseNo: '140/1', moo: '6', province: 'เลย' }, phone: '081-000-0000', officePhone: '081-000-0000' };
+  const line = typistPara(buildDocuments(c, data).find((x) => x.id === 'motion-m-auto'));
+  assert.equal(line, 'คำร้องฉบับนี้ ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์', 'บรรทัดผู้เรียงของทนายความไม่ใส่ที่อยู่/โทรศัพท์');
+  c.counsel = saved;
+}
 assert.ok(!typistPara(d).includes('จำเลย ผู้เรียง'), 'อัตโนมัติเมื่อมีทนายไม่ได้ใส่คำว่าจำเลยในบรรทัดผู้เรียง');
 
 // ผู้ยื่นเป็นทนาย/ผู้รับมอบอำนาจ → ลงชื่อตามสถานะ; บังคับผู้เรียงเป็นจำเลยแม้มีทนาย

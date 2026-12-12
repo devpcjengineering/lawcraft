@@ -191,13 +191,11 @@ function hasCounselTypist(c) {
 
 function counselTypistBlocks(c, noun) {
   const cn = c.counsel;
-  const off = counselOffice(cn);
+  // บรรทัดผู้เรียง: ชื่อ + ฐานะทนายความ ไม่ใส่ที่อยู่/โทรศัพท์ (ที่อยู่ทนายอยู่ในใบแต่งทนายความแล้ว)
   return [
     p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
       ...(cn.idCard ? [t(' เลขประจำตัวประชาชน '), val(formatCitizenId(cn.idCard))] : []),
       t(' ทนายความ'),
-      ...fields(addrPairs(off.address), ' ').length ? [t(' '), ...fields(addrPairs(off.address))] : [],
-      ...(off.phone ? [t(' โทรศัพท์ '), val(off.phone)] : []),
       t(' เป็นผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
     sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${counselName(cn)})` }]),
   ];
