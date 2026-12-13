@@ -2103,28 +2103,22 @@ actions.saveFormText = async () => {
 
 // ===================== หน้า: แบบพิมพ์ศาล (ต้นฉบับ) =====================
 let formsIndex = null;
-const USED_FORMS = new Set(['04', '05', '06', '07', '09', '10', '11', '15', '16', '17', '18', '19 ตรี', '29', '32', '33']);
 function tabForms() {
   if (!formsIndex) {
     fetch('/templates/index.json').then((r) => r.json()).then((j) => { formsIndex = j.forms || []; if (S.tab === 'forms') rerender(); }).catch(() => { formsIndex = []; if (S.tab === 'forms') rerender(); });
     return `${settingsBar('forms')}${pageHead('แบบพิมพ์ศาล', 'กำลังโหลดรายการ…')}<div class="empty">กำลังโหลดรายการ…</div>`;
   }
   const q = (S.ui.formQ || '').trim().toLowerCase();
-  const only = !!S.ui.formsOnly;
-  const base = formsIndex.filter((f) => !q || `${f.no} ${f.title}`.toLowerCase().includes(q));
-  const list = only ? base.filter((f) => USED_FORMS.has(f.no)) : base;
+  const list = formsIndex.filter((f) => !q || `${f.no} ${f.title}`.toLowerCase().includes(q));
   const link = (dir, file, label) => (file ? `<a class="lnk" href="/templates/${dir}/${encodeURIComponent(file)}" download>${ix('download')}<span>${label}</span></a>` : '<span class="hint">—</span>');
-  const chip = (v, label, n) => `<button type="button" class="chip" data-act="setFormsFilter" data-v="${v}" aria-pressed="${(v === 'used') === only}">${label} <span class="chip-n">${n}</span></button>`;
   const head = `${settingsBar('forms')}
-    ${pageHead('แบบพิมพ์ศาล (ต้นฉบับ)', 'ไฟล์ต้นฉบับใน app/templates — ป้าย “ใช้ในระบบ” = ระบบสร้างให้อัตโนมัติ')}
-    <div class="toolbar"><label class="ref-search">${ix('search')}<input type="search" id="form-q" data-oninput="setFormQ" value="${esc(S.ui.formQ || '')}" placeholder="ค้นหา เช่น คำฟ้อง, บัญชีพยาน, 15" aria-label="ค้นหาแบบพิมพ์"></label>
-      <div class="chips" role="group" aria-label="กรองแบบพิมพ์">${chip('all', 'ทั้งหมด', base.length)}${chip('used', 'ใช้ในระบบ', base.filter((f) => USED_FORMS.has(f.no)).length)}</div></div>`;
+    ${pageHead('แบบพิมพ์ศาล (ต้นฉบับ)', 'ต้นฉบับของแบบพิมพ์ที่ระบบสร้างให้ (app/templates)')}
+    <div class="toolbar"><label class="ref-search">${ix('search')}<input type="search" id="form-q" data-oninput="setFormQ" value="${esc(S.ui.formQ || '')}" placeholder="ค้นหา เช่น คำฟ้อง, บัญชีพยาน, 15" aria-label="ค้นหาแบบพิมพ์"></label></div>`;
   const body = `<div class="panel tbl-wrap flat"><table class="simple forms-tbl"><thead><tr><th>แบบ</th><th>ชื่อ</th><th>ไฟล์</th></tr></thead><tbody>
-    ${list.map((f) => `<tr class="${USED_FORMS.has(f.no) ? 'used' : ''}"><td class="nowrap"><span class="form-no">${esc(f.no)}</span></td><td class="form-title">${esc(f.title)} ${USED_FORMS.has(f.no) ? badge('ใช้ในระบบ', 'ok') : ''}</td><td class="nowrap form-files">${link('word', f.word, 'Word')} ${f.pdf ? `<a class="lnk" href="/templates/pdf/${encodeURIComponent(f.pdf)}" data-act="viewPdf" data-title="${esc(f.no + ' ' + f.title)}">${ix('eye')}<span>ดู PDF</span></a>` : '<span class="hint">—</span>'}</td></tr>`).join('') || `<tr><td colspan="3"><div class="empty">${ix('search', { size: 22 })}<span>ไม่พบรายการ</span></div></td></tr>`}
+    ${list.map((f) => `<tr><td class="nowrap"><span class="form-no">${esc(f.no)}</span></td><td class="form-title">${esc(f.title)}</td><td class="nowrap form-files">${link('word', f.word, 'Word')} ${f.pdf ? `<a class="lnk" href="/templates/pdf/${encodeURIComponent(f.pdf)}" data-act="viewPdf" data-title="${esc(f.no + ' ' + f.title)}">${ix('eye')}<span>ดู PDF</span></a>` : '<span class="hint">—</span>'}</td></tr>`).join('') || `<tr><td colspan="3"><div class="empty">${ix('search', { size: 22 })}<span>ไม่พบรายการ</span></div></td></tr>`}
   </tbody></table></div>`;
   return fit(head, body, '', 'รายการแบบพิมพ์');
 }
-actions.setFormsFilter = (el) => { S.ui.formsOnly = el.dataset.v === 'used'; rerender(); };
 actions.setFormQ = (el) => {
   S.ui.formQ = el.value; clearTimeout(actions._ft);
   actions._ft = setTimeout(() => { const k = el.selectionStart; rerender(); const n = document.getElementById('form-q'); n?.focus(); n?.setSelectionRange(k, k); }, 250);
