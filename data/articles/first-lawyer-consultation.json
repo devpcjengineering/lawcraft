@@ -134,7 +134,7 @@
     { "label": "ป.วิ.อ. มาตรา 252 (ห้ามเรียกค่าธรรมเนียมในคดีอาญา) — thailawonline.com", "url": "https://www.thailawonline.com/th/thai-criminal-procedure-code/section-252/", "verified": true },
     { "label": "ป.วิ.อ. มาตรา 254 (ค่าธรรมเนียมส่วนแพ่งและขอยกเว้น) — thailawonline.com", "url": "https://www.thailawonline.com/th/thai-criminal-procedure-code/section-254/", "verified": true },
     { "label": "ป.วิ.พ. มาตรา 61 (การตั้งทนายความและใบแต่งทนาย) — thailawonline.com", "url": "https://www.thailawonline.com/th/thai-civil-procedure-code/section-61/", "verified": true },
-    { "label": "สภาทนายความในพระบรมราชูปถัมภ์", "url": "https://www.lawyerscouncil.or.th/", "verified": false }
+    { "label": "สภาทนายความในพระบรมราชูปถัมภ์ (มีบริการตรวจสอบใบอนุญาตและสถานะสมาชิกของทนายความ)", "url": "https://www.lawyerscouncil.or.th/", "verified": true }
   ],
   "reviewStatus": "ร่าง — ยังไม่ผ่านการตรวจโดยนักกฎหมาย"
 }
