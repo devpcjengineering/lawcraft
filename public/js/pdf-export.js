@@ -67,6 +67,8 @@ async function openMeasureFrame(sheetsHtml, fonts) {
   host.insertAdjacentHTML('beforeend', sheetsHtml);
   d.body.appendChild(host);
   await Promise.all([...host.querySelectorAll('img')].map((im) => (im.decode ? im.decode().catch(() => {}) : null)));
+  // Safari/iPhone ไม่กระจายตัวอักษรเวลาจัดชิดสองข้าง (ช่องว่างระหว่างคำถ่างมาก) → จัดเองให้เหมือน Chrome ก่อนวัดตำแหน่ง (js/justify.js)
+  try { const { emulateJustify } = await import('./justify.js'); emulateJustify(host, { force: !!globalThis.__forceJustifyEmulation }); } catch (e) { console.warn('pdf-export: จัดชิดสองข้างแบบกระจายตัวอักษรไม่สำเร็จ', e); }
   return { frame: host, doc: d };
 }
 

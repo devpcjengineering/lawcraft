@@ -485,10 +485,11 @@ export function chargeSectionsText(c, idx) {
   return parts.join(' ประกอบ ');
 }
 
-/** ข้อหา/ฐานความผิดอย่างย่อ เช่น "แจ้งความเท็จ, ฟ้องเท็จ" */
+/** ข้อหา/ฐานความผิดอย่างย่อ: คั่นแต่ละข้อหาด้วยเว้นวรรค และใส่ “และ” ปิดท้ายหน้าข้อหาสุดท้ายเท่านั้น เช่น "แจ้งความเท็จ ฟ้องเท็จ และเบิกความเท็จ" */
 export function chargeNamesText(c, idx) {
-  const names = c.charges.map((ch) => chargeItem(idx, ch)?.name || ch.customName).filter(Boolean);
-  return [...new Set(names)].join(' และ ');
+  const names = [...new Set(c.charges.map((ch) => (chargeItem(idx, ch)?.name || ch.customName || '').trim()).filter(Boolean))];
+  if (names.length < 2) return names[0] || '';
+  return `${names.slice(0, -1).join(' ')} และ${names[names.length - 1]}`;
 }
 
 const RESERVED = new Set(['โจทก์', 'จำเลย', 'ศาล', 'มาตรา']);

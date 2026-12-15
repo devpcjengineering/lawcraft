@@ -47,7 +47,7 @@ a{color:#64748b;text-decoration:none;font-size:14px;}
   let dateText = '';
   if (date) {
     const d = new Date(date);
-    if (!isNaN(d.getTime())) dateText = `อัปเดต: ${d.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`;
+    if (!isNaN(d.getTime())) dateText = `อัปเดต: ${d.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' })}`; // เซิร์ฟเวอร์รันเป็น UTC — ต้องระบุเวลาไทย
   }
 
   // สำหรับผู้ใช้ทั่วไป: วาดทีละหน้าด้วย pdf.js ให้พอดีความกว้างจอ (iframe บน iOS/แอปแชตเห็นแค่หน้าแรกและล้นจอ)
