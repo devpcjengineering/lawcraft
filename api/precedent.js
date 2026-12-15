@@ -4,6 +4,7 @@
 // ทดสอบในเครื่อง: PX_SHELL_FILE=<ไฟล์แม่แบบ> (อ่านไฟล์แทนการดึงจากเว็บ)
 import fs from 'node:fs';
 import { linkLawsInText, issueOf, statuteItems, applyHtml } from './_px-context.js';
+import ANALYSIS_IDS from './_analysis-ids.js';
 import { getPool, precedentSlug, precedentPath as precedentPathOf, docIdFromSlug, isDbDown, STALE_IF_ERROR as SIE } from './_aiven.js';
 
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
@@ -54,6 +55,54 @@ export function titleOf(it) {
 }
 export { issueOf };
 
+
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const thDate = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? `${Number(m[3])} ${TH_MONTHS[Number(m[2]) - 1]} ${Number(m[1]) + 543}` : ''; };
+const ldSafe = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
+/** บทวิเคราะห์ฎีกา (data/precedent-analysis/<docId>.json → dist/_px/an/) แทนประโยคสรุปแม่แบบ — ทุกค่าผ่าน esc()/linkLawsInText */
+export function analysisHtml(it, an, items, idx) {
+  const p = (t) => String(t ?? '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${linkLawsInText(x, idx, esc)}</p>`).join('');
+  const ul = (a) => (Array.isArray(a) && a.length ? `<ul>${a.map((x) => `<li>${linkLawsInText(String(x), idx, esc)}</li>`).join('')}</ul>` : '');
+  const laws = (items || []).filter((x) => x.law);
+  const faq = (Array.isArray(an.faq) ? an.faq : []).filter((f) => f && f.q && f.a);
+  const no = `ฎีกาที่ ${it.case_no}/${it.year}`;
+  const url = `${SITE}${precedentPathOf(it.case_no, it.year, it.source_doc_id)}`;
+  const ld = { '@context': 'https://schema.org', '@graph': [
+    { '@type': 'Article', headline: `บทวิเคราะห์${no}`, description: String(an.summary || ''), inLanguage: 'th', dateModified: an.dateModified, datePublished: an.dateModified, mainEntityOfPage: url, author: { '@type': 'Organization', name: 'LawCraft by PKT', url: SITE }, publisher: { '@type': 'Organization', name: 'LawCraft by PKT', url: SITE } },
+    ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: String(f.q), acceptedAnswer: { '@type': 'Answer', text: String(f.a) } })) }] : []),
+  ] };
+  return `<section class="px-principles px-analysis" aria-labelledby="px-an">
+    <h2 id="px-an">บทวิเคราะห์${esc(no)}</h2>
+    ${p(an.summary)}
+    ${Array.isArray(an.issues) && an.issues.length ? `<h3>ประเด็นที่ศาลวินิจฉัย</h3>${ul(an.issues)}` : ''}
+    ${an.facts ? `<h3>ข้อเท็จจริงโดยย่อ</h3>${p(an.facts)}` : ''}
+    ${an.holding ? `<h3>ศาลตัดสินว่าอย่างไรและเพราะเหตุใด</h3>${p(an.holding)}` : ''}
+    ${an.principle ? `<h3>หลักกฎหมายที่ได้</h3>${p(an.principle)}` : ''}
+    ${Array.isArray(an.application) && an.application.length ? `<h3>นำไปใช้กับกรณีแบบไหน และข้อควรระวัง</h3>${ul(an.application)}` : ''}
+    ${laws.length ? `<h3>มาตราที่เกี่ยวข้อง</h3><ul>${laws.map((x) => `<li><a href="${esc(x.law[0])}">${esc(x.short)} ${esc(x.label)}</a> — ${esc(x.law[1])}</li>`).join('')}</ul>` : ''}
+    ${faq.length ? `<h3>คำถามที่พบบ่อย</h3><dl class="px-faq">${faq.map((f) => `<dt>${esc(f.q)}</dt><dd>${linkLawsInText(String(f.a), idx, esc)}</dd>`).join('')}</dl>` : ''}
+    <p class="fine">บทวิเคราะห์นี้เป็นคำอธิบายทั่วไปจากคำพิพากษาย่อที่ศาลเผยแพร่ ไม่ใช่คำแนะนำทางกฎหมายสำหรับเรื่องของคุณ ข้อเท็จจริงต่างกันผลอาจต่างกัน ควรอ่านคำพิพากษาด้านล่างและปรึกษาทนายความ${an.dateModified ? ` · ปรับปรุงล่าสุด ${esc(thDate(an.dateModified))}` : ''}</p>
+    <script type="application/ld+json">${ldSafe(ld)}<\/script>
+  </section>`;
+}
+
+let anCache = new Map();
+async function getAnalysis(req, id) {
+  if (!ANALYSIS_IDS.has(String(id))) return null;
+  if (process.env.PX_ANALYSIS_DIR) { try { return JSON.parse(fs.readFileSync(`${process.env.PX_ANALYSIS_DIR}/${id}.json`, 'utf8')); } catch { return null; } }
+  const c = anCache.get(id);
+  if (c && Date.now() - c.at < 10 * 60_000) return c.an;
+  const host = String(req.headers?.['x-forwarded-host'] || req.headers?.host || '').split(',')[0].trim();
+  const proto = /^(localhost|127\.)/.test(host) ? 'http' : 'https';
+  for (const b of [...new Set([ALLOWED_HOST.test(host) ? `${proto}://${host}` : '', SITE].filter(Boolean))]) {
+    try {
+      const r = await fetch(`${b}/_px/an/${id}.json`, { signal: AbortSignal.timeout(3000) });
+      if (r.ok) { const an = await r.json(); if (an && an.summary) { if (anCache.size > 300) anCache = new Map(); anCache.set(id, { an, at: Date.now() }); return an; } }
+    } catch { /* ลองที่ถัดไป */ }
+  }
+  return null;
+}
+
 /** เนื้อหาหน้า (main) — ทุกค่าจากฐานผ่าน esc() / ลิงก์มาตราเฉพาะที่มีหน้าในดัชนี */
 export function renderMain(it, extra = {}) {
   const idx = extra.idx || null;
@@ -72,7 +121,7 @@ export function renderMain(it, extra = {}) {
     const href = x.law?.[0] || x.proc?.[0] || '';
     lawBits.push(href ? `<a href="${esc(href)}">${esc(x.lname || x.short)}</a>` : esc(x.lname || x.short));
   }
-  const principles = `<section class="px-principles" aria-labelledby="px-law">
+  const principles = extra.analysis ? analysisHtml(it, extra.analysis, items, idx) : `<section class="px-principles" aria-labelledby="px-law">
     <h2 id="px-law">สรุปหลักกฎหมายสำคัญ</h2>
     <p>จากระเบียนของศาล ฎีกาที่ ${esc(it.case_no)}/${esc(it.year)} เป็นคำพิพากษาศาลฎีกาปี พ.ศ. ${esc(it.year)}${it.case_type ? ` คดี${esc(it.case_type)}` : ''}${lawBits.length ? ` โดยอ้าง ${lawBits.join(' · ')} รวม ${items.length} มาตรา (ดูรายการพร้อมลิงก์ในหัวข้อมาตราที่เกี่ยวข้อง)` : ' โดยระเบียนไม่ได้ระบุบทบัญญัติที่อ้างไว้ในช่องกฎหมายที่อ้าง'} — สรุปนี้คัดจากข้อมูลในระเบียนเท่านั้น ไม่ใช่การวินิจฉัยเพิ่มเติม</p>
     ${it.case_type ? '<p class="fine">ประเภทคดีจัดจากกฎหมายที่ระเบียนอ้าง ไม่ใช่ข้อมูลที่ศาลระบุ</p>' : ''}
@@ -234,7 +283,7 @@ export default async function handler(req, res) {
   const p = getPool();
   if (!p) return out(res, 503, plainPage('ยังไม่พร้อมใช้งาน', 'ระบบอ่านฎีกายังไม่พร้อมใช้งาน (ยังไม่ได้ตั้งค่าฐานข้อมูล) ลองใหม่ภายหลัง'), 'no-store');
   try {
-    const [shell, idx, r] = await Promise.all([getShell(req), req.method === 'HEAD' ? null : getIndex(req), p.query('select id, source_doc_id, case_no, year, case_type, headnote, full_text, sections, laws, litigants, judges, lower_courts, primary_court_nos, departments, canonical, canonical_doc_id from precedents_full where source_doc_id = $1', [docId])]);
+    const [shell, idx, an, r] = await Promise.all([getShell(req), req.method === 'HEAD' ? null : getIndex(req), req.method === 'HEAD' ? null : getAnalysis(req, docId).catch(() => null), p.query('select id, source_doc_id, case_no, year, case_type, headnote, full_text, sections, laws, litigants, judges, lower_courts, primary_court_nos, departments, canonical, canonical_doc_id from precedents_full where source_doc_id = $1', [docId])]);
     if (!shell) return out(res, 503, plainPage('ยังไม่พร้อมใช้งาน', 'โหลดแม่แบบหน้าไม่สำเร็จ ลองใหม่อีกครั้ง'), 'no-store');
     if (!r.rowCount) {
       const html = fillShell(shell, { slug, title: 'ไม่พบฎีกานี้ | LawCraft by PKT', desc: 'ไม่พบฎีกาที่ระบุ', crumb: 'ไม่พบฎีกา', main: '<h1>ไม่พบฎีกานี้</h1><p>ไม่พบฎีกาตามที่อยู่นี้ ลอง <a href="/precedents/">ค้นหาฎีกา</a> ใหม่อีกครั้ง</p>' }).replace('content="index,follow"', 'content="noindex,follow"');
@@ -244,9 +293,10 @@ export default async function handler(req, res) {
     // ระเบียนซ้ำของศาล (คดีเดียวกันหลายเวอร์ชัน) → เด้งไปหน้าระเบียนหลักของคดีนั้น ; slug ที่ส่วนหน้าไม่ตรง → เด้งไป URL หลักของระเบียนเดียวกัน
     const canonical = precedentSlug(it.case_no, it.year, it.canonical === false && it.canonical_doc_id ? it.canonical_doc_id : it.source_doc_id);
     if (slug !== canonical) return out(res, 301, '', `public, s-maxage=86400, ${SIE}`, { Location: `/precedents/${canonical}/` });
-    const desc = trunc(it.headnote || `คำพิพากษาศาลฎีกาที่ ${it.case_no}/${it.year}`, 155);
+    const desc = trunc((an && an.summary) || it.headnote || `คำพิพากษาศาลฎีกาที่ ${it.case_no}/${it.year}`, 155);
     const extra = req.method === 'HEAD' ? {} : { ...(await linksFor(p, it).catch(() => ({}))) };
     if (req.method !== 'HEAD') extra.idx = idx;
+    if (an) extra.analysis = an;
     let html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, mid: [['เรียกดูตามปี', '/precedents/year/'], [`ปี พ.ศ. ${it.year}`, `/precedents/year/${it.year}/`]], main: renderMain(it, extra) });
     if (isThin(it)) html = html.replace('content="index,follow"', 'content="noindex,follow"'); // หน้าบาง (ข้อความย่อสั้นมาก) ไม่ส่งให้ Google ทำดัชนี
     return out(res, 200, req.method === 'HEAD' ? '' : html, `public, s-maxage=86400, stale-while-revalidate=604800, ${SIE}`);

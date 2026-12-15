@@ -22,10 +22,18 @@ function workersClient() {
   const cs = globalThis.__HYPERDRIVE_URL__;
   if (!cs) return null;
   return {
+    // โควตา connection เต็ม (53300) / เชื่อมต่อหลุด ตอนบอทเข้าพร้อมกัน → รอสั้นๆ แบบสุ่มแล้วลองใหม่ (รวม 3 ครั้ง) แทนการตอบ 503 ให้ Googlebot
     async query(sql, params) {
-      const c = new pg.Client({ connectionString: cs, statement_timeout: 8000, query_timeout: 9000, connectionTimeoutMillis: 6000 });
-      await c.connect();
-      try { return await c.query(sql, params); } finally { c.end().catch(() => {}); }
+      for (let attempt = 0; ; attempt++) {
+        const c = new pg.Client({ connectionString: cs, statement_timeout: 8000, query_timeout: 9000, connectionTimeoutMillis: 6000 });
+        try {
+          await c.connect();
+          return await c.query(sql, params);
+        } catch (e) {
+          if (attempt >= 2 || !(e?.code === TOO_MANY || isConnErr(e))) throw e;
+          await sleep(400 * (attempt + 1) + Math.floor(Math.random() * 400));
+        } finally { c.end().catch(() => {}); }
+      }
     },
   };
 }

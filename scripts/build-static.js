@@ -30,6 +30,17 @@ if (fs.existsSync(path.join(root, 'templates'))) cp('templates', 'templates');
 const SITE_URL = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
 const seo = await (await import('./build-seo-pages.js')).buildSeoPages({ root, dist, site: SITE_URL });
 
+// บทวิเคราะห์ฎีกา (data/precedent-analysis/<docId>.json) → dist/_px/an/ ให้ api/precedent.js ดึงเฉพาะฎีกาที่มีบทวิเคราะห์ + api/_analysis-ids.js (รายการ docId เล็กๆ ไม่ต้องยิงขอไฟล์ทุกหน้า)
+{
+  const src = path.join(root, 'data', 'precedent-analysis');
+  const ids = fs.existsSync(src) ? fs.readdirSync(src).filter((f) => /^[0-9a-z]+\.json$/i.test(f)).map((f) => f.replace(/\.json$/, '')).sort() : [];
+  const out = path.join(dist, '_px', 'an');
+  fs.mkdirSync(out, { recursive: true });
+  for (const id of ids) fs.writeFileSync(path.join(out, `${id}.json`), JSON.stringify(JSON.parse(fs.readFileSync(path.join(src, `${id}.json`), 'utf8'))));
+  fs.writeFileSync(path.join(root, 'api', '_analysis-ids.js'), `// สร้างอัตโนมัติโดย scripts/build-static.js จาก data/precedent-analysis/ — อย่าแก้มือ\nexport default new Set(${JSON.stringify(ids)});\n`);
+  console.log(`precedent analysis: ${ids.length} รายการ`);
+}
+
 // วันที่ build (เวลาไทย) — api/sitemap.js ใช้เป็น lastmod ของหน้าหลัก/บทความ (วันที่เปลี่ยนจริงตอน deploy ไม่ใช่ "วันนี้" ทุกวัน)
 fs.writeFileSync(path.join(dist, 'build-info.json'), JSON.stringify({ date: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }) }));
 
