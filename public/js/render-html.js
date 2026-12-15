@@ -1,5 +1,5 @@
-import { resolveLayout, layoutCssVars } from '/shared/layout.js';
-import { thaiDigitsDoc, toArabicDigits } from '/shared/thai.js';
+import { resolveLayout, layoutCssVars, formRowLayout, ID_BOX_MM, ID_DASH_MM } from '/shared/layout.js';
+import { thaiDigitsDoc, toArabicDigits, toThaiDigits } from '/shared/thai.js';
 // แปลง blocks → HTML สำหรับพรีวิวและพิมพ์ PDF (ฟอนต์ TH Sarabun IT๙ ตามแบบฟอร์มศาล)
 
 const escRaw = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -31,7 +31,7 @@ const BRACE = [
 
 const ID_BOX_GROUPS = [1, 4, 5, 2, 1];
 /** ช่องเลขประจำตัวประชาชน ๑๓ หลัก ตามแบบ ⬜-⬜⬜⬜⬜-⬜⬜⬜⬜⬜-⬜⬜-⬜ */
-function idBoxesHtml(value) {
+function idBoxesHtml(value, small = false) {
   const s = toArabicDigits(value || '').replace(/\D/g, '').slice(0, 13);
   const cells = [];
   let i = 0;
@@ -40,17 +40,28 @@ function idBoxesHtml(value) {
     for (let k = 0; k < n; k++) {
       const ch = s[i] || '';
       i += 1;
-      cells.push(`<span class="idb">${ch ? esc(ch) : ''}</span>`);
+      cells.push(`<span class="idb">${ch ? esc(small ? toThaiDigits(ch) : ch) : ''}</span>`);
     }
   });
-  return `<span class="idboxes">${cells.join('')}</span>`;
+  return `<span class="idboxes${small ? ' sm' : ''}"${small ? ` style="--idb:${ID_BOX_MM}mm;--idh:${ID_DASH_MM}mm"` : ''}>${cells.join('')}</span>`;
 }
 
 const runsHtml = (runs, o = {}) => (runs || []).map((r) => runHtml(r, o)).join('');
 const dotField = (v, w = 8) => (v ? `<span class="val">${esc(v)}</span>` : `<span class="dots" style="min-width:${w}em"></span>`);
 
-function blockHtml(b, doc) {
+function blockHtml(b, doc, L) {
   switch (b.t) {
+    // แถวช่องกรอกตำแหน่งคงที่ (รายละเอียดโจทก์/จำเลย) — ตำแหน่งมาจาก formRowLayout ชุดเดียวกับ Word
+    case 'formrow': {
+      const r = formRowLayout(b, L || resolveLayout(null, doc?.id));
+      const cells = r.cells.map((c) => {
+        const st = `flex:0 0 ${c.w.toFixed(2)}mm;width:${c.w.toFixed(2)}mm`;
+        if (c.id !== undefined) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span>${idBoxesHtml(c.id, true)}</span>`;
+        if (c.plain) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span></span>`;
+        return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span><span class="fc-fill${c.left ? ' l' : ''}${c.slack < 0 ? ' long' : ''}"><span class="strut">​</span><span class="fc-v"${c.scale < 1 ? ` style="font-size:${c.scale}em"` : ''}>${esc(c.value || '')}</span></span>${c.after ? `<span class="fc-lab">${esc(c.after)}</span>` : ''}</span>`;
+      }).join('');
+      return `<div class="formrow" style="${r.indent ? `padding-left:${r.indent}mm;` : ''}${r.k < 1 ? `font-size:calc(var(--fs, 18pt) * ${r.k.toFixed(3)})` : ''}">${cells}</div>`;
+    }
     case 'top': {
       const kinds = b.kinds
         ? `<div class="top-kinds">${b.kinds.all.map((k) => `<span class="${k === b.kinds.on ? '' : 'strike'}">${esc(k)}</span>`).join(' / ')}</div>`
@@ -155,12 +166,13 @@ function blockHtml(b, doc) {
 }
 
 export function docHtml(doc, layout) {
-  const style = layoutCssVars(resolveLayout(layout, doc.id));
+  const L = resolveLayout(layout, doc.id);
+  const style = layoutCssVars(L);
   // “ด้านหน้าห้ามล้น”: ส่วนหน้า (บล็อกก่อน pagebreak ตัวแรก; เอกสารแผ่นเดียวที่ตั้ง fitFront = ทั้งฉบับ) ห่อด้วย .fitseg
   // js/paginate.js วัดส่วนนี้แล้วย่อให้พอดีหนึ่งแผ่น A4 (พอดีอยู่แล้ว = ถอดตัวห่อออก ผลเหมือนเดิมทุกไบต์)
   const bi = doc.blocks.findIndex((b) => b.t === 'pagebreak');
   const n = bi > 0 ? bi : bi < 0 && doc.fitFront ? doc.blocks.length : 0;
-  const parts = doc.blocks.map((b) => blockHtml(b, doc));
+  const parts = doc.blocks.map((b) => blockHtml(b, doc, L));
   const body = n ? `<div class="fitseg">${parts.slice(0, n).join('')}</div>${parts.slice(n).join('')}` : parts.join('');
   return `<section class="page" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
 }

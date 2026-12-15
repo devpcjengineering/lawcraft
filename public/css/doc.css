@@ -169,6 +169,22 @@
 .page .idb { display: inline-flex; box-sizing: border-box; width: 1.15em; height: 1.3em; border: 1.2px solid #000; align-items: center; justify-content: center; margin: 0 0.06em; font-size: var(--fs, 18pt); line-height: 1; }
 .page .idhy { display: inline-block; width: 0.7em; text-align: center; }
 
+/* แถวช่องกรอกตำแหน่งคงที่ (รายละเอียดโจทก์/จำเลย): ป้าย + เส้นจุดเต็มช่อง ค่าอยู่บนเส้น */
+.page .formrow { display: flex; align-items: baseline; box-sizing: border-box; width: 100%; margin: 0 0 calc(.15em + var(--p-gap, 0mm)); font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); break-inside: avoid; }
+.page .fc { display: flex; align-items: baseline; box-sizing: border-box; min-width: 0; padding-right: 1mm; }
+.page .fc:last-child { padding-right: 0; }
+.page .fc-lab { flex: none; white-space: nowrap; }
+.page .fc-fill { flex: 1 1 0; min-width: 0; margin: 0 .6mm 0 1mm; border-bottom: 1px dotted #000; line-height: 1.12; text-align: center; white-space: nowrap; }
+.page .fc-fill.long { white-space: normal; overflow-wrap: anywhere; } /* ยาวมากจนย่อแล้วยังไม่พอ: ขึ้นบรรทัดในช่องเดิม */
+.page .fc:last-child .fc-fill:last-child { margin-right: 0; }
+.page .fc-fill.l { text-align: left; }
+.page .fc-fill.l .fc-v { padding-left: 1.5mm; }
+.page .fc-fill .strut { display: inline-block; width: 0; }
+.page .idboxes.sm { flex: none; flex-wrap: nowrap; margin-left: 1.2mm; align-self: center; }
+.page .idboxes.sm .idb { width: var(--idb, 4.2mm); height: 5.4mm; margin: 0; font-size: .95em; border-width: 1px; }
+.page .idboxes.sm .idb + .idb { border-left: 0; }
+.page .idboxes.sm .idhy { width: var(--idh, 2.2mm); line-height: 1; }
+
 .page .tbl { width: 100%; border-collapse: collapse; margin: 3mm 0 5mm; table-layout: fixed; font-size: var(--fs, 18pt); }
 .page .tbl th, .page .tbl td { border: 1px solid #000; padding: 1.5mm 2mm; vertical-align: middle; text-align: center; font-weight: 400; font-size: var(--fs, 18pt); }
 .page .tbl th { font-weight: 700; line-height: 1.1; }

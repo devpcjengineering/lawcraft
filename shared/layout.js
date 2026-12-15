@@ -114,3 +114,38 @@ export function layoutCssVars(L) {
 /** หน่วยสำหรับ docx */
 export const mmToTwip = (v) => Math.round(v * 56.693);
 export const mmToPx = (v) => Math.round(v * 3.7795);
+
+// ---------- แถวช่องกรอกตำแหน่งคงที่ (formrow) ----------
+/** ช่องเลขประจำตัวประชาชนในแถว: ความกว้างช่อง/ขีด (มม.) */
+export const ID_BOX_MM = 4.2, ID_DASH_MM = 2.2;
+export const ID_GROUPS = [1, 4, 5, 2, 1];
+const FORM_BASE_MM = 167;
+const MARK_RE = /[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/;
+/** ความกว้างตัวอักษร (em) วัดจากฟอนต์ TH Sarabun IT๙ — สระบน/ล่างและวรรณยุกต์ไม่กินที่ ; ไม่อยู่ในตาราง = 0.40 */
+const CHAR_EM = Object.entries({ 0.16: '.,:;j|!Ii', 0.2: '"()[]fl{}เๅ', 0.23: ' -rtโใไ', 0.28: 'J*/?s', 0.3: 'ง', 0.34: 'gkxzราำacvyฐธว', 0.36: '$EFLSY_จะ', 0.38: 'BKPRTeกขฃฉชซถผฝยฤลสอฮแ', 0.42: '&+=GXZฎฏนบปภฦห฿', 0.44: '0123456789DHNทพฟษ๐๑๒๓๔๕๖๗๘๙', 0.49: 'UฑฬOQw', 0.54: 'ฌญ@Mฒณ', 0.6: '%Wm' })
+  .reduce((m, [w, chars]) => { for (const ch of chars) m.set(ch, Number(w)); return m; }, new Map());
+const textEm = (s) => [...String(s ?? '')].reduce((n, ch) => n + (MARK_RE.test(ch) ? 0 : CHAR_EM.get(ch) ?? 0.4), 0);
+/**
+ * ตำแหน่งช่องของแถว (มม. จากขอบซ้ายเนื้อหา) ใช้ร่วมกันทั้งตัวอย่าง/PDF และ Word — ตำแหน่งขึ้นกับแบบ ไม่ขึ้นกับความยาวข้อมูล
+ * ค่าที่ยาวเกินช่องย่อตัวอักษรลง (ไม่ต่ำกว่า 50%) ; ตัวหนังสือใหญ่กว่า 18 pt ใช้ 18 pt ในแถวนี้ เพื่อให้ป้ายไม่ชนกัน
+ * คืน { k, indent, cells: [{...cell, x, w, labelMm, afterMm, scale, slack}] — slack = ที่ว่างที่เหลือในช่อง (มม.) }
+ */
+export function formRowLayout(b, L) {
+  const W = 210 - L['page.left'] - L['page.right'], f = W / FORM_BASE_MM;
+  const k = Math.min(1, (18 * f) / L['font.size']), em = L['font.size'] * k * 0.3528;
+  const indent = b.indent ? Math.max(0, b.indent * 10 + (Number(L['body.indent']) || 0) * 10) : 0;
+  const fixed = b.cells.reduce((n, c) => n + (c.w || 0) * f, 0);
+  let x = indent;
+  const cells = b.cells.map((c) => {
+    const w = c.w ? c.w * f : Math.max(10, W - indent - fixed);
+    const labelMm = textEm(c.label) * em;
+    const afterMm = c.after ? textEm(c.after) * em + 1 : 0;
+    const room = w - labelMm - afterMm - 3.2;
+    const need = textEm(c.value) * em;
+    const scale = need > room ? Math.max(0.5, Math.floor((room / need) * 100) / 100) : 1;
+    const out = { ...c, x, w, labelMm, afterMm, scale, slack: room - need * scale };
+    x += w;
+    return out;
+  });
+  return { k, indent, width: W, cells };
+}

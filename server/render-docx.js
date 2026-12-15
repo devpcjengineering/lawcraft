@@ -6,8 +6,8 @@ import {
   Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle,
   ImageRun, TabStopType, LeaderType, PageBreak, VerticalAlign, TableLayoutType,
 } from 'docx';
-import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT } from '../shared/layout.js';
-import { thaiDigitsDoc as TD, toArabicDigits } from '../shared/thai.js';
+import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, ID_BOX_MM, ID_DASH_MM, ID_GROUPS } from '../shared/layout.js';
+import { thaiDigitsDoc as TD, toArabicDigits, toThaiDigits } from '../shared/thai.js';
 import BRACE_PNG from './brace-fallback.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -131,8 +131,59 @@ function idRowDocx(value) {
   }), para([], { after: 60, opts: paraMark() })];
 }
 
+/** ช่องหนึ่งของแถว → run + แท็บ (ตำแหน่งแท็บนับจาก x0 มม.) : จุดนำถึงค่า ค่าอยู่กึ่งกลางช่อง แล้วจุดนำถึงท้ายช่อง */
+function formCellRuns(c, x0, size, kids, tabs) {
+  const tw = (mm) => mmToTwip(mm - x0);
+  const start = c.x + c.labelMm + 1, stop = c.x + c.w - c.afterMm - 1;
+  const tight = c.value && c.slack < 5; // ค่าเกือบเต็มช่อง: ไม่ใส่แท็บจุดนำ (แท็บที่ถูกข้อความเลยไปแล้วจะทำให้ช่องถัดไปเลื่อน/ตกบรรทัด)
+  kids.push(txt(c.label, { size }));
+  if (c.plain) return;
+  if (c.value) {
+    if (c.left || tight) kids.push(txt(' ', { size })); else { tabs.push({ type: TabStopType.CENTER, position: tw((start + stop) / 2), leader: LeaderType.DOT }); kids.push(txt('\t', { size })); }
+    kids.push(txt(c.value, { size: Math.round(size * c.scale), underline: { type: 'dotted' } }));
+  }
+  if (!tight) { tabs.push({ type: TabStopType.LEFT, position: tw(stop), leader: LeaderType.DOT }); kids.push(txt('\t', { size })); }
+  if (c.after) kids.push(txt(' ' + c.after, { size }));
+}
+/** แถวช่องกรอกตำแหน่งคงที่ (รายละเอียดโจทก์/จำเลย) — ตำแหน่งชุดเดียวกับตัวอย่าง/PDF (formRowLayout) */
+function formRowDocx(b) {
+  const r = formRowLayout(b, L), size = Math.round(fz() * r.k);
+  const after = 40 + mmToTwip(L['body.gap']);
+  if (!r.cells.some((c) => c.id !== undefined)) {
+    const kids = [], tabs = [];
+    r.cells.forEach((c, i) => {
+      if (i) { tabs.push({ type: TabStopType.LEFT, position: mmToTwip(c.x) }); kids.push(txt('\t', { size })); }
+      formCellRuns(c, 0, size, kids, tabs);
+    });
+    return [para(kids, { after, opts: { tabStops: tabs, ...(r.indent ? { indent: { firstLine: mmToTwip(r.indent) } } : {}) } })];
+  }
+  // แถวเลขประจำตัวประชาชน: ตารางไม่มีเส้น ความกว้างคงที่ มีกรอบเฉพาะ ๑๓ ช่อง
+  const BOX = { style: BorderStyle.SINGLE, size: 6, color: '000000' }, zero = { top: 0, bottom: 0, left: 0, right: 0 };
+  const widths = [], cells = [];
+  const push = (mm, kids, o = {}) => {
+    widths.push(mmToTwip(mm));
+    cells.push(new TableCell({ width: { size: mmToTwip(mm), type: WidthType.DXA }, margins: zero, verticalAlign: VerticalAlign.CENTER, borders: o.box ? { top: BOX, bottom: BOX, left: BOX, right: BOX } : { top: NONE, bottom: NONE, left: NONE, right: NONE },
+      children: [new Paragraph({ alignment: o.center ? AlignmentType.CENTER : undefined, tabStops: o.tabs, spacing: { before: 0, after: 0, line: 240 }, children: kids })] }));
+  };
+  for (const c of r.cells) {
+    if (c.id === undefined) { const kids = [], tabs = []; formCellRuns(c, c.x, size, kids, tabs); push(c.w, kids, { tabs }); continue; }
+    const s = toArabicDigits(c.id).replace(/\D/g, '').slice(0, 13);
+    const boxes = 13 * ID_BOX_MM + 4 * ID_DASH_MM;
+    push(c.labelMm + 1.5, [txt(c.label, { size })]);
+    let i = 0;
+    ID_GROUPS.forEach((n, g) => {
+      if (g) push(ID_DASH_MM, [txt('-', { size })], { center: true });
+      for (let j = 0; j < n; j++) push(ID_BOX_MM, [txt(toThaiDigits(s[i++] || ' '), { size })], { box: true, center: true });
+    });
+    push(Math.max(1, c.w - c.labelMm - 1.5 - boxes), []);
+  }
+  return [new Table({ width: { size: widths.reduce((a, x) => a + x, 0), type: WidthType.DXA }, columnWidths: widths, layout: TableLayoutType.FIXED, borders: NOBORDERS,
+    rows: [new TableRow({ cantSplit: true, height: { value: mmToTwip(7 * FIT), rule: 'exact' }, children: cells })] }), gap(2)];
+}
+
 function blockToDocx(b) {
   switch (b.t) {
+    case 'formrow': return formRowDocx(b);
     case 'top': {
       const img = getEmblem();
       const wpx = Math.round(mmToPx(L['emblem.width']) * FIT);
@@ -264,8 +315,8 @@ function blockToDocx(b) {
       // fillEdge: จุดเฉพาะใต้ข้อความ (ขีดเส้นใต้แบบ dotted ของค่าที่กรอก) — ไม่ยืดจุดท้ายบรรทัดสุดท้ายถึงขอบ และไม่จุดในรอยย่อหน้า
       return [para(kids, { opts, after: (b.gap ? 120 : 60) + mmToTwip(L['body.gap']) })];
     }
-    case 'leader': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`${b.label} ${'.'.repeat(60)}`)] })];
-    case 'amount': return [new Paragraph({ spacing: { after: 60, line: lineSp() }, children: [txt(`จำนวนทุนทรัพย์ ${b.baht || '.'.repeat(30)} บาท ${b.satang || '.'.repeat(10)} สตางค์`)] })];
+    case 'leader': return formRowDocx({ cells: [{ label: b.label, value: '', w: 0 }] });
+    case 'amount': return formRowDocx({ cells: [{ label: 'จำนวนทุนทรัพย์', value: String(b.baht || ''), after: 'บาท', w: 0 }, { label: '', value: String(b.satang || ''), after: 'สตางค์', w: 40 }] });
     case 'center':
       return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
     case 'sig': {
@@ -396,7 +447,7 @@ function estimateBlockMm(b, k) {
     case 'leader': case 'amount': return lineMm + sp(60);
     case 'lines': return b.n * (lineMm + sp(200));
     case 'table': return (b.rows.length + 1) * Math.max(9.2, lineMm + 1) * k;
-    case 'slotrow': return lineMm + sp((60)) + L['body.gap'] * k;
+    case 'formrow': case 'slotrow': return lineMm + sp((60)) + L['body.gap'] * k;
     case 'idrow': return lineMm + 2 * k + sp(60);
     case 'pagebreak': return 0;
     default: return 0;

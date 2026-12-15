@@ -10,6 +10,13 @@ import {
 } from '../shared/petition-filer.js';
 import { caseDocuments } from '../shared/petition-ai.js';
 import { buildDocuments } from '../shared/docs.js';
+import { toThaiDigits, formatCitizenId } from '../shared/thai.js';
+// รายละเอียดผู้ยื่นเป็นแถวช่อง (formrow): รวมแถวที่ติดกันเป็นข้อความเดียวไว้ตรวจลำดับและเนื้อหา
+const cellText = (x) => [x.label, x.id !== undefined ? toThaiDigits(formatCitizenId(x.id) || '-') : x.value, x.after].filter(Boolean).join(' ');
+const textLines = (blocks) => blocks.reduce((out, b, i) => {
+  if (b.t === 'formrow') { const s = b.cells.map(cellText).join(' '); if (blocks[i - 1]?.t === 'formrow') out[out.length - 1] += ' ' + s; else out.push(s); } else out.push((b.runs || []).map((r) => r.text || '').join(''));
+  return out;
+}, []);
 
 const data = { formText: {}, layout: {}, templates: { motions: [] } };
 const textOf = (d) => JSON.stringify(d.blocks);
@@ -138,10 +145,10 @@ c.motions = [{ id: 'm4', kind: 'คำร้อง', title: 'คำร้อง'
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m4');
 const s3 = textOf(d);
 assert.match(s3, /นายก ใจดี/);
-assert.match(s3, /อายุ /);
+assert.match(s3, /"label":"อายุ","value":"๓๕"/);
 assert.match(s3, /๓๕/);
 assert.match(s3, /ค้าขาย/);
-assert.match(s3, /๑-๒๓๔๕-๖๗๘๙๐-๑๒-๑/);
+assert.match(s3, /"id":"1234567890121"/);
 assert.match(s3, /๐๘๑-๒๓๔-๕๖๗๘/);
 assert.match(s3, /k@example.com/);
 assert.match(s3, /"label":"ผู้ร้อง"/);
@@ -219,12 +226,12 @@ c.parties = [pl, df];
 const defFields = { filerPrefix: 'นาย', filerFirst: 'ณัฐวัฒน์', filerLast: 'จันทร์สว่าง', filerName: 'นายณัฐวัฒน์ จันทร์สว่าง', filerRole: 'จำเลย', filerIdCard: '1429900608075', filerAge: '19', filerOccupation: 'นักศึกษา', filerPhone: '093-753-5407', filerEmail: 'cheerga50@gmail.com', filerAutoFrom: 'จำเลย' };
 c.motions = [{ id: 'm-def', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', ...defFields }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-def');
-const paras = d.blocks.filter((b) => b.t === 'p').map((b) => (b.runs || []).map((r) => r.text || '').join(''));
+const paras = textLines(d.blocks);
 const opening = paras.find((x) => x.startsWith('ข้าพเจ้า'));
 assert.ok(opening, 'มีบรรทัดคำขึ้นต้นจำเลย');
 assert.equal(
   opening,
-  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล กุดป่อง อำเภอ เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
+  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ - เดือน - พ.ศ. - อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล กุดป่อง อำเภอ เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
 );
 assert.match(paras.join('\n'), /ขอยื่นคำร้อง \/ คำแถลง \/ คำขอ มีข้อความตามที่จะกล่าวต่อไปนี้/);
 assert.equal(opening.includes('ของ'), false);
@@ -365,7 +372,7 @@ assert.ok(FILER_ROLES.includes('ผู้แทนโดยชอบธรรม
 c.motions = [{ id: 'm-rep', kind: 'คำร้อง', title: 'ทดสอบ', text: 'ข้อความ', filerRole: 'ผู้แทนโดยชอบธรรม', filerPrefix: 'นาง', filerFirst: 'สมศรี', filerLast: 'ใจดี', filerPrincipal: 'เด็กชายสมชาย ใจดี' }];
 {
   const blocks = buildDocuments(c, data).find((x) => x.id === 'motion-m-rep').blocks;
-  const open = blocks.map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((s) => s.startsWith('ข้าพเจ้า'));
+  const open = textLines(blocks).find((s) => s.startsWith('ข้าพเจ้า'));
   assert.match(open, /^ข้าพเจ้า นางสมศรี ใจดี ผู้แทนโดยชอบธรรมของ เด็กชายสมชาย ใจดี/, 'คำขึ้นต้น: ชื่อผู้แทน + ผู้แทนโดยชอบธรรมของ …');
 }
 assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนาจ', prefix: 'นาย', first: 'ก', last: 'ข', principal: 'บริษัท ค จำกัด' }), /ผู้รับมอบอำนาจของ บริษัท ค จำกัด/);
@@ -377,7 +384,7 @@ assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนา�
   assert.equal(f.address.sub, 'กุดป่อง', 'ที่อยู่ติดมากับผู้ยื่นจากสมุดรายชื่อ');
   c.motions = [{ id: 'm-full', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', ...filerToMotionFields(f) }];
   const blocks = buildDocuments(c, data).find((x) => x.id === 'motion-m-full').blocks;
-  const open = blocks.map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((s) => s.startsWith('ข้าพเจ้า'));
+  const open = textLines(blocks).find((s) => s.startsWith('ข้าพเจ้า'));
   for (const w of ['นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง', 'เลขประจำตัวประชาชน', 'เชื้อชาติ', 'สัญชาติ', 'อาชีพ นักศึกษา', 'อายุ', 'อยู่บ้านเลขที่ 119/1', 'หมู่ที่ -', 'ถนน เลย-เชียงคาน', 'ตรอก/ซอย -', 'กุดป่อง', 'เมืองเลย', 'จังหวัด เลย', 'รหัสไปรษณีย์ 42000', 'โทรศัพท์', 'โทรสาร -', 'ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com']) {
     assert.ok(open.replace(/[๐-๙]/g, (d) => '๐๑๒๓๔๕๖๗๘๙'.indexOf(d)).includes(w), `คำขึ้นต้นต้องมี “${w}”: ${open}`);
   }
@@ -394,7 +401,7 @@ assert.match(filerOpeningText({ role: 'ผู้รับมอบอำนา�
   assert.ok(sig.lines.some((l) => l.name === '(นายณัฐวัฒน์ จันทร์สว่างฯ)'), JSON.stringify(sig.lines));
   // คำขึ้นต้นและบรรทัดผู้เรียงพิมพ์ก็ใช้ชื่อย่อเหมือนกัน
   x.motions[0] = { ...x.motions[0], typistRole: 'จำเลย' };
-  const lines = buildDocuments(x, data).find((y) => y.id === 'motion-m-sig').blocks.map((b) => (b.runs || []).map((r) => r.text || '').join(''));
+  const lines = textLines(buildDocuments(x, data).find((y) => y.id === 'motion-m-sig').blocks);
   assert.ok(lines.find((s) => s.startsWith('ข้าพเจ้า')).startsWith('ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่างฯ '), lines.find((s) => s.startsWith('ข้าพเจ้า')));
   assert.match(lines.find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s)), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่างฯ /);
   assert.ok(!lines.join('').includes('แพรวนภา'), 'ไม่มีชื่อผู้แทนในคำขึ้นต้น/ผู้เรียงพิมพ์');
@@ -407,7 +414,7 @@ assert.ok(TYPIST_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง'));
   x.counsel = { ...x.counsel, enabled: false };
   x.motions = [{ id: 'm-typ', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', typistRole: 'ผู้ร้อง', filerRole: 'ผู้ร้อง', filerPrefix: 'นาย', filerFirst: 'ณัฐวัฒน์', filerLast: 'จันทร์สว่าง' }];
   const blocks = buildDocuments(x, data).find((y) => y.id === 'motion-m-typ').blocks;
-  const line = blocks.map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s));
+  const line = textLines(blocks).find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s));
   assert.match(line, /คำร้องฉบับนี้ ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง เป็นผู้เรียงและเขียนหรือพิมพ์/);
 }
 
