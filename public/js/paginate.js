@@ -202,16 +202,20 @@ export function initMeasureFrame() {
  * ย่อตัวอักษรของย่อหน้า .fit1 (หมายเหตุท้ายหมาย / ที่อยู่ผู้รับหมาย) ให้ข้อความทั้งหมดอยู่บรรทัดเดียวพอดีความกว้าง — ยิ่งยาวยิ่งเล็ก
  * ย่อได้ไม่เกิน 60% ของขนาดเดิม ถ้ายาวกว่านั้นให้ตัดขึ้นบรรทัดใหม่ตามปกติ (ยังอ่านได้) ผลฝังเป็น font-size ในแท็ก จึงตรงกันทั้งตัวอย่างและ PDF
  */
+const FIT_SEL = '.p.fit1, .bt-name';
 function fitOne(el, doc) {
   el.style.fontSize = ''; el.style.whiteSpace = ''; // ล้างค่าที่ย่อไว้ก่อนหน้า (เรียกซ้ำได้เมื่อความกว้างเปลี่ยน เช่น หลังย่อส่วนหน้า)
+  // ชื่อคู่ความในบล็อก “ระหว่าง”: ปกติตัดบรรทัดได้ — วัดแบบบรรทัดเดียวก่อน ถ้าเกินจึงย่อ (ยิ่งยาวยิ่งเล็ก) พอดีอยู่แล้วคงเดิมทุกอย่าง
+  const bt = el.classList.contains('bt-name');
+  if (bt) el.style.whiteSpace = 'nowrap';
   const avail = el.clientWidth, need = el.scrollWidth;
-  if (!avail || need <= avail + 1) return;
+  if (!avail || need <= avail + 1) { if (bt) el.style.whiteSpace = ''; return; }
   const fs0 = parseFloat(doc.defaultView.getComputedStyle(el).fontSize) || 21;
   const k = avail / need;
   if (k < 0.6) { el.style.fontSize = `${(fs0 * 0.6).toFixed(2)}px`; el.style.whiteSpace = 'normal'; } else el.style.fontSize = `${(fs0 * k * 0.995).toFixed(2)}px`; // 0.995 กันเศษทศนิยมล้นขอบ
 }
 function fitOneLineParagraphs(host, doc) {
-  for (const el of host.querySelectorAll('.p.fit1')) fitOne(el, doc);
+  for (const el of host.querySelectorAll(FIT_SEL)) fitOne(el, doc);
 }
 
 // ---------- “ด้านหน้าห้ามล้น”: ย่อส่วนหน้าของแบบที่เป็นแผ่นหน้า + pagebreak + แผ่นหลัง (หมายเรียกพยาน) / แบบแผ่นเดียว (หมายนัดไต่สวนมูลฟ้อง) ----------
@@ -223,7 +227,7 @@ function fitOneLineParagraphs(host, doc) {
 //    ใช้ zoom ไม่ใช่ transform: zoom เปลี่ยนความสูงของเลย์เอาต์จริง ส่วนที่ย่อจึงไม่ล้นกรอบหน้าตอนพิมพ์ (ลอง transform แล้ว Chrome แบ่งหน้าตามความสูงก่อนย่อ ตัดท้ายเอกสารหาย — และ overflow:hidden แก้ได้แต่ตัดตราครุฑที่เลื่อนขึ้นเหนือขอบ)
 //    (แอปนี้ใช้ CSS zoom ในพรีวิวอยู่แล้ว — เบราว์เซอร์ที่รองรับ zoom เหมือนกัน)
 //    ส่วนที่ย่อแล้วเป็นอะตอมเดียวสูงเท่ากล่องที่ย่อ (ตั้ง height ตามที่วัดหลัง zoom) จึงลงแผ่นแรกพอดีเสมอ
-const FIT_SOFT = 0.72, FIT_ABS = 0.3, FIT_PAD = 4; // FIT_PAD (px) ต่อท้ายความสูงส่วนที่ย่อ: เผื่อการปัดเศษตอนพรีวิวซูม (วัดได้ ~1.6px ที่ซูม 0.7) ไม่ให้บรรทัดสุดท้ายถูกหน้าต่างตัด
+const FIT_SOFT = 0.72, FIT_ABS = 0.3, FIT_PAD0 = 4; // FIT_PAD (px) ต่อท้ายความสูงส่วนที่ย่อ: เผื่อการปัดเศษตอนพรีวิวซูม (วัดได้ ~1.6px ที่ซูม 0.7) ไม่ให้บรรทัดสุดท้ายถูกหน้าต่างตัด
 
 function fitFront(sec, doc) {
   const seg = [...sec.children].find((x) => x.classList?.contains('fitseg'));
@@ -244,7 +248,9 @@ function fitFront(sec, doc) {
   seg.textContent = '';
   seg.append(inner);
   sec.prepend(seg);
-  const fit1 = [...inner.querySelectorAll('.p.fit1')];
+  const fit1 = [...inner.querySelectorAll(FIT_SEL)];
+  // แถวช่องกรอก (formrow) มีเส้นจุด 1px ในแต่ละแถว: ตอนพรีวิวซูมเส้นถูกปัดขึ้นเป็นจุดภาพเต็ม แถวละราว 0.7px (วัดที่ซูม 0.7) — เผื่อไว้ตามจำนวนแถว ไม่เช่นนั้นท้ายส่วนหน้าล้นกรอบ
+  const FIT_PAD = FIT_PAD0 + inner.querySelectorAll('.formrow').length * 0.9;
   const apply = (k, tight) => {
     inner.className = tight ? 'fitin tight' : 'fitin';
     inner.style.zoom = String(k);

@@ -373,7 +373,7 @@ function normalizeCase(c) {
   const merged = {
     ...base, ...c, options: { ...base.options, ...c.options }, counsel: { ...base.counsel, ...c.counsel, address: { ...base.counsel.address, ...c.counsel?.address } },
     service: { ...base.service, ...c.service }, docs: { ...base.docs, ...c.docs }, proxy: { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } },
-    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }, witnessRequestDate: { ...base.witnessRequestDate, ...c.witnessRequestDate }
+    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }, witnessRequestDate: { ...base.witnessRequestDate, ...c.witnessRequestDate }, docDates: { ...(c.docDates && typeof c.docDates === 'object' ? c.docDates : {}) }
   };
   // ข้อมูลเก่า: crossDistrict/postNotice (boolean) → mode
   if (c.service && !c.service.mode) {
@@ -956,7 +956,7 @@ function handleBind(el) {
     v = masked;
   }
   // วันที่ยื่นฟ้อง/วันที่คำร้อง/ใบแต่ง/คำร้องรายฉบับ: ครั้งแรกที่แก้ ให้คัดลอกวันที่ที่แสดงอยู่ (ของชุดที่ใช้แทน) มาก่อน แล้วจึงทับค่าที่แก้
-  const dateBind = /^(fileDate|witnessRequestDate|counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
+  const dateBind = /^(fileDate|witnessRequestDate|docDates\.\w+|counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
   if (dateBind) {
     const any = (x) => ['d', 'm', 'y'].some((k) => String(x?.[k] ?? '').trim() !== '');
     if (!any(getPath(S.c, dateBind[1]))) {

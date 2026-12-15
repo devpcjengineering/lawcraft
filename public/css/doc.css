@@ -93,11 +93,11 @@
 .page .court-date { position: relative; line-height: var(--lh, 1.32); }
 .page .court-date::before { content: "\200b"; }
 .page .court-date-m { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; top: 0; }
-.page .between { display: grid; grid-template-columns: 17mm 7mm 1fr; align-items: stretch; margin: var(--bt-b, 4mm) 0 var(--bt-a, 5mm); font-size: 16pt; } /* บล็อกระหว่างโจทก์/จำเลยไม่ตามค่าที่ตั้ง — คงขนาดแบบพิมพ์ 16 pt */
+.page .between { display: grid; grid-template-columns: 17mm 7mm minmax(0, 1fr); align-items: stretch; margin: var(--bt-b, 4mm) 0 var(--bt-a, 5mm); font-size: var(--fs, 18pt); } /* บล็อกระหว่างโจทก์/จำเลยขนาดเท่าเนื้อหา (18 pt) — ชื่อยาวเกินบรรทัดถูกย่อให้พอดี (paginate.js fitOne) */
 .page .bt-lab { font-weight: 700; align-self: center; text-align: right; padding-right: 2mm; }
 /* ปีกกา: กล่องปีกกาเว้นขอบบน/ล่างเท่าครึ่งความสูงบรรทัดชื่อ (--bt-half) → ปลายบนอยู่กึ่งกลางบรรทัดโจทก์ ปลายล่างอยู่กึ่งกลางบรรทัดจำเลย
    ปลายแหลมกลางอยู่กึ่งกลางกล่องพอดี และ "ระหว่าง" (align-self:center) ก็อยู่กึ่งกลางเดียวกัน */
-.page .between { --bt-half: calc(16pt * var(--lh, 1.32) / 2 + 1px); }
+.page .between { --bt-half: calc(var(--fs, 18pt) * var(--lh, 1.32) / 2 + 1px); }
 .page .brace { display: flex; flex-direction: column; min-height: 0; margin: var(--bt-half) 0; }
 .page .brace svg { display: block; width: 100%; flex: none; overflow: visible; }
 .page .brace .bc { height: 3.8mm; }
@@ -107,7 +107,7 @@
 .page .bt-rows { padding-left: 1mm; }
 .page .bt-brace { border-left: 1.5px solid #000; border-radius: 10px 0 0 10px; padding-left: 5mm; position: relative; }
 .page .bt-row { display: flex; gap: 6px; align-items: baseline; }
-.page .bt-name { flex: 1; border-bottom: 1px dotted #000; min-height: 1.1em; padding-bottom: 1px; }
+.page .bt-name { flex: 1; min-width: 0; border-bottom: 1px dotted #000; min-height: 1.1em; padding-bottom: 1px; }
 .page .bt-name .val { text-decoration: none; }
 .page .bt-name .dots { border: 0; }
 .page .bt-gap { height: 7mm; }

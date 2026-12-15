@@ -26,7 +26,15 @@ const hp = (pt) => Math.round(pt * 2 * FIT);                      // half-points
 const fz = () => hp(L['font.size']);
 const fzTitle = () => hp(L['font.title']);
 const fzSmall = () => hp(L['font.small']);
-const fzBetween = () => hp(16); // บล็อกระหว่างโจทก์/จำเลยคงขนาดแบบพิมพ์ 16 pt
+const fzBetween = () => fz(); // บล็อกระหว่างโจทก์/จำเลยขนาดเท่าเนื้อหา (18 pt)
+/** ขนาดชื่อคู่ความในบล็อก “ระหว่าง” (half-points): ชื่อยาวเกินบรรทัดย่อลงให้พอดี (ยิ่งยาวยิ่งเล็ก ไม่ต่ำกว่า 60%) — ประมาณความกว้างจากจำนวนอักขระที่กินที่ (ไม่นับสระบน/ล่าง วรรณยุกต์) */
+function fzBetweenName(name, label, availMm) {
+  const cols = (s) => String(s || '').replace(/[ัิ-ฺ็-๎]/g, '').length;
+  const per = L['font.size'] * FIT * 0.3528 * 0.4; // มม. ต่ออักขระโดยเฉลี่ย (TH Sarabun)
+  const need = cols(name) * per, room = availMm - cols(label) * per - 4;
+  const k = need > room && need > 0 ? Math.max(0.6, room / need) : 1;
+  return Math.round(fz() * k);
+}
 const fzFormTitle = () => hp(20); // ชื่อแบบพิมพ์และเลขแบบมุมซ้ายบนคง 20 pt ตามแบบเดิม
 /** ขนาดเครื่องหมายท้ายย่อหน้า (กำหนดความสูงย่อหน้าว่าง) — ตามขนาดย่อเมื่อกำลังย่อส่วนหน้า; ไม่ย่อ = ไม่ตั้ง (ผลเหมือนเดิม) */
 const paraMark = () => (FIT < 1 ? { run: { size: fz() } } : {});
@@ -284,11 +292,11 @@ function blockToDocx(b) {
         rows.push(new Paragraph({
           tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(wMm * 0.76) }],
           border: { bottom: { ...DOT } },
-          children: [dotted(x.name || '', fzBetween()), txt('\t' + x.label, { size: fzBetween() })], spacing: { after: 40 },
+          children: [dotted(x.name || '', fzBetweenName(x.name, x.label, wMm * 0.76)), txt('\t' + x.label, { size: fzBetween() })], spacing: { after: 40 },
         }));
       }
       // ปีกกา “{” แบบรูปเวกเตอร์ สูงเท่าบล็อกรายชื่อ (ประมาณจากจำนวนบรรทัด) — ขนาดตัวอักษรคงที่ 16 pt
-      const braceMm = Math.max(16 * FIT, lines * (16 * 0.3528 * L['font.line'] * FIT + 1.5 * FIT) + 5 * FIT);
+      const braceMm = Math.max(16 * FIT, lines * (L['font.size'] * 0.3528 * L['font.line'] * FIT + 1.5 * FIT) + 5 * FIT);
       const brace = [new Paragraph({
         alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 },
         children: [new ImageRun({ type: 'svg', data: Buffer.from(braceSvg(braceMm), 'utf8'), fallback: { type: 'png', data: Buffer.from(BRACE_PNG, 'base64') }, transformation: { width: mmToPx(6), height: mmToPx(braceMm) } })],
@@ -423,7 +431,7 @@ function estimateBlockMm(b, k) {
   const fsMm = L['font.size'] * 0.3528 * k, lineMm = fsMm * 1.126 * lineSp() / 240;
   const titleMm = L['font.title'] * 0.3528 * k * 1.126 * lineSp() / 240;
   const formTitleMm = 20 * 0.3528 * k * 1.126 * lineSp() / 240;
-  const betweenMm = 16 * 0.3528 * k * 1.126 * lineSp() / 240;
+  const betweenMm = L['font.size'] * 0.3528 * k * 1.126 * lineSp() / 240;
   const smallRatio = (L['font.small'] || 16) / (L['font.size'] || 18);
   const W = textWidthMm(), cw = fsMm * 0.365;
   const nl = (text, w = W, first = 0) => wrapLines(text, w * 0.985, cw, first);
@@ -434,7 +442,7 @@ function estimateBlockMm(b, k) {
     case 'center': return ((b.big || b.mid) ? (b.big ? titleMm : formTitleMm) : lineMm) + sp(100);
     case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
     case 'between': {
-      const cwBt = 16 * 0.3528 * k * 0.365;
+      const cwBt = L['font.size'] * 0.3528 * k * 0.365;
       const nlBt = (text, w = W) => wrapLines(text, w * 0.985, cwBt, 0);
       const side = (list) => (list.length ? list : [{ name: '', label: 'โจทก์' }]).reduce((h, x) => h + nlBt(x.name || '', W * 0.68) * (betweenMm + sp(40)), 0);
       return Math.max(16 * k, side(b.pl) + (b.single && !b.df.length ? 0 : sp(120) + side(b.df))) + (L['between.before'] + L['between.after']) * k;

@@ -260,4 +260,21 @@ function paraTexts(d) {
   // ไม่มี docKey บนวัตถุเปล่า — ใช้เอกสารจริงดีกว่า ข้าม
 }
 
+{ // วันที่แยกของเอกสารรายฉบับ (c.docDates): ฉบับที่ตั้งไว้ใช้วันที่ของตัวเอง ฉบับอื่นยังใช้วันที่ยื่นเอกสาร
+  const { newCase: nc, newWitness: nw } = await import('../shared/model.js');
+  const { DOC_DATE_KEYS } = await import('../shared/docs.js');
+  const c = nc('criminal');
+  c.date = { d: '7', m: '10', y: '2569' };
+  c.witnesses = [Object.assign(nw('person'), { name: 'นายพยาน ทดสอบ' })];
+  const dayOf = (id) => buildDocuments(c, { laws: [], items: [], formText: {}, courtPhones: {} }).find((d) => d.id === id || d.id.startsWith(id))?.blocks.find((b) => b.t === 'court');
+  assert.equal(nc('civil').docDates && typeof nc('civil').docDates, 'object');
+  assert.ok(DOC_DATE_KEYS.includes('witness') && DOC_DATE_KEYS.includes('witnessSummons'));
+  const before = dayOf('witness');
+  c.docDates = { witness: { d: '15', m: '11', y: '2569' } };
+  const w = dayOf('witness'), s = dayOf('summons');
+  assert.notDeepEqual([w.day, w.month], [before.day, before.month], 'บัญชีพยานใช้วันที่ของตัวเอง');
+  assert.equal(w.month, 'พฤศจิกายน');
+  assert.deepEqual([s.day, s.month], [before.day, before.month], 'หมายนัดยังใช้วันที่ยื่นเอกสาร');
+}
+
 console.log('doc-order OK');

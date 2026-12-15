@@ -213,7 +213,7 @@ for (const type of ['criminal', 'civil']) {
   assert.ok(xml.includes('w:val="24"'), 'ตัวเล็ก 12 pt = 24 half-points');
 }
 
-{ // ชื่อแบบคง 20 pt, บล็อกระหว่างโจทก์/จำเลยคง 16 pt แม้ขนาดอื่นจะเปลี่ยน
+{ // ชื่อแบบคง 20 pt แม้ขนาดอื่นจะเปลี่ยน · บล็อกระหว่างโจทก์/จำเลยเท่าเนื้อหา
   const docs = [{ id: 'motion', title: 'คำร้อง', blocks: [
     { t: 'top', formNo: '(๗)', kinds: { all: ['คำร้อง', 'คำแถลง', 'คำขอ'], on: 'คำร้อง' }, title: 'ขอแก้ไขบัญชีพยาน', black: '๑', yearBlack: '๒๕๖๙', showRed: true },
     { t: 'between', pl: [{ name: 'นายโจทก์ ทดสอบ', label: 'โจทก์' }], df: [{ name: 'นายจำเลย ทดสอบ', label: 'จำเลย' }] },
@@ -224,11 +224,22 @@ for (const type of ['criminal', 'civil']) {
   const xml = await (await JSZip.loadAsync(buf)).file('word/document.xml').async('string');
   assert.ok(xml.includes('w:val="40"'), 'ชื่อแบบคง 20 pt = 40 half-points');
   assert.ok(xml.includes('w:val="36"'), 'หัวเรื่องในเนื้อหา 18 pt');
-  assert.ok(xml.includes('w:val="32"'), 'บล็อกระหว่างคง 16 pt = 32 half-points');
   assert.ok(xml.includes('w:val="28"'), 'เนื้อหา 14 pt');
-  const betweenChunk = xml.slice(xml.indexOf('>ระหว่าง<'), xml.indexOf('</w:tbl>', xml.indexOf('>ระหว่าง<')));
-  assert.ok(betweenChunk.includes('w:sz w:val="32"'), 'ตัวอักษรในบล็อกระหว่างเป็น 16 pt');
-  assert.equal(betweenChunk.includes('w:sz w:val="28"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 14 pt');
+  // บล็อกระหว่าง: ขนาดเท่าเนื้อหา (ตามที่ผู้ใช้กำหนด) — ชื่อยาวเกินบรรทัดย่อลง ยิ่งยาวยิ่งเล็ก ไม่ต่ำกว่า 60%
+  const chunkOf = (x) => x.slice(x.indexOf('>ระหว่าง<'), x.indexOf('</w:tbl>', x.indexOf('>ระหว่าง<')));
+  const betweenChunk = chunkOf(xml);
+  assert.ok(betweenChunk.includes('w:sz w:val="28"'), 'ตัวอักษรในบล็อกระหว่างเท่าเนื้อหา 14 pt');
+  assert.equal(betweenChunk.includes('w:sz w:val="32"'), false, 'บล็อกระหว่างไม่คง 16 pt แล้ว');
+  const sizesFor = async (name) => {
+    const d = [{ id: 'motion', title: 'คำร้อง', blocks: [{ t: 'between', pl: [{ name, label: 'โจทก์' }], df: [{ name: 'นายจำเลย ทดสอบ', label: 'จำเลย' }] }] }];
+    const x = await (await JSZip.loadAsync(await renderDocx(d, 'ระหว่างยาว', { all: {}, forms: {} }))).file('word/document.xml').async('string');
+    return [...chunkOf(x).matchAll(/w:sz w:val="(\d+)"/g)].map((m) => +m[1]);
+  };
+  const base = 'บริษัท ทดสอบการค้าและการลงทุนระหว่างประเทศ (ประเทศไทย) จำกัด (มหาชน) ';
+  const s1 = await sizesFor('นายสั้น ทดสอบ'), s2 = await sizesFor(base + base), s3 = await sizesFor(base + base + base + base);
+  assert.equal(Math.min(...s1), 36, 'ชื่อสั้น 18 pt');
+  assert.ok(Math.min(...s2) < 36 && Math.min(...s3) <= Math.min(...s2), 'ชื่อยิ่งยาวยิ่งเล็ก');
+  assert.ok(Math.min(...s3) >= Math.round(36 * 0.6), 'ไม่ย่อต่ำกว่า 60%');
   const formAt = xml.indexOf('คำร้อง');
   assert.ok(formAt > 0, 'มีคำร้อง');
   const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดง', formAt));
@@ -253,8 +264,8 @@ for (const type of ['criminal', 'civil']) {
   const formChunk = xml.slice(Math.max(0, formAt - 400), xml.indexOf('คดีหมายเลขแดง', formAt));
   assert.ok(formChunk.includes('w:sz w:val="40"'), 'ชื่อแบบคำฟ้องคง 20 pt');
   const betweenChunk = xml.slice(xml.indexOf('>ระหว่าง<'), xml.indexOf('</w:tbl>', xml.indexOf('>ระหว่าง<')));
-  assert.ok(betweenChunk.includes('w:sz w:val="32"'), 'บล็อกระหว่างคง 16 pt');
-  assert.equal(betweenChunk.includes('w:sz w:val="36"'), false, 'บล็อกระหว่างไม่ใช้ขนาดเนื้อหา 18 pt');
+  assert.ok(betweenChunk.includes('w:sz w:val="36"'), 'บล็อกระหว่างเท่าเนื้อหา 18 pt (ตามที่ผู้ใช้กำหนด)');
+  assert.equal(betweenChunk.includes('w:sz w:val="32"'), false, 'บล็อกระหว่างไม่คง 16 pt แล้ว');
 }
 
 { // หัวแบบพิมพ์: คอลัมน์ซ้าย/ขวากว้างเท่ากัน แถวแดงว่างไม่มีจุดหรือทับ

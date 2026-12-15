@@ -136,6 +136,22 @@ function amendDateFields() {
   }).join('');
 }
 const motionDatesNote = () => `<div class="f s12"><p class="hint">วันที่ของคำร้อง คำแถลง คำขอ กรอกแยกในแต่ละฉบับ</p><div class="toolbar tight"><button type="button" class="btn sm outline" data-act="goTab" data-tab="motions">${icon('calendar', { size: 15 })}<span>กรอกวันที่ในหน้าคำร้อง</span></button></div></div>`;
+/** วันที่แยกของเอกสารแต่ละฉบับ (c.docDates) — ไม่แก้ = ใช้วันที่ยื่นเอกสาร ; เปิดไว้เองเมื่อมีฉบับที่ตั้งวันที่แยกแล้ว */
+function docDateFields() {
+  const c = S.c, def = sideOf(c) === 'defendant', crim = c.type === 'criminal';
+  const list = [
+    ['witness', def ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'], ['witnessExtra', 'บัญชีพยานเพิ่มเติม'],
+    ...(!def && crim ? [['summons', 'หมายนัดไต่สวนมูลฟ้อง']] : []),
+    ['witnessSummons', 'หมายเรียกพยาน'],
+    ...(def ? [['answer', 'คำให้การ'], ['appeal', 'อุทธรณ์']] : []),
+    ...(!crim ? [['settlement', 'สัญญาประนีประนอมยอมความ']] : []),
+    ['proxy', 'ใบมอบอำนาจ'],
+  ];
+  const own = list.filter(([k]) => ['d', 'm', 'y'].some((x) => String(c.docDates?.[k]?.[x] ?? '').trim() !== '')).length;
+  return `<details class="f s12 doc-dates"${own ? ' open' : ''}><summary>วันที่แยกของแต่ละเอกสาร${own ? ` (ตั้งแยกแล้ว ${own} ฉบับ)` : ''}</summary>
+    <p class="hint">แต่ละฉบับลงวันที่ต่างกันได้ · ไม่แก้ = ใช้วันที่ยื่นเอกสาร</p>
+    <div class="grid">${list.map(([k, label]) => dateFields(`docDates.${k}`, `วันที่${label}`, { cls: 's6', fallback: 'date' })).join('')}</div></details>`;
+}
 function tabCaseDefendant() {
   const c = S.c;
   return `
@@ -149,7 +165,8 @@ function tabCaseDefendant() {
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
       ${field('วันที่รับฟ้อง', 'receivedDate', { cls: 's6', type: 'date', hint: 'วันที่จำเลยได้รับฟ้อง/หมายเรียก — ใช้ประกอบการนับกำหนดยื่นคำให้การ' })}
-      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน คำให้การ อุทธรณ์ หมายเรียก และเอกสารอื่น' })}
+      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน คำให้การ อุทธรณ์ หมายเรียก และเอกสารอื่น · ตั้งวันที่แยกรายฉบับได้ด้านล่าง' })}
+      ${docDateFields()}
       ${amendDateFields()}${motionDatesNote()}`)}
     ${group('เลขคดี (เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
@@ -180,7 +197,8 @@ function tabCase() {
       <small class="hint">${crim ? 'ฟ้องตาม ป.วิ.อ. มาตรา 28(2) — ศาลต้องไต่สวนมูลฟ้องก่อนประทับฟ้อง (ม.162)' : 'ฟ้องตาม ป.วิ.พ. — ระบุทุนทรัพย์เพื่อคำนวณค่าขึ้นศาล'}</small></div>${civilKindField()}`)}
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
-      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน หมายนัด หมายเรียก และเอกสารอื่นที่ไม่ใช่คำฟ้องหรือคำร้อง' })}
+      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน หมายนัด หมายเรียก และเอกสารอื่นที่ไม่ใช่คำฟ้องหรือคำร้อง · ตั้งวันที่แยกรายฉบับได้ด้านล่าง' })}
+      ${docDateFields()}
       ${dateFields('fileDate', 'วันที่ยื่นฟ้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำฟ้อง เอกสารแนบท้ายคำฟ้อง และคำร้องส่งหมายที่ยื่นพร้อมฟ้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}
       ${amendDateFields()}${motionDatesNote()}`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>

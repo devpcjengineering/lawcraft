@@ -716,3 +716,7 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
   .main .docrow > .docrow-act { width: 100%; }
   .main .docrow-act > .btn { flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; }
 }
+
+/* วันที่แยกของแต่ละเอกสาร (หน้าข้อมูลคดี) */
+details.doc-dates > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+details.doc-dates > .grid { margin-top: 8px; }
