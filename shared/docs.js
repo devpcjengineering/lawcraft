@@ -80,7 +80,7 @@ function personRuns(p, label) {
  *  o.complaint = แบบ ๔ คำฟ้อง (ป้ายโจทก์/จำเลยหลังช่องเลขบัตร) ; ไม่ตั้ง = แบบ ๗ คำร้อง/คำแถลง/คำขอ (ฐานะต่อท้ายชื่อ เลขบัตรแถวเดี่ยว)
  *  มีชื่อแล้ว ช่องที่ไม่มีข้อมูลพิมพ์ "-" ; ยังไม่มีชื่อ = เส้นจุดว่างทั้งชุดให้เขียนเอง */
 function personRows(p, role, o = {}) {
-  const a = p.address || {}, bkk = isBkk(a.province), hasProv = !!String(a.province || '').trim();
+  const a = p.address || {};
   const name = o.name ?? shortName(partyName(p));
   const named = !!String(name || '').trim() && String(name).trim() !== String(p.prefix || '').trim(); // มีแต่คำนำหน้า = ยังไม่ได้กรอกชื่อ
   const v = (x) => { const s = String(x ?? '').trim(); return s || (named ? '-' : ''); };
@@ -89,7 +89,7 @@ function personRows(p, role, o = {}) {
   const road = { label: 'ถนน', value: v(a.road), w: 0 };
   const born = /^\d{4}-\d{2}-\d{2}/.test(p.birth || '') ? { y: +p.birth.slice(0, 4), m: +p.birth.slice(5, 7), d: +p.birth.slice(8, 10) } : null;
   const roleCell = role && !afterName ? [{ label: role, w: 15, plain: true }] : [];
-  const rows = [row([{ label: o.lead || 'ข้าพเจ้า', value: [named ? name : '', o.suffix].filter(Boolean).join(' '), w: 0, left: true, ...(afterName ? { after: role } : {}) }], o.indent ? { indent: o.indent } : {})];
+  const rows = [row([{ label: o.lead || 'ข้าพเจ้า', value: [named ? name : '', o.suffix].filter(Boolean).join(' '), w: 0, left: true, ...(afterName ? (named ? { tail: role } : { after: role }) : {}) }], o.indent ? { indent: o.indent } : {})];
   if (p.kind === 'juristic') {
     if (p.repName) rows.push(row([{ label: 'โดย', value: `${p.repName} ${p.repPosition || 'ผู้มีอำนาจกระทำการแทน'}`, w: 0, left: true }]));
     rows.push(row([{ label: 'เลขทะเบียนนิติบุคคล', value: v(p.regNo), w: 0 }, ...roleCell]));
@@ -97,8 +97,8 @@ function personRows(p, role, o = {}) {
   } else if (!o.complaint) {
     rows.push(
       row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 0 }]),
-      row([{ label: 'เชื้อชาติ', value: v(p.ethnicity), w: 24 }, { label: 'สัญชาติ', value: v(p.nationality), w: 25 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 26 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 21 }]),
-      row([{ label: 'อายุ', value: v(p.age), after: 'ปี', w: 26 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 50 }, { label: 'หมู่ที่', value: v(a.moo), w: 25 }, road]),
+      row([{ label: 'เชื้อชาติ', value: v(p.ethnicity), w: 24 }, { label: 'สัญชาติ', value: v(p.nationality), w: 25 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }]),
+      row([{ label: 'อายุ', value: v(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
     );
   } else {
     rows.push(row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, ...roleCell, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]));
@@ -107,9 +107,9 @@ function personRows(p, role, o = {}) {
   const roadDone = !o.complaint && p.kind !== 'juristic';
   if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0, left: true }]));
   rows.push(
-    row([...(roadDone ? [] : [{ ...road, w: 40 }]), { label: 'ตรอก/ซอย', value: v(a.soi), w: roadDone ? 52 : 43 }, { label: hasProv ? (bkk ? 'แขวง' : 'ตำบล') : 'ตำบล/แขวง', value: v(a.sub), w: roadDone ? 56 : 42 }, { label: hasProv ? (bkk ? 'เขต' : 'อำเภอ') : 'อำเภอ/เขต', value: v(a.district), w: 0 }]),
-    row([{ label: 'จังหวัด', value: v(a.province), w: 62 }, { label: 'รหัสไปรษณีย์', value: v(a.zip), w: 50 }, { label: 'โทรศัพท์', value: v(p.phone), w: 0 }]),
-    row([{ label: 'โทรสาร', value: v(p.fax), w: 55 }, { label: 'ไปรษณีย์อิเล็กทรอนิกส์', value: v(p.email), w: 0 }]),
+    row([...(roadDone ? [] : [{ ...road, w: 40 }]), { label: 'ตรอก/ซอย', value: v(a.soi), w: roadDone ? 57 : 43 }, { label: 'ตำบล/แขวง', value: v(a.sub), w: roadDone ? 53 : 42 }, { label: 'อำเภอ/เขต', value: v(a.district), w: 0 }]),
+    row([{ label: 'จังหวัด', value: v(a.province), w: 61 }, { label: 'รหัสไปรษณีย์', value: v(a.zip), w: roadDone ? 47 : 50 }, { label: 'โทรศัพท์', value: v(p.phone), w: 0 }]),
+    row([{ label: 'โทรสาร', value: v(p.fax), w: roadDone ? 67 : 55 }, { label: 'ไปรษณีย์อิเล็กทรอนิกส์', value: v(p.email), w: 0 }]),
   );
   return rows;
 }
@@ -139,7 +139,7 @@ export function docDate(c, own) {
   return { d: part(d, 'd'), m: part(d, 'm') || part(base, 'm'), y: part(d, 'y') || part(base, 'y') };
 }
 
-// วันที่ 3 ชุดแยกกัน: วันที่ยื่นเอกสาร (c.date) · วันที่ยื่นฟ้อง (c.fileDate: คำฟ้อง เอกสารแนบท้ายคำฟ้อง คำร้องส่งหมายที่ยื่นพร้อมฟ้อง) · วันที่คำร้อง (c.motionDate)
+// วันที่ 3 ชุดแยกกัน: วันที่ยื่นเอกสาร (c.date) · วันที่ยื่นฟ้อง (c.fileDate: คำฟ้อง เอกสารแนบท้ายคำฟ้อง คำร้องส่งหมายที่ยื่นพร้อมฟ้อง) · วันที่คำร้อง (ของแต่ละฉบับ m.date / c.witnessRequestDate ; c.motionDate = ค่ารวมของคดีเดิม)
 // fileDate / motionDate ว่าง = ใช้วันที่ยื่นเอกสาร — คดีเดิมจึงพิมพ์วันที่เหมือนเดิม
 export const filingDate = (c) => docDate(c, c?.fileDate);
 /** วันที่ของคำร้องฉบับหนึ่ง: ของฉบับนั้น → วันที่คำร้องของคดี → วันที่ยื่นเอกสาร */
@@ -374,7 +374,7 @@ function sideIntro(c, role, o = {}) {
   const word = role === 'plaintiff' ? 'โจทก์' : 'จำเลย';
   const self = o.asFiler || role === filerRole(c);
   const suffix = list.length > 1 ? `ที่ 1 กับพวกรวม ${list.length} คน` : '';
-  const out = personRows(list[0], word, { lead: self ? 'ข้าพเจ้า' : 'ขอยื่นฟ้อง', suffix, complaint: !!o.complaint, indent: self ? 1.5 : 0 });
+  const out = personRows(list[0], word, { lead: self ? 'ข้าพเจ้า' : 'ขอยื่นฟ้อง', suffix, complaint: !!o.complaint, indent: self ? 2.5 : 0 });
   // อ้างเอกสารแนบท้ายคำฟ้องได้ก็ต่อเมื่อชุดเอกสารมีเอกสารนั้น (ฝั่งจำเลยไม่มีคำฟ้อง/เอกสารแนบ → ไม่ต้องอ้างถึง)
   if (list.length > 1 && c.docs?.attachment !== false) out.push(p([t(`(รายละเอียดของ${word}ทั้งหมดปรากฏตามเอกสารแนบท้ายคำฟ้อง)`)], { indent: 1.5, small: true }));
   return out;
@@ -488,7 +488,7 @@ function filerOpeningRows(f) {
     address: { ...emptyFilerAddress(), ...(f.address || {}) }, phone: f.phone ? formatFilerPhone(f.phone) : '', fax: f.fax || '', email: f.email || '',
   };
   const label = `${o.status || ''}${o.ofPrincipal ? `ของ ${o.ofPrincipal}` : ''}`;
-  return personRows(asParty, label, { name: nm ? shortName(nm) : '', indent: 1.5 });
+  return personRows(asParty, label, { name: nm ? shortName(nm) : '', indent: 2.5 });
 }
 
 function motionIntro(c, m) {
@@ -611,7 +611,7 @@ function witnessRequestDoc(c, idx) {
   const title = 'คำร้องขอให้ศาลออกหมายเรียกพยาน' + stageTag;
   const blocks = [
     top(c, '๗', title, { courtUse: false, kinds: { all: MOTION_KINDS, on: 'คำร้อง' } }),
-    courtBlock(c, undefined, motionDateOf(c)),
+    courtBlock(c, undefined, motionDateOf(c, { date: c.witnessRequestDate })),
     betweenBlock(c),
     ...sideIntro(c, filerRole(c)),
     p(motionIntroRuns('คำร้อง'), { indent: 0 }),
@@ -1464,7 +1464,7 @@ function relabelParties(d, c) {
     const out = {};
     for (const [k, v] of Object.entries(o)) {
       if (k === 'between' || k === 'pl' || k === 'df') { out[k] = v; continue; } // ชื่อ/ป้ายในหัว “ระหว่าง” ตั้งไว้แล้ว
-      out[k] = (k === 'text' || k === 'label' || k === 'title' || k === 'name' || k === 'after') && typeof v === 'string' ? fix(v) : walk(v);
+      out[k] = (k === 'text' || k === 'label' || k === 'title' || k === 'name' || k === 'after' || k === 'tail') && typeof v === 'string' ? fix(v) : walk(v);
     }
     return out;
   };

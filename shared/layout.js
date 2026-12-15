@@ -136,7 +136,8 @@ export function formRowLayout(b, L) {
   const indent = b.indent ? Math.max(0, b.indent * 10 + (Number(L['body.indent']) || 0) * 10) : 0;
   const fixed = b.cells.reduce((n, c) => n + (c.w || 0) * f, 0);
   let x = indent;
-  const cells = b.cells.map((c) => {
+  const cells = b.cells.map((src) => {
+    const c = src.tail ? { ...src, value: `${src.value} ${src.tail}` } : src; // tail = ฐานะต่อท้ายชื่อบนเส้นจุดเดียวกัน
     const w = c.w ? c.w * f : Math.max(10, W - indent - fixed);
     const labelMm = textEm(c.label) * em;
     const afterMm = c.after ? textEm(c.after) * em + 1 : 0;

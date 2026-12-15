@@ -174,7 +174,7 @@
 .page .fc { display: flex; align-items: baseline; box-sizing: border-box; min-width: 0; padding-right: 1mm; }
 .page .fc:last-child { padding-right: 0; }
 .page .fc-lab { flex: none; white-space: nowrap; }
-.page .fc-fill { flex: 1 1 0; min-width: 0; margin: 0 .6mm 0 1mm; border-bottom: 1px dotted #000; line-height: 1.12; text-align: center; white-space: nowrap; }
+.page .fc-fill { flex: 1 1 0; min-width: 0; margin: 0 .6mm 0 1mm; border-bottom: 1px dotted #000; line-height: .86; text-align: center; white-space: nowrap; }
 .page .fc-fill.long { white-space: normal; overflow-wrap: anywhere; } /* ยาวมากจนย่อแล้วยังไม่พอ: ขึ้นบรรทัดในช่องเดิม */
 .page .fc:last-child .fc-fill:last-child { margin-right: 0; }
 .page .fc-fill.l { text-align: left; }

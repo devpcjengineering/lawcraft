@@ -12,7 +12,7 @@ import { caseDocuments } from '../shared/petition-ai.js';
 import { buildDocuments } from '../shared/docs.js';
 import { toThaiDigits, formatCitizenId } from '../shared/thai.js';
 // รายละเอียดผู้ยื่นเป็นแถวช่อง (formrow): รวมแถวที่ติดกันเป็นข้อความเดียวไว้ตรวจลำดับและเนื้อหา
-const cellText = (x) => [x.label, x.id !== undefined ? toThaiDigits(formatCitizenId(x.id) || '-') : x.value, x.after].filter(Boolean).join(' ');
+const cellText = (x) => [x.label, x.id !== undefined ? toThaiDigits(formatCitizenId(x.id) || '-') : x.value, x.tail, x.after].filter(Boolean).join(' ');
 const textLines = (blocks) => blocks.reduce((out, b, i) => {
   if (b.t === 'formrow') { const s = b.cells.map(cellText).join(' '); if (blocks[i - 1]?.t === 'formrow') out[out.length - 1] += ' ' + s; else out.push(s); } else out.push((b.runs || []).map((r) => r.text || '').join(''));
   return out;
@@ -231,7 +231,7 @@ const opening = paras.find((x) => x.startsWith('ข้าพเจ้า'));
 assert.ok(opening, 'มีบรรทัดคำขึ้นต้นจำเลย');
 assert.equal(
   opening,
-  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ - เดือน - พ.ศ. - อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล กุดป่อง อำเภอ เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
+  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ - เดือน - พ.ศ. - อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล/แขวง กุดป่อง อำเภอ/เขต เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
 );
 assert.match(paras.join('\n'), /ขอยื่นคำร้อง \/ คำแถลง \/ คำขอ มีข้อความตามที่จะกล่าวต่อไปนี้/);
 assert.equal(opening.includes('ของ'), false);

@@ -27,7 +27,8 @@ export function newCase(type = 'criminal') {
     court: '', caseNoBlack: '', caseYearBlack: '', caseNoRed: '', caseYearRed: '',
     date: todayParts(),                           // วันที่ยื่นเอกสาร (ค่าตั้งต้นของทุกฉบับ)
     fileDate: { d: '', m: '', y: '' },            // วันที่ยื่นฟ้อง — ว่าง = ใช้ date
-    motionDate: { d: '', m: '', y: '' },          // วันที่คำร้อง — ว่าง = ใช้ date
+    motionDate: { d: '', m: '', y: '' },          // วันที่คำร้องรวมของคดีเดิม (ไม่มีช่องกรอกแล้ว: กรอกในแต่ละคำร้อง) — ว่าง = ใช้ date
+    witnessRequestDate: { d: '', m: '', y: '' },  // วันที่คำร้องขอหมายเรียกพยาน — ว่าง = ใช้ date
     amount: { baht: '', satang: '' },
     parties: [newParty('plaintiff'), newParty('defendant')],
     partyPreset: 'pd',                            // รูปแบบคำเรียกคู่ความ (PARTY_PRESETS): pd = โจทก์/จำเลย · estate = ผู้ร้อง/ผู้ตาย · objector · single · accused · contempt · rehab · custom
@@ -85,7 +86,7 @@ export function slimCase(c) {
   return { ...c, attachments: list.map((a) => { if (!a || typeof a !== 'object') return a; const { pageImages, blobUrl, ...rest } = a; return rest; }) };
 }
 
-export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'mandate', 'powers', 'attachments'];
+export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'witnessRequestDate', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'mandate', 'powers', 'attachments'];
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');
 /** ชุดเอกสารเริ่มต้นของฝั่งจำเลย: บัญชีพยานจำเลย · คำร้อง/คำแถลง · หมายเรียกพยาน · คำให้การ (ไม่มีคำฟ้อง/คำขอท้ายฟ้อง/หมายนัดไต่สวน) */
@@ -97,7 +98,7 @@ export function defaultDefendantSlots(c) {
   const copy = (v) => JSON.parse(JSON.stringify(v));
   return {
     court: c.court || '', caseNoBlack: c.caseNoBlack || '', caseYearBlack: c.caseYearBlack || '', caseNoRed: '', caseYearRed: '',
-    date: fresh.date, fileDate: fresh.fileDate, motionDate: fresh.motionDate, receivedDate: '',
+    date: fresh.date, fileDate: fresh.fileDate, motionDate: fresh.motionDate, witnessRequestDate: fresh.witnessRequestDate, receivedDate: '',
     parties: copy(c.parties || fresh.parties).map((p) => ({ ...p, id: uid() })),
     counsel: fresh.counsel, witnesses: [], witnessExtraRound: '', motions: [], answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, appeal: newAppeal(), author: '',
     docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, mandate: fresh.mandate, powers: '',
@@ -128,7 +129,7 @@ export function switchSide(c, side) {
   c.docs = { ...base.docs, ...c.docs };
   c.options = { ...base.options, ...c.options };
   c.date = { ...base.date, ...c.date };
-  for (const k of ['fileDate', 'motionDate']) c[k] = { ...base[k], ...next[k] };
+  for (const k of ['fileDate', 'motionDate', 'witnessRequestDate']) c[k] = { ...base[k], ...next[k] };
   c.answer = { ...base.answer, ...c.answer };
   c.appeal = { ...base.appeal, ...c.appeal };
   c.proxy = { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } };

@@ -15,18 +15,18 @@
   X-Frame-Options: DENY
   X-Robots-Tag: noindex, nofollow
 
-# ลิงก์ใน HTML มี ?v= แฮชเนื้อหาแล้ว — แคชไฟล์นานได้ (คีย์แคชรวม query)
+# ห้ามใช้ immutable: ระหว่าง deploy กระจาย ลิงก์ ?v=ใหม่ อาจได้ไฟล์เก่า ถ้าแคชเป็นปีผู้ใช้จะติดเวอร์ชันเก่าจนล้างแคชเอง — 10 นาทีแล้วตรวจ ETag
 /css/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600, must-revalidate
 
 /js/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600, must-revalidate
 
 /site/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600, must-revalidate
 
 /shared/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600, must-revalidate
 
 /*.ttf
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=600, must-revalidate

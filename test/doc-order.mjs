@@ -119,6 +119,9 @@ function assertStandard(keys, label) {
   c.fileDate = { d: '20', m: '6', y: '2569' }; c.motionDate = { d: '25', m: '6', y: '2569' };
   const days = Object.fromEntries(buildDocuments(c, data).map((d) => [d.id, d.blocks.find((b) => b.t === 'court')?.day]));
   assert.deepEqual([days.complaint, days.service, days.witness, days['motion-m1'], days['motion-m2']], ['๒๐', '๒๐', '๑๕', '๓', '๒๕']);
+  c.motions[1].date = { d: '28', m: '6', y: '2569' };
+  assert.equal(buildDocuments(c, data).find((d) => d.id === 'motion-m2').blocks.find((b) => b.t === 'court').day, '๒๘', 'แต่ละคำร้องมีวันที่ของตัวเอง');
+  delete c.motions[1].date;
   c.motionDate = { d: '', m: '6', y: '2569' };
   assert.equal(buildDocuments(c, data).find((d) => d.id === 'motion-m2').blocks.find((b) => b.t === 'court').day || '', '', 'ลบเฉพาะวัน = เว้นจุดให้เขียนเอง');
 }

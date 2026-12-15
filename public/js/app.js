@@ -161,6 +161,29 @@ window.addEventListener('online', () => { clearBanner('net'); if (saveFailed || 
 // --- ระบบตรวจจับเวอร์ชัน ---
 export const APP_VERSION = '__APP_VERSION__';
 export const APP_DATE = '__APP_DATE__';
+/** เซิร์ฟเวอร์ส่งโค้ดของเวอร์ชัน v จริงแล้วหรือยัง — ระหว่าง deploy กระจาย ลิงก์ ?v=ใหม่ อาจยังได้ไฟล์เก่า (ดึงใหม่และทับแคชเสมอ) */
+async function versionReady(v) {
+  const r = await fetch(`/js/app.js?v=${v}`, { cache: 'reload' });
+  return r.ok && (await r.text()).includes(v);
+}
+/** ดึงไฟล์ ?v= ทุกไฟล์ที่หน้านี้ใช้ใหม่ในชื่อเวอร์ชัน v ทับแคชเดิม — แคชที่เก็บไฟล์เก่าไว้ใต้ชื่อเวอร์ชันใหม่จึงหาย รีเฟรชแล้วไม่วนกลับมาเตือนซ้ำ */
+async function refreshAssets(v) {
+  const urls = new Set(performance.getEntriesByType('resource').map((x) => x.name).filter((u) => u.startsWith(location.origin + '/') && /[?&]v=[0-9a-f]{10}\b/.test(u)).map((u) => u.replace(/([?&]v=)[0-9a-f]{10}/, `$1${v}`)));
+  await Promise.race([Promise.allSettled([...urls].map((u) => fetch(u, { cache: 'reload' }).then((r) => r.arrayBuffer()))), new Promise((r) => setTimeout(r, 15000))]);
+}
+async function applyUpdate(btn, v) {
+  btn.disabled = true; btn.style.opacity = '.7'; btn.lastChild.textContent = ' กำลังอัปเดต…';
+  clearTimeout(saveTimer);
+  if (savePending || saveFailed) {
+    document.getElementById('version-update-modal')?.remove(); // ปิดกล่องก่อน: ถ้าบันทึกชนกัน หน้าต่างให้เลือกต้องกดได้
+    await doSave();
+  }
+  if (savePending || saveFailed) { // บันทึกไม่สำเร็จ: ไม่รีเฟรชทิ้งงาน
+    return hooks.toast('ยังบันทึกคดีไม่สำเร็จ จึงยังไม่รีเฟรช บันทึกให้ได้ก่อนแล้วรีเฟรชอีกครั้ง', { type: 'error', duration: 8000 });
+  }
+  try { await refreshAssets(v); } catch { /* รีเฟรชต่อได้ */ }
+  location.reload();
+}
 async function checkUpdate() {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
   try {
@@ -168,6 +191,7 @@ async function checkUpdate() {
     if (!res.ok) return;
     const data = await res.json();
     if (data.version && data.version !== APP_VERSION) {
+      if (document.getElementById('version-update-modal') || !(await versionReady(data.version))) return; // ยังกระจายไม่ครบ: รอตรวจรอบหน้า
       if (document.getElementById('version-update-modal')) return;
       const vText = data.version + (data.date ? ` (${data.date})` : '');
       document.body.insertAdjacentHTML('beforeend', `
@@ -181,8 +205,8 @@ async function checkUpdate() {
             <span style="width:6px;height:6px;border-radius:50%;background:#3b82f6;"></span>
             <span>v.${vText}</span>
           </div>
-          <p style="font-size:15px;color:#475569;line-height:1.6;margin:0 0 24px;">กรุณารีเฟรชหรือล้างแคชหน้าเว็บเพื่อเข้าใช้งาน<br><span style="color:#64748b;font-size:13.5px;">เพื่อป้องกันปัญหารระบบขัดข้อง</span></p>
-          <button type="button" onclick="location.reload(true)" style="width:100%;padding:14px 24px;font-size:16px;font-weight:600;font-family:inherit;color:#ffffff;background:linear-gradient(135deg,#ea580c,#c2410c);border:none;border-radius:14px;cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,0.35);transition:all .2s ease;display:flex;align-items:center;justify-content:center;gap:8px;">
+          <p style="font-size:15px;color:#475569;line-height:1.6;margin:0 0 24px;">กดปุ่มด้านล่างเพื่ออัปเดต ระบบจะบันทึกงานที่ค้างให้ก่อน<br><span style="color:#64748b;font-size:13.5px;">เพื่อป้องกันปัญหารระบบขัดข้อง</span></p>
+          <button type="button" id="version-update-btn" style="width:100%;padding:14px 24px;font-size:16px;font-weight:600;font-family:inherit;color:#ffffff;background:linear-gradient(135deg,#ea580c,#c2410c);border:none;border-radius:14px;cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,0.35);transition:all .2s ease;display:flex;align-items:center;justify-content:center;gap:8px;">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 22v-6h6M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
             รีเฟรชหน้าเว็บ
           </button>
@@ -193,6 +217,8 @@ async function checkUpdate() {
         @keyframes vSlideUp { from { opacity: 0; transform: translateY(20px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
       </style>
       `);
+      const btn = document.getElementById('version-update-btn');
+      btn.addEventListener('click', () => applyUpdate(btn, data.version));
     }
   } catch (e) { }
 }
@@ -347,7 +373,7 @@ function normalizeCase(c) {
   const merged = {
     ...base, ...c, options: { ...base.options, ...c.options }, counsel: { ...base.counsel, ...c.counsel, address: { ...base.counsel.address, ...c.counsel?.address } },
     service: { ...base.service, ...c.service }, docs: { ...base.docs, ...c.docs }, proxy: { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } },
-    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }
+    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }, witnessRequestDate: { ...base.witnessRequestDate, ...c.witnessRequestDate }
   };
   // ข้อมูลเก่า: crossDistrict/postNotice (boolean) → mode
   if (c.service && !c.service.mode) {
@@ -911,11 +937,11 @@ function handleBind(el) {
     v = masked;
   }
   // วันที่ยื่นฟ้อง/วันที่คำร้อง/ใบแต่ง/คำร้องรายฉบับ: ครั้งแรกที่แก้ ให้คัดลอกวันที่ที่แสดงอยู่ (ของชุดที่ใช้แทน) มาก่อน แล้วจึงทับค่าที่แก้
-  const dateBind = /^(fileDate|motionDate|counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
+  const dateBind = /^(fileDate|witnessRequestDate|counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
   if (dateBind) {
     const any = (x) => ['d', 'm', 'y'].some((k) => String(x?.[k] ?? '').trim() !== '');
     if (!any(getPath(S.c, dateBind[1]))) {
-      const base = (dateBind[1].startsWith('motions.') && any(S.c.motionDate) ? S.c.motionDate : S.c.date) || {};
+      const base = (/^(motions\.|witnessRequestDate)/.test(dateBind[1]) && any(S.c.motionDate) ? S.c.motionDate : S.c.date) || {};
       setPath(S.c, dateBind[1], { d: String(base.d || ''), m: String(base.m || ''), y: String(base.y || '') });
     }
   }

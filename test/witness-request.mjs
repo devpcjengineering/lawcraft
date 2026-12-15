@@ -97,3 +97,15 @@ assert.equal(find(c), undefined, 'ปิดแล้วไม่สร้าง'
 assert.ok(buildDocuments(c, data, ['witnessRequest']).some((x) => x.id === 'witnessRequest'), 'only บังคับสร้างได้');
 
 console.log('witness-request ok');
+
+// วันที่คำร้องขอหมายเรียกพยานเป็นของตัวเอง ไม่ปนกับคำร้องอื่น ; ว่าง = วันที่ยื่นเอกสาร
+{
+  const x = mk();
+  x.date = { d: '1', m: '10', y: '2569' };
+  x.witnesses = [{ ...newWitness('person'), name: 'พยานหนึ่ง', addr }];
+  x.motions = [{ id: 'm1', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ' }];
+  const day = (id) => buildDocuments(x, data).find((q) => q.id === id).blocks.find((b) => b.t === 'court').day;
+  assert.equal(day('witnessRequest'), '๑');
+  x.witnessRequestDate = { d: '9', m: '10', y: '2569' };
+  assert.equal(day('witnessRequest'), '๙'); assert.equal(day('motion-m1'), '๑');
+}

@@ -71,7 +71,7 @@ function postFilingCard() {
     ${group('เลขคดี (ศาลเป็นผู้กรอก — เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
-    <p class="hint hint-row flush">วันที่พิมพ์บนเอกสารฉบับใหม่ปรับได้ที่ “วันที่ยื่นเอกสาร” และ “วันที่คำร้อง” ในหน้านี้ · พิมพ์ “อ.123/2569” ในช่องเลขก็ได้ ระบบแยกปีไปช่องปีของเลขนั้นให้ · พิมพ์เลขไทยหรือเลขอารบิกก็ได้ เอกสารจะออกเป็นเลขไทย</p>
+    <p class="hint hint-row flush">วันที่พิมพ์บนเอกสารฉบับใหม่ปรับได้ที่ “วันที่ยื่นเอกสาร” ในหน้านี้ ส่วนคำร้องกรอกวันที่ในแต่ละฉบับ · พิมพ์ “อ.123/2569” ในช่องเลขก็ได้ ระบบแยกปีไปช่องปีของเลขนั้นให้ · พิมพ์เลขไทยหรือเลขอารบิกก็ได้ เอกสารจะออกเป็นเลขไทย</p>
     <div class="toolbar tight pf-go">
       <button type="button" class="btn outline" data-act="goTab" data-tab="witness">${icon('plus', { size: 16 })}พยาน / บัญชีพยานเพิ่มเติม</button>
       <button type="button" class="btn outline" data-act="goTab" data-tab="motions">${icon('file', { size: 16 })}คำร้อง / คำแถลง</button>
@@ -128,6 +128,14 @@ function civilKindField() {
   return `<div class="f s12"><span>ความ (บนหัวเอกสาร)</span>${seg('civilKind', [['', 'แพ่ง'], ['พินัย', 'พินัย']], { label: 'ความ' })}
     <small class="hint">พินัย = คดีความผิดทางพินัยตาม พ.ร.บ.ว่าด้วยการปรับเป็นพินัย พ.ศ. 2565 — หัวเอกสารพิมพ์ “ความ พินัย”</small></div>`;
 }
+/** วันที่แก้ไขเพิ่มเติมฟ้องทุกครั้ง — ช่องเดียวกับในกล่องแก้ไขเพิ่มเติมฟ้องและในคำร้องของครั้งนั้น */
+function amendDateFields() {
+  return amendmentsOf(S.c).map((a) => {
+    const mi = S.c.motions.indexOf(amendMotionOf(S.c, a));
+    return mi < 0 ? '' : dateFields(`motions.${mi}.date`, `วันที่แก้ไขเพิ่มเติมฟ้อง ครั้งที่ ${String(a.round || '').trim() || '…'}`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'พิมพ์บนคำร้องขอแก้ไขเพิ่มเติมฟ้องและคำฟ้องฉบับแก้ไขครั้งนี้ · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' });
+  }).join('');
+}
+const motionDatesNote = () => `<div class="f s12"><p class="hint">วันที่ของคำร้อง คำแถลง คำขอ กรอกแยกในแต่ละฉบับ</p><div class="toolbar tight"><button type="button" class="btn sm outline" data-act="goTab" data-tab="motions">${icon('calendar', { size: 15 })}<span>กรอกวันที่ในหน้าคำร้อง</span></button></div></div>`;
 function tabCaseDefendant() {
   const c = S.c;
   return `
@@ -142,7 +150,7 @@ function tabCaseDefendant() {
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
       ${field('วันที่รับฟ้อง', 'receivedDate', { cls: 's6', type: 'date', hint: 'วันที่จำเลยได้รับฟ้อง/หมายเรียก — ใช้ประกอบการนับกำหนดยื่นคำให้การ' })}
       ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน คำให้การ อุทธรณ์ หมายเรียก และเอกสารอื่น' })}
-      ${dateFields('motionDate', 'วันที่คำร้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำร้อง คำแถลง คำขอ และคำร้องขอหมายเรียกพยาน · แก้เฉพาะฉบับได้ในหน้าคำร้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}`)}
+      ${amendDateFields()}${motionDatesNote()}`)}
     ${group('เลขคดี (เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
@@ -174,7 +182,7 @@ function tabCase() {
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
       ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน หมายนัด หมายเรียก และเอกสารอื่นที่ไม่ใช่คำฟ้องหรือคำร้อง' })}
       ${dateFields('fileDate', 'วันที่ยื่นฟ้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำฟ้อง เอกสารแนบท้ายคำฟ้อง และคำร้องส่งหมายที่ยื่นพร้อมฟ้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}
-      ${dateFields('motionDate', 'วันที่คำร้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำร้อง คำแถลง คำขอ และคำร้องขอหมายเรียกพยาน · แก้เฉพาะฉบับได้ในหน้าคำร้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}`)}
+      ${amendDateFields()}${motionDatesNote()}`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
   ${filed ? '' : postFilingCard()}
   ${crim ? `
@@ -973,7 +981,7 @@ function witnessRequestPanel() {
     <h3>${icon('file', { size: 18 })}<span class="h-t">คำร้องขอให้ศาลออกหมายเรียกพยาน: ${on ? (n ? 'พร้อมสร้าง' : 'ยังไม่มีพยาน') : 'ปิดอยู่'}</span><span class="grow"></span>${check('สร้างคำร้องอัตโนมัติ', 'docs.witnessRequest', { sw: true, rerender: true })}</h3>
     ${c.type === 'criminal' && sideOf(c) !== 'defendant' ? `<div class="f s12 wit-stage" role="group" aria-label="ชั้นที่ใช้คำร้อง"><span>ใช้ในชั้น (ข้อความในคำร้องเปลี่ยนตามชั้นที่เลือก)</span>${seg('witnessStage', [['preliminary', 'ชั้นไต่สวนมูลฟ้อง'], ['trial', 'ชั้นพิจารณา']], { rerender: true, label: 'ชั้นที่ใช้คำร้อง' })}</div>` : ''}
     <p class="hint">ระบบรวมพยานที่ขอให้ศาลออกหมายเรียก (${n} รายการ) เป็นคำร้องฉบับเดียว แยกข้อละพยาน — พยานเอกสาร/วัตถุ: “มีความจำเป็นต้องใช้…ซึ่งไม่อาจนำมาเองได้ จึงขอให้ศาลออกหมายเรียกให้ผู้ครอบครองส่งต่อศาลก่อน${c.type === 'criminal' && sideOf(c) !== 'defendant' && c.witnessStage === 'preliminary' ? 'วันนัดไต่สวนมูลฟ้อง' : 'วันสืบพยาน'}” · วิธีส่งเลือกรายพยาน (ไปรษณีย์ตอบรับด่วนพิเศษ / เจ้าพนักงานศาล — ถ้าไม่มีผู้รับโดยชอบขอให้ศาลสั่งปิดหมาย)</p>
-    ${on && n ? `<div class="toolbar tight"><button type="button" class="btn sm outline" data-act="pvDoc" data-id="witnessRequest">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></div>` : ''}
+    ${on && n ? `<div class="grid">${dateFields('witnessRequestDate', 'วันที่คำร้องขอหมายเรียกพยาน', { cls: 's12', fallback: ['motionDate', 'date'], hint: 'ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}</div><div class="toolbar tight"><button type="button" class="btn sm outline" data-act="pvDoc" data-id="witnessRequest">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></div>` : ''}
   </div>`;
 }
 
@@ -1604,7 +1612,7 @@ function tabMotions() {
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
       <span class="sum-act"><button class="btn sm outline" data-act="dupMotion" data-i="${i}" aria-label="ทำสำเนาคำร้องฉบับที่ ${i + 1}">${icon('copy', { size: 15 })}ทำสำเนา</button><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
     <div class="grid">${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
-    ${dateFields(`motions.${i}.date`, 'วันที่ในเอกสารฉบับนี้', { cls: 's12', fallback: ['motionDate', 'date'], hint: 'ไม่แก้ = ใช้ “วันที่คำร้อง” ในหน้าข้อมูลคดี · แก้เมื่อฉบับนี้ลงวันที่ต่างจากฉบับอื่น' })}
+    ${dateFields(`motions.${i}.date`, x.amendId ? 'วันที่แก้ไขเพิ่มเติมฟ้อง' : `วันที่${x.kind || 'คำร้อง'}ฉบับนี้`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'แต่ละฉบับลงวันที่ต่างกันได้ · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: x.amendId ? fillAmendMotion(S.c, { ...x, title: '' }, S.idx).title : 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
     ${filerFieldsHtml(`mo-${i}`, {
       filerPrefix: x.filerPrefix, filerFirst: x.filerFirst, filerLast: x.filerLast, filerName: x.filerName,
@@ -1972,7 +1980,7 @@ function amendPanel() {
     <ul class="rows"><li><span class="r-main">คำฟ้องเดิม<span class="r-note">เก็บไว้ตามที่ยื่น ไม่เปลี่ยนตามที่แก้ในหน้านี้</span></span><span class="r-act">${view('complaint', 'คำฟ้อง', 'คำฟ้องเดิม')}</span></li>${list.map(row).join('')}</ul>
     <div class="grid">
       ${field('ครั้งที่', `amendments.${i}.round`, { cls: 's4', rerender: true, ph: 'เว้นว่าง = จุดไข่ปลา' })}
-      ${mi >= 0 ? dateFields(`motions.${mi}.date`, 'วันที่ยื่นแก้ไขเพิ่มเติมฟ้อง', { cls: 's12', fallback: ['motionDate', 'date'], hint: 'พิมพ์บนคำร้องและคำฟ้องฉบับแก้ไขครั้งนี้ · ไม่แก้ = ใช้วันที่คำร้อง' }) : ''}
+      ${mi >= 0 ? dateFields(`motions.${mi}.date`, 'วันที่แก้ไขเพิ่มเติมฟ้อง', { cls: 's12', fallback: ['motionDate', 'date'], hint: 'พิมพ์บนคำร้องและคำฟ้องฉบับแก้ไขครั้งนี้ · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' }) : ''}
       ${field('เหตุที่ขอแก้ไข', `amendments.${i}.reason`, { cls: 's12', type: 'textarea', rows: 2, ph: 'เช่น โจทก์ตรวจพบภายหลังว่าจำนวนเงินตามสัญญากู้คลาดเคลื่อน', hint: 'ใส่ในคำร้องต่อจากคำว่า “เนื่องจาก”' })}
     </div>
     <p class="hint panel-foot">แก้ข้อหา ข้อเท็จจริง และคำขอท้ายคำฟ้องได้ตามปกติ คำร้องจะระบุข้อความเดิมและข้อความใหม่ให้ · ${rule}${civil ? ' · เพิ่มทุนทรัพย์ต้องตรวจค่าขึ้นศาลที่ต้องเสียเพิ่ม' : ''}</p>
