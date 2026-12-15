@@ -11,6 +11,7 @@
 import { mergeIndex } from '../public/articles/merge.js';
 import { publicItems } from '../public/portfolio/model.js';
 import { getPool, precedentPath, STALE_IF_ERROR } from './_aiven.js';
+import { PRECEDENTS_IN_SITEMAP, inSitemap } from '../shared/sitemap-policy.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://rertcaxuqeuytleaqqft.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcnRjYXh1cWV1eXRsZWFxcWZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTk2NjgsImV4cCI6MjEwNjY5NTY2OH0.CtIOkb9shagUgYXb2X5CkiZkRto-JZJpQz4xpcUpgbM';
@@ -86,7 +87,7 @@ export async function pageRows(host, { years = true } = {}) {
   const rows = [];
   let idx = [], live = {}, pf = {}, seo = [];
   try { [idx, live, pf, seo] = await Promise.all([staticIndex(host), liveArticles(), livePortfolio(), seoUrls(host).catch(() => [])]); } catch { /* เหลือเฉพาะหน้าหลัก */ }
-  const seoList = Array.isArray(seo) ? seo.filter((u) => typeof u?.path === 'string' && u.path.startsWith('/')) : [];
+  const seoList = Array.isArray(seo) ? seo.filter((u) => typeof u?.path === 'string' && u.path.startsWith('/') && inSitemap(u.path)) : []; // หน้าย่อยข้อกฎหมาย/ขั้นตอน/ฎีกาไม่ส่ง (shared/sitemap-policy.js)
   const seoBy = new Map(seoList.map((u) => [u.path, u]));
   const arts = Array.isArray(idx) ? mergeIndex(idx, live).filter((a) => a?.slug) : [];
   const artMod = (a) => dayOf(a.updated) || dayOf(a.updatedAt);
@@ -113,7 +114,7 @@ export async function pageRows(host, { years = true } = {}) {
   for (const u of [...seoList].sort((x, y) => Number(y.priority) - Number(x.priority))) push(u.path, dayOf(u.lastmod), 'monthly', /^[01](\.\d)?$/.test(String(u.priority)) ? String(u.priority) : '0.5');
   // หน้าเรียกดูฎีกาตามปี (ลิงก์ภายในถึงฎีกาทุกเรื่อง): ไม่ใส่ lastmod — ฐานฎีกาไม่มีวันที่แก้ไขของรายการในปีนั้นที่เชื่อถือได้ ; ฐานอ่านไม่ได้ = ข้าม
   try {
-    const p = years ? getPool() : null;
+    const p = years && PRECEDENTS_IN_SITEMAP ? getPool() : null;
     if (p) {
       const r = await p.query('select distinct year from precedents_full where canonical order by 1 desc');
       push('/precedents/year/', '', CORE_META['/precedents/year/'][0], CORE_META['/precedents/year/'][1]);
@@ -143,6 +144,7 @@ export async function precedentTotal() {
 
 /** ไฟล์ฎีกาที่ n (1..N) — เรียงตาม id (คงที่ระหว่างรอบโหลด) ; lastmod ราย URL = retrieved_at ; เกินจำนวนไฟล์ = null (404) */
 export async function precedentsSitemap(n) {
+  if (!PRECEDENTS_IN_SITEMAP) return null; // ปิดไว้: ไฟล์ฎีกาตอบ 404 และไม่อยู่ในดัชนี
   const p = getPool();
   if (!p) return n === 1 ? urlset([]) : null;
   const total = await precedentTotal();
@@ -181,7 +183,7 @@ export async function precedentChunkMods(total) {
 
 /** ดัชนี sitemap: ไฟล์หน้าหลัก (มาก่อน) แล้วไฟล์ฎีกา 1..N — lastmod ครบทุกไฟล์จากวันที่จริงของชุดนั้น (ไฟล์หน้า = วันล่าสุดในไฟล์, ไฟล์ฎีกา = max(retrieved_at) ของชิ้นนั้น) ไม่ใช้วันปัจจุบันแทน และไม่ปล่อยว่าง */
 export async function indexSitemap(host) {
-  const total = await precedentTotal();
+  const total = PRECEDENTS_IN_SITEMAP ? await precedentTotal() : 0;
   const [rows, chunkMods] = await Promise.all([
     pageRows(host, { years: false }),
     total ? precedentChunkMods(total) : Promise.resolve([]),

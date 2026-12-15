@@ -59,7 +59,7 @@ const rvHtml = (status) => {
   return `<span class="ar-rv ${k}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RV_ICO[k]}</svg>${esc(info.label)}</span>`;
 };
 const refsHtml = (a) => (a.refs?.length ? `<span class="ar-refs">${a.refs.map((r) => `<i>${esc(r)}</i>`).join('')}</span>` : '');
-const CAT_ORDER = ['ภาพรวม', 'พยานหลักฐาน', 'ซื้อขายออนไลน์', 'หมิ่นประมาท', 'คุกคาม', 'ภาพส่วนตัว', 'สิทธิเยียวยา'];
+const CAT_ORDER = ['ภาพรวม', 'ประกันตัว', 'พยานหลักฐาน', 'ซื้อขายออนไลน์', 'หมิ่นประมาท', 'คุกคาม', 'ภาพส่วนตัว', 'สิทธิเยียวยา'];
 
 const CRUMB = '<nav class="bc" aria-label="เส้นทางหน้า"><ol><li><a href="/">หน้าแรก</a></li><li><span aria-current="page">บทความ</span></li></ol></nav>';
 

@@ -1,5 +1,6 @@
 // หน้าลงทะเบียนปรึกษากฎหมาย: ตรวจเบอร์มือถือไทย แล้วส่งเข้าตาราง inquiries ชุดเดียวกับหน้าติดต่อ
-const RL_KEY = 'lc-inquiry-sent', RL_MAX = 5, RL_WIN = 3600_000;
+const RL_KEY = 'lc-inquiry-sent', RL_WIN = 3600_000;
+export const RL_MAX = 5;
 
 export const cleanPhone = (v) => String(v || '').replace(/[\s\-().]/g, '');
 
@@ -35,10 +36,10 @@ export function consultPayload(phone) {
   };
 }
 
-const sentTimes = () => { try { return (JSON.parse(localStorage.getItem(RL_KEY)) || []).filter((t) => Date.now() - t < RL_WIN); } catch { return []; } };
-const markSent = () => { try { localStorage.setItem(RL_KEY, JSON.stringify([...sentTimes(), Date.now()])); } catch { /* ไม่มี localStorage ก็ข้าม */ } };
+export const sentTimes = () => { try { return (JSON.parse(localStorage.getItem(RL_KEY)) || []).filter((t) => Date.now() - t < RL_WIN); } catch { return []; } };
+export const markSent = () => { try { localStorage.setItem(RL_KEY, JSON.stringify([...sentTimes(), Date.now()])); } catch { /* ไม่มี localStorage ก็ข้าม */ } };
 
-async function sendInquiry(payload, honeypot) {
+export async function sendInquiry(payload, honeypot) {
   const sb = await import('/js/config.js').then((m) => m.default?.supabase).catch(() => null);
   let res;
   try {

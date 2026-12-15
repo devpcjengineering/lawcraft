@@ -189,6 +189,48 @@ function relatedHtml(a) {
     </article>`).join('')}</div></section>`;
 }
 
+// ฟอร์มขอให้ติดต่อกลับเฉพาะเรื่อง ผูกกับ slug (แอดมินแก้บทความแล้วฟอร์มยังอยู่) — ทำงานด้วย public/site/bail-form.js ส่งเข้ากล่องข้อความปรึกษา
+/** ช่องข้อมูลจำเลย/คนค้ำ: [ชื่อช่อง, ป้าย, ความยาวสูงสุด, ชนิดช่อง, เต็มแถว] — ความยาวรวมทุกช่องต้องไม่เกิน 4,000 ตัวอักษรของตาราง inquiries (ตรวจใน test/bail-form.mjs) */
+export const BAIL_DEF = [['nick', 'ชื่อเล่น', 40], ['phone', 'เบอร์โทร', 20, 'tel'], ['job', 'อาชีพ', 60], ['income', 'รายได้', 40], ['work', 'ชื่อที่ทำงาน', 80], ['car', 'ข้อมูลรถที่ใช้', 100], ['addr', 'ที่อยู่ปัจจุบัน', 160, '', true]];
+export const BAIL_GUA = [['name', 'ชื่อ-นามสกุล', 80], ['rel', 'เกี่ยวข้องเป็น', 40], ['phone', 'เบอร์โทร', 20, 'tel'], ['job', 'อาชีพ', 60], ['income', 'รายได้', 40], ['work', 'ชื่อที่ทำงาน', 80], ['addr', 'ที่อยู่ปัจจุบัน', 160, '', true]];
+export const BAIL_GUA_N = 4;
+const BAIL_PH = { income: 'บาทต่อเดือน', car: 'ยี่ห้อ รุ่น สี ทะเบียน', rel: 'เช่น บิดา พี่สาว นายจ้าง' };
+const bailFields = (pre, list) => list.map(([k, label, max, type, wide]) => {
+  const n = `${pre}_${k}`;
+  return `<div class="bf-f${wide ? ' wide' : ''}"><label for="bf-${n}">${esc(label)}</label><input id="bf-${n}" name="${n}" type="${type || 'text'}" maxlength="${max}" autocomplete="off"${type === 'tel' ? ' inputmode="tel"' : ''}${BAIL_PH[k] ? ` placeholder="${esc(BAIL_PH[k])}"` : ''} aria-describedby="bf-e-${n}"><small class="bf-err" id="bf-e-${n}" hidden></small></div>`;
+}).join('');
+const BAIL_NEEDS = ['จัดหานายประกัน', 'กรมธรรม์ประกันอิสรภาพ', 'พาเข้ามอบตัว', 'ทนายความในคดี'];
+const bailFormHtml = () => `<section id="bail-form" class="ar-sec bf">
+  <h2>ให้ LawCraft จัดหานายประกัน</h2>
+  <p>กรอกข้อมูลคดี จำเลย และคนค้ำ ทีมงาน LawCraft จะโทรกลับและช่วยจัดหานายประกันให้ รวมถึงพาเข้ามอบตัวถ้าต้องการ เรื่องเร่งด่วนโทร <a href="tel:0962963999">096-296-3999</a></p>
+  <form id="bailForm" class="bf-form bf-grid" novalidate>
+    <h3 class="bf-h">ผู้ติดต่อ</h3>
+    <div class="bf-f"><label for="bf-name">ชื่อผู้ติดต่อ <em aria-hidden="true">*</em></label><input id="bf-name" name="name" type="text" required maxlength="120" autocomplete="name" aria-describedby="bf-e-name"><small class="bf-err" id="bf-e-name" hidden></small></div>
+    <div class="bf-f"><label for="bf-phone">เบอร์มือถือ <em aria-hidden="true">*</em></label><input id="bf-phone" name="phone" type="tel" inputmode="tel" required maxlength="20" autocomplete="tel" placeholder="08x-xxx-xxxx" aria-describedby="bf-e-phone"><small class="bf-err" id="bf-e-phone" hidden></small></div>
+    <h3 class="bf-h">ข้อมูลคดี</h3>
+    <fieldset class="bf-f wide"><legend>คดีอยู่ชั้นไหน <em aria-hidden="true">*</em></legend><div class="bf-needs"><label><input type="radio" name="stage" value="ชั้นสอบสวน" checked> <span>ชั้นสอบสวน (ตำรวจ)</span></label><label><input type="radio" name="stage" value="ชั้นศาล"> <span>ชั้นศาล (ฝากขัง / ถูกฟ้องแล้ว)</span></label></div></fieldset>
+    <div class="bf-f wide" data-stage="ชั้นสอบสวน"><label for="bf-station">สน. / สภ. <em aria-hidden="true">*</em></label><input id="bf-station" name="station" type="text" maxlength="100" autocomplete="off" placeholder="เช่น สน.ลาดพร้าว หรือ สภ.เมืองนนทบุรี" aria-describedby="bf-e-station"><small class="bf-err" id="bf-e-station" hidden></small></div>
+    <div class="bf-f"><label for="bf-court">ชื่อศาล <em aria-hidden="true" data-stage="ชั้นศาล">*</em></label><input id="bf-court" name="court" type="text" maxlength="100" list="bf-courts" autocomplete="off" placeholder="เช่น ศาลอาญา" aria-describedby="bf-h-court bf-e-court"><datalist id="bf-courts"></datalist><small class="bf-hint" id="bf-h-court" data-stage="ชั้นสอบสวน">ศาลที่จะถูกนำตัวไป ถ้าทราบ</small><small class="bf-err" id="bf-e-court" hidden></small></div>
+    <div class="bf-f" data-stage="ชั้นศาล"><label for="bf-caseno">เลขคดี <em aria-hidden="true">*</em></label><input id="bf-caseno" name="caseno" type="text" maxlength="60" autocomplete="off" placeholder="เช่น อ.123/2569" aria-describedby="bf-h-caseno bf-e-caseno"><small class="bf-hint" id="bf-h-caseno">เลขคดีดำหรือเลขฝากขัง ถ้ายังไม่มีให้พิมพ์ “ยังไม่ทราบ”</small><small class="bf-err" id="bf-e-caseno" hidden></small></div>
+    <div class="bf-f"><label for="bf-date">วันนัด หรือวันที่จะมอบตัว</label><input id="bf-date" name="date" type="date"></div>
+    <div class="bf-f wide"><label for="bf-charge">ข้อหา <em aria-hidden="true">*</em></label><input id="bf-charge" name="charge" type="text" maxlength="160" autocomplete="off" placeholder="ตามหมายเรียก หมายจับ หรือคำฟ้อง" aria-describedby="bf-e-charge"><small class="bf-err" id="bf-e-charge" hidden></small></div>
+    <fieldset class="bf-f wide"><legend>ต้องการให้ช่วยเรื่องใด</legend><div class="bf-needs">${BAIL_NEEDS.map((x, i) => `<label><input type="checkbox" name="needs" value="${esc(x)}"${i ? '' : ' checked'}> <span>${esc(x)}</span></label>`).join('')}</div></fieldset>
+    <h3 class="bf-h">ข้อมูลของจำเลย / ผู้ต้องหา</h3>
+    ${bailFields('d', BAIL_DEF)}
+    <h3 class="bf-h">รายละเอียดคนค้ำ ${BAIL_GUA_N} คน</h3>
+    <p class="bf-hint wide">กรอกให้ครบ ${BAIL_GUA_N} คนเพื่อให้ทีมงานประเมินได้ทันที ถ้ายังหาไม่ครบ ส่งเท่าที่มีก่อนได้</p>
+    ${Array.from({ length: BAIL_GUA_N }, (_, i) => `<details class="bf-g wide" name="bf-gua-${i + 1}"${i ? '' : ' open'}><summary>คนค้ำคนที่ ${i + 1}<span data-gua="${i + 1}"></span></summary><div class="bf-grid">${bailFields(`g${i + 1}`, BAIL_GUA)}</div></details>`).join('')}
+    <div class="bf-f wide"><label for="bf-note">รายละเอียดเพิ่มเติม</label><textarea id="bf-note" name="note" rows="3" maxlength="400" aria-describedby="bf-h-note"></textarea><small class="bf-hint" id="bf-h-note">ไม่ต้องใส่เลขบัตรประชาชน เลขบัญชี หรือเล่าเหตุการณ์ในคดี คุยกับทีมงานทางโทรศัพท์ได้</small></div>
+    <div class="bf-hp" aria-hidden="true"><label>เว็บไซต์ (ไม่ต้องกรอก)<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="bf-f wide"><label class="bf-chk"><input id="bf-consent" name="consent" type="checkbox" required aria-describedby="bf-e-consent"><span>ยินยอมให้ LawCraft เก็บและใช้ข้อมูลนี้เพื่อติดต่อกลับ และส่งต่อเท่าที่จำเป็นให้นายประกันหรือบริษัทประกันภัยเพื่อจัดหาประกันตัว และยืนยันว่าจำเลยกับคนค้ำรับทราบและยินยอมให้ส่งข้อมูลแล้ว ตาม<a href="/privacy/">นโยบายความเป็นส่วนตัว</a></span></label><small class="bf-err" id="bf-e-consent" hidden></small></div>
+    <div class="bf-f wide"><button type="submit" class="btn-pill primary">ส่งให้ทีมงานติดต่อกลับ</button><p class="bf-status" role="alert"></p><small class="bf-hint">การอนุญาตให้ประกันตัวเป็นดุลพินิจของศาลหรือเจ้าพนักงาน ควรตกลงค่าใช้จ่ายให้ชัดเจนก่อนใช้บริการ</small></div>
+  </form>
+  <div id="bailDone" class="bf-done" hidden tabindex="-1"><h3>รับเรื่องแล้ว</h3><p>ทีมงานจะโทรกลับตามเบอร์ที่ให้ไว้ ถ้าเป็นเรื่องเร่งด่วน โทร <a href="tel:0962963999">096-296-3999</a> ได้เลย</p></div>
+  <noscript><p>ต้องเปิด JavaScript เพื่อส่งฟอร์มนี้ หรือโทร 096-296-3999</p></noscript>
+  <script type="module" src="/site/bail-form.js"></script>
+</section>`;
+const LEAD_FORMS = { 'bail-release-guide': { id: 'bail-form', label: 'ให้ LawCraft จัดหานายประกัน', lead: 'ต้องการนายประกัน หรือให้พาเข้ามอบตัว', html: bailFormHtml } };
+
 /**
  * HTML ส่วนเนื้อหาของหน้าบทความ (วางใน <main class="ar-main"><div class="wrap ar-read">…) — a ต้องผ่าน normArticle แล้ว
  * opts.list = รายการบทความที่แสดงบนเว็บ (ใช้หา ก่อนหน้า/ถัดไป) · opts.noCrumb = ไม่ใส่ลิงก์ "← บทความทั้งหมด" (แม่แบบมี breadcrumb อยู่แล้ว)
@@ -199,7 +241,9 @@ export function renderArticleMain(a, opts = {}) {
   const prev = i > 0 ? list[i - 1] : null, next = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
   const sections = arr(a.sections);
   const checklist = a.checklist && arr(a.checklist.items).length ? a.checklist : null;
+  const lead = LEAD_FORMS[a.slug];
   const toc = [
+    ...(lead ? [[lead.id, lead.label]] : []),
     ...sections.map((s) => [s.id, s.heading]),
     ...(arr(a.steps).length ? [['r-steps', 'ขั้นตอนปฏิบัติ']] : []),
     ...(checklist ? [['r-check', checklist.title || 'รายการที่ควรเตรียม']] : []),
@@ -222,10 +266,12 @@ export function renderArticleMain(a, opts = {}) {
       <article class="ar-body">
         ${one(a.summary) ? `<p class="ar-summary">${esc(a.summary)}</p>` : ''}
         ${arr(a.keyPoints).length ? `<div class="ar-key"><b>ใจความสำคัญ</b><ul>${a.keyPoints.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>` : ''}
+        ${lead ? `<p class="bf-jump"><span>${esc(lead.lead)}</span><a class="btn-pill primary" href="#${lead.id}">กรอกให้ติดต่อกลับ</a></p>` : ''}
         ${sections.map(sectionHtml).join('')}
         ${arr(a.steps).length ? `<section id="r-steps" class="ar-sec"><h2>ขั้นตอนปฏิบัติ</h2><ol class="ar-steps">${a.steps.map((s) => `<li><b>${esc(s.title)}</b><p>${esc(s.detail)}</p></li>`).join('')}</ol></section>` : ''}
         ${checklist ? `<section id="r-check" class="ar-sec"><h2>${esc(checklist.title || 'รายการที่ควรเตรียม')}</h2><ul class="ar-check">${checklist.items.map((x) => `<li><label><input type="checkbox"> <span>${esc(x)}</span></label></li>`).join('')}</ul></section>` : ''}
         ${relatedHtml(a)}
+        ${lead ? lead.html() : ''}
         ${arr(a.faq).length ? `<section id="r-faq" class="ar-sec"><h2>คำถามที่พบบ่อย</h2>${a.faq.map((f) => `<details class="ar-faq"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</section>` : ''}
         ${arr(a.sources).length ? `<section id="r-src" class="ar-sec"><h2>แหล่งอ้างอิง</h2><ul class="ar-sources">${a.sources.map((s) => `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">${esc(s.label)} ↗</a>${s.verified ? '' : ' <span class="ar-flag warn inline">ยังไม่ได้ตรวจเปิดอ่าน</span>'}</li>`).join('')}</ul></section>` : ''}
         <aside class="ar-disclaimer" role="note"><b>ปรึกษาทนายเพ็ช</b><p>มีคำถามเกี่ยวกับเรื่องของคุณ ปรึกษาทนายความได้โดยตรง โทร <a href="tel:0962963999">096-296-3999</a></p></aside>

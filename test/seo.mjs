@@ -1,6 +1,7 @@
 // ตรวจคุณภาพหน้า SEO ที่ build ไว้ใน dist/ (scripts/build-seo-pages.js): H1/title/description/canonical/JSON-LD/ลิงก์ภายใน/หน้าบาง/seo-urls.json/sitemap
 // ถ้ายังไม่มี dist/seo-urls.json จะรัน `node scripts/build-static.js` ให้ก่อน
 import fs from 'node:fs';
+import { PRECEDENTS_IN_SITEMAP, inSitemap } from '../shared/sitemap-policy.js';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -209,7 +210,8 @@ for (const [from, html] of linkSources) {
       globalThis.__pxIndexLastmod = idxMods;
     }
     if (process.env.AIVEN_READER_URL) {
-      if (nFiles < 1) bad('sitemap index ไม่มีไฟล์ฎีกาแม้มีฐาน Aiven');
+      if (PRECEDENTS_IN_SITEMAP && nFiles < 1) bad('sitemap index ไม่มีไฟล์ฎีกาแม้มีฐาน Aiven');
+      if (!PRECEDENTS_IN_SITEMAP && nFiles) bad('ปิดฎีกาใน sitemap แล้ว ดัชนีต้องไม่มีไฟล์ฎีกา');
       let total = 0;
       for (let i = 1; i <= nFiles; i++) {
         const pi = await run(`/sitemap-precedents-${i}.xml`);
@@ -241,12 +243,15 @@ for (const [from, html] of linkSources) {
     throw new Error('offline'); // Supabase ใช้ไม่ได้ → ต้องยังคืนผลได้
   };
   const ok = await run();
-  for (const sample of ['/laws/pc-326/', '/jurisdiction/bangkok/', '/procedure/', '/precedents/']) if (!ok.includes(`<loc>${SITE}${sample}</loc>`)) bad(`sitemap ไม่มี ${sample}`);
+  for (const sample of ['/laws/', '/jurisdiction/bangkok/', '/jurisdiction/court/provincial-court-mae-sariang/', '/procedure/', '/precedents/']) if (!ok.includes(`<loc>${SITE}${sample}</loc>`)) bad(`sitemap ไม่มี ${sample}`);
+  // หน้าย่อยข้อกฎหมาย/ขั้นตอน/ฎีกาไม่ส่งใน sitemap (shared/sitemap-policy.js) — เหลือเฉพาะหน้าหลักของกลุ่ม
+  if (/<loc>[^<]*\/(laws|procedure|precedents)\/[^/<]/.test(ok)) bad('sitemap ต้องไม่มีหน้าย่อยของ /laws/ /procedure/ /precedents/');
+  const smUrls = urls.filter((u) => inSitemap(u.path));
   const locs = (ok.match(/<loc>/g) || []).length;
   const pageMods = [...ok.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
   if (pageMods.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || d > TODAY)) bad('sitemap-pages.xml lastmod ผิดรูปแบบหรือเป็นวันในอนาคต');
-  if (pageMods.length < urls.length) bad(`sitemap-pages.xml lastmod จากข้อมูลจริงหายไป (${pageMods.length}/${urls.length})`);
-  if (locs < urls.length) bad(`sitemap มี ${locs} URL น้อยกว่า seo-urls (${urls.length})`);
+  if (pageMods.length < smUrls.length) bad(`sitemap-pages.xml lastmod จากข้อมูลจริงหายไป (${pageMods.length}/${smUrls.length})`);
+  if (locs < smUrls.length) bad(`sitemap มี ${locs} URL น้อยกว่า seo-urls ที่ส่งได้ (${smUrls.length})`);
   if (locs > 50000) bad('sitemap เกิน 50,000 URL');
   {
     const lm = JSON.parse(read('lastmod.json')).pages;

@@ -24,6 +24,13 @@ const LAWYER_TEL = '0962963999', LAWYER_TEL_TEXT = '096-296-3999';
 const CONTACT_TEXT = 'มีคำถามเกี่ยวกับเรื่องของคุณ ปรึกษาทนายความได้โดยตรง โทร';
 
 // ชื่อจังหวัด → slug ภาษาอังกฤษ (ราชบัณฑิตยสภา/ชื่อที่ใช้ทั่วไป) ใช้ใน URL แทนอักษรไทยที่ถูก percent-encode
+// slug ของหน้ารายศาล = คำนำหน้าประเภทศาล + ชื่อท้องที่ภาษาอังกฤษ (จังหวัดจาก PROV_SLUG อำเภอจาก district-codes.json ที่เหลือระบุในตารางนี้)
+const COURT_PREFIX = [
+  ['ศาลเยาวชนและครอบครัวศาลจังหวัด', 'juvenile-family-division'], ['ศาลเยาวชนและครอบครัวจังหวัด', 'juvenile-family-court'], ['ศาลเยาวชนและครอบครัว', 'juvenile-family-court'],
+  ['ศาลอาญาคดีทุจริตและประพฤติมิชอบ', 'corruption-court'], ['ศาลอุทธรณ์', 'appeal-court'], ['ศาลแรงงาน', 'labour-court'],
+  ['ศาลจังหวัด', 'provincial-court'], ['ศาลแขวง', 'kwaeng-court'], ['ศาลอาญา', 'criminal-court'], ['ศาลแพ่ง', 'civil-court'],
+];
+const COURT_PLACE_EN = { กลาง: 'central', กรุงเทพใต้: 'bangkok-south', ธนบุรี: 'thonburi', พระนครเหนือ: 'phra-nakhon-nuea', พระนครใต้: 'phra-nakhon-tai', พัทยา: 'pattaya' };
 const PROV_SLUG = {
   'กรุงเทพมหานคร': 'bangkok', 'สมุทรปราการ': 'samut-prakan', 'นนทบุรี': 'nonthaburi', 'ปทุมธานี': 'pathum-thani', 'พระนครศรีอยุธยา': 'phra-nakhon-si-ayutthaya',
   'อ่างทอง': 'ang-thong', 'ลพบุรี': 'lopburi', 'สิงห์บุรี': 'sing-buri', 'ชัยนาท': 'chai-nat', 'สระบุรี': 'saraburi', 'ชลบุรี': 'chonburi', 'ระยอง': 'rayong',
@@ -193,6 +200,44 @@ export async function buildSeoPages({ root, dist, site }) {
   });
   const provSlugSet = new Set(provs.map((p) => p.slug));
   if (provSlugSet.size !== provs.length) throw new Error('seo: slug จังหวัดซ้ำ');
+  // ---------- เขตอำนาจรายศาล: ศาล → พื้นที่ที่ครอบคลุม (กลับด้านข้อมูลรายอำเภอ) ทำหน้า /jurisdiction/court/<slug>/ ----------
+  // คนค้น “เขตอำนาจ ศาลจังหวัด…” จากชื่อศาล ไม่ใช่ชื่ออำเภอ — ศาลที่ครอบคลุมทั่วประเทศ (ศาลชำนัญพิเศษกลาง) ไม่ทำหน้า
+  const placeEn = new Map(Object.entries(PROV_SLUG));
+  for (const ds of Object.values(DCODES.provinces || {})) for (const [dn, v] of Object.entries(ds)) { if (!placeEn.has(dn)) placeEn.set(dn, slugOf(v.en)); const bare = dn.replace(/^เมือง/, ''); if (bare && !placeEn.has(bare)) placeEn.set(bare, slugOf(v.en).replace(/^mueang-/, '')); }
+  for (const [th, en] of Object.entries(COURT_PLACE_EN)) placeEn.set(th, en);
+  const courtSlugOf = (raw) => {
+    const n = one(raw);
+    const br = /\((?:สาขา)?([^)]+)\)/.exec(n);
+    const base = n.replace(/\s*\([^)]*\)/, '').trim();
+    const pre = COURT_PREFIX.find(([th]) => base.startsWith(th));
+    if (!pre) return '';
+    const rest = base.slice(pre[0].length).trim();
+    const reg = /^ภาค (\d)$/.exec(rest);
+    const tail = !rest ? '' : reg ? `region-${reg[1]}` : placeEn.get(rest);
+    if (tail == null) return '';
+    const brEn = br ? placeEn.get(br[1].trim()) : '';
+    if (br && !brEn) return '';
+    return [pre[1], tail, brEn && `${brEn}-branch`].filter(Boolean).join('-');
+  };
+  const courtIdx = new Map(); // ชื่อศาล → { name, phone, cat, scope, slug, areas: Map(จังหวัด → { p, hits: [{ g, part }] }) }
+  for (const p of provs) for (const g of p.dgroups) for (const part of g.parts) for (const c of part.courts) {
+    const key = one(c.name);
+    let e = courtIdx.get(key);
+    if (!e) { e = { key, name: key, phone: c.phone || '', cat: catOf(c), scope: c.scope, areas: new Map() }; courtIdx.set(key, e); }
+    if (!e.areas.has(p.name)) e.areas.set(p.name, { p, hits: [] });
+    e.areas.get(p.name).hits.push({ g, part });
+  }
+  const courtNoSlug = [];
+  { const seen = new Set();
+    for (const e of courtIdx.values()) {
+      if (e.areas.size > 20) continue; // เขตอำนาจทั่วประเทศ
+      const s = courtSlugOf(e.key);
+      if (!s || seen.has(s)) { courtNoSlug.push(e.name); continue; }
+      seen.add(s); e.slug = s;
+    } }
+  if (courtNoSlug.length) console.warn(`seo: ศาลที่ยังไม่มี slug (ไม่ทำหน้ารายศาล) ${courtNoSlug.length}: ${courtNoSlug.join(', ')}`);
+  const courtPath = (e) => `/jurisdiction/court/${e.slug}/`;
+
   const regionsOrder = ['กรุงเทพมหานคร', ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `ภาค ${n}`)];
   const provsNoRegion = provs.filter((p) => !p.region);
   if (provsNoRegion.length) console.warn(`seo: จังหวัดที่หาภาคของศาลไม่ได้ ${provsNoRegion.length}: ${provsNoRegion.map((p) => p.name).join(', ')}`);
@@ -478,6 +523,8 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
       }).join('; ');
     };
     const distPath = (p, g) => `/jurisdiction/${p.slug}/${g.slug}/`;
+    // ชื่อศาล → ลิงก์ไปหน้าเขตอำนาจรายศาล (เมื่อหน้านั้นเผยแพร่)
+    const courtA = (name) => { const e = courtIdx.get(one(name)); return e?.slug ? A(courtPath(e), esc(e.name)) : esc(name); };
     // ชื่ออำเภอ/เขตในตารางหน้าจังหวัด → ลิงก์ไปหน้าอำเภอ/เขต (เมื่อหน้านั้นเผยแพร่)
     const distLink = (p, rowName) => {
       const code = DCODES.provinces?.[p.name]?.[stripPlacePrefix(parseDistrictKey(rowName).base)]?.code;
@@ -500,7 +547,7 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
 ${p.rows.map((r) => { const cell = (arr) => (arr.length ? `<ul>${arr.map((c) => `<li>${esc(c.name)}${scopeTag(c) ? ` <span class="s">คดี${scopeTag(c)}</span>` : ''}</li>`).join('')}</ul>` : '—'); return `<tr><th scope="row">${distLink(p, r.name)}</th><td>${cell(r.main)}</td>${hasMag ? `<td>${cell(r.mag)}</td>` : ''}${hasJuv ? `<td>${cell(r.juv)}</td>` : ''}</tr>`; }).join('\n')}
 </tbody></table></div>`;
       const dirTbl = `<div class="tw"><table><caption>รายชื่อศาลและเบอร์โทรศัพท์</caption><thead><tr><th scope="col">ศาล</th><th scope="col">ประเภท</th><th scope="col">โทรศัพท์</th><th scope="col">ครอบคลุม</th></tr></thead><tbody>
-${p.dirList.map((c) => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(CAT_LABEL[c.cat])}${scopeTag(c) ? ` <span class="s">คดี${scopeTag(c)}</span>` : ''}</td><td class="num">${esc(c.phone) || '—'}</td><td>${c.districts.size === p.nDist ? `ทุก${p.W.d}` : `${fmt(c.districts.size)} ${p.W.d}`}</td></tr>`).join('\n')}
+${p.dirList.map((c) => `<tr><th scope="row">${courtA(c.name)}</th><td>${esc(CAT_LABEL[c.cat])}${scopeTag(c) ? ` <span class="s">คดี${scopeTag(c)}</span>` : ''}</td><td class="num">${esc(c.phone) || '—'}</td><td>${c.districts.size === p.nDist ? `ทุก${p.W.d}` : `${fmt(c.districts.size)} ${p.W.d}`}</td></tr>`).join('\n')}
 </tbody></table></div>`;
       const extraHtml = p.extra.length ? `<h2>ศาลอื่นในพื้นที่จากรายชื่อศาลทั่วประเทศ</h2><p>ศาลต่อไปนี้ปรากฏในรายชื่อศาลทั่วประเทศที่เว็บไซต์รวบรวม แต่ไม่ได้อยู่ในข้อมูลเขตอำนาจรายอำเภอ/เขตข้างต้น ตรวจสอบเขตอำนาจกับสำนักงานศาลยุติธรรมก่อนใช้</p><ul>${p.extra.map((c) => `<li>${esc(c.name)}${c.type ? ` (${esc(c.type)})` : ''}${c.note ? ` — ${esc(c.note)}` : ''}${c.verified === false || c.gverified === false ? ' <span class="badge pending">ยังไม่ยืนยัน</span>' : ''}</li>`).join('')}</ul>` : '';
       const mainCourtsNames = [...mainN, ...magN].map((c) => c.name);
@@ -539,7 +586,7 @@ ${p.dirList.map((c) => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(CAT_LAB
         const partTitle = (x) => (x.mode === 'เฉพาะ' ? `เฉพาะ${p.W.s}${x.names.join(', ')}` : x.mode === 'ยกเว้น' ? `ยกเว้น${p.W.s}${x.names.join(', ')}` : `ทั้ง${p.W.d}`);
         const courtRows = (courts) => [...catList(courts, 'main'), ...catList(courts, 'mag'), ...catList(courts, 'juv'), ...catList(courts, 'spec')];
         const tbl2 = (courts, caption) => `<div class="tw"><table><caption>${esc(caption)}</caption><thead><tr><th scope="col">ศาล</th><th scope="col">ประเภท</th><th scope="col">โทรศัพท์</th></tr></thead><tbody>
-${courtRows(courts).map((c) => `<tr><th scope="row">${esc(c.name)}</th><td>${esc(CAT_LABEL[catOf(c)])}${scopeTag(c) ? ` <span class="s">คดี${scopeTag(c)}</span>` : ''}</td><td class="num">${esc(c.phone) || '—'}</td></tr>`).join('\n')}
+${courtRows(courts).map((c) => `<tr><th scope="row">${courtA(c.name)}</th><td>${esc(CAT_LABEL[catOf(c)])}${scopeTag(c) ? ` <span class="s">คดี${scopeTag(c)}</span>` : ''}</td><td class="num">${esc(c.phone) || '—'}</td></tr>`).join('\n')}
 </tbody></table></div>`;
         const crimAll = split ? [] : firstNames(allCourts, 'criminal'), civAll = split ? [] : firstNames(allCourts, 'civil');
         const partsTxt = g.parts.map((x) => `${partTitle(x)}: ${firstNames(x.courts, 'criminal').join(', ') || '—'}`).join('; ');
@@ -586,6 +633,74 @@ ${g.subs.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td class="num">${es
         add({ type: 'dist', path: distPath(p, g), title: dTitle, description: dDesc, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], [p.name, provPath(p)], [dName, distPath(p, g)]], nav: 'jurisdiction', main: dmain, faq, robots: JUR_ROBOTS, lastmod: JUR_DATE, priority: '0.5' });
       }
     }
+    // ---------------- หน้ารายศาล: /jurisdiction/court/<slug>/ — ศาลนี้ครอบคลุมอำเภอ/เขตใดบ้าง (HTML สถิตล้วน) ----------------
+    for (const e of courtIdx.values()) {
+      if (!e.slug) continue;
+      const areas = [...e.areas.values()].map(({ p, hits }) => {
+        const total = p.dgroups.reduce((n, g) => n + g.parts.length, 0);
+        const byG = new Map();
+        for (const h of hits) { if (!byG.has(h.g)) byG.set(h.g, []); byG.get(h.g).push(h.part); }
+        const dists = [...byG.entries()].map(([g, parts]) => ({ g, partial: parts.length < g.parts.length, parts }));
+        return { p, whole: hits.length === total, dists };
+      }).sort((a, b) => a.p.name.localeCompare(b.p.name, 'th'));
+      const multi = areas.length > 1;
+      const one1 = areas[0];
+      const W = one1.p.W;
+      const unit = multi ? (areas.every((a) => a.whole) ? 'จังหวัด' : 'พื้นที่') : W.d;
+      const nDists = areas.reduce((n, a) => n + a.dists.length, 0);
+      const partTxt = (p, x) => (x.mode === 'เฉพาะ' ? `เฉพาะ${p.W.s}${x.names.join(', ')}` : x.mode === 'ยกเว้น' ? `ยกเว้น${p.W.s}${x.names.join(', ')}` : `ทั้ง${p.W.d}`);
+      const dLabel = (p, d) => `${p.W.d}${d.g.base}${d.partial || d.parts.some((x) => x.mode) ? ` (${d.parts.map((x) => partTxt(p, x)).join('; ')})` : ''}`;
+      const areaTxt = (a) => (a.whole ? `ทุก${a.p.W.d}ใน${a.p.where} (${fmt(a.dists.length)} ${a.p.W.d})` : `${a.p.where} ${a.dists.map((d) => dLabel(a.p, d)).join(', ')}`);
+      const summary = multi
+        ? `${fmt(areas.length)} จังหวัด ได้แก่ ${areas.map((a) => (a.whole ? a.p.name : `${a.p.name} (${fmt(a.dists.length)} ${a.p.W.d})`)).join(', ')}`
+        : one1.whole ? `ทุก${W.d}ใน${one1.p.where} รวม ${fmt(nDists)} ${W.d}` : `${fmt(nDists)} ${W.d}ใน${one1.p.where} ได้แก่ ${one1.dists.map((d) => dLabel(one1.p, d)).join(', ')}`;
+      const scopeTxt = e.scope === 'criminal' ? ' รับเฉพาะคดีอาญา' : e.scope === 'civil' ? ' รับเฉพาะคดีแพ่ง' : '';
+      const cases = {
+        main: `${e.name}เป็นศาลชั้นต้น${scopeTxt || ' รับฟ้องทั้งคดีแพ่งและคดีอาญา'} ที่ไม่อยู่ในอำนาจของศาลแขวงหรือศาลชำนัญพิเศษ`,
+        mag: `${e.name}เป็นศาลแขวง ตามข้อมูลของเว็บไซต์รับคดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท และคดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ ควรตรวจเกณฑ์ปัจจุบันก่อนยื่นฟ้อง`,
+        juv: `${e.name}รับคดีที่จำเลยเป็นเด็กหรือเยาวชน และคดีครอบครัว ตามกฎหมายจัดตั้งศาลเยาวชนและครอบครัว`,
+        spec: `${e.name}เป็นศาลชำนัญพิเศษ รับเฉพาะคดีประเภทที่กฎหมายจัดตั้งศาลกำหนด ไม่ใช่ศาลสำหรับคดีแพ่งหรือคดีอาญาทั่วไป`,
+        appeal: `${e.name}พิจารณาอุทธรณ์คำพิพากษาหรือคำสั่งของศาลชั้นต้นในเขต ไม่ใช่ศาลที่ยื่นฟ้องคดีครั้งแรก`,
+      }[e.cat];
+      const rows = areas.flatMap((a) => (multi && a.whole
+        ? [`<tr><th scope="row">${A(provPath(a.p), esc(a.p.name))}</th><td>ทุก${a.p.W.d} (${fmt(a.dists.length)} ${a.p.W.d})</td></tr>`]
+        : a.dists.map((d) => `<tr><th scope="row">${A(distPath(a.p, d.g), `${a.p.W.d}${esc(d.g.base)}`)}</th><td>${multi ? `${A(provPath(a.p), esc(a.p.name))} · ` : ''}${esc(d.parts.map((x) => partTxt(a.p, x)).join('; '))}</td></tr>`)));
+      const coNames = new Set();
+      for (const { hits } of e.areas.values()) for (const h of hits) for (const c of h.part.courts) if (one(c.name) !== e.key) coNames.add(one(c.name));
+      const co = [...coNames].map((n) => courtIdx.get(n)).filter((c) => c && c.slug).sort((a, b) => CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat) || a.name.localeCompare(b.name, 'th'));
+      const faq = [
+        [`${e.name}มีเขตอำนาจครอบคลุม${unit}ใดบ้าง?`, `ตามข้อมูลของสำนักงานศาลยุติธรรม ${e.name}มีเขตอำนาจครอบคลุม ${areas.map(areaTxt).join('; ')}`],
+        [`${e.name}รับคดีประเภทใด?`, cases],
+        ...(e.phone ? [[`เบอร์โทรศัพท์${e.name}คือเบอร์อะไร?`, `${e.name} โทรศัพท์ ${e.phone} ควรโทรสอบถามเวลาทำการและเอกสารที่ต้องใช้ก่อนเดินทางไปศาล`]] : []),
+        ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
+      ];
+      const h1 = `เขตอำนาจ${e.name} ครอบคลุม${unit}ใดบ้าง`;
+      const main = `
+    <p class="sp-eyebrow">เขตอำนาจศาล · ${esc(CAT_LABEL[e.cat])}</p>
+    <h1>${esc(h1)}</h1>
+    <p class="sp-lead">${esc(e.name)} มีเขตอำนาจครอบคลุม ${esc(summary)}${e.phone ? ` โทรศัพท์ ${esc(e.phone)}` : ''}</p>
+    <p class="sp-bar">${areas.slice(0, 3).map((a) => `<a class="link-arrow" href="${provPath(a.p)}">เขตอำนาจศาล${esc(a.p.where)}</a>`).join('')}<a class="link-arrow" href="/jurisdiction/">เขตอำนาจศาลทั้งประเทศ</a><a class="link-arrow" href="/procedure/">ขั้นตอนฟ้องคดี</a></p>
+    <h2 id="area">${unit === 'จังหวัด' ? 'จังหวัด' : `${W.d}`}ในเขตอำนาจของ${esc(e.name)}</h2>
+    <div class="tw"><table><caption>พื้นที่ในเขตอำนาจของ${esc(e.name)}</caption><thead><tr><th scope="col">${multi && areas.every((a) => a.whole) ? 'จังหวัด' : W.d}</th><th scope="col">ส่วนที่อยู่ในเขตอำนาจ</th></tr></thead><tbody>
+${rows.join('\n')}
+</tbody></table></div>
+    <div class="note warn"><p>${esc(asOfWarn)}</p></div>
+    <h2 id="cases">${esc(e.name)}รับคดีประเภทใด</h2>
+    <p>${esc(cases)} ดูหลักเลือกศาลเพิ่มเติมที่ <a href="/jurisdiction/#magistrate">ศาลแขวงกับศาลจังหวัดต่างกันอย่างไร</a> <a href="/jurisdiction/#civil">หลักเลือกศาลคดีแพ่ง</a> และ <a href="/jurisdiction/#criminal">หลักเลือกศาลคดีอาญา</a></p>
+    <div class="tw"><table><caption>ข้อมูลติดต่อ${esc(e.name)}</caption><tbody>
+<tr><th scope="row">ประเภทศาล</th><td>${esc(CAT_LABEL[e.cat])}${scopeTxt ? ` ·${esc(scopeTxt)}` : ''}</td></tr>
+<tr><th scope="row">โทรศัพท์</th><td class="num">${esc(e.phone) || '—'}</td></tr>
+<tr><th scope="row">พื้นที่</th><td>${esc(multi ? `${fmt(areas.length)} จังหวัด` : `${one1.p.where} ${fmt(nDists)} ${W.d}`)}</td></tr>
+</tbody></table></div>
+    ${co.length ? `<h2 id="other-courts">ศาลอื่นที่มีเขตอำนาจในพื้นที่เดียวกัน</h2><p>พื้นที่เดียวกันอาจมีศาลหลายประเภท เลือกศาลตามประเภทคดี ทุนทรัพย์ และอายุของจำเลย</p><ul>${co.map((c) => `<li>${A(courtPath(c), esc(c.name))} <span class="s">${esc(CAT_LABEL[c.cat])}${scopeTag(c) ? ` · คดี${scopeTag(c)}` : ''}</span></li>`).join('')}</ul>` : ''}
+    <h2>คำถามที่พบบ่อยเรื่อง${esc(e.name)}</h2>
+    ${qaHtml(faq)}
+    ${ctaBox('ร่างคำฟ้องถึงศาลที่ถูกต้อง', `เตรียมคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม หรือส่งเรื่องให้เจ้าหน้าที่ตรวจสอบเบื้องต้นก่อนยื่นต่อ${e.name}`, `${btn('/#drafting', 'ดูระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษา', 'ghost')}`)}
+    ${noteEdu}`;
+      const title = fit(60, `${h1}${BRAND}`, h1, `เขตอำนาจ${e.name}`, `เขตอำนาจ${trunc(e.name, 50)}`);
+      const description = trunc(`${e.name} มีเขตอำนาจครอบคลุม ${summary}${e.phone ? ` โทร ${e.phone}` : ''} พร้อมประเภทคดีที่รับและศาลอื่นในพื้นที่เดียวกัน`, 155);
+      add({ type: 'court', path: courtPath(e), title, description, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], ...(multi ? [] : [[one1.p.name, provPath(one1.p)]]), [e.name, courtPath(e)]], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, lastmod: JUR_DATE, priority: '0.6' });
+    }
     {
       const byRegion = new Map();
       for (const p of provs) { const r = p.region || 'อื่น ๆ'; if (!byRegion.has(r)) byRegion.set(r, []); byRegion.get(r).push(p); }
@@ -616,18 +731,23 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
 </tbody></table></div>`;
 
       const provDetails = (p) => `<details class="jx" id="p-${esc(p.slug)}"><summary><span class="jx-n">${esc(p.name)}</span><small>${fmt(p.nDist)} ${p.W.d} · ${fmt(p.dirList.length)} ศาล</small></summary>
-<ul class="jx-c">${p.dirList.map((c) => `<li><b>${esc(c.name)}</b> <span class="s">${esc(CAT_LABEL[c.cat])}${scopeTag(c) ? ` · คดี${scopeTag(c)}` : ''}</span> <span class="ph">โทร ${esc(c.phone) || '—'}</span> <span class="cv">${c.districts.size === p.nDist ? `ทุก${p.W.d}` : `${fmt(c.districts.size)} ${p.W.d}`}</span></li>`).join('')}</ul>
+<ul class="jx-c">${p.dirList.map((c) => `<li><b>${courtA(c.name)}</b> <span class="s">${esc(CAT_LABEL[c.cat])}${scopeTag(c) ? ` · คดี${scopeTag(c)}` : ''}</span> <span class="ph">โทร ${esc(c.phone) || '—'}</span> <span class="cv">${c.districts.size === p.nDist ? `ทุก${p.W.d}` : `${fmt(c.districts.size)} ${p.W.d}`}</span></li>`).join('')}</ul>
 <p class="jx-m"><a href="${provPath(p)}">ดูตารางศาลรายอำเภอ/เขต ${esc(p.where)} →</a></p></details>`;
       const faq = [
         ['ฟ้องคดีแพ่งต้องฟ้องที่ศาลไหน?', `คำฟ้องคดีแพ่งเสนอต่อศาลที่จำเลยมีภูมิลำเนาอยู่ในเขตศาล หรือศาลที่มูลคดีเกิดขึ้นในเขตศาล (ป.วิ.พ. มาตรา 4) ถ้าเป็นคดีเกี่ยวกับอสังหาริมทรัพย์ ให้เสนอต่อศาลที่ทรัพย์ตั้งอยู่ในเขต หรือศาลที่จำเลยมีภูมิลำเนาในเขต (ป.วิ.พ. มาตรา 4 ทวิ) ส่วนจะเป็นศาลแขวงหรือศาลจังหวัด/ศาลแพ่ง ดูจากทุนทรัพย์และประเภทคดี`],
         ['ฟ้องคดีอาญาต้องฟ้องที่ศาลไหน?', `คดีอาญาให้ชำระที่ศาลที่ความผิดเกิดขึ้นในเขตอำนาจ แต่ถ้าจำเลยมีที่อยู่ ถูกจับ หรือมีการสอบสวนในท้องที่อื่น ก็ชำระที่ศาลของท้องที่นั้นได้ (ป.วิ.อ. มาตรา 22) และให้ยื่นฟ้องต่อศาลใดศาลหนึ่งที่มีอำนาจ (ป.วิ.อ. มาตรา 157)`],
         ['สถานีตำรวจที่แจ้งความอยู่คนละเขตกับศาล ต้องฟ้องที่ศาลเดียวกับสถานีตำรวจหรือไม่?', `ไม่จำเป็นต้องเป็นเขตเดียวกัน เขตอำนาจสอบสวนของพนักงานสอบสวน (ที่เกิดเหตุ ที่อยู่ผู้ต้องหา หรือที่จับ) เป็นเรื่องการสอบสวน ไม่ใช่เขตอำนาจศาลที่รับฟ้อง เขตอำนาจศาลที่รับฟ้องดูตาม ป.วิ.อ. มาตรา 22 ไม่ใช่มาตรา 18`],
         ['ราษฎรฟ้องคดีอาญาเองต้องผ่านขั้นตอนอะไร?', `ผู้เสียหายมีอำนาจฟ้องคดีอาญาต่อศาลได้เอง (ป.วิ.อ. มาตรา 28(2)) โดยเลือกศาลตามหลักเดียวกับข้างต้น เมื่อราษฎรเป็นโจทก์ ศาลต้องไต่สวนมูลฟ้องก่อนว่าคดีมีมูลหรือไม่ แล้วจึงประทับฟ้อง (ป.วิ.อ. มาตรา 162) ถ้าศาลเห็นว่าฟ้องโดยไม่สุจริตหรือบิดเบือนข้อเท็จจริง อาจยกฟ้องและห้ามฟ้องเรื่องเดียวกันอีก (ป.วิ.อ. มาตรา 161/1)`],
+        ['จะรู้ได้อย่างไรว่าศาลแต่ละแห่งมีเขตอำนาจครอบคลุมอำเภอใดบ้าง?', `เขตอำนาจของศาลชั้นต้นกำหนดเป็นรายอำเภอ/เขต บางจังหวัดมีศาลจังหวัดมากกว่าหนึ่งแห่งและแบ่งอำเภอกัน ดูได้สองทาง คือเลือกจังหวัดและอำเภอ/เขตในเครื่องมือค้นหาด้านบน หรือเลือกชื่อศาลในหัวข้อค้นหาเขตอำนาจตามชื่อศาล ซึ่งแสดงอำเภอ/เขตทั้งหมดที่ศาลนั้นรับผิดชอบพร้อมเบอร์โทรศัพท์`],
         ['ศาลแขวงรับคดีแบบไหน?', `คดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท และคดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ อยู่ในอำนาจศาลแขวง (ตามข้อมูลในรายชื่อศาลของเว็บไซต์ ซึ่งส่วนของคดีอาญายังไม่ได้ยืนยันกับตัวบท ควรตรวจเกณฑ์ปัจจุบันก่อนยื่นฟ้อง)`],
         ['คดีแพ่งที่เกี่ยวเนื่องกับคดีอาญา ฟ้องที่ศาลไหน?', `ฟ้องคดีแพ่งที่เกี่ยวเนื่องกับคดีอาญาต่อศาลที่พิจารณาคดีอาญา หรือต่อศาลที่มีอำนาจชำระคดีแพ่งก็ได้ (ป.วิ.อ. มาตรา 40) และการฟ้องคดีอาญาไม่ตัดสิทธิผู้เสียหายที่จะฟ้องคดีแพ่งอีก (ป.วิ.อ. มาตรา 45)`],
         ['ฟ้องผิดศาลจะเป็นอย่างไร?', `กฎหมายห้ามเสนอคำฟ้องต่อศาลที่ไม่มีอำนาจ (ป.วิ.พ. มาตรา 2) ข้อมูลของเว็บไซต์ยังไม่ได้สรุปผลของการฟ้องผิดศาลไว้ละเอียด จึงควรตรวจเขตอำนาจให้แน่ใจก่อนยื่น หากไม่แน่ใจให้สอบถามศาลหรือทนายความ ในคดีอาญา เมื่อมีศาลหลายศาลที่มีอำนาจ โจทก์หรือจำเลยร้องขอให้โอนคดีไปศาลที่ความผิดเกิดในเขตได้ ศาลมีดุลพินิจ (ป.วิ.อ. มาตรา 23)`],
         ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
       ];
+      // ค้นหาตามชื่อศาล: ลิงก์ไปหน้าเขตอำนาจรายศาลทุกหน้าที่เผยแพร่ แยกตามประเภทศาล
+      const courtList = [...courtIdx.values()].filter((c) => c.slug && has(courtPath(c)));
+      const courtCover = (c) => { const a = [...c.areas.values()]; const n = a.reduce((k, x) => k + new Set(x.hits.map((h) => h.g)).size, 0); return a.length > 1 ? `${fmt(a.length)} จังหวัด` : `${a[0].p.name} · ${fmt(n)} ${a[0].p.W.d}`; };
+      const courtsHtml = CAT_ORDER.map((cat) => { const cs = courtList.filter((c) => c.cat === cat).sort((a, b) => a.name.localeCompare(b.name, 'th')); return cs.length ? `<h3>${esc(CAT_LABEL[cat])} (${fmt(cs.length)} ศาล)</h3><ul class="provgrid">${cs.map((c) => `<li><a href="${courtPath(c)}"><span>${esc(c.name)}</span><small>${esc(courtCover(c))}</small></a></li>`).join('')}</ul>` : ''; }).join('\n');
       const arts = ['online-case-overview', 'online-trading-fraud', 'online-defamation', 'online-trading-civil'].map((s) => articles.find((a) => a.slug === s)).filter(Boolean);
 
       const main = `
@@ -636,7 +756,7 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <p class="sp-lead">จะฟ้องคดีแพ่งหรือคดีอาญาต้องยื่นฟ้องที่ศาลไหน? เลือกประเภทคดี จังหวัด และอำเภอ/เขตด้านล่าง เพื่อค้นหาศาลชั้นต้น ศาลแขวง และศาลเยาวชนและครอบครัวที่มีเขตอำนาจในพื้นที่นั้น พร้อมเบอร์โทรศัพท์ศาล ข้อมูลครอบคลุม ${fmt(provs.length)} จังหวัด ${fmt(nDistAll)} อำเภอ/เขต</p>
     <h2 id="search" class="sp-tool-h">ค้นหาเขตอำนาจศาลตามอำเภอ/เขต</h2>
     <div class="jt-mount" data-jurisdiction-tool><p class="jt-nojs">เลือก<a href="#provinces">จังหวัดจากทั้ง ${fmt(provs.length)} จังหวัด</a>ด้านล่าง เพื่อดูตารางศาลแยกตามอำเภอ/เขตและอ่านหลักเลือกศาลของแต่ละจังหวัด</p></div>
-    <p class="sp-toc"><a href="#civil">ฟ้องคดีแพ่ง</a><a href="#criminal">ฟ้องคดีอาญา</a><a href="#magistrate">ศาลแขวง/ศาลจังหวัด</a><a href="#wrong-court">ฟ้องผิดศาล</a><a href="#examples">ตัวอย่างรายจังหวัด</a><a href="#provinces">ทั้ง ${fmt(provs.length)} จังหวัด</a><a href="#faq">คำถามที่พบบ่อย</a></p>
+    <p class="sp-toc"><a href="#civil">ฟ้องคดีแพ่ง</a><a href="#criminal">ฟ้องคดีอาญา</a><a href="#magistrate">ศาลแขวง/ศาลจังหวัด</a><a href="#wrong-court">ฟ้องผิดศาล</a><a href="#examples">ตัวอย่างรายจังหวัด</a><a href="#provinces">ทั้ง ${fmt(provs.length)} จังหวัด</a>${courtList.length ? '<a href="#courts">ค้นหาตามชื่อศาล</a>' : ''}<a href="#faq">คำถามที่พบบ่อย</a></p>
     <div class="note warn"><p>${esc(asOfWarn)}</p></div>
 
     <h2 id="civil">ฟ้องคดีแพ่งที่ศาลไหน</h2>
@@ -695,6 +815,10 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <h2 id="provinces">ศาลและเบอร์โทรศัพท์ครบ ${fmt(provs.length)} จังหวัด (${fmt(nDistAll)} อำเภอ/เขต)</h2>
     <p>กดชื่อจังหวัดเพื่อดูรายชื่อศาล เบอร์โทรศัพท์ และจำนวนอำเภอ/เขตที่ศาลนั้นรับผิดชอบ ตารางแยกรายอำเภอ/เขตอยู่ในหน้าของแต่ละจังหวัด รายชื่อรวมศาลทั่วประเทศ ${fmt(nCourts)} แห่ง</p>
     ${regs.map((r) => `<h3>${esc(r === 'กรุงเทพมหานคร' ? r : `ศาลชั้นต้น${r}`)}</h3><div class="jx-list">${byRegion.get(r).map((p) => provDetails(p)).join('')}</div>`).join('\n')}
+
+    ${courtList.length ? `<h2 id="courts">ค้นหาเขตอำนาจตามชื่อศาล (${fmt(courtList.length)} ศาล)</h2>
+    <p>รู้ชื่อศาลแล้วแต่ไม่แน่ใจว่าศาลนั้นครอบคลุมอำเภอ/เขตใด เลือกชื่อศาลด้านล่างเพื่อดูพื้นที่ในเขตอำนาจ ประเภทคดีที่รับ และเบอร์โทรศัพท์ของศาลนั้น</p>
+    ${courtsHtml}` : ''}
 
     <h2 id="faq">คำถามที่พบบ่อยเรื่องเขตอำนาจศาล</h2>
     ${qaHtml(faq)}

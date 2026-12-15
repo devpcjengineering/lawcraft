@@ -44,12 +44,13 @@ const listings = await (await import('./build-listings.js')).buildListings({ dis
 {
   const SITE = SITE_URL;
   const { packArticles } = await import('../server/articles-pack.js');
+  const { inSitemap } = await import('../shared/sitemap-policy.js');
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
   const urls = [
     ['/', today, 'weekly', '1.0'], ['/articles/', today, 'weekly', '0.8'], ['/portfolio/', today, 'weekly', '0.7'], ['/contact/', today, 'monthly', '0.6'], ['/privacy/', today, 'yearly', '0.3'], ['/service-fee/', today, 'monthly', '0.7'],
     ...listings.articles.map((a) => [`/articles/${encodeURIComponent(a.slug)}/`, today, 'monthly', '0.7']),
     ...Array.from({ length: listings.pages - 1 }, (_, i) => [`/articles/page/${i + 2}/`, today, 'weekly', '0.5']),
-    ...seo.urls.map((u) => [u.path, today, 'monthly', u.priority]),
+    ...seo.urls.filter((u) => inSitemap(u.path)).map((u) => [u.path, today, 'monthly', u.priority]),
   ];
   const x = (s) => s.replace(/&/g, '&amp;');
   // ไฟล์สถิตเป็นสำรองบน Cloudflare (Vercel ยัง rewrite /sitemap.xml ไปที่ api/sitemap.js ตามเดิม — รวมบทความที่แอดมินเพิ่มสด ๆ)

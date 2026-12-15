@@ -337,3 +337,38 @@
 .ar-pager a:hover { background: color-mix(in srgb, var(--blue, #0071e3) 12%, var(--bg-alt)); }
 .ar-pager a:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue, #0071e3) 70%, transparent); outline-offset: 2px; }
 .ar-pager [aria-current] { background: var(--ink); color: var(--bg, #fff); }
+
+/* ฟอร์มให้จัดหานายประกัน (บทความประกันตัว) */
+.bf-jump { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 0 0 32px; padding: 16px 20px; border-radius: 18px; background: var(--bg-alt); font-weight: 600; }
+.bf-jump .btn-pill { text-decoration: none; }
+.bf { scroll-margin-top: 70px; }
+.bf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; }
+.bf-form { padding: clamp(18px, 3vw, 30px); border-radius: 24px; background: var(--bg-alt); }
+.bf-form[hidden], .bf-done[hidden], .bf-form [hidden] { display: none; }
+.bf-f { display: grid; gap: 6px; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; }
+.bf-form .wide, .bf-h { grid-column: 1 / -1; }
+.bf-h { margin: 14px 0 -4px; font-size: 19px; line-height: 1.4; }
+.bf-h:first-child { margin-top: 0; }
+.bf-form p.bf-hint { margin: -6px 0 0; }
+.bf-g { border-radius: 16px; box-shadow: 0 0 0 1px var(--line) inset; }
+.bf-g summary { padding: 14px 18px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.bf-g summary span { font-weight: 400; color: var(--ink-2); }
+.bf-g .bf-grid { padding: 4px 18px 20px; }
+.bf-f > label:not(.bf-chk), .bf-f > legend { font-size: 15.5px; font-weight: 600; padding: 0; }
+.bf-f em { font-style: normal; color: var(--err); }
+.bf-form input:not([type=checkbox], [type=radio]), .bf-form select, .bf-form textarea { width: 100%; min-height: 50px; border: 0; border-radius: 12px; padding: 12px 14px; background: var(--card); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.5; box-shadow: 0 0 0 1px var(--line) inset; }
+.bf-form textarea { resize: vertical; }
+.bf-form :is(input, select, textarea):focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 55%, transparent); outline-offset: 1px; }
+.bf-form [aria-invalid=true] { box-shadow: 0 0 0 2px var(--err) inset !important; }
+.bf-needs { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 6px; }
+.bf-needs label, .bf-chk { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; padding: 6px 0; font-size: 15.5px; line-height: 1.6; cursor: pointer; }
+.bf-form :is(input[type=checkbox], input[type=radio]) { flex: none; width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--blue); }
+.bf-hint { font-size: 13.5px; line-height: 1.6; color: var(--ink-3); }
+.bf-err, .bf-status { margin: 0; font-size: 14px; line-height: 1.5; font-weight: 500; color: var(--err); }
+.bf-form .btn-pill { justify-self: start; min-height: 50px; }
+.bf-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.bf-done { padding: 28px; border-radius: 24px; background: var(--bg-alt); }
+.bf-done h3 { margin: 0 0 6px; font-size: 22px; }
+.bf-done p { margin: 0; }
+@media (max-width: 640px) { .bf-grid { grid-template-columns: minmax(0, 1fr); } .bf-form .btn-pill, .bf-jump .btn-pill { width: 100%; text-align: center; } }
+@media print { .bf, .bf-jump { display: none; } }
