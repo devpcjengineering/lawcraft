@@ -748,15 +748,25 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
       const courtList = [...courtIdx.values()].filter((c) => c.slug && has(courtPath(c)));
       const courtCover = (c) => { const a = [...c.areas.values()]; const n = a.reduce((k, x) => k + new Set(x.hits.map((h) => h.g)).size, 0); return a.length > 1 ? `${fmt(a.length)} จังหวัด` : `${a[0].p.name} · ${fmt(n)} ${a[0].p.W.d}`; };
       const courtsHtml = CAT_ORDER.map((cat) => { const cs = courtList.filter((c) => c.cat === cat).sort((a, b) => a.name.localeCompare(b.name, 'th')); return cs.length ? `<h3>${esc(CAT_LABEL[cat])} (${fmt(cs.length)} ศาล)</h3><ul class="provgrid">${cs.map((c) => `<li><a href="${courtPath(c)}"><span>${esc(c.name)}</span><small>${esc(courtCover(c))}</small></a></li>`).join('')}</ul>` : ''; }).join('\n');
+      // จุดที่สับสนบ่อย (สรุปจากข้อมูลรายอำเภอ): จังหวัดที่มีศาลจังหวัดมากกว่าหนึ่งแห่ง และอำเภอ/เขตที่แบ่งเขตอำนาจตามตำบล/แขวง
+      const partTxt2 = (p, x) => (x.mode === 'เฉพาะ' ? `เฉพาะ${p.W.s}${x.names.join(', ')}` : x.mode === 'ยกเว้น' ? `ยกเว้น${p.W.s}${x.names.join(', ')}` : `ทั้ง${p.W.d}`);
+      const multiOf = (p) => (p.bkk ? [] : p.dirList.filter((c) => c.cat === 'main' && /^ศาลจังหวัด/.test(c.name) && c.districts.size < p.nDist));
+      const multiProvs = provs.filter((p) => multiOf(p).length >= 2);
+      const multiRows = multiProvs.flatMap((p) => { const cs = multiOf(p); return cs.map((c, i) => { const e = courtIdx.get(one(c.name)); const ds = [...new Set((e?.areas.get(p.name)?.hits || []).map((h) => h.g.base))]; return `<tr>${i ? '' : `<th scope="row" rowspan="${cs.length}">${A(provPath(p), esc(p.name))}</th>`}<td>${courtA(c.name)}</td><td>${esc(ds.map((x) => `${p.W.d}${x}`).join(', '))}</td></tr>`; }); });
+      const nMulti = multiProvs.length;
+      const splitRows = provs.flatMap((p) => p.dgroups.filter((g) => g.parts.some((x) => x.mode)).map((g) => `<tr><th scope="row">${A(distPath(p, g), `${p.W.d}${esc(g.base)}`)}<span class="s">${esc(p.name)}</span></th><td><ul>${g.parts.map((x) => `<li><b>${esc(partTxt2(p, x))}</b> — ${[...new Set(x.courts.filter((c) => ['main', 'mag'].includes(catOf(c))).map((c) => one(c.name)))].map((n) => courtA(n)).join(', ') || '—'}</li>`).join('')}</ul></td></tr>`));
       const arts = ['online-case-overview', 'online-trading-fraud', 'online-defamation', 'online-trading-civil'].map((s) => articles.find((a) => a.slug === s)).filter(Boolean);
 
       const main = `
     <p class="sp-eyebrow">เขตอำนาจศาล</p>
     <h1>เขตอำนาจศาล: ฟ้องคดีแพ่ง คดีอาญา ที่ศาลไหน ค้นหาศาลที่รับฟ้องตามอำเภอ/เขต</h1>
     <p class="sp-lead">จะฟ้องคดีแพ่งหรือคดีอาญาต้องยื่นฟ้องที่ศาลไหน? เลือกประเภทคดี จังหวัด และอำเภอ/เขตด้านล่าง เพื่อค้นหาศาลชั้นต้น ศาลแขวง และศาลเยาวชนและครอบครัวที่มีเขตอำนาจในพื้นที่นั้น พร้อมเบอร์โทรศัพท์ศาล ข้อมูลครอบคลุม ${fmt(provs.length)} จังหวัด ${fmt(nDistAll)} อำเภอ/เขต</p>
+    <h2 id="picker" class="sp-tool-h">ตัวช่วยเลือกศาล: จำเลยอยู่ที่หนึ่ง เหตุเกิดอีกที่หนึ่ง ฟ้องได้ที่ศาลไหนบ้าง</h2>
+    <p>กฎหมายให้เลือกฟ้องได้มากกว่าหนึ่งศาล ใส่อำเภอ/เขตที่จำเลยอยู่และที่เกิดเหตุ ระบบจะแสดงทุกศาลที่ฟ้องได้ พร้อมเหตุผลตามกฎหมาย เบอร์โทรศัพท์ และบอกว่าเป็นคดีของศาลแขวงหรือศาลจังหวัด</p>
+    <div class="jt-mount" data-court-picker data-src="/jurisdiction-data/finder.json"><p class="jt-nojs">ดู<a href="#multi-court">จังหวัดที่มีศาลจังหวัดมากกว่าหนึ่งแห่ง</a> หรือเลือก<a href="#courts">ชื่อศาล</a>ด้านล่าง</p></div>
     <h2 id="search" class="sp-tool-h">ค้นหาเขตอำนาจศาลตามอำเภอ/เขต</h2>
     <div class="jt-mount" data-jurisdiction-tool><p class="jt-nojs">เลือก<a href="#provinces">จังหวัดจากทั้ง ${fmt(provs.length)} จังหวัด</a>ด้านล่าง เพื่อดูตารางศาลแยกตามอำเภอ/เขตและอ่านหลักเลือกศาลของแต่ละจังหวัด</p></div>
-    <p class="sp-toc"><a href="#civil">ฟ้องคดีแพ่ง</a><a href="#criminal">ฟ้องคดีอาญา</a><a href="#magistrate">ศาลแขวง/ศาลจังหวัด</a><a href="#wrong-court">ฟ้องผิดศาล</a><a href="#examples">ตัวอย่างรายจังหวัด</a><a href="#provinces">ทั้ง ${fmt(provs.length)} จังหวัด</a>${courtList.length ? '<a href="#courts">ค้นหาตามชื่อศาล</a>' : ''}<a href="#faq">คำถามที่พบบ่อย</a></p>
+    <p class="sp-toc"><a href="#picker">ตัวช่วยเลือกศาล</a>${multiRows.length ? '<a href="#multi-court">จังหวัดที่มีหลายศาล</a>' : ''}${splitRows.length ? '<a href="#split">อำเภอที่แบ่งตามตำบล</a>' : ''}<a href="#civil">ฟ้องคดีแพ่ง</a><a href="#criminal">ฟ้องคดีอาญา</a><a href="#magistrate">ศาลแขวง/ศาลจังหวัด</a><a href="#wrong-court">ฟ้องผิดศาล</a><a href="#examples">ตัวอย่างรายจังหวัด</a><a href="#provinces">ทั้ง ${fmt(provs.length)} จังหวัด</a>${courtList.length ? '<a href="#courts">ค้นหาตามชื่อศาล</a>' : ''}<a href="#faq">คำถามที่พบบ่อย</a></p>
     <div class="note warn"><p>${esc(asOfWarn)}</p></div>
 
     <h2 id="civil">ฟ้องคดีแพ่งที่ศาลไหน</h2>
@@ -812,6 +822,17 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <p>ตัวอย่างจากข้อมูลรายอำเภอ/เขต: ศาลที่มีเขตอำนาจต่างกันไปตามพื้นที่ แม้อยู่จังหวัดเดียวกัน เลือกจังหวัดเพื่อดูตารางครบทุกอำเภอ/เขต</p>
     ${exTbl}
 
+    ${multiRows.length ? `<h2 id="multi-court">จังหวัดที่มีศาลจังหวัดมากกว่าหนึ่งแห่ง (${fmt(nMulti)} จังหวัด)</h2>
+    <p>จุดที่ยื่นฟ้องผิดศาลบ่อยคือเข้าใจว่าทั้งจังหวัดขึ้นศาลจังหวัดเดียว ใน ${fmt(nMulti)} จังหวัดต่อไปนี้มีศาลจังหวัดมากกว่าหนึ่งแห่งและแบ่งอำเภอกันรับผิดชอบ ตารางนี้สรุปจากข้อมูลรายอำเภอของสำนักงานศาลยุติธรรม</p>
+    <div class="tw"><table><caption>ศาลจังหวัดและอำเภอที่รับผิดชอบ ในจังหวัดที่มีศาลจังหวัดมากกว่าหนึ่งแห่ง</caption><thead><tr><th scope="col">จังหวัด</th><th scope="col">ศาล</th><th scope="col">อำเภอในเขตอำนาจ</th></tr></thead><tbody>
+${multiRows.join('\n')}
+</tbody></table></div>` : ''}
+    ${splitRows.length ? `<h2 id="split">อำเภอ/เขตที่แบ่งเขตอำนาจศาลตามตำบล/แขวง (${fmt(splitRows.length)} แห่ง)</h2>
+    <p>อำเภอ/เขตส่วนใหญ่ขึ้นศาลเดียวทั้งพื้นที่ แต่ ${fmt(splitRows.length)} แห่งต่อไปนี้ถูกแบ่งตามตำบล/แขวง ต้องดูให้ถึงระดับตำบล/แขวงของที่เกิดเหตุหรือที่อยู่จำเลยก่อนเลือกศาล</p>
+    <div class="tw"><table><caption>อำเภอ/เขตที่แบ่งเขตอำนาจศาลตามตำบล/แขวง</caption><thead><tr><th scope="col">อำเภอ/เขต</th><th scope="col">ส่วนของพื้นที่และศาลที่รับฟ้อง</th></tr></thead><tbody>
+${splitRows.join('\n')}
+</tbody></table></div>` : ''}
+
     <h2 id="provinces">ศาลและเบอร์โทรศัพท์ครบ ${fmt(provs.length)} จังหวัด (${fmt(nDistAll)} อำเภอ/เขต)</h2>
     <p>กดชื่อจังหวัดเพื่อดูรายชื่อศาล เบอร์โทรศัพท์ และจำนวนอำเภอ/เขตที่ศาลนั้นรับผิดชอบ ตารางแยกรายอำเภอ/เขตอยู่ในหน้าของแต่ละจังหวัด รายชื่อรวมศาลทั่วประเทศ ${fmt(nCourts)} แห่ง</p>
     ${regs.map((r) => `<h3>${esc(r === 'กรุงเทพมหานคร' ? r : `ศาลชั้นต้น${r}`)}</h3><div class="jx-list">${byRegion.get(r).map((p) => provDetails(p)).join('')}</div>`).join('\n')}
@@ -845,7 +866,7 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
       add({
         type: 'hub', path: '/jurisdiction/', title: hubTitle,
         description: hubDesc,
-        crumbs: [['เขตอำนาจศาล', '/jurisdiction/']], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, ldExtra: hubApp, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.9'
+        crumbs: [['เขตอำนาจศาล', '/jurisdiction/']], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, ldExtra: hubApp, scripts: ['/site/jurisdiction-page.js', '/site/court-picker.js'], lastmod: JUR_DATE, priority: '0.9'
       });
     }
     return pages;
@@ -878,6 +899,14 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
       fs.writeFileSync(path.join(dd, `${p.slug}.json`), JSON.stringify({ province: gp, jur: { asOf: D.jurisdiction?.asOf, provinces: jurP[p.name] ? { [p.name]: jurP[p.name] } : {} } }));
     }
     fs.writeFileSync(path.join(dd, 'courts.json'), JSON.stringify(D.courts));
+    // ข้อมูลของตัวช่วยเลือกศาล (public/site/court-picker.js): ศาลชั้นต้น ศาลแขวง ศาลเยาวชนฯ ของแต่ละอำเภอ/เขต แยกตามส่วนที่แบ่งตามตำบล/แขวง
+    {
+      const cList = [], cAt = new Map();
+      const ci = (c) => { const k = one(c.name); if (!cAt.has(k)) { const e = courtIdx.get(k); cAt.set(k, cList.length); cList.push([k, e?.slug && pathSet.has(courtPath(e)) ? courtPath(e) : '', c.phone || '', catOf(c), c.scope || '']); } return cAt.get(k); };
+      const pt = (p, x) => (x.mode === 'เฉพาะ' ? `เฉพาะ${p.W.s}${x.names.join(', ')}` : x.mode === 'ยกเว้น' ? `ยกเว้น${p.W.s}${x.names.join(', ')}` : `ทั้ง${p.W.d}`);
+      const places = provs.flatMap((p) => p.dgroups.filter((g) => pathSet.has(`/jurisdiction/${p.slug}/${g.slug}/`)).map((g) => [`${p.W.d}${g.base}`, p.name, `/jurisdiction/${p.slug}/${g.slug}/`, g.parts.map((x) => [pt(p, x), [...new Set(x.courts.filter((c) => ['main', 'mag', 'juv'].includes(catOf(c))).map(ci))]])]));
+      fs.writeFileSync(path.join(dd, 'finder.json'), JSON.stringify({ courts: cList, places }));
+    }
   }
 
   // ---------- ดัชนีลิงก์ของบล็อกบริบทหน้าฎีกา (api/_px-context.js อ่านตอนมีคนเปิดหน้า) ----------
