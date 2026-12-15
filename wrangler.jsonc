@@ -24,7 +24,7 @@
   "hyperdrive": [
     { "binding": "HYPERDRIVE", "id": "3b557e2dc15243b0894d3f6d35f6c271" }
   ],
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": true,
   "observability": {
     "enabled": true,
