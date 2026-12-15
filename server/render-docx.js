@@ -329,7 +329,10 @@ function blockToDocx(b) {
       }
       return out;
     }
-    case 'flip': return [new Paragraph({ alignment: AlignmentType.RIGHT, children: [txt('(พลิก)')] })];
+    case 'flip':
+      // มี runs = “ศาล …” ชิดซ้าย และ “(พลิก)” ชิดขอบขวาในบรรทัดเดียวกัน (แท็บขวา)
+      if (b.runs) return [para([...b.runs.map((r) => run(r, {})), txt('\t'), txt('(พลิก)')], { opts: { tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()) }] }, after: 60 + mmToTwip(L['body.gap']) })];
+      return [new Paragraph({ alignment: AlignmentType.RIGHT, children: [txt('(พลิก)')] })];
     case 'rule': return [new Paragraph({ border: { bottom: LINE }, spacing: { before: Math.round(200 * FIT), after: Math.round(100 * FIT) }, children: [], ...paraMark() })];
     case 'lines': {
       const side = b.center ? mmToTwip(textWidthMm() * 0.06) : 0;

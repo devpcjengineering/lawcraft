@@ -96,8 +96,8 @@ function personRows(p, role, o = {}) {
     rows.push(row([{ label: 'สำนักงานตั้งอยู่เลขที่', value: v(a.no), w: 0 }, { label: 'หมู่ที่', value: v(a.moo), w: 45 }]));
   } else if (!o.complaint) {
     rows.push(
-      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 0 }]),
-      row([{ label: 'เชื้อชาติ', value: v(p.ethnicity), w: 24 }, { label: 'สัญชาติ', value: v(p.nationality), w: 25 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }]),
+      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]), // เชื้อชาติต่อท้ายช่องเลขบัตรในบรรทัดเดียวกัน (ตามที่ผู้ใช้กำหนด)
+      row([{ label: 'สัญชาติ', value: v(p.nationality), w: 32 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }]),
       row([{ label: 'อายุ', value: v(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
     );
   } else {
@@ -929,9 +929,9 @@ function tplRuns(raw, vars) {
 }
 
 /** แม่แบบหลายบรรทัด → ย่อหน้า (บรรทัดแรกย่อหน้า 1.5 ซม. บรรทัดถัดไปชิดซ้ายตามแบบพิมพ์ศาล); lead = runs นำหน้าย่อหน้าแรก */
-function tplParas(raw, vars, lead = []) {
+function tplParas(raw, vars, lead = [], first = 1.5) {
   return String(raw).split(/\n+/).map((s) => s.trim()).filter(Boolean)
-    .map((s, i) => p([...(i ? [] : lead), ...tplRuns(s, vars)], { indent: i ? 0 : 1.5, justify: true }));
+    .map((s, i) => p([...(i ? [] : lead), ...tplRuns(s, vars)], { indent: i ? 0 : first, justify: true }));
 }
 
 /** ที่อยู่ผู้รับหมายตามช่องของแบบพิมพ์ศาล — ไม่มีข้อมูลเลยให้เว้นเป็นจุดไข่ปลาให้เขียนเติม */
@@ -1010,17 +1010,19 @@ function witnessSummonsDoc(c, data, g) {
   blocks.push(
     p([t(crim ? 'หมายถึง ' : 'ถึง '), holderName ? val(holderName) : dots(60), ...(holderPos ? [t(' '), val(holderPos)] : [])], { indent: 0 }), // ชื่อ + ตำแหน่ง ต่อกันบรรทัดเดียว
     ...(legacyOnly && !String(w0.phone || '').trim() ? [] : [p(witnessAddrRuns(w0, !legacyOnly), { indent: 0, justify: true })]),
-    ...tplParas(ft('wsum.item.cite'), { items: [t(ITEMS_REF)] }, [...citeByRunsItem(c), t(' ')]),
+    // ตามแบบพิมพ์ศาล: “ด้วย … โดย … ทนายความ …” ชิดซ้ายบรรทัดหนึ่ง · “อ้าง … ซึ่งมีอยู่ที่ท่านเป็นพยาน” ชิดซ้ายอีกบรรทัด · “เพราะฉะนั้น” ย่อหน้า
+    p(citeByRunsItem(c), { indent: 0, justify: true }),
+    ...tplParas(ft('wsum.item.cite'), { items: [t(ITEMS_REF)] }, [], 0),
     ...tplParas(ft(crim ? 'wsum.item.deliver.criminal' : 'wsum.item.deliver.civil'), { items: [t(ITEMS_REF)], court, date: dateRuns(h.hd) }),
     sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
-    p([t('ศาล '), courtVal], { indent: 0 }),
+    { t: 'flip', runs: [t('ศาล '), courtVal] }, // “(พลิก)” อยู่ขวาสุดของบรรทัด “ศาล …” ตามแบบพิมพ์
     p([t('โทรศัพท์ '), phone ? val(phone) : dots(14)], { indent: 0 }),
-    { t: 'flip' },
     { t: 'rule' },
     { t: 'center', text: `ใบรับ${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}พยานเอกสารหรือพยานวัตถุ`, u: true },
-    p([t(BLANK_DATE + ' ข้าพเจ้า '), holderName ? val(holderName) : dots(24), ...(holderPos ? [t(' '), val(holderPos)] : []), t(` ได้รับ${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}พยานเอกสารหรือพยานวัตถุของศาล`), courtVal, t(' ซึ่งได้กำหนดให้ข้าพเจ้าส่ง '),
+    p([t(BLANK_DATE)], { indent: 1.5 }), // วันที่แยกบรรทัด แล้ว “ข้าพเจ้า …” ขึ้นบรรทัดใหม่ชิดซ้าย
+    p([t('ข้าพเจ้า '), holderName ? val(holderName) : dots(24), ...(holderPos ? [t(' '), val(holderPos)] : []), t(` ได้รับ${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}พยานเอกสารหรือพยานวัตถุของศาล`), courtVal, t(' ซึ่งได้กำหนดให้ข้าพเจ้าส่ง '),
       val(kindLabel), t(`ตามรายละเอียดท้าย${mark}นี้`),
-      t(' ไปประกอบการพิจารณา ในคดีระหว่าง '), val(pName), t(' โจทก์ '), val(allD), t(' จำเลย ก่อน'), ...dateRuns(h.hd), t(' ไว้แล้ว')], { indent: 1.5, justify: true }),
+      t(' ไปประกอบการพิจารณา ในคดีระหว่าง '), val(pName), t(' โจทก์ '), val(allD), t(' จำเลย ก่อน'), ...dateRuns(h.hd), t(' ไว้แล้ว')], { indent: 0, justify: true }),
     sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true),
     { t: 'pagebreak' },
     { t: 'center', text: 'คำเตือน', u: true, b: true },

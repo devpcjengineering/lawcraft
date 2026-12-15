@@ -202,7 +202,7 @@ const bailFields = (pre, list) => list.map(([k, label, max, type, wide]) => {
 const BAIL_NEEDS = ['จัดหานายประกัน', 'กรมธรรม์ประกันอิสรภาพ', 'พาเข้ามอบตัว', 'ทนายความในคดี'];
 const bailFormHtml = () => `<section id="bail-form" class="ar-sec bf">
   <h2>ให้ LawCraft จัดหานายประกัน</h2>
-  <p>กรอกข้อมูลคดี จำเลย และคนค้ำ ทีมงาน LawCraft จะโทรกลับและช่วยจัดหานายประกันให้ รวมถึงพาเข้ามอบตัวถ้าต้องการ เรื่องเร่งด่วนโทร <a href="tel:0962963999">096-296-3999</a></p>
+  <p>กรอกข้อมูลคดี จำเลย และคนค้ำ ทีมงาน LawCraft จะโทรกลับและช่วยจัดหานายประกันให้ รวมถึงพาเข้ามอบตัวถ้าต้องการ ค่าประกันตัวคิดร้อยละ 17 ของวงเงินประกัน (โดยปกติวงเงินอยู่ที่หลักแสนบาทขึ้นไป) เรื่องเร่งด่วนโทร <a href="tel:0962963999">096-296-3999</a></p>
   <form id="bailForm" class="bf-form bf-grid" novalidate>
     <h3 class="bf-h">ผู้ติดต่อ</h3>
     <div class="bf-f"><label for="bf-name">ชื่อผู้ติดต่อ <em aria-hidden="true">*</em></label><input id="bf-name" name="name" type="text" required maxlength="120" autocomplete="name" aria-describedby="bf-e-name"><small class="bf-err" id="bf-e-name" hidden></small></div>
