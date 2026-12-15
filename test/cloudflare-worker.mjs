@@ -38,3 +38,11 @@ assert.equal(r('/consult/').type, 'asset');
 assert.equal(r('/api/unknown-thing').type, 'api-unknown');
 
 console.log('cloudflare-worker OK');
+
+// ไฟล์ js/css ต้องถามเซิร์ฟเวอร์ทุกครั้ง (no-cache) ไม่งั้นช่วง deploy ผู้ใช้ติดโค้ดเก่าและกล่องเวอร์ชันใหม่วนค้าง
+{
+  const { readFileSync } = await import('node:fs');
+  const rules = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8').split(/\r?\n/).filter((l) => /Cache-Control/.test(l));
+  assert.equal(rules.length, 5);
+  assert.ok(rules.every((l) => l.trim() === 'Cache-Control: no-cache'), rules.join());
+}

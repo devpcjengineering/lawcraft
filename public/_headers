@@ -15,18 +15,18 @@
   X-Frame-Options: DENY
   X-Robots-Tag: noindex, nofollow
 
-# ห้ามใช้ immutable: ระหว่าง deploy กระจาย ลิงก์ ?v=ใหม่ อาจได้ไฟล์เก่า ถ้าแคชเป็นปีผู้ใช้จะติดเวอร์ชันเก่าจนล้างแคชเอง — 10 นาทีแล้วตรวจ ETag
+# ห้ามใช้ immutable: ระหว่าง deploy กระจาย ลิงก์ ?v=ใหม่ อาจได้ไฟล์เก่า ถ้าแคชเป็นปีผู้ใช้จะติดเวอร์ชันเก่าจนล้างแคชเอง — no-cache = เก็บไว้ได้แต่ถาม ETag ทุกครั้ง รีเฟรชปกติจึงได้ไฟล์ล่าสุดเสมอ
 /css/*
-  Cache-Control: public, max-age=600, must-revalidate
+  Cache-Control: no-cache
 
 /js/*
-  Cache-Control: public, max-age=600, must-revalidate
+  Cache-Control: no-cache
 
 /site/*
-  Cache-Control: public, max-age=600, must-revalidate
+  Cache-Control: no-cache
 
 /shared/*
-  Cache-Control: public, max-age=600, must-revalidate
+  Cache-Control: no-cache
 
 /*.ttf
-  Cache-Control: public, max-age=600, must-revalidate
+  Cache-Control: no-cache

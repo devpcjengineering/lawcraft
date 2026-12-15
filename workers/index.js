@@ -41,7 +41,7 @@ function json(status, obj, extra = {}) {
 
 function cacheFor(url) {
   if (url.searchParams.has('v') && /\.(js|css|json|ttf)$/i.test(url.pathname)) {
-    return { 'Cache-Control': 'public, max-age=600, must-revalidate' }; // ไม่ใช้ immutable — เหตุผลใน public/_headers
+    return { 'Cache-Control': 'no-cache' }; // ไม่ใช้ immutable — เหตุผลใน public/_headers
   }
   if (/\.(ttf|png|svg|ico)$/i.test(url.pathname)) {
     return { 'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800' };
