@@ -10,7 +10,8 @@ import {
   MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, docDate, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor } from '/shared/docs.js';
+import { amendmentsOf, lastAmendment, amendMotionOf, amendTitle, startAmendment, addAmendMotion, cancelLastAmendment, fillAmendMotion } from '/shared/amend.js';
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
@@ -70,7 +71,7 @@ function postFilingCard() {
     ${group('เลขคดี (ศาลเป็นผู้กรอก — เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
-    <p class="hint hint-row flush">วันที่พิมพ์บนเอกสารฉบับใหม่ปรับได้ที่ “วันที่ยื่นเอกสาร” ด้านล่าง · พิมพ์ “อ.123/2569” ในช่องเลขก็ได้ ระบบแยกปีไปช่องปีของเลขนั้นให้ · พิมพ์เลขไทยหรือเลขอารบิกก็ได้ เอกสารจะออกเป็นเลขไทย</p>
+    <p class="hint hint-row flush">วันที่พิมพ์บนเอกสารฉบับใหม่ปรับได้ที่ “วันที่ยื่นเอกสาร” และ “วันที่คำร้อง” ในหน้านี้ · พิมพ์ “อ.123/2569” ในช่องเลขก็ได้ ระบบแยกปีไปช่องปีของเลขนั้นให้ · พิมพ์เลขไทยหรือเลขอารบิกก็ได้ เอกสารจะออกเป็นเลขไทย</p>
     <div class="toolbar tight pf-go">
       <button type="button" class="btn outline" data-act="goTab" data-tab="witness">${icon('plus', { size: 16 })}พยาน / บัญชีพยานเพิ่มเติม</button>
       <button type="button" class="btn outline" data-act="goTab" data-tab="motions">${icon('file', { size: 16 })}คำร้อง / คำแถลง</button>
@@ -116,6 +117,7 @@ function eventsPanel() {
     ${list.length ? `<ul class="ev-list">${list.map(row).join('')}</ul>` : '<p class="hint">ยังไม่มีวันนัด — วันนัดไต่สวนและกำหนดอุทธรณ์จะขึ้นที่นี่เองเมื่อกรอกในหน้านั้น</p>'}
     <div class="toolbar"><button type="button" class="btn outline" data-act="addEvent">${icon('plus', { size: 16 })}<span>เพิ่มวันนัด / กำหนดส่ง</span></button></div></div>`;
 }
+actions.resetDate = (el) => { setPath(S.c, el.dataset.path, { d: '', m: '', y: '' }); rerender(); hooks.changed(); };
 actions.addEvent = () => { (S.c.events ||= []).push(newEvent(uid())); rerender(); hooks.changed(); };
 actions.delEvent = (el) => { S.c.events.splice(+el.dataset.i, 1); rerender(); hooks.changed(); };
 
@@ -139,7 +141,8 @@ function tabCaseDefendant() {
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
       ${field('วันที่รับฟ้อง', 'receivedDate', { cls: 's6', type: 'date', hint: 'วันที่จำเลยได้รับฟ้อง/หมายเรียก — ใช้ประกอบการนับกำหนดยื่นคำให้การ' })}
-      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12' })}`)}
+      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน คำให้การ อุทธรณ์ หมายเรียก และเอกสารอื่น' })}
+      ${dateFields('motionDate', 'วันที่คำร้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำร้อง คำแถลง คำขอ และคำร้องขอหมายเรียกพยาน · แก้เฉพาะฉบับได้ในหน้าคำร้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}`)}
     ${group('เลขคดี (เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
@@ -169,7 +172,9 @@ function tabCase() {
       <small class="hint">${crim ? 'ฟ้องตาม ป.วิ.อ. มาตรา 28(2) — ศาลต้องไต่สวนมูลฟ้องก่อนประทับฟ้อง (ม.162)' : 'ฟ้องตาม ป.วิ.พ. — ระบุทุนทรัพย์เพื่อคำนวณค่าขึ้นศาล'}</small></div>${civilKindField()}`)}
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
-      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12' })}`)}
+      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน หมายนัด หมายเรียก และเอกสารอื่นที่ไม่ใช่คำฟ้องหรือคำร้อง' })}
+      ${dateFields('fileDate', 'วันที่ยื่นฟ้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำฟ้อง เอกสารแนบท้ายคำฟ้อง และคำร้องส่งหมายที่ยื่นพร้อมฟ้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}
+      ${dateFields('motionDate', 'วันที่คำร้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำร้อง คำแถลง คำขอ และคำร้องขอหมายเรียกพยาน · แก้เฉพาะฉบับได้ในหน้าคำร้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
   ${filed ? '' : postFilingCard()}
   ${crim ? `
@@ -748,7 +753,8 @@ function tailPanel() {
     ${on ? `<ol class="tail-list" start="${n + 1}">${items.map((t) => `<li>${resolveRuns(t, S.c, S.idx).map((r) => (r.kind === 'ph' ? `<mark>${esc(r.text)}</mark>` : esc(r.text))).join('')}</li>`).join('')}</ol>` : ''}</div>`;
 }
 
-// ===================== AI ช่วยบรรยายฟ้อง (Typhoon) — คดีอาญา =====================
+// ===================== AI ร่างคำฟ้อง (Typhoon) — คดีอาญาและคดีแพ่ง =====================
+// คดีแพ่ง: เรื่องเล่า + มูลคดีที่เลือก (ไม่บังคับ) → ข้อเท็จจริงในคำฟ้อง + คำขอท้ายคำฟ้อง (ป.วิ.พ. ม.172) ; ส่วนล่างนี้ = คดีอาญา
 // ส่งเรื่องเล่า + มาตราที่เลือก (องค์ประกอบความผิด + แนวบรรยาย) + วันเวลาเกิดเหตุ → ได้ข้อเท็จจริงในคำฟ้องที่ครบองค์ประกอบ
 // กลางวัน/กลางคืนคำนวณจากพระอาทิตย์ขึ้น-ตกของวันเกิดเหตุ (ป.อ. ม.1(11)) · กรรมเดียว (ม.90) / หลายกรรม (ม.91)
 function aiComplaintState() {
@@ -766,8 +772,9 @@ function aiChargePayload() {
     return { law: law?.name || law?.short || '', section: it.section, name: it.name, elements: it.elements || [], template: it.factTemplate || [], penalty: it.penalty || '' };
   }).filter(Boolean);
 }
+const aiList = (list) => `<ol class="ai-facts">${list.map((t) => `<li>${esc(t).replace(/\{\{([^}]+)\}\}/g, '<mark>[$1]</mark>')}</li>`).join('')}</ol>`;
 function aiComplaintPanel() {
-  if (S.c.type !== 'criminal') return '';
+  const civil = S.c.type === 'civil';
   const st = aiComplaintState();
   const dis = st.busy ? 'disabled' : '';
   const when = { mode: st.mode, date: st.date, time: st.time, month: st.month, year: st.year, from: st.from, to: st.to };
@@ -780,13 +787,20 @@ function aiComplaintPanel() {
   const r = st.result;
   const issueList = r ? `<ul class="rows ai-check">${r.issues.map((x) => `<li><span class="st-ico ${x.ok ? 'ok' : 'todo'}" aria-hidden="true">${icon(x.ok ? 'check' : 'alertCircle', { size: 14 })}</span><span class="r-main">${esc(x.item)}<span class="r-note">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '';
   const result = r ? `<div class="ai-result">
-      <h4>ฉบับร่าง (${r.acts === 'multiple' ? 'หลายกรรมต่างกัน — ป.อ. ม.91' : 'กรรมเดียว'}) ${badge(`${r.issues.filter((x) => x.ok).length}/${r.issues.length} ผ่าน`, r.issues.every((x) => x.ok) ? 'ok' : 'warn')}</h4>
-      <ol class="ai-facts">${r.facts.map((t) => `<li>${esc(t).replace(/\{\{([^}]+)\}\}/g, '<mark>[$1]</mark>')}</li>`).join('')}</ol>
-      <div class="dl-sub">ตรวจองค์ประกอบ</div>${issueList}
+      <h4>ฉบับร่าง${civil ? '' : ` (${r.acts === 'multiple' ? 'หลายกรรมต่างกัน — ป.อ. ม.91' : 'กรรมเดียว'})`} ${badge(`${r.issues.filter((x) => x.ok).length}/${r.issues.length} ผ่าน`, r.issues.every((x) => x.ok) ? 'ok' : 'warn')}</h4>
+      ${aiList(r.facts)}
+      ${r.prayers?.length ? `<div class="dl-sub">คำขอท้ายคำฟ้อง</div>${aiList(r.prayers)}` : ''}
+      <div class="dl-sub">ผลตรวจฉบับร่าง</div>${issueList}
       ${r.missing?.length ? `<div class="dl-sub">ข้อเท็จจริงที่ควรเติม</div><ul class="hint">${r.missing.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-      <div class="toolbar"><button type="button" class="btn primary" data-act="useAiComplaint">${icon('check', { size: 16 })}ใช้ข้อความนี้แทนข้อเท็จจริงจากแม่แบบ</button>
+      <div class="toolbar"><button type="button" class="btn primary" data-act="useAiComplaint">${icon('check', { size: 16 })}${civil ? 'ใช้ร่างนี้ในคำฟ้องและคำขอท้ายฟ้อง' : 'ใช้ข้อความนี้แทนข้อเท็จจริงจากแม่แบบ'}</button>
         <button type="button" class="btn outline" data-act="clearAiComplaint">ล้างฉบับร่าง</button></div></div>` : '';
-  return `<div class="panel ai-complaint"><h3>ให้ AI ช่วยบรรยายฟ้อง (Typhoon)</h3>
+  if (civil) return `<div class="panel ai-complaint"><h3>ให้ AI ร่างคำฟ้อง (Typhoon)</h3>
+    <p class="hint panel-note">เล่าเรื่องตามจริง ระบบจะร่างข้อเท็จจริงในคำฟ้องและคำขอท้ายคำฟ้องให้${chs.length ? ` ตามมูลคดี ${chs.map((x) => esc(x.section ? `ม.${x.section}` : x.name)).join(' · ')}` : ' — เลือกมูลคดีด้านบนก่อนจะตรวจองค์ประกอบให้ด้วย'} · ข้อมูลที่ไม่ได้เล่าจะเว้นเป็น [ช่อง] ให้เติม</p>
+    <div class="grid"><label class="f s12"><span>เล่าข้อเท็จจริง (ตกลงอะไรกัน เมื่อไร ผิดนัดอย่างไร ทวงถามหรือยัง เรียกเท่าไร)</span><textarea rows="7" data-aic="story" placeholder="เช่น วันที่ 5 มกราคม 2568 จำเลยกู้เงินโจทก์ 200,000 บาท ทำสัญญากู้ไว้ กำหนดคืนวันที่ 5 มกราคม 2569 ดอกเบี้ยร้อยละ 15 ต่อปี ครบกำหนดแล้วไม่คืน โจทก์ส่งหนังสือทวงถามแล้วก็ยังไม่ชำระ" ${dis}>${esc(st.story)}</textarea></label></div>
+    <div class="toolbar"><button type="button" class="btn primary" data-act="draftAiComplaint" ${dis}>${st.busy ? 'กำลังร่าง… (อาจใช้เวลา 1–2 นาที)' : `${icon('send', { size: 16 })}ให้ AI ร่างคำฟ้อง`}</button></div>
+    ${st.err ? `<div class="share-err" role="alert">${esc(st.err)}</div>` : ''}
+    ${result}</div>`;
+  return `<div class="panel ai-complaint"><h3>ให้ AI ร่างคำฟ้อง (Typhoon)</h3>
     <p class="hint panel-note">เล่าเหตุการณ์ตามจริง ระบบส่งองค์ประกอบความผิดของ ${chs.length ? chs.map((x) => `ม.${esc(x.section)}`).join(' · ') : '(ยังไม่ได้เลือกข้อหา)'} ไปให้ร่างคำบรรยายที่ครบทุกองค์ประกอบ แล้วตรวจซ้ำให้ — ข้อมูลที่ไม่ได้เล่าจะเว้นเป็น [ช่อง] ให้เติม</p>
     <div class="grid">
       <label class="f s12"><span>เล่าข้อเท็จจริง (ใคร ทำอะไร เมื่อไร ที่ไหน อย่างไร เสียหายเท่าไร)</span><textarea rows="6" data-aic="story" placeholder="เช่น จำเลยโพสต์ขายโทรศัพท์ iPhone ในเฟซบุ๊กกลุ่ม … โจทก์โอนเงิน 25,000 บาท เข้าบัญชี … แล้วจำเลยไม่ส่งของ บล็อกการติดต่อ" ${dis}>${esc(st.story)}</textarea></label>
@@ -815,7 +829,8 @@ actions.draftAiComplaint = async () => {
   const st = aiComplaintState();
   if (st.busy) return;
   const charges = aiChargePayload();
-  if (!charges.length) return hooks.toast('เลือกข้อหา/มาตราก่อน');
+  const civil = S.c.type === 'civil';
+  if (!charges.length && !civil) return hooks.toast('เลือกข้อหา/มาตราก่อน');
   if (String(st.story || '').trim().length < 20) return hooks.toast('เล่าข้อเท็จจริงให้มากกว่านี้ — ใคร ทำอะไร เมื่อไร ที่ไหน อย่างไร');
   const token = await backend.accessToken?.();
   if (!token && backend.mode !== 'local') return hooks.toast('เข้าสู่ระบบก่อนจึงจะให้ Typhoon ร่างได้');
@@ -828,7 +843,7 @@ actions.draftAiComplaint = async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { st.err = data.error || 'ร่างคำฟ้องไม่สำเร็จ'; hooks.toast(st.err); return; }
     st.result = data;
-    hooks.toast('ร่างคำบรรยายฟ้องแล้ว — ตรวจองค์ประกอบด้านล่างก่อนใช้');
+    hooks.toast(civil ? 'ร่างคำฟ้องแล้ว — อ่านและดูผลตรวจก่อนใช้' : 'ร่างคำบรรยายฟ้องแล้ว — ตรวจองค์ประกอบด้านล่างก่อนใช้');
   } catch {
     st.err = 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่'; hooks.toast(st.err);
   } finally { st.busy = false; rerender(); }
@@ -840,6 +855,15 @@ actions.useAiComplaint = () => {
   const fromCharge = new Set((S.c.charges || []).map((ch) => ch.itemId).filter(Boolean));
   const keep = S.c.facts.filter((f) => !(fromCharge.has(f.src) || f.src === 'ai'));
   S.c.facts = [...st.result.facts.map((text) => ({ id: uid(), text, src: 'ai' })), ...keep];
+  if (S.c.type === 'civil') {
+    if (st.result.prayers?.length) {
+      // คำขอ: แทนของแม่แบบมูลคดีและร่าง AI ครั้งก่อน — ข้อที่พิมพ์เองคงไว้ ค่าฤชาธรรมเนียมเป็นข้อสุดท้ายเสมอ
+      S.c.prayers = [...st.result.prayers.map((text) => ({ id: uid(), text, src: 'ai' })), ...S.c.prayers.filter((x) => !(fromCharge.has(x.src) || x.src === 'ai'))];
+      ensureBasePrayer(S.c);
+    }
+    rerender(); hooks.changed();
+    return hooks.toast('ใส่ข้อเท็จจริงและคำขอท้ายคำฟ้องแล้ว — ตรวจและแก้ถ้อยคำได้');
+  }
   if (st.mode === 'exact' && st.date) S.c.incidentDate = st.date;
   if (st.place && !S.c.vars['สถานที่เกิดเหตุ']) S.c.vars['สถานที่เกิดเหตุ'] = st.place;
   rerender(); hooks.changed();
@@ -880,6 +904,7 @@ function interestPanel() {
 function tabPrayer() {
   const crim = S.c.type === 'criminal';
   return `${pageHead('คำขอท้ายคำฟ้อง', crim ? 'แบบ ๖ — ระบบใส่ “การที่จำเลยได้กระทำ… เป็นความผิดตามบทมาตรา …” ให้อัตโนมัติ' : 'แบบ ๕ คำขอท้ายคำฟ้องแพ่ง')}
+  ${lastAmendment(S.c) ? `<div class="caution amend-note">${icon('alert', { size: 18 })}<div>กำลังแก้ ${esc(amendTitle(lastAmendment(S.c)))} — คำขอท้ายคำฟ้องเดิมเก็บไว้แล้ว ไม่เปลี่ยนตาม</div></div>` : ''}
   ${varsPanel(true)}
   <div class="panel"><h3>การยื่น</h3><div class="grid">
     ${crim ? select('ขอให้ศาล', 'summonKind', ['ออกหมายนัดไต่สวนมูลฟ้อง/หมายเรียก', 'ออกหมายเรียก', 'ออกหมายจับ'], { cls: 's8', rerender: true }) : ''}
@@ -1065,7 +1090,8 @@ actions.witFromParty = (el) => {
 
 // ===================== 8) คำร้อง =====================
 function motionSummary(x, i) {
-  const dd = docDate(S.c, x.date);
+  x = fillAmendMotion(S.c, x, S.idx);
+  const dd = motionDateOf(S.c, x);
   const when = dd.d ? longDate(dd) : (dd.m && dd.y ? `${THAI_MONTHS[toNum(dd.m) - 1] || ''} ${dd.y}` : '');
   return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>`;
 }
@@ -1578,8 +1604,8 @@ function tabMotions() {
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
       <span class="sum-act"><button class="btn sm outline" data-act="dupMotion" data-i="${i}" aria-label="ทำสำเนาคำร้องฉบับที่ ${i + 1}">${icon('copy', { size: 15 })}ทำสำเนา</button><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
     <div class="grid">${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
-    ${dateFields(`motions.${i}.date`, 'วันที่ในเอกสารฉบับนี้', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี · แก้เมื่อฉบับนี้ลงวันที่ต่างจากฉบับอื่น' })}
-    ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
+    ${dateFields(`motions.${i}.date`, 'วันที่ในเอกสารฉบับนี้', { cls: 's12', fallback: ['motionDate', 'date'], hint: 'ไม่แก้ = ใช้ “วันที่คำร้อง” ในหน้าข้อมูลคดี · แก้เมื่อฉบับนี้ลงวันที่ต่างจากฉบับอื่น' })}
+    ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: x.amendId ? fillAmendMotion(S.c, { ...x, title: '' }, S.idx).title : 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
     ${filerFieldsHtml(`mo-${i}`, {
       filerPrefix: x.filerPrefix, filerFirst: x.filerFirst, filerLast: x.filerLast, filerName: x.filerName,
       filerRole: x.filerRole, filerRoleOther: x.filerRoleOther, filerPrincipal: x.filerPrincipal,
@@ -1587,9 +1613,10 @@ function tabMotions() {
       filerPhone: x.filerPhone, filerEmail: x.filerEmail, filerProfileId: x.filerProfileId, filerAutoFrom: x.filerAutoFrom,
     }, { i, profileId: x.filerProfileId, discloseKey: `m-filer:${x.id || i}`, includeBlankRole: true })}
     ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}
+    ${amendMotionNote(i, x)}
     ${motionClosingFields(i, x)}</div>
     <div class="snip-wrap">${snippetPicker(['motion'], 'snipMotion', 'แทรกข้อความสำเร็จรูปลงฉบับนี้').replace('data-act="snipMotion"', `data-act="snipMotion" data-i="${i}"`)}</div>`,
-  { cls: 'item', open: !(x.title || x.text), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
+  { cls: 'item', open: !(x.title || x.text || x.amendId), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
 }
 
 function typistRoleHint(x) {
@@ -1764,7 +1791,7 @@ actions.motionFilerRole = (el) => {
 actions.addMotion = () => { S.c.motions.push({ id: uid(), title: '', text: '' }); rerender(); hooks.changed(); };
 actions.dupMotion = (el) => {
   const i = +el.dataset.i, src = S.c.motions[i]; if (!src) return;
-  const copy = { ...structuredClone(src), id: uid(), date: {} }; // ฉบับใหม่: ข้อความเดิม วันที่ว่าง (ใส่วันของฉบับใหม่เอง)
+  const copy = { ...structuredClone(fillAmendMotion(S.c, src, S.idx)), id: uid(), date: {} }; delete copy.amendId; // ฉบับใหม่: ข้อความเดิม วันที่ว่าง (ใส่วันของฉบับใหม่เอง)
   S.c.motions.splice(i + 1, 0, copy); rerender(); hooks.changed();
   notify?.({ message: `ทำสำเนาฉบับที่ ${i + 1} แล้ว — ใส่วันที่ของฉบับใหม่`, type: 'success' });
 };
@@ -1774,6 +1801,7 @@ actions.snipMotion = (el) => {
   const s = snippetById(el.parentElement?.querySelector('select')?.value || '');
   if (!s) return;
   const m = S.c.motions[+el.dataset.i];
+  m.text = fillAmendMotion(S.c, m, S.idx).text;
   m.text = (m.text ? m.text + '\n\n' : '') + s.text;
   rerender(); hooks.changed();
 };
@@ -1929,11 +1957,66 @@ actions.toggleRef = (el) => { const it = el.closest('.ref-item'); const o = it.c
 actions.setRefQ = (el) => { S.ui.refQ = el.value; clearTimeout(actions._rt); actions._rt = setTimeout(() => { const keep = el.selectionStart; rerender(); const n = document.getElementById('ref-q'); n?.focus(); n?.setSelectionRange(keep, keep); }, 250); };
 
 // ===================== หน้า: คำฟ้อง (รวมข้อหา + ข้อเท็จจริง) =====================
+// ===================== แก้ไขเพิ่มเติมฟ้อง =====================
+function amendPanel() {
+  const list = amendmentsOf(S.c), a = list.at(-1), civil = S.c.type === 'civil';
+  const rule = civil ? 'ป.วิ.พ. ม.180: ยื่นก่อนวันชี้สองสถาน หรือก่อนวันสืบพยานไม่น้อยกว่า 7 วันถ้าไม่มีการชี้สองสถาน เว้นแต่มีเหตุตามมาตรานี้' : 'ป.วิ.อ. ม.163: เมื่อมีเหตุอันควร ยื่นก่อนศาลชั้นต้นมีคำพิพากษา';
+  if (!a) return `<div class="panel amend"><h3>แก้ไขเพิ่มเติมฟ้อง</h3>
+    <p class="hint panel-note">ยื่นฟ้องไปแล้วต้องแก้ กดปุ่มนี้ก่อนแก้ ระบบเก็บคำฟ้องเดิมไว้ทั้งฉบับ แล้วให้แก้ต่อในหน้านี้ พร้อมร่างคำร้องขอแก้ไขเพิ่มเติมฟ้องให้ · ${rule}</p>
+    <div class="toolbar tight"><button type="button" class="btn outline" data-act="startAmend">${icon('plus', { size: 16 })}แก้ไขเพิ่มเติมฟ้อง ครั้งที่ 1</button></div></div>`;
+  const view = (id, label, what) => `<button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(id)}" aria-label="ดูตัวอย่าง ${esc(what)}">${icon('eye', { size: 15 })}<span>${label}</span></button>`;
+  const i = S.c.amendments.indexOf(a), m = amendMotionOf(S.c, a), mi = S.c.motions.indexOf(m);
+  const row = (x) => { const mo = amendMotionOf(S.c, x); return `<li><span class="r-main">${esc(amendTitle(x))}${x === a ? ' <span class="pill warn">กำลังแก้</span>' : ''}</span>
+      <span class="r-act">${view(`complaintAmend-${x.id}`, 'คำฟ้อง', amendTitle(x))} ${mo ? view(`motion-${mo.id}`, 'คำร้อง', `คำร้องขอแก้ไขเพิ่มเติมฟ้อง ครั้งที่ ${x.round}`) : ''}</span></li>`; };
+  return `<div class="panel amend"><h3>แก้ไขเพิ่มเติมฟ้อง</h3>
+    <ul class="rows"><li><span class="r-main">คำฟ้องเดิม<span class="r-note">เก็บไว้ตามที่ยื่น ไม่เปลี่ยนตามที่แก้ในหน้านี้</span></span><span class="r-act">${view('complaint', 'คำฟ้อง', 'คำฟ้องเดิม')}</span></li>${list.map(row).join('')}</ul>
+    <div class="grid">
+      ${field('ครั้งที่', `amendments.${i}.round`, { cls: 's4', rerender: true, ph: 'เว้นว่าง = จุดไข่ปลา' })}
+      ${mi >= 0 ? dateFields(`motions.${mi}.date`, 'วันที่ยื่นแก้ไขเพิ่มเติมฟ้อง', { cls: 's12', fallback: ['motionDate', 'date'], hint: 'พิมพ์บนคำร้องและคำฟ้องฉบับแก้ไขครั้งนี้ · ไม่แก้ = ใช้วันที่คำร้อง' }) : ''}
+      ${field('เหตุที่ขอแก้ไข', `amendments.${i}.reason`, { cls: 's12', type: 'textarea', rows: 2, ph: 'เช่น โจทก์ตรวจพบภายหลังว่าจำนวนเงินตามสัญญากู้คลาดเคลื่อน', hint: 'ใส่ในคำร้องต่อจากคำว่า “เนื่องจาก”' })}
+    </div>
+    <p class="hint panel-foot">แก้ข้อหา ข้อเท็จจริง และคำขอท้ายคำฟ้องได้ตามปกติ คำร้องจะระบุข้อความเดิมและข้อความใหม่ให้ · ${rule}${civil ? ' · เพิ่มทุนทรัพย์ต้องตรวจค่าขึ้นศาลที่ต้องเสียเพิ่ม' : ''}</p>
+    <div class="toolbar foot"><button type="button" class="btn outline" data-act="startAmend">${icon('plus', { size: 16 })}แก้ไขครั้งถัดไป</button>
+      ${m ? '' : '<button type="button" class="btn outline" data-act="addAmendMotion">สร้างคำร้องขอแก้ไขอีกครั้ง</button>'}
+      <button type="button" class="btn danger" data-act="cancelAmend">${icon('trash', { size: 15 })}ยกเลิกการแก้ไขครั้งนี้</button></div></div>`;
+}
+const showAmended = () => { const a = lastAmendment(S.c); S.ui.pvDoc = a ? `complaintAmend-${a.id}` : 'complaint'; rerender(); hooks.changed(); };
+actions.startAmend = async () => {
+  const prev = lastAmendment(S.c);
+  const msg = prev ? `เก็บ ${amendTitle(prev)} ไว้ตามที่เป็นอยู่ตอนนี้ แล้วเริ่มแก้ครั้งถัดไป ฉบับที่เก็บแล้วจะแก้ไม่ได้อีก`
+    : `${isFiled(S.c) ? '' : 'คดีนี้ยังไม่ได้กรอกเลขคดี ถ้ายังไม่ได้ยื่นฟ้อง แก้คำฟ้องได้เลยโดยไม่ต้องกดปุ่มนี้ '}ระบบจะเก็บคำฟ้องเดิมไว้ตามที่เป็นอยู่ตอนนี้ การแก้หลังจากนี้จะอยู่ในฉบับแก้ไขเพิ่มเติม`;
+  if (!(await confirmBox(msg, { title: 'แก้ไขเพิ่มเติมฟ้อง', okText: 'เริ่มแก้ไข' }))) return;
+  startAmendment(S.c, (m) => motionDateOf(S.c, m));
+  showAmended();
+};
+actions.addAmendMotion = () => { addAmendMotion(S.c, lastAmendment(S.c)); rerender(); hooks.changed(); };
+actions.cancelAmend = async () => {
+  const a = lastAmendment(S.c);
+  if (!a || !(await confirmBox('เนื้อหาคำฟ้องจะกลับเป็นฉบับก่อนแก้ครั้งนี้ ส่วนที่แก้ไว้และคำร้องของครั้งนี้จะถูกลบ (ข้อมูลคู่ความและทนายคงตามปัจจุบัน)', { title: 'ยกเลิกการแก้ไขครั้งนี้', okText: 'ยกเลิกการแก้ไข', cancelText: 'ไม่ยกเลิก', danger: true }))) return;
+  cancelLastAmendment(S.c); showAmended();
+};
+/** การ์ดคำร้องขอแก้ไขฟ้อง: เนื้อหาว่าง = ระบบร่างให้จากส่วนที่แก้ */
+function amendMotionNote(i, x) {
+  if (!x.amendId || !amendmentsOf(S.c).some((a) => a.id === x.amendId)) return '';
+  const own = !!(x.text || '').trim();
+  return `<div class="f s12"><p class="hint">${own ? 'ใช้ข้อความที่แก้เอง — แก้คำฟ้องเพิ่มแล้วข้อความนี้ไม่เปลี่ยนตาม' : 'เนื้อหาว่าง = ระบบร่างจากส่วนที่แก้ในคำฟ้องให้ ดูได้ในตัวอย่าง'}</p>
+    <div><button type="button" class="btn sm outline" data-act="amendMotionText" data-i="${i}">${own ? 'กลับไปใช้ข้อความอัตโนมัติ' : 'นำข้อความมาแก้เอง'}</button></div></div>`;
+}
+actions.amendMotionText = async (el) => {
+  const m = S.c.motions[+el.dataset.i];
+  if ((m.text || '').trim()) {
+    if (!(await confirmBox('ข้อความที่แก้ไขเองจะถูกแทนด้วยข้อความอัตโนมัติ', { title: 'ใช้ข้อความอัตโนมัติ', okText: 'ใช้ข้อความอัตโนมัติ' }))) return;
+    m.text = '';
+  } else m.text = fillAmendMotion(S.c, m, S.idx).text;
+  rerender(); hooks.changed();
+};
+
 const asPart = (html) => html.replace('<h2>', '<h3 class="part">').replace('</h2>', '</h3>');
 
 function tabComplaint() {
+  const onTop = isFiled(S.c) || amendmentsOf(S.c).length > 0; // ยังร่างฟ้องอยู่ = เก็บไว้ท้ายหน้า
   return `${pageHead('คำฟ้อง (แบบ ๔)', 'เลือกข้อหาหรือมูลคดี แล้วปรับข้อเท็จจริงเป็น “ข้อ ๑ ๒ …” ตัวอย่างด้านขวาเปลี่ยนตามทันที')}
-  ${asPart(tabCharges())}<hr class="part-sep">${asPart(tabFacts())}`;
+  ${onTop ? amendPanel() : ''}${asPart(tabCharges())}<hr class="part-sep">${asPart(tabFacts())}${onTop ? '' : amendPanel()}`;
 }
 
 // ค่านำหมายเจ้าพนักงาน (อัตราศาลปลายทาง): ค้นจากตารางทางการตามที่อยู่ผู้รับหมาย (จังหวัด/อำเภอ/ตำบล/หมู่) แล้วเก็บ officerFee/officerCourt/officerRemark ไว้ที่คู่ความหรือพยาน — ไม่พบ = ไม่เดา ให้กรอกเอง

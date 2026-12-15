@@ -1,9 +1,9 @@
-// ร่าง “ข้อเท็จจริงในคำฟ้อง” (บรรยายฟ้อง) คดีอาญาด้วย Typhoon ให้ครบองค์ประกอบความผิดของทุกมาตราที่ฟ้อง
+// ร่าง “ข้อเท็จจริงในคำฟ้อง” (บรรยายฟ้อง) ด้วย Typhoon — คดีอาญา: ครบองค์ประกอบความผิดของทุกมาตราที่ฟ้อง · คดีแพ่ง (ท้ายไฟล์): คำบรรยายฟ้อง + คำขอบังคับ
 // หลักการ (ป.วิ.อ. ม.158(5)): บรรยายการกระทำทั้งหลายที่อ้างว่าจำเลยกระทำผิด ข้อเท็จจริงและรายละเอียดเกี่ยวกับเวลาและสถานที่
 // ตลอดจนบุคคลหรือสิ่งของที่เกี่ยวข้องพอสมควรเท่าที่จะให้จำเลยเข้าใจข้อหาได้ดี — ทุกองค์ประกอบของมาตราต้องปรากฏในคำบรรยาย
 // เวลากลางวัน/กลางคืน: ป.อ. ม.1(11) “กลางคืน” = เวลาระหว่างพระอาทิตย์ตกและพระอาทิตย์ขึ้น — คำนวณจากวันที่เกิดเหตุ (ไม่ใช้เวลา 18.00 น. ตายตัว)
 // กรรมเดียวผิดกฎหมายหลายบท (ป.อ. ม.90) / หลายกรรมต่างกัน (ป.อ. ม.91) — บรรยายและสรุปท้ายต่างกัน
-import { THAI_MONTHS } from './thai.js';
+import { THAI_MONTHS, toArabicDigits } from './thai.js';
 // ตัวเรียก Typhoon (petition-ai.js อ่าน process.env) โหลดเฉพาะตอนร่างบนเซิร์ฟเวอร์ — หน้าเว็บ import ไฟล์นี้เพื่อคำนวณวันเวลา/ตรวจผลได้
 
 // ---------- พระอาทิตย์ขึ้น/ตก (สูตร NOAA โดยย่อ แม่นยำราว ±1 นาที) ----------
@@ -204,4 +204,99 @@ export async function draftComplaint({ story, charges: rawCharges, acts = 'auto'
   }
   const w = whenPhrase(when);
   return { facts: draft.facts, acts: draft.acts, missing: draft.missing, issues, when: { lead: w.lead, note: w.dn.note, label: w.dn.label } };
+}
+
+// ===================== คดีแพ่ง =====================
+// ป.วิ.พ. ม.172 วรรคสอง: คำฟ้องต้องแสดงโดยแจ้งชัดซึ่งสภาพแห่งข้อหา คำขอบังคับ และข้ออ้างที่อาศัยเป็นหลักแห่งข้อหา
+export const CIVIL_COMPLAINT_SYSTEM = `คุณเป็นทนายความผู้เชี่ยวชาญการร่างคำฟ้องคดีแพ่งของไทย ร่าง “ข้อเท็จจริงในคำฟ้อง” และ “คำขอท้ายคำฟ้อง” ให้ระบบ LawCraft
+หลักที่ต้องทำตามทุกครั้ง:
+1. ป.วิ.พ. ม.172 วรรคสอง: แสดงโดยแจ้งชัดซึ่งสภาพแห่งข้อหา ข้ออ้างที่อาศัยเป็นหลักแห่งข้อหา และคำขอบังคับ ให้จำเลยเข้าใจและต่อสู้คดีได้
+2. เรียงข้อเท็จจริงเป็นข้อ ๆ ตามลำดับเหตุการณ์ เท่าที่มีในเรื่องเล่า: นิติสัมพันธ์หรือเหตุที่เกิดหนี้ (สัญญา วันที่ จำนวนเงิน กำหนดชำระ) → การผิดสัญญา/ผิดนัด/การกระทำละเมิด → การทวงถามหรือบอกเลิก → ความเสียหายและยอดที่เรียกร้องแยกรายการ → ข้อสรุปว่าจำเลยต้องรับผิดและโจทก์ไม่มีทางอื่นจะบังคับได้จึงต้องนำคดีมาฟ้อง
+3. ทุกองค์ประกอบของมูลคดีที่ให้มา ต้องปรากฏเป็นข้อเท็จจริง ไม่ใช่แค่ลอกถ้อยคำกฎหมาย
+4. ใช้เฉพาะข้อเท็จจริงที่ผู้ใช้เล่า ห้ามแต่งวันที่ จำนวนเงิน อัตราดอกเบี้ย ชื่อ สถานที่ เลขที่สัญญา หรือเหตุการณ์ (เช่น การทวงถาม) ที่ไม่มีในเรื่องเล่า ถ้าขาดให้เว้นเป็น {{ชื่อช่อง}} เช่น {{วันที่ทำสัญญา}} แล้วบอกไว้ใน missing
+5. ห้ามคำนวณยอดดอกเบี้ยหรือค่าเสียหายเอง ถ้าผู้ใช้ไม่ได้ให้ตัวเลขมา ให้เว้นเป็น {{ชื่อช่อง}}
+6. คำขอ (prayers) ต้องบังคับได้จริงและตรงกับข้อเท็จจริง แต่ละข้อขึ้นต้นด้วย “ให้จำเลย…” ห้ามขอเกินกว่าที่บรรยาย ห้ามใส่คำขอค่าฤชาธรรมเนียม/ค่าทนายความ (ระบบใส่ให้เอง)
+7. ห้ามใส่หัวคำฟ้อง ชื่อศาล ชื่อที่อยู่คู่ความซ้ำ และข้อเรื่องเขตอำนาจศาล (ระบบใส่ให้เอง) และห้ามใส่เลขข้อนำหน้า
+8. คดีแพ่งห้ามใช้ถ้อยคำคดีอาญา เช่น “ได้บังอาจ” “กระทำความผิด” “ขอให้ลงโทษ” ใช้ภาษากฎหมายไทยทางการ และใช้คำเรียกคู่ความตามที่ให้มา
+ตอบเป็น JSON อย่างเดียว ไม่มีข้อความอื่น:
+{"facts":["ข้อความข้อที่ 1","ข้อความข้อที่ 2"],"prayers":["ให้จำเลย…"],"elements":[{"section":"653","element":"มีการกู้ยืมเงินกัน","covered":true,"where":"ข้อความสั้นที่บรรยายองค์ประกอบนี้"}],"missing":["ข้อเท็จจริงที่ผู้ใช้ควรเติม"]}`;
+
+export function buildCivilUser({ story, charges = [], cause = '', amount = '', parties = {} }) {
+  const ch = charges.map((x, i) => [
+    `มูลคดีที่ ${i + 1}: ${x.law}${x.section ? ` มาตรา ${x.section}` : ''} (${x.name})`,
+    x.elements.length ? `องค์ประกอบ:\n${x.elements.map((e, j) => `  ${j + 1}) ${e}`).join('\n')}` : '',
+    x.template.length ? `แนวบรรยายฟ้อง (ใช้เป็นแนวทาง เติมด้วยข้อเท็จจริงจริง):\n${x.template.map((t) => `  - ${t}`).join('\n')}` : '',
+  ].filter(Boolean).join('\n')).join('\n\n');
+  return [
+    `คู่ความ: โจทก์ = ${clip(parties.plaintiff, 300) || 'โจทก์'} · จำเลย = ${clip(parties.defendant, 300) || 'จำเลย'}`,
+    cause ? `เรื่อง: ${clip(cause, 300)}` : '',
+    amount ? `ทุนทรัพย์ที่ผู้ใช้ระบุ: ${clip(amount, 40)} บาท` : '',
+    ch ? `มูลคดีที่ฟ้องและองค์ประกอบ:\n${ch}` : 'มูลคดี: (ผู้ใช้ยังไม่ได้เลือก — วิเคราะห์จากเรื่องเล่าเอง และห้ามอ้างเลขมาตราที่ไม่แน่ใจ)',
+    `เรื่องเล่าข้อเท็จจริงจากผู้ใช้ (ใช้เฉพาะข้อเท็จจริงในนี้):\n${clip(story, 12000)}`,
+    'จงร่างข้อเท็จจริงและคำขอ แล้วตอบเป็น JSON ตามรูปแบบเท่านั้น',
+  ].filter(Boolean).join('\n\n');
+}
+
+export function parseCivilDraft(raw) {
+  const d = parseComplaintDraft(raw);
+  if (!d) return null;
+  const s = String(raw), j = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1));
+  const prayers = (Array.isArray(j.prayers) ? j.prayers : []).map((x) => String(x ?? '').replace(/^\s*(?:ข้อ\s*)?[0-9๐-๙]+[.)]\s*/, '').trim())
+    .filter((x) => x && !/ค่าฤชาธรรมเนียม/.test(x)).slice(0, 12); // ค่าฤชาธรรมเนียม/ค่าทนายความ ระบบใส่เป็นข้อสุดท้ายให้แล้ว
+  const { acts, ...rest } = d;
+  return { ...rest, prayers };
+}
+
+/** ตัวเลขในข้อความ (เลขไทย→อารบิก ตัดจุลภาค) — สตางค์ .00 ไม่นับต่าง */
+const numbersIn = (s) => (toArabicDigits(String(s || '')).replace(/(\d),(?=\d)/g, '$1').match(/\d+(?:\.\d+)?/g) || []).map((x) => String(Number(x)));
+
+/** ตรวจฉบับร่างคดีแพ่ง: มีคำขอ · องค์ประกอบครบ · ไม่มีตัวเลขที่ผู้ใช้ไม่ได้ให้ · ไม่มีถ้อยคำคดีอาญา */
+export function verifyCivilDraft(draft, { story = '', charges = [], cause = '', amount = '' } = {}) {
+  const out = [];
+  const add = (item, ok, detail) => out.push({ item, ok: !!ok, detail });
+  const text = [...draft.facts, ...draft.prayers].join('\n');
+  add('มีคำขอบังคับ', draft.prayers.length > 0, 'ป.วิ.พ. ม.172 วรรคสอง — ต้องมีคำขอว่าให้จำเลยทำอะไร');
+  const given = new Set(numbersIn([story, cause, amount, ...charges.map((x) => x.section)].join(' ')));
+  const extra = [...new Set(numbersIn(text.replace(/\{\{[^}]*\}\}/g, ' ')))].filter((n) => !given.has(n));
+  add('ตัวเลขตรงกับเรื่องเล่า', !extra.length, extra.length ? `ตัวเลขที่ไม่มีในเรื่องเล่า: ${extra.join(', ')} — ถ้าไม่ได้มาจากผู้ใช้ให้เว้นเป็น {{ชื่อช่อง}}` : 'วันที่ จำนวนเงิน และเลขอื่นมาจากที่เล่าไว้ทั้งหมด');
+  const crim = text.match(/บังอาจ|กระทำความผิด|ขอให้ลงโทษ/);
+  add('ไม่มีถ้อยคำคดีอาญา', !crim, crim ? `พบ “${crim[0]}” — คดีแพ่งไม่ใช้คำนี้` : 'ใช้ถ้อยคำคดีแพ่ง');
+  for (const ch of charges) for (const el of ch.elements) {
+    const e = draft.elements.find((x) => norm(x.element) === norm(el) && (!x.section || norm(x.section) === norm(ch.section)));
+    add(`ม.${ch.section} องค์ประกอบ: ${el}`, e ? e.covered && !!e.where : false, e?.where ? `บรรยายไว้ว่า “${e.where}”` : 'ยังไม่พบคำบรรยายองค์ประกอบนี้');
+  }
+  return out;
+}
+
+/** ร่างคำฟ้องคดีแพ่ง (ฝั่งเซิร์ฟเวอร์) — ไม่ผ่านข้อใดให้โมเดลแก้อีกหนึ่งรอบ แล้วใช้ฉบับที่ผ่านมากกว่า */
+export async function draftCivilComplaint({ story, charges: rawCharges, cause = '', amount = '', parties = {} } = {}) {
+  const charges = cleanCharges(rawCharges);
+  if (String(story || '').trim().length < 20) { const e = new Error('เล่าข้อเท็จจริงสั้นเกินไป — เล่าว่าตกลงอะไรกัน เมื่อไร ผิดนัดอย่างไร เสียหายเท่าไร'); e.code = 'BAD_INPUT'; throw e; }
+  const ctx = { story, charges, cause, amount };
+  const user = buildCivilUser({ ...ctx, parties });
+  const { typhoonComplete, MAX_COMPLETION } = await import('./petition-ai.js');
+  const ask = async (extra = '') => parseCivilDraft(await typhoonComplete([{ role: 'system', content: CIVIL_COMPLAINT_SYSTEM }, { role: 'user', content: user + extra }],
+    { maxTokens: MAX_COMPLETION, temperature: 0.15, timeoutMs: 240000, maxContinues: 2 }));
+  let draft = await ask() || await ask('\n\nคำตอบก่อนหน้าไม่ใช่ JSON ตามรูปแบบ จงตอบใหม่เป็น JSON อย่างเดียว');
+  if (!draft) { const e = new Error('อ่านผลร่างคำฟ้องไม่สำเร็จ ลองใหม่อีกครั้ง'); e.code = 'BAD_OUTPUT'; throw e; }
+  const bad = (list) => list.filter((x) => !x.ok);
+  let issues = verifyCivilDraft(draft, ctx);
+  if (bad(issues).length) {
+    const fixed = await ask(`\n\nฉบับร่างก่อนหน้า:\n${JSON.stringify({ facts: draft.facts, prayers: draft.prayers })}\n\nยังขาด/ผิด:\n${bad(issues).map((x) => `- ${x.item}: ${x.detail}`).join('\n')}\n\nจงแก้ทั้งฉบับ ใช้ข้อเท็จจริงจากเรื่องเล่าเท่านั้น (ที่ไม่มีให้เว้นเป็น {{ชื่อช่อง}}) แล้วตอบเป็น JSON ตามรูปแบบ`);
+    const again = fixed && verifyCivilDraft(fixed, ctx);
+    if (again && bad(again).length <= bad(issues).length) { draft = fixed; issues = again; }
+  }
+  return { facts: draft.facts, prayers: draft.prayers, missing: draft.missing, issues };
+}
+
+/** จุดเข้าเดียวของเซิร์ฟเวอร์ (server/index.js และ api/draft-petition.js): เลือกแนวร่างตามประเภทคดี */
+export function draftComplaintFor(c, body = {}) {
+  const nameOf = (p) => (p.kind === 'juristic' ? p.name : [p.prefix, p.first].filter(Boolean).join('') + (p.last ? ' ' + p.last : '')) || '';
+  const names = (role) => c.parties.filter((p) => p.role === role).map(nameOf).filter(Boolean).join(' และ ');
+  const common = { story: String(body.story || '').slice(0, 12000), charges: body.charges, parties: { plaintiff: names('plaintiff'), defendant: names('defendant') } };
+  if (c.type === 'civil') {
+    const a = c.amount || {}, baht = String(a.baht || '').trim(), st = String(a.satang || '').trim();
+    return draftCivilComplaint({ ...common, cause: String(c.civilCause || c.chargeText || ''), amount: baht ? baht + (st && st !== '00' ? '.' + st : '') : '' });
+  }
+  return draftComplaint({ ...common, acts: String(body.acts || 'auto'), when: body.when && typeof body.when === 'object' ? body.when : {} });
 }

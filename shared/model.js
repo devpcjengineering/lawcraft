@@ -25,7 +25,9 @@ export function newCase(type = 'criminal') {
     id: uid(), title: '', type, side: 'plaintiff', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     civilKind: '',                                // คดีแพ่ง: “ความ” บนหัวเอกสาร — '' = แพ่ง · 'พินัย' = ความพินัย (พ.ร.บ.ว่าด้วยการปรับเป็นพินัย พ.ศ. 2565)
     court: '', caseNoBlack: '', caseYearBlack: '', caseNoRed: '', caseYearRed: '',
-    date: todayParts(),
+    date: todayParts(),                           // วันที่ยื่นเอกสาร (ค่าตั้งต้นของทุกฉบับ)
+    fileDate: { d: '', m: '', y: '' },            // วันที่ยื่นฟ้อง — ว่าง = ใช้ date
+    motionDate: { d: '', m: '', y: '' },          // วันที่คำร้อง — ว่าง = ใช้ date
     amount: { baht: '', satang: '' },
     parties: [newParty('plaintiff'), newParty('defendant')],
     partyPreset: 'pd',                            // รูปแบบคำเรียกคู่ความ (PARTY_PRESETS): pd = โจทก์/จำเลย · estate = ผู้ร้อง/ผู้ตาย · objector · single · accused · contempt · rehab · custom
@@ -49,6 +51,7 @@ export function newCase(type = 'criminal') {
     civilCause: '',                               // คดีแพ่ง: เรื่อง/มูลคดี
     witnesses: [],                                // [newWitness()] — kind: person | object | document (ดู newWitness / witnessSummonsPlan)
     witnessStage: 'trial',                        // คำร้องขอให้ศาลออกหมายเรียกพยานใช้ในชั้นใด (คดีอาญาฝั่งโจทก์): trial = ชั้นพิจารณา | preliminary = ชั้นไต่สวนมูลฟ้อง
+    amendments: [],                               // แก้ไขเพิ่มเติมฟ้อง: [{id, round, reason, before}] — before = คำฟ้องก่อนแก้ครั้งนั้น (ดู amend.js)
     motions: [],                                  // [{id, kind, title, text, date?: {d,m,y}, filerName?, filerRole?, filerRoleOther?, filerPrincipal?, filerPrefix?, filerFirst?, filerLast?, filerIdCard?, filerAge?, filerOccupation?, filerPhone?, filerEmail?, filerProfileId?, sigRole?, typistRole?}] — ไม่มี date = ใช้วันที่ของคดี · ไม่มีผู้ยื่น = ใช้คู่ความฝั่งสำนวน · sigRole/typistRole ว่าง = อัตโนมัติ (ผู้ยื่น / มีทนาย=ทนายความ)
     service: { auto: true, mode: 'post', custom: false, text: '', fee: '', deliver: 'ems', court: '' },   // mode: cross-post | post | cross | none
     powers: '',
@@ -59,7 +62,7 @@ export function newCase(type = 'criminal') {
     settlement: { templateId: '', subject: '', clauses: [] },            // สัญญาประนีประนอมยอมความ (แบบ ๒๙)
     appeal: newAppeal(),                                                 // อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓) — ผู้อุทธรณ์ = คู่ความฝั่งที่เปิดอยู่
     author: '',                                                          // ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายเอกสารเมื่อไม่มีทนายความ (ว่าง = โจทก์/จำเลยคนแรกของฝั่งที่ยื่น)
-    docs: { complaint: true, prayer: true, attachment: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
+    docs: { complaint: true, prayer: true, attachment: true, complaintAmend: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
     docOrder: [],                                 // ลำดับชนิดเอกสารในชุดที่ผู้ใช้จัดเอง (คีย์ใน DOC_ORDER) — ว่าง = ลำดับมาตรฐานตามชั้น (ดู docs.js docOrderKeys)
     docItemOrder: [],                             // ลำดับฉบับในชุด (id จาก buildDocuments) — ว่าง = ตามชนิดใน docOrder
     options: { thaiDigits: true, autoFill: true, selfWitness: true, duplex: true },   // duplex: เติมแผ่นเปล่าท้ายเอกสารหน้าคี่เมื่อพิมพ์/ออก PDF ทั้งชุด (พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่)
@@ -82,11 +85,11 @@ export function slimCase(c) {
   return { ...c, attachments: list.map((a) => { if (!a || typeof a !== 'object') return a; const { pageImages, blobUrl, ...rest } = a; return rest; }) };
 }
 
-export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'mandate', 'powers', 'attachments'];
+export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'mandate', 'powers', 'attachments'];
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');
 /** ชุดเอกสารเริ่มต้นของฝั่งจำเลย: บัญชีพยานจำเลย · คำร้อง/คำแถลง · หมายเรียกพยาน · คำให้การ (ไม่มีคำฟ้อง/คำขอท้ายฟ้อง/หมายนัดไต่สวน) */
-const DEF_DOCS = { complaint: false, prayer: false, attachment: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false };
+const DEF_DOCS = { complaint: false, prayer: false, attachment: false, complaintAmend: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false };
 
 /** ข้อมูลฝั่งจำเลยเริ่มต้น: คัดชื่อโจทก์/จำเลย ศาล เลขคดีดำ จากฝั่งโจทก์มาให้ก่อน (แก้ได้) ; วันที่รับฟ้องว่างไว้ให้กรอก */
 export function defaultDefendantSlots(c) {
@@ -94,7 +97,7 @@ export function defaultDefendantSlots(c) {
   const copy = (v) => JSON.parse(JSON.stringify(v));
   return {
     court: c.court || '', caseNoBlack: c.caseNoBlack || '', caseYearBlack: c.caseYearBlack || '', caseNoRed: '', caseYearRed: '',
-    date: fresh.date, receivedDate: '',
+    date: fresh.date, fileDate: fresh.fileDate, motionDate: fresh.motionDate, receivedDate: '',
     parties: copy(c.parties || fresh.parties).map((p) => ({ ...p, id: uid() })),
     counsel: fresh.counsel, witnesses: [], witnessExtraRound: '', motions: [], answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, appeal: newAppeal(), author: '',
     docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, mandate: fresh.mandate, powers: '',
@@ -125,6 +128,7 @@ export function switchSide(c, side) {
   c.docs = { ...base.docs, ...c.docs };
   c.options = { ...base.options, ...c.options };
   c.date = { ...base.date, ...c.date };
+  for (const k of ['fileDate', 'motionDate']) c[k] = { ...base[k], ...next[k] };
   c.answer = { ...base.answer, ...c.answer };
   c.appeal = { ...base.appeal, ...c.appeal };
   c.proxy = { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } };
@@ -553,6 +557,20 @@ export function tailFacts(c) {
     out.push('มูลคดีนี้เกิดที่ {{สถานที่เกิดเหตุ}} และจำเลยมีภูมิลำเนาอยู่ในเขตอำนาจของศาลนี้ ศาลนี้จึงมีอำนาจพิจารณาพิพากษาคดี');
   }
   return out;
+}
+
+export const ITEM_LINE_RE = /^\s*ข้อ\s*[0-9๐-๙]+\s*[.)]?\s*/;          // “ข้อ ๒.” ที่ผู้ใช้พิมพ์ขึ้นต้นบรรทัดเอง
+/** ข้อความ → รายการข้อ: แบ่งด้วยบรรทัดว่าง และบรรทัดที่ขึ้นต้นด้วย “ข้อ N.” (ผู้ใช้พิมพ์เลขข้อเองโดยไม่เว้นบรรทัด) — ระบบใส่เลขข้อใหม่ให้เรียงต่อเนื่อง */
+export function textToItems(txt) {
+  const out = [];
+  for (const chunk of String(txt || '').split(/\n\s*\n/)) {
+    for (const ln of chunk.split('\n')) {
+      if (ITEM_LINE_RE.test(ln) || !out.length || out[out.length - 1] === null) out.push(ln);
+      else out[out.length - 1] += '\n' + ln;
+    }
+    out.push(null); // คั่นก้อน (บรรทัดว่าง) → ก้อนถัดไปเป็นข้อใหม่
+  }
+  return out.filter((s) => s !== null).map((s) => s.trim()).filter(Boolean);
 }
 
 export function collectVars(c) {

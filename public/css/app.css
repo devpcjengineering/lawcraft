@@ -73,6 +73,8 @@ a { color: var(--blue); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .dt-row { display: grid; grid-template-columns: 80px minmax(120px, 1fr) 104px; gap: 8px; }
 .dt-row>* { min-width: 0; }
+.ai-complaint .grid + .toolbar { margin-top: 14px; }
+.dt-reset { justify-self: start; align-self: flex-start; }
 /* ---------- การ์ดพับ/ขยาย (รายการ) ---------- */
 summary { cursor: pointer; }
 summary::-webkit-details-marker { display: none; }

@@ -4,6 +4,7 @@ import { NAV, TABS, postFilingState } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
 import { buildDocuments, movedDocItemOrder } from '/shared/docs.js';
+import { lastAmendment } from '/shared/amend.js';
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { docsHtml, docHtml } from './render-html.js';
 import { ageFromBirth, validCitizenId, maskCitizenId, toThaiDigits } from '/shared/thai.js';
@@ -346,7 +347,7 @@ function normalizeCase(c) {
   const merged = {
     ...base, ...c, options: { ...base.options, ...c.options }, counsel: { ...base.counsel, ...c.counsel, address: { ...base.counsel.address, ...c.counsel?.address } },
     service: { ...base.service, ...c.service }, docs: { ...base.docs, ...c.docs }, proxy: { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } },
-    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }
+    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }
   };
   // ข้อมูลเก่า: crossDistrict/postNotice (boolean) → mode
   if (c.service && !c.service.mode) {
@@ -468,6 +469,9 @@ function smoothSwap(fn) {
 function syncPreviewDoc() {
   const t = TABS.find((x) => x.key === S.tab);
   if (t?.doc) S.ui.pvDoc = t.doc;
+  // แก้ไขเพิ่มเติมฟ้องอยู่: หน้าคำฟ้อง/คำขอท้ายฟ้องแก้ฉบับล่าสุด จึงแสดงฉบับแก้ไข ไม่ใช่ฉบับเดิมที่เก็บไว้
+  const am = (t?.doc === 'complaint' || t?.doc === 'prayer') && lastAmendment(S.c);
+  if (am) S.ui.pvDoc = `complaintAmend-${am.id}${t.doc === 'prayer' ? '-prayer' : ''}`;
 }
 
 // ---------------- พื้นที่ทำงาน ----------------
@@ -741,7 +745,12 @@ actions.pvZoom = (el) => {
   }
   renderPreview();
 };
-actions.pvDoc = (el) => { S.ui.pvDoc = el.dataset.id; renderPreview(); };
+actions.pvDoc = (el) => {
+  S.ui.pvDoc = el.dataset.id; S.ui.pvOn = true;
+  const w = $('#work'); w.classList.remove('nopreview');
+  if (matchMedia('(max-width: 1280px)').matches) w.classList.add('showpv'); // จอแคบ: เปิดแผงตัวอย่างให้เห็นทันที
+  renderPreview();
+};
 actions.pvSelect = (el) => { S.ui.pvDoc = el.value; renderPreview(); };
 const pvStep = (d) => { const docs = previewDocs(); if (!docs.length) return; const i = docs.findIndex((x) => x.id === S.ui.pvDoc); S.ui.pvDoc = docs[(i + d + docs.length) % docs.length].id; renderPreview(); };
 actions.pvPrev = () => pvStep(-1);
@@ -901,17 +910,14 @@ function handleBind(el) {
     if (masked !== v && (el.selectionStart ?? v.length) >= v.length) { el.value = masked; el.setSelectionRange?.(masked.length, masked.length); }
     v = masked;
   }
-  // วันที่ใบแต่ง/คำร้อง: ครั้งแรกที่แก้ส่วนใด ให้เติมส่วนที่ว่างจากวันที่คดีก่อน แล้วจึงทับค่าที่แก้ (ช่องที่แสดงจาก fallback แต่ยังไม่ถูกบันทึกจะครบ)
-  const dateBind = /^(counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
+  // วันที่ยื่นฟ้อง/วันที่คำร้อง/ใบแต่ง/คำร้องรายฉบับ: ครั้งแรกที่แก้ ให้คัดลอกวันที่ที่แสดงอยู่ (ของชุดที่ใช้แทน) มาก่อน แล้วจึงทับค่าที่แก้
+  const dateBind = /^(fileDate|motionDate|counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
   if (dateBind) {
-    const cur = getPath(S.c, dateBind[1]);
-    const base = S.c.date || {};
-    const filled = {
-      d: String(cur?.d ?? '').trim() || String(base.d || ''),
-      m: String(cur?.m ?? '').trim() || String(base.m || ''),
-      y: String(cur?.y ?? '').trim() || String(base.y || ''),
-    };
-    setPath(S.c, dateBind[1], filled);
+    const any = (x) => ['d', 'm', 'y'].some((k) => String(x?.[k] ?? '').trim() !== '');
+    if (!any(getPath(S.c, dateBind[1]))) {
+      const base = (dateBind[1].startsWith('motions.') && any(S.c.motionDate) ? S.c.motionDate : S.c.date) || {};
+      setPath(S.c, dateBind[1], { d: String(base.d || ''), m: String(base.m || ''), y: String(base.y || '') });
+    }
   }
   // อุทธรณ์: ครั้งแรกที่แก้ข้อหา/ทุนทรัพย์ของฉบับ ให้คัดลอกค่าของคดีมาก่อน แล้วจึงทับค่าที่แก้ (ช่องว่างยังใช้ค่าของคดี)
   if (/^appeal\.chargeText$/.test(path || '')) {

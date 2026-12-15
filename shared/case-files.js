@@ -3,7 +3,7 @@
 import { witnessList, witnessKind, sideOf } from './model.js';
 import { toThaiDigits, toArabicDigits } from './thai.js';
 import { safeFileBase, caseFileLabel, stampNumber } from './wit-stamp.js';
-import { docKey, docDate } from './docs.js';
+import { docKey, motionDateOf } from './docs.js';
 
 /** พยานเอกสารตามลำดับในบัญชีพยาน (เลขตามบัญชี ข้ามได้ เพราะพยานบุคคล/วัตถุนับรวม) */
 export function evidenceRows(c) {
@@ -86,7 +86,7 @@ export function generatedDocNames(c, docs) {
     const title = safeFileBase(String(d.title || d.id).replace(/\s*–\s*/g, ' '), 140);
     if (docKey(d) === 'motions') {
       const m = (c.motions || []).find((x) => `motion-${x.id}` === d.id);
-      const date = isoThaiDate(docDate(c, m?.date));
+      const date = isoThaiDate(motionDateOf(c, m));
       return { id: d.id, dir: ZIP_DIRS.motions, base: `${date ? date + '_' : `${padNo(++k)}_`}${title}` };
     }
     return { id: d.id, dir: ZIP_DIRS.set, base: `${padNo(++n)}_${title}` };

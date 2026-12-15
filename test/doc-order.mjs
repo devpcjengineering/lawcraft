@@ -115,6 +115,12 @@ function assertStandard(keys, label) {
   assert.deepEqual({ day: courtOf('motion-m1').day, month: courtOf('motion-m1').month, year: courtOf('motion-m1').year }, { day: '๓', month: 'กรกฎาคม', year: '๒๕๖๙' });
   assert.deepEqual({ day: courtOf('motion-m2').day, month: courtOf('motion-m2').month, year: courtOf('motion-m2').year }, { day: '๑๕', month: 'มิถุนายน', year: '๒๕๖๙' }, 'ฉบับที่ไม่ได้ระบุวันที่ใช้วันที่ของคดี');
   assert.equal(courtOf('complaint').day, '๑๕');
+  // วันที่ยื่นเอกสาร / วันที่ยื่นฟ้อง / วันที่คำร้อง แยกกัน — คำร้องที่ลงวันที่เองไม่เปลี่ยนตาม
+  c.fileDate = { d: '20', m: '6', y: '2569' }; c.motionDate = { d: '25', m: '6', y: '2569' };
+  const days = Object.fromEntries(buildDocuments(c, data).map((d) => [d.id, d.blocks.find((b) => b.t === 'court')?.day]));
+  assert.deepEqual([days.complaint, days.service, days.witness, days['motion-m1'], days['motion-m2']], ['๒๐', '๒๐', '๑๕', '๓', '๒๕']);
+  c.motionDate = { d: '', m: '6', y: '2569' };
+  assert.equal(buildDocuments(c, data).find((d) => d.id === 'motion-m2').blocks.find((b) => b.t === 'court').day || '', '', 'ลบเฉพาะวัน = เว้นจุดให้เขียนเอง');
 }
 
 // ---------- ป้าย “ข้อ N.”: ตัวหนา ไม่ขีดเส้นใต้ทุกข้อ (ทั้งคำฟ้อง/คำร้อง — หน้าเอกสาร + HTML + Word) ----------

@@ -62,7 +62,7 @@ export const LAYOUT_GROUPS = [
 ];
 
 /** ชื่อหน้า → คีย์สำหรับค่าเฉพาะแบบ (motion-xxxx รวมเป็น motion) */
-export const layoutKeyOf = (docId) => String(docId || '').replace(/^(motion|summons|witnessSummons|witnessExtra|appeal)-.*$/, '$1');
+export const layoutKeyOf = (docId) => String(docId || '').replace(/^complaintAmend-.*?(?:-(prayer|attachment))?$/, (_, part) => part || 'complaint').replace(/^(motion|summons|witnessSummons|witnessExtra|appeal)-.*$/, '$1');
 
 /** สัดส่วนสูง/กว้างของ public/garuda.png (หลังตัดขอบโปร่ง) */
 export const EMBLEM_ASPECT = 1737 / 1587; // สัดส่วนครุฑลายเส้นคม (สูง/กว้าง) หลังตัดพื้นโปร่ง ขยาย 3 เท่า

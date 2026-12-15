@@ -246,15 +246,8 @@ app.post('/api/draft-petition', async (req, res) => {
       : [];
     const c = slimCase(raw);
     if (action === 'draft-complaint') {
-      const { draftComplaint } = await import('../shared/complaint-ai.js');
-      const b = req.body || {};
-      const nameOf = (p) => (p.kind === 'juristic' ? p.name : [p.prefix, p.first].filter(Boolean).join('') + (p.last ? ' ' + p.last : '')) || '';
-      const out = await draftComplaint({
-        story: String(b.story || '').slice(0, 12000), charges: b.charges, acts: String(b.acts || 'auto'),
-        when: b.when && typeof b.when === 'object' ? b.when : {},
-        parties: { plaintiff: c.parties.filter((p) => p.role === 'plaintiff').map(nameOf).filter(Boolean).join(' และ '), defendant: c.parties.filter((p) => p.role === 'defendant').map(nameOf).filter(Boolean).join(' และ ') },
-      });
-      return res.status(200).json(out);
+      const { draftComplaintFor } = await import('../shared/complaint-ai.js');
+      return res.status(200).json(await draftComplaintFor(c, req.body));
     }
     if (action === 'extract-filer') {
       const out = await extractFilerFromCase({ case: c, role: String(role || filer?.role || 'จำเลย').trim().slice(0, 80), texts: extra });

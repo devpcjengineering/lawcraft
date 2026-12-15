@@ -24,8 +24,8 @@ export function partsKey(p) {
   const d = +String(p?.d || '').trim(), m = +String(p?.m || '').trim(), y = +String(p?.y || '').trim();
   return d && m && y ? `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
 }
-/** เรียงคำร้องตามวันที่ (ไม่มีวัน = ใช้วันที่ยื่นของคดี; เท่ากัน = คงลำดับเดิม) */
+/** เรียงคำร้องตามวันที่ (ไม่มีวัน = ใช้วันที่คำร้องของคดี แล้ววันที่ยื่นเอกสาร; เท่ากัน = คงลำดับเดิม) */
 export function sortMotionsByDate(c) {
-  const base = partsKey(c.date);
+  const base = partsKey(c.motionDate) || partsKey(c.date);
   return (c.motions || []).map((m, i) => ({ m, i, k: partsKey(m.date) || base || '9999' })).sort((a, b) => a.k.localeCompare(b.k) || a.i - b.i).map((x) => x.m);
 }

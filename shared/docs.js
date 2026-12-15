@@ -9,8 +9,9 @@ import {
   indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, roleWord, singleSided, chargeSectionsText, chargeNamesText,
   resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
-  caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice,
+  caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice, ITEM_LINE_RE, textToItems,
 } from './model.js';
+import { amendmentsOf, amendedView, originalView, amendMotionOf, amendTitle, fillAmendMotion } from './amend.js';
 import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
 // ---------- runs ----------
@@ -101,6 +102,12 @@ export function docDate(c, own) {
   // ฉบับนี้กรอกวันที่เองแล้ว: ช่อง “วัน” ว่าง = เว้นจุดไว้ให้เขียนเอง (ไม่เติมวันของคดี) · เดือน/ปีว่างยังใช้ของคดี
   return { d: part(d, 'd'), m: part(d, 'm') || part(base, 'm'), y: part(d, 'y') || part(base, 'y') };
 }
+
+// วันที่ 3 ชุดแยกกัน: วันที่ยื่นเอกสาร (c.date) · วันที่ยื่นฟ้อง (c.fileDate: คำฟ้อง เอกสารแนบท้ายคำฟ้อง คำร้องส่งหมายที่ยื่นพร้อมฟ้อง) · วันที่คำร้อง (c.motionDate)
+// fileDate / motionDate ว่าง = ใช้วันที่ยื่นเอกสาร — คดีเดิมจึงพิมพ์วันที่เหมือนเดิม
+export const filingDate = (c) => docDate(c, c?.fileDate);
+/** วันที่ของคำร้องฉบับหนึ่ง: ของฉบับนั้น → วันที่คำร้องของคดี → วันที่ยื่นเอกสาร */
+export const motionDateOf = (c, m) => docDate({ date: docDate(c, c?.motionDate) }, m?.date);
 
 /** ข้อความ “ข้อหาหรือฐานความผิด”: ของฉบับนั้นถ้ามี ไม่เช่นนั้นใช้ของคดี (chargeText / ชื่อข้อหาที่เลือก / มูลคดีแพ่ง) — ว่าง = ขีดจุดตามแบบพิมพ์ */
 export function docChargeText(c, idx, own) {
@@ -279,7 +286,6 @@ function numbered(runsList, prefix = 'ข้อ', gap = true) {
 const SUB_NUM_RE = /^\s*[0-9๐-๙]+(?:\.[0-9๐-๙]+)+\.?(?=\s)/;   // ๓.๑  ๓.๑.๒
 const SUB_MARK_RE = /^\s*(?:\([0-9๐-๙ก-ฮ]+\)|[ก-ฮ]\.)(?=\s)/;   // (๑) (ก) ก.
 const LEVEL_CM = [0, 1.5, 3.25, 4.75, 6.25];
-const ITEM_LINE_RE = /^\s*ข้อ\s*[0-9๐-๙]+\s*[.)]?\s*/;          // “ข้อ ๒.” ที่ผู้ใช้พิมพ์ขึ้นต้นบรรทัดเอง
 /** บรรทัดที่เหลือของข้อ (หลังบรรทัดแรก) → ย่อหน้า ระดับของ (๑) ขึ้นกับข้อย่อยตัวเลขที่มาก่อน */
 function bodyLineBlocks(lines, c, idx) {
   let numLevel = 1; // ระดับของข้อย่อยตัวเลขล่าสุด (1 = ยังอยู่ใต้ “ข้อ” โดยตรง)
@@ -300,19 +306,6 @@ function itemParas(no, raw, c, idx) {
 
 function multiline(text) {
   return String(text || '').split(/\n+/).map((s) => s.trim()).filter(Boolean);
-}
-
-/** ข้อความ → รายการข้อ: แบ่งด้วยบรรทัดว่าง และบรรทัดที่ขึ้นต้นด้วย “ข้อ N.” (ผู้ใช้พิมพ์เลขข้อเองโดยไม่เว้นบรรทัด) — ระบบใส่เลขข้อใหม่ให้เรียงต่อเนื่อง */
-function textToItems(txt) {
-  const out = [];
-  for (const chunk of String(txt || '').split(/\n\s*\n/)) {
-    for (const ln of chunk.split('\n')) {
-      if (ITEM_LINE_RE.test(ln) || !out.length || out[out.length - 1] === null) out.push(ln);
-      else out[out.length - 1] += '\n' + ln;
-    }
-    out.push(null); // คั่นก้อน (บรรทัดว่าง) → ก้อนถัดไปเป็นข้อใหม่
-  }
-  return out.filter((s) => s !== null).map((s) => s.trim()).filter(Boolean);
 }
 
 // ---------- ตัวช่วยข้อความตายตัว ----------
@@ -355,7 +348,7 @@ function sideIntro(c, role, afterId = false, o = {}) {
 function attachmentDoc(c) {
   const pl = plaintiffs(c), df = defendants(c);
   if (pl.length < 2 && df.length < 2) return null;
-  const blocks = [top(c, '', 'เอกสารแนบท้ายคำฟ้อง', { showRed: false }), courtBlock(c), betweenBlock(c)];
+  const blocks = [top(c, '', 'เอกสารแนบท้ายคำฟ้อง', { showRed: false }), courtBlock(c, undefined, filingDate(c)), betweenBlock(c)];
   const section = (list, word) => {
     blocks.push(p([bold(`รายละเอียดของ${word}ทั้งหมด (รวม ${list.length} คน)`)], { indent: 0, gap: true }));
     list.forEach((x, i) => blocks.push(p([bold(`${i + 1}.`), t(' '), ...personRuns(x, `${word}ที่ ${i + 1}`)], { indent: 1.5, justify: true, gap: true })));
@@ -374,7 +367,7 @@ function complaintDoc(c, idx) {
   const pl = plaintiffs(c), df = defendants(c);
   const blocks = [
     top(c, '๔', 'คำฟ้อง'),
-    courtBlock(c),
+    courtBlock(c, undefined, filingDate(c)),
     betweenBlock(c),
     ...chargeAmountBlocks(c, idx),
   ];
@@ -417,6 +410,16 @@ function prayerDoc(c, idx) {
   if (civil) blocks.push({ t: 'flip' }); // คำขอท้ายคำฟ้องอาญาไม่พิมพ์ “(พลิก)”
   blocks.push(...authorLine(c, 'คำฟ้อง'));
   return { id: 'prayer', title: civil ? 'คำขอท้ายคำฟ้อง (แพ่ง)' : 'คำขอท้ายคำฟ้อง (อาญา)', blocks };
+}
+
+/** คำฟ้อง (แก้ไขเพิ่มเติม) ครั้งที่ … พร้อมคำขอท้ายคำฟ้องและเอกสารแนบท้าย — วันที่ตามคำร้องขอแก้ไขของครั้งนั้น */
+function amendedDocs(c, idx) {
+  return amendmentsOf(c).flatMap((a) => {
+    const v = { ...amendedView(c, a), fileDate: motionDateOf(c, amendMotionOf(c, a)) };
+    const title = amendTitle(a), tag = title.replace(/^คำฟ้อง\s*/, '');
+    const as = (doc, suffix, head) => doc && { ...doc, id: `complaintAmend-${a.id}${suffix}`, title: head, blocks: doc.blocks.map((b) => (b.t === 'top' ? { ...b, title: suffix ? `${b.title} ${tag}` : head } : b)) };
+    return [as(complaintDoc(v, idx), '', title), as(prayerDoc(v, idx), '-prayer', `คำขอท้ายคำฟ้อง ${tag}`), as(attachmentDoc(v), '-attachment', `เอกสารแนบท้ายคำฟ้อง ${tag}`)].filter(Boolean);
+  });
 }
 
 function firstPlaintiffIntro(c) {
@@ -507,7 +510,7 @@ function motionDoc(c, idx, m, n) {
   const items = textToItems(m.text);
   const blocks = [
     top(c, '๗', m.title || '', { courtUse: false, kinds: m.kind === 'คำบอกกล่าว' ? { all: ['คำบอกกล่าว'], on: 'คำบอกกล่าว' } : { all: MOTION_KINDS, on: MOTION_KINDS.includes(m.kind) ? m.kind : 'คำร้อง' } }),
-    courtBlock(c, undefined, m.date),
+    courtBlock(c, undefined, m.id === 'service' ? filingDate(c) : motionDateOf(c, m)),
     betweenBlock(c),
     ...motionIntro(c, m),
     p(motionIntroRuns(motionKind(m)), { indent: 0 }),
@@ -573,7 +576,7 @@ function witnessRequestDoc(c, idx) {
   const title = 'คำร้องขอให้ศาลออกหมายเรียกพยาน' + stageTag;
   const blocks = [
     top(c, '๗', title, { courtUse: false, kinds: { all: MOTION_KINDS, on: 'คำร้อง' } }),
-    courtBlock(c),
+    courtBlock(c, undefined, motionDateOf(c)),
     betweenBlock(c),
     ...sideIntro(c, filerRole(c)),
     p(motionIntroRuns('คำร้อง'), { indent: 0 }),
@@ -1204,6 +1207,7 @@ export const DOC_TYPES = [
   { key: 'attachment', label: 'เอกสารแนบท้ายคำฟ้อง (รายละเอียดโจทก์/จำเลยหลายคน — สร้างเมื่อมีมากกว่าหนึ่งคน)' },
   { key: 'service', label: 'คำร้องส่งหมายนอกเขต / ปิดหมาย (แบบ ๗)' },
   { key: 'motions', label: 'คำร้อง / คำแถลง / คำขออื่น ๆ (แบบ ๗)' },
+  { key: 'complaintAmend', label: 'คำฟ้อง (แก้ไขเพิ่มเติม) ครั้งที่ … พร้อมคำขอท้ายคำฟ้อง (สร้างเมื่อเริ่มแก้ไขเพิ่มเติมฟ้องในหน้าคำฟ้อง)' },
   { key: 'witness', label: 'บัญชีพยาน (แบบ ๑๕)' },
   { key: 'witnessExtra', label: 'บัญชีพยาน (เพิ่มเติม) ครั้งที่ … (แบบ ๑๕ — สร้างอัตโนมัติเมื่อมีพยานที่ติดธง “เพิ่มเติมภายหลังยื่นฟ้อง”)' },
   { key: 'witnessRequest', label: 'คำร้องขอให้ศาลออกหมายเรียกพยาน (สร้างอัตโนมัติจากบัญชีพยานที่ขอให้ศาลออกหมาย)' },
@@ -1241,8 +1245,8 @@ function motionClosingBlocks(mOrC, key) {
 }
 
 /** เอกสารหลังยื่นฟ้อง = หมายเรียกพยาน · บัญชีพยานเพิ่มเติม · คำร้อง/คำแถลง (ไม่รวมคำร้องส่งหมายซึ่งเป็นของชุดคำฟ้อง) */
-export const POST_FILING_KEYS = ['motions', 'witnessExtra', 'witnessRequest', 'witnessSummons'];
-export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-)/.test(d.id) || /^witnessExtra(-|$)/.test(d.id) || d.id === 'witnessRequest';
+export const POST_FILING_KEYS = ['motions', 'complaintAmend', 'witnessExtra', 'witnessRequest', 'witnessSummons'];
+export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-|complaintAmend-)/.test(d.id) || /^witnessExtra(-|$)/.test(d.id) || d.id === 'witnessRequest';
 
 /**
  * ลำดับเอกสารมาตรฐานในชุด (ทั้งตัวอย่าง PDF ไฟล์ที่อัปโหลด และ Word) — ผู้ใช้จัดเองได้ที่ c.docOrder
@@ -1253,15 +1257,16 @@ export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-)/.test(d.id) ||
  * ชั้น 'pre' / 'trial' ใช้จัดกลุ่มในเมนูและหน้าออกเอกสาร ไม่สลับลำดับมาตรฐานในชุดอีกต่อไป (คดีที่ฟ้องแล้วก็ใช้ลำดับเดียวกัน)
  */
 export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'witness', 'witnessExtra', 'summons', 'service',
-  'attorney', 'proxy', 'mandate', 'witnessRequest', 'witnessSummons', 'motions', 'answer', 'settlement', 'appeal'];
+  'attorney', 'proxy', 'mandate', 'witnessRequest', 'witnessSummons', 'motions', 'complaintAmend', 'answer', 'settlement', 'appeal'];
 export const DOC_STAGE = {
   complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', attorney: 'pre', proxy: 'pre', mandate: 'pre',
-  motions: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial',
+  motions: 'trial', complaintAmend: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial',
 };
 /** id เอกสาร (หรือ object เอกสาร) → คีย์ชนิดเอกสาร : 'motion-x' → 'motions' · 'witnessSummons-p-…' → 'witnessSummons' · 'summons-<id>' → 'summons' · 'appeal-tail' → 'appeal' */
 export function docKey(idOrDoc) {
   const id = String((idOrDoc && idOrDoc.id) ?? idOrDoc ?? '');
   if (id.startsWith('motion-')) return 'motions';
+  if (id.startsWith('complaintAmend-')) return 'complaintAmend';
   if (id.startsWith('appeal-')) return 'appeal';
   if (id.startsWith('witnessSummons-')) return 'witnessSummons';
   if (id.startsWith('summons-')) return 'summons';
@@ -1368,11 +1373,13 @@ export function buildDocuments(c, data, only) {
   const idx = indexLaw(data);
   const want = (k) => (only ? only.includes(k) : c.docs[k]);
   const docs = [];
-  if (want('complaint')) docs.push(complaintDoc(c, idx));
-  if (want('prayer')) docs.push(prayerDoc(c, idx));
-  if (want('attachment')) { const at = attachmentDoc(c); if (at) docs.push(at); }
+  const orig = originalView(c); // แก้ไขเพิ่มเติมฟ้องแล้ว: ชุดคำฟ้องเดิมพิมพ์ตามที่ยื่นไว้ ส่วนฉบับแก้ไขเป็นเอกสารแยก (amendedDocs)
+  if (want('complaint')) docs.push(complaintDoc(orig, idx));
+  if (want('prayer')) docs.push(prayerDoc(orig, idx));
+  if (want('attachment')) { const at = attachmentDoc(orig); if (at) docs.push(at); }
+  if (filerRole(c) === 'plaintiff' && (only ? only.includes('complaintAmend') : c.docs.complaintAmend !== false)) docs.push(...amendedDocs(c, idx));
   if (want('service')) { const sv = serviceDoc(c, data, idx); if (sv) docs.push(sv); }
-  if (want('motions')) c.motions.forEach((m, i) => docs.push(motionDoc(c, idx, m, i)));
+  if (want('motions')) c.motions.forEach((m, i) => docs.push(motionDoc(c, idx, fillAmendMotion(c, m, idx), i)));
   if (want('witness')) docs.push(witnessDoc(c, idx));
   // บัญชีพยาน (เพิ่มเติม) ครั้งที่ … (แบบ ๑๕): สร้างเองเมื่อมีพยานที่ติดธง extra (ปิดได้ด้วย docs.witnessExtra = false)
   if (only ? only.includes('witnessExtra') : c.docs.witnessExtra !== false) docs.push(...witnessExtraDocs(c, idx));

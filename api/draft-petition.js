@@ -6,7 +6,7 @@ import { limited } from './_ratelimit.js';
 import { slimCase } from '../shared/model.js';
 import { draftPetition, extractFilerFromCase } from '../shared/petition-ai.js';
 import { resolveDraftFiler } from '../shared/petition-filer.js';
-import { draftComplaint } from '../shared/complaint-ai.js';
+import { draftComplaintFor } from '../shared/complaint-ai.js';
 
 const MAX_BODY = 2 * 1024 * 1024;
 
@@ -66,17 +66,8 @@ export default async function handler(req, res) {
       ? body.texts.slice(0, 40).map((x) => ({ name: String(x?.name || 'เอกสารแนบ').slice(0, 200), text: String(x?.text || '').slice(0, 80_000) })).filter((x) => x.text.trim())
       : [];
     if (body?.action === 'draft-complaint') {
-      // บรรยายฟ้องคดีอาญาให้ครบองค์ประกอบ: charges = มาตราที่เลือก (กฎหมาย มาตรา องค์ประกอบ แนวบรรยาย) จากหน้าเว็บ
-      const pl = (c.parties || []).filter((p) => p.role === 'plaintiff'), df = (c.parties || []).filter((p) => p.role === 'defendant');
-      const nameOf = (p) => (p.kind === 'juristic' ? p.name : [p.prefix, p.first].filter(Boolean).join('') + (p.last ? ' ' + p.last : '')) || '';
-      const out = await draftComplaint({
-        story: String(body?.story || '').slice(0, 12000),
-        charges: body?.charges,
-        acts: String(body?.acts || 'auto'),
-        when: body?.when && typeof body.when === 'object' ? body.when : {},
-        parties: { plaintiff: pl.map(nameOf).filter(Boolean).join(' และ '), defendant: df.map(nameOf).filter(Boolean).join(' และ ') },
-      });
-      return res.status(200).json(out);
+      // ร่างคำฟ้อง: อาญา = บรรยายให้ครบองค์ประกอบ · แพ่ง = ข้อเท็จจริง + คำขอบังคับ ; charges = มาตรา/มูลคดีที่เลือกจากหน้าเว็บ
+      return res.status(200).json(await draftComplaintFor(c, body));
     }
     if (body?.action === 'extract-filer') {
       const role = String(body?.role || body?.filer?.role || 'จำเลย').trim().slice(0, 80);
