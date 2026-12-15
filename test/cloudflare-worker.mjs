@@ -46,3 +46,15 @@ console.log('cloudflare-worker OK');
   assert.equal(rules.length, 5);
   assert.ok(rules.every((l) => l.trim() === 'Cache-Control: no-cache'), rules.join());
 }
+
+// คีย์แคชผูกกับรุ่นที่ deploy: รุ่นต่างกัน = คีย์ต่างกัน (sitemap ชุดเก่าไม่ค้างหลัง deploy) ; ไม่มีรุ่น = URL เดิม
+{
+  const { cacheKeyUrl } = await import('../workers/index.js');
+  const u = 'https://www.law-craft.co/sitemap.xml';
+  assert.equal(cacheKeyUrl(u), u);
+  assert.notEqual(cacheKeyUrl(u, 'a'), cacheKeyUrl(u, 'b'));
+  assert.equal(cacheKeyUrl(u + '?page=2', 'a'), u + '?page=2&__dv=a');
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'), /"version_metadata":\s*\{\s*"binding":\s*"CF_VERSION"\s*\}/);
+  assert.match(readFileSync(new URL('../workers/index.js', import.meta.url), 'utf8'), /cacheKeyUrl\(request\.url, globalThis\.__ENV__\?\.CF_VERSION\?\.id\)/);
+}

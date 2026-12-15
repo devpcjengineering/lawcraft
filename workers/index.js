@@ -173,10 +173,18 @@ function patchFetch() {
   };
 }
 
+/** URL ที่ใช้เป็นคีย์แคช: URL เดิม + รุ่นที่ deploy (ไม่มีรุ่น = URL เดิม) */
+export function cacheKeyUrl(url, version) {
+  const u = new URL(url);
+  if (version) u.searchParams.set('__dv', String(version));
+  return u.toString();
+}
+
 /** เลียนแบบ s-maxage ของ Vercel CDN ด้วย Cache API (เฉพาะ GET ที่ฟังก์ชันตอบ s-maxage) */
 async function withEdgeCache(request, ctx, produce) {
   const canCache = request.method === 'GET' && typeof caches !== 'undefined' && caches.default;
-  const key = canCache ? new Request(new URL(request.url).toString(), { method: 'GET' }) : null;
+  // คีย์แคชผูกกับรุ่นที่ deploy (version_metadata ใน wrangler.jsonc) — deploy ใหม่ = เลิกใช้แคชของรุ่นเก่าทันที (กัน sitemap ชุดเก่าค้างหลังแก้)
+  const key = canCache ? new Request(cacheKeyUrl(request.url, globalThis.__ENV__?.CF_VERSION?.id), { method: 'GET' }) : null;
   if (key) { const hit = await caches.default.match(key); if (hit) return hit; }
   const res = await produce();
   const cc = res.headers.get('Cache-Control') || '';
