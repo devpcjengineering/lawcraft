@@ -885,12 +885,31 @@ async function guardExport() {
   return true;
 }
 
+/** iPhone/iPad (รวม iPad ที่รายงานตัวเป็น Mac): การพิมพ์หน้าเว็บของ Safari ปิดขอบกระดาษ/ข้อความท้ายหน้าไม่ได้ */
+const printsAsPdf = (nav = navigator) => /iPad|iPhone|iPod/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+
 async function viewDocs(docs, title) {
   await documentFontsReady();
   // พิมพ์หลายฉบับ: เอกสารหน้าคี่เติมแผ่นเปล่าปิดท้าย (ยกเว้นฉบับสุดท้าย) ให้พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่ — ปิดได้ที่ตัวเลือกในหน้าออกเอกสาร
   const html = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), S.c?.options?.duplex !== false);
   const win = window.open('', '_blank');
   if (!win) return alertBox('โปรดอนุญาต Pop-up ของเบราว์เซอร์ แล้วกดอีกครั้งเพื่อเปิดเอกสารในแท็บใหม่', { title: 'เปิดเอกสารไม่ได้', tone: 'warn' });
+  // iPhone/iPad: Safari สั่งพิมพ์หน้าเว็บแล้วใส่ขอบกระดาษกับข้อความท้ายหน้า (ที่อยู่เว็บ วันที่ เลขหน้า) เองเสมอ — @page margin:0 ไม่มีผล
+  // แผ่น A4 จึงถูกย่อและล้นไปอีกหน้า (หน้าว่างคั่นทุกแผ่น) → เปิดเป็นไฟล์ PDF จริง (js/pdf-export.js) แทนการพิมพ์หน้าเว็บ
+  if (printsAsPdf()) {
+    win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head><body style="font-family:system-ui,sans-serif;margin:30vh 24px;text-align:center;color:#444"><p id="m">กำลังสร้าง PDF…</p></body></html>`);
+    win.document.close();
+    try {
+      const { buildPdf } = await import('./pdf-export.js');
+      const blob = await buildPdf(html, { title, onProgress: (done, total) => { try { win.document.getElementById('m').textContent = `กำลังสร้าง PDF… ${done}/${total} แผ่น`; } catch { /* แท็บถูกปิด */ } } });
+      win.location.replace(URL.createObjectURL(blob));
+      return;
+    } catch (e) {
+      console.warn('viewDocs: สร้าง PDF ไม่สำเร็จ ใช้การพิมพ์หน้าเว็บแทน', e);
+      if (win.closed) return;
+      win.document.open();
+    }
+  }
   win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>${esc(title)}</title><base href="${location.origin}/"><link rel="stylesheet" href="css/doc.css">
       <style>html{background:#d9d9de}body{margin:0;padding:14px 0 28px}@media print{html{background:#fff}body{padding:0;zoom:1!important}}</style></head><body>${html}</body></html>`);
   win.document.close();

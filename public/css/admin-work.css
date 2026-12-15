@@ -178,7 +178,8 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .fact { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 16px; padding: 20px 0; border-top: 1px solid var(--hair); }
 .fact:first-child { padding-top: 4px; }
 .fact .no { align-self: start; margin-top: 8px; padding: 0 12px; line-height: 28px; height: 28px; border-radius: 99px; background: var(--surface-3); color: var(--ink-2); font-size: 13px; font-weight: 600; text-align: center; white-space: nowrap; }
-.fact textarea { min-height: 96px; field-sizing: content; max-height: 360px; }
+/* ไม่จำกัดความสูง: กล่องยืดตามข้อความทั้งหมด (จำกัดไว้ = ต้องเลื่อนในกล่องซ้อนกับเลื่อนหน้า บนมือถือบรรทัดท้ายถูกบัง) */
+.fact textarea { min-height: 96px; field-sizing: content; }
 .fact .ctl { flex-direction: column; gap: 2px; }
 .main .fact .btn.sm.icon { border-color: transparent; background: transparent; box-shadow: none; color: #5b6270; }
 .main .fact .btn.sm.icon:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }

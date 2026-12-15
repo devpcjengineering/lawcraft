@@ -135,7 +135,9 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
   // ---- ตัวอักษร ----
   const useFont = (bold, fpx) => doc.font(bold ? 'B' : 'R').fontSize(fpx * PT);
   /** ความกว้างธรรมชาติ (px) ของข้อความตามฟอนต์ที่ฝัง (fontkit: kerning/GPOS) */
-  const widthPx = (str, bold, fpx) => useFont(bold, fpx).widthOfString(str) / PT;
+  /** ตัดอักขระที่มองไม่เห็น (ZWSP ของ .strut, word joiner กันตัดคำ ฯลฯ) — ฟอนต์ที่ฝังไม่มีตัวพวกนี้ ถ้าส่งไปวาดจะได้กล่องว่างและความกว้างเพี้ยน */
+  const vis = (str) => str.replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+  const widthPx = (str, bold, fpx) => useFont(bold, fpx).widthOfString(vis(str)) / PT;
 
   function drawStr(str, left, baseline, fpx, bold, color, extra = 0, clusters = null) {
     useFont(bold, fpx).fillColor(color);
@@ -145,10 +147,10 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
       // เพราะกับฟอนต์ฝังแบบ 2 ไบต์ (Identity-H) ตัวอ่านของ Apple (Safari/iOS) ตีความ Tw ต่างจาก pdf.js/MuPDF ทำให้ตัวอักษรกระจายและซ้อนกัน
       let x = left;
       for (const c of clusters) {
-        doc.text(c, X(x), Y(baseline), { baseline: 'alphabetic', lineBreak: false });
+        if (vis(c)) doc.text(vis(c), X(x), Y(baseline), { baseline: 'alphabetic', lineBreak: false });
         x += widthPx(c, bold, fpx) + extra;
       }
-    } else doc.text(str, X(left), Y(baseline), { baseline: 'alphabetic', lineBreak: false });
+    } else if (vis(str)) doc.text(vis(str), X(left), Y(baseline), { baseline: 'alphabetic', lineBreak: false });
     stats.strings++;
   }
 
@@ -173,7 +175,7 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
         const lefts = cl.map((c, k) => { const r0 = rectsOf(node, i0 + c, i0 + (cl[k + 1] ?? str.length))[0]; return r0 ? r0.left : null; });
         if (lefts.every((v) => v !== null)) {
           useFont(S.bold, S.fpx).fillColor(S.color);
-          parts.forEach((part, k) => { if (part.trim()) doc.text(part, X(lefts[k]), Y(base), { baseline: 'alphabetic', lineBreak: false }); });
+          parts.forEach((part, k) => { if (vis(part).trim()) doc.text(vis(part), X(lefts[k]), Y(base), { baseline: 'alphabetic', lineBreak: false }); });
           stats.strings++; stats.spread++;
           return;
         }
@@ -262,7 +264,7 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
     const asc = ascentOf(bold, fpx);
     const re = /\S+/g;
     let mt;
-    for (const ch of s) seen.add(ch);
+    for (const ch of vis(s)) seen.add(ch);
     const S = { fpx, bold, color, asc };
     while ((mt = re.exec(s))) drawToken(node, mt.index, mt.index + mt[0].length, S);
     for (const decl of decorationsOf(el, z)) drawDecoration(node, decl, fpx, asc, color, z);
