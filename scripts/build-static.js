@@ -37,7 +37,8 @@ const seo = await (await import('./build-seo-pages.js')).buildSeoPages({ root, d
   const out = path.join(dist, '_px', 'an');
   fs.mkdirSync(out, { recursive: true });
   for (const id of ids) fs.writeFileSync(path.join(out, `${id}.json`), JSON.stringify(JSON.parse(fs.readFileSync(path.join(src, `${id}.json`), 'utf8'))));
-  fs.writeFileSync(path.join(root, 'api', '_analysis-ids.js'), `// สร้างอัตโนมัติโดย scripts/build-static.js จาก data/precedent-analysis/ — อย่าแก้มือ\nexport default new Set(${JSON.stringify(ids)});\n`);
+  const pages = ids.map((id) => { const a = JSON.parse(fs.readFileSync(path.join(src, `${id}.json`), 'utf8')); let p = ''; try { p = new URL(a.url).pathname; } catch { /* ไม่มี url = ไม่เข้า sitemap */ } return [p, String(a.dateModified || '')]; }).filter(([p]) => /^\/precedents\/[0-9a-z-]+\/$/i.test(p));
+  fs.writeFileSync(path.join(root, 'api', '_analysis-ids.js'), `// สร้างอัตโนมัติโดย scripts/build-static.js จาก data/precedent-analysis/ — อย่าแก้มือ\nexport default new Set(${JSON.stringify(ids)});\nexport const PAGES = ${JSON.stringify(pages)};\n`);
   console.log(`precedent analysis: ${ids.length} รายการ`);
 }
 

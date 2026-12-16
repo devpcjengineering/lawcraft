@@ -12,6 +12,10 @@ import { mergeIndex } from '../public/articles/merge.js';
 import { publicItems } from '../public/portfolio/model.js';
 import { getPool, precedentPath, STALE_IF_ERROR } from './_aiven.js';
 import { PRECEDENTS_IN_SITEMAP, inSitemap } from '../shared/sitemap-policy.js';
+import * as ANALYSIS from './_analysis-ids.js';
+
+/** ฎีกาที่มีบทสรุป/วิเคราะห์ (หน้าเดียวกับที่ api/precedent.js เปิด index): [[path, dateModified]] จาก build */
+export const analysisRows = () => (ANALYSIS.PAGES || []).map(([p, d]) => [p, dayOf(d), '', '0.6']);
 
 const SB_URL = process.env.SUPABASE_URL || 'https://rertcaxuqeuytleaqqft.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcnRjYXh1cWV1eXRsZWFxcWZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTk2NjgsImV4cCI6MjEwNjY5NTY2OH0.CtIOkb9shagUgYXb2X5CkiZkRto-JZJpQz4xpcUpgbM';
@@ -144,7 +148,7 @@ export async function precedentTotal() {
 
 /** ไฟล์ฎีกาที่ n (1..N) — เรียงตาม id (คงที่ระหว่างรอบโหลด) ; lastmod ราย URL = retrieved_at ; เกินจำนวนไฟล์ = null (404) */
 export async function precedentsSitemap(n) {
-  if (!PRECEDENTS_IN_SITEMAP) return null; // ปิดไว้: ไฟล์ฎีกาตอบ 404 และไม่อยู่ในดัชนี
+  if (!PRECEDENTS_IN_SITEMAP) { const rows = analysisRows(); return n === 1 && rows.length ? urlset(rows) : null; } // ส่งเฉพาะฎีกาที่มีบทวิเคราะห์ (ไฟล์เดียว)
   const p = getPool();
   if (!p) return n === 1 ? urlset([]) : null;
   const total = await precedentTotal();
@@ -191,6 +195,8 @@ export async function indexSitemap(host) {
   const pagesMod = maxDay(...rows.map((r) => r[1]));
   if (!pagesMod) throw new Error('sitemap index: ไม่มี lastmod จริงของไฟล์หน้า');
   const files = [['/sitemap-pages.xml', pagesMod]];
+  const anMod = PRECEDENTS_IN_SITEMAP ? '' : maxDay(...analysisRows().map((r) => r[1]));
+  if (anMod) files.push(['/sitemap-precedents-1.xml', anMod]);
   const n = fileCount(total);
   for (let i = 0; i < n; i++) {
     const m = chunkMods[i];

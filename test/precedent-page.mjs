@@ -52,6 +52,23 @@ assert.equal(isThin({ headnote: 'ก'.repeat(200), full_text: 'ข'.repeat(150) 
   assert.ok(!renderMain(sample).includes('คำพิพากษาศาลฎีกาในประเด็นใกล้เคียง'), 'ไม่มีข้อมูล = ไม่แสดงหัวข้อ');
 }
 
+// index เฉพาะฎีกาที่มีบทสรุป/วิเคราะห์ ; sitemap ฎีกามีชุดเดียวกัน
+const { isIndexable } = await import('../api/precedent.js');
+const AN = await import('../api/_analysis-ids.js');
+assert.equal(isIndexable({ source_doc_id: '7' }, new Set(['7'])), true);
+assert.equal(isIndexable({ source_doc_id: '8' }, new Set(['7'])), false);
+assert.equal(isIndexable(null, new Set(['7'])), false);
+{
+  const files = fs.readdirSync('data/precedent-analysis').filter((f) => f.endsWith('.json'));
+  assert.equal(AN.default.size, files.length, 'รายการ docId ต้องตรงกับไฟล์บทวิเคราะห์ (รัน build)');
+  assert.equal(AN.PAGES.length, files.length, 'ทุกบทวิเคราะห์ต้องมี url ที่ใช้ทำ sitemap ได้');
+  assert.ok(AN.PAGES.every(([p]) => AN.default.has(docIdFromSlug(p.replace(/^\/precedents\/|\/$/g, '')))), 'พาธใน sitemap ต้องตรง docId ที่เปิด index');
+  const { precedentsSitemap } = await import('../api/sitemap.js');
+  const xml = await precedentsSitemap(1);
+  assert.equal((xml.match(/<loc>/g) || []).length, files.length);
+  assert.equal(await precedentsSitemap(2), null);
+}
+
 if (!process.env.AIVEN_READER_URL) { console.log('precedent-page: ไม่มี AIVEN_READER_URL — ข้ามส่วนที่ใช้ฐาน'); console.log('precedent-page OK (offline)'); process.exit(0); }
 
 const call = (url, method = 'GET') => new Promise((resolve) => {
@@ -69,7 +86,7 @@ assert.equal(r.status, 200, 'หน้าฎีกาต้องเปิดไ
 assert.ok(r.body.includes(`ฎีกาที่ ${it.caseNo}/${it.year}`) && r.body.includes('<h1>') && !r.body.includes('@@PX_'));
 assert.ok(r.body.includes(`rel="canonical" href="https://www.law-craft.co${it.path}"`) || r.body.includes(it.path), 'canonical ต้องเป็น URL ของฎีกานี้');
 assert.match(r.headers['cache-control'], /s-maxage=86400/);
-assert.ok(!/noindex/.test(r.body), 'หน้าฎีกาต้องให้ index');
+assert.equal(/<meta name="robots" content="noindex,follow">/.test(r.body), !AN.default.has(String(it.docId)), 'index เฉพาะฎีกาที่มีบทวิเคราะห์');
 const ld2 = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(r.body)[1]); assert.ok(ld2['@graph']);
 // slug หน้าไม่ตรง → เด้งไป URL หลัก
 r = await call('/api/precedent?slug=' + encodeURIComponent(`wrong-prefix-${it.docId}`));

@@ -17,6 +17,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 const para = (s, idx) => String(s ?? '').split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${linkLawsInText(x, idx, esc)}</p>`).join('');
 export const MIN_BODY_CHARS = 300; // ข้อความคำพิพากษาย่อ (สั้น+ยาว) รวมต่ำกว่านี้ถือว่าบาง → noindex,follow (และไม่อยู่ใน sitemap: api/sitemap.js)
 export const isThin = (it) => String(it?.headnote ?? '').trim().length + String(it?.full_text ?? '').trim().length < MIN_BODY_CHARS;
+/** ให้ Google ทำดัชนีเฉพาะฎีกาที่มีบทสรุป/วิเคราะห์ที่เขียนเอง — ที่เหลือเป็นตัวบทย่อของศาลล้วน (ซ้ำกับเว็บศาล) จึง noindex,follow ; ดูจากรายการตอน build ไม่ขึ้นกับว่าโหลดบทวิเคราะห์สำเร็จหรือไม่ */
+export const isIndexable = (it, ids = ANALYSIS_IDS) => ids.has(String(it?.source_doc_id ?? ''));
+const noindex = (html) => html.replace('content="index,follow"', 'content="noindex,follow"');
 const trunc = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
 
 /** แทนค่าในแม่แบบ: ข้อความล้วนที่ escape ตามบริบท (JSON-LD ใช้ JSON escape), main = HTML สำเร็จรูป
@@ -194,7 +197,7 @@ async function listPage(req, res, p, q) {
     <p class="sp-lead">คำพิพากษาศาลฎีกา (คำพิพากษาย่อที่ศาลเผยแพร่) ทั้งหมด ${thNum(total)} เรื่อง แยกตามปี พ.ศ. ${r.rows.length ? `${esc(r.rows[r.rows.length - 1].year)}–${esc(r.rows[0].year)}` : ''} เลือกปีเพื่อดูรายการฎีกาทั้งหมดของปีนั้น</p>
     <ul class="px-years">${r.rows.map((x) => `<li><a href="/precedents/year/${esc(x.year)}/">ฎีกาปี ${esc(x.year)}</a> <span class="fine">${thNum(x.n)} เรื่อง</span></li>`).join('')}</ul>
     <p class="sp-bar"><a class="link-arrow" href="/precedents/">ค้นหาฎีกา</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a></p>`;
-    return out(res, 200, req.method === 'HEAD' ? '' : fillShell(shell, { slug: 'year', title: 'เรียกดูฎีกาตามปี พ.ศ. | LawCraft by PKT', desc: `เรียกดูคำพิพากษาศาลฎีกาทั้งหมด ${thNum(total)} เรื่อง แยกตามปี พ.ศ. พร้อมลิงก์ไปยังหน้าของแต่ละฎีกา`, crumb: 'เรียกดูตามปี', main }), cache);
+    return out(res, 200, req.method === 'HEAD' ? '' : noindex(fillShell(shell, { slug: 'year', title: 'เรียกดูฎีกาตามปี พ.ศ. | LawCraft by PKT', desc: `เรียกดูคำพิพากษาศาลฎีกาทั้งหมด ${thNum(total)} เรื่อง แยกตามปี พ.ศ. พร้อมลิงก์ไปยังหน้าของแต่ละฎีกา`, crumb: 'เรียกดูตามปี', main })), cache);
   }
   const y = Number(q.get('y')), n = Number(q.get('n') || 1);
   if (!Number.isInteger(y) || y < 2400 || y > 2700 || !Number.isInteger(n) || n < 1 || n > 999) return notFound();
@@ -221,7 +224,7 @@ async function listPage(req, res, p, q) {
   const slug = n === 1 ? `year/${y}` : `year/${y}/${n}`;
   const title = `ฎีกาปี พ.ศ. ${y}${pages > 1 ? ` หน้า ${n}` : ''} รายการคำพิพากษาศาลฎีกา | LawCraft by PKT`;
   const desc = `รายการคำพิพากษาศาลฎีกาปี พ.ศ. ${y} ทั้งหมด ${thNum(total)} เรื่อง${pages > 1 ? ` หน้า ${n} จาก ${pages}` : ''}: ${range} พร้อมคำพิพากษาย่อของแต่ละเรื่อง`;
-  return out(res, 200, req.method === 'HEAD' ? '' : fillShell(shell, { slug, title, desc, crumb: `ปี พ.ศ. ${y}${n > 1 ? ` หน้า ${n}` : ''}`, mid: [['เรียกดูตามปี', '/precedents/year/']], main }), cache);
+  return out(res, 200, req.method === 'HEAD' ? '' : noindex(fillShell(shell, { slug, title, desc, crumb: `ปี พ.ศ. ${y}${n > 1 ? ` หน้า ${n}` : ''}`, mid: [['เรียกดูตามปี', '/precedents/year/']], main })), cache);
 }
 
 let shellCache = null;
@@ -298,7 +301,7 @@ export default async function handler(req, res) {
     if (req.method !== 'HEAD') extra.idx = idx;
     if (an) extra.analysis = an;
     let html = fillShell(shell, { slug: canonical, title: titleOf(it), desc, crumb: `${it.case_no}/${it.year}`, mid: [['เรียกดูตามปี', '/precedents/year/'], [`ปี พ.ศ. ${it.year}`, `/precedents/year/${it.year}/`]], main: renderMain(it, extra) });
-    if (isThin(it)) html = html.replace('content="index,follow"', 'content="noindex,follow"'); // หน้าบาง (ข้อความย่อสั้นมาก) ไม่ส่งให้ Google ทำดัชนี
+    if (!isIndexable(it)) html = noindex(html);
     return out(res, 200, req.method === 'HEAD' ? '' : html, `public, s-maxage=86400, stale-while-revalidate=604800, ${SIE}`);
   } catch (e) {
     console.error('precedent page:', e.code || '', e.message);

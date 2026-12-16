@@ -211,7 +211,7 @@ for (const [from, html] of linkSources) {
     }
     if (process.env.AIVEN_READER_URL) {
       if (PRECEDENTS_IN_SITEMAP && nFiles < 1) bad('sitemap index ไม่มีไฟล์ฎีกาแม้มีฐาน Aiven');
-      if (!PRECEDENTS_IN_SITEMAP && nFiles) bad('ปิดฎีกาใน sitemap แล้ว ดัชนีต้องไม่มีไฟล์ฎีกา');
+      if (!PRECEDENTS_IN_SITEMAP && nFiles > 1) bad('ไม่ส่งฎีกาทั้งคลัง: ดัชนีมีไฟล์ฎีกาได้ไฟล์เดียว (เฉพาะที่มีบทวิเคราะห์)');
       let total = 0;
       for (let i = 1; i <= nFiles; i++) {
         const pi = await run(`/sitemap-precedents-${i}.xml`);
