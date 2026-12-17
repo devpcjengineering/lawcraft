@@ -200,9 +200,34 @@ const bailFields = (pre, list) => list.map(([k, label, max, type, wide]) => {
   return `<div class="bf-f${wide ? ' wide' : ''}"><label for="bf-${n}">${esc(label)}</label><input id="bf-${n}" name="${n}" type="${type || 'text'}" maxlength="${max}" autocomplete="off"${type === 'tel' ? ' inputmode="tel"' : ''}${BAIL_PH[k] ? ` placeholder="${esc(BAIL_PH[k])}"` : ''} aria-describedby="bf-e-${n}"><small class="bf-err" id="bf-e-${n}" hidden></small></div>`;
 }).join('');
 const BAIL_NEEDS = ['จัดหานายประกัน', 'กรมธรรม์ประกันอิสรภาพ', 'พาเข้ามอบตัว', 'ทนายความในคดี'];
-const bailFormHtml = () => `<section id="bail-form" class="ar-sec bf">
-  <h2>ให้ LawCraft จัดหานายประกัน</h2>
-  <p>กรอกข้อมูลคดี จำเลย และคนค้ำ ทีมงาน LawCraft จะโทรกลับและช่วยจัดหานายประกันให้ รวมถึงพาเข้ามอบตัวถ้าต้องการ ค่าประกันตัวคิดร้อยละ 17 ของวงเงินประกัน (โดยปกติวงเงินอยู่ที่หลักแสนบาทขึ้นไป) เรื่องเร่งด่วนโทร <a href="tel:0962963999">096-296-3999</a></p>
+/** ตัวเลือกที่เปิดช่องคนค้ำ (เฉพาะคนที่จะซื้อประกันอิสรภาพ) */
+export const BAIL_INS = BAIL_NEEDS[1];
+/** อัตราประเมิน (% ของวงเงินประกัน): เบี้ยประกันอิสรภาพ · ค่าประกันตัวกรณีให้ LawCraft จัดหานายประกัน */
+export const BAIL_RATE = { insurance: 15, bondsman: 17 };
+const baht = (n) => `${Math.round(n).toLocaleString('en-US')} บาท`;
+/** ข้อความวงเงินที่พิมพ์ (มีลูกน้ำ/เลขไทยได้) → ค่าประเมิน ; ไม่ใช่ตัวเลขมากกว่า 0 = null */
+export function bailQuote(input) {
+  const s = String(input ?? '').replace(/[๐-๙]/g, (d) => String(d.charCodeAt(0) - 0x0E50)).replace(/[,\s]|บาท/g, '');
+  const n = /^\d+(\.\d+)?$/.test(s) ? Number(s) : 0;
+  if (!(n > 0) || n > 1e12) return null;
+  return { amount: baht(n), insurance: baht(n * BAIL_RATE.insurance / 100), bondsman: baht(n * BAIL_RATE.bondsman / 100) };
+}
+const bailCalcHtml = () => { const q = bailQuote(100000); return `<section id="bail-calc" class="ar-sec bf">
+  <h2>โปรแกรมคำนวณค่าประกันตัว และเบี้ยประกันอิสรภาพ</h2>
+  <div class="bf-calc">
+    <div class="bf-f"><label for="bf-calc-amount">วงเงินประกัน (บาท)</label><input id="bf-calc-amount" type="text" inputmode="numeric" autocomplete="off" value="100,000"></div>
+    <div class="bf-quick">${[100000, 200000, 300000, 500000].map((n) => `<button type="button" data-amount="${n}">${n.toLocaleString('en-US')}</button>`).join('')}</div>
+    <dl class="bf-out" aria-live="polite">
+      <div><dt>ซื้อประกันอิสรภาพ<small>ประเมิน ${BAIL_RATE.insurance}% ของวงเงิน</small></dt><dd data-out="insurance">${q.insurance}</dd></div>
+      <div><dt>ให้ LawCraft จัดหานายประกัน<small>ค่าประกันตัว ${BAIL_RATE.bondsman}% ของวงเงิน</small></dt><dd data-out="bondsman">${q.bondsman}</dd></div>
+      <div><dt>วางเงินสดเอง<small>ขอคืนได้เมื่อความรับผิดตามสัญญาประกันหมดไป</small></dt><dd data-out="amount">${q.amount}</dd></div>
+    </dl>
+    <p class="bf-hint">เป็นตัวเลขประเมินเบื้องต้น เบี้ยจริงขึ้นกับบริษัทประกันภัย ข้อหา และชั้นของคดี วงเงินประกันกำหนดโดยศาลหรือเจ้าพนักงาน</p>
+  </div>
+</section>`; };
+const bailFormHtml = (ins = false) => `${bailCalcHtml()}<section id="bail-form" class="ar-sec bf">
+  <h2>${ins ? 'ให้ LawCraft ช่วยเรื่องประกันอิสรภาพ' : 'ให้ LawCraft จัดหานายประกัน'}</h2>
+  <p>กรอกข้อมูลคดีและข้อมูลจำเลย ถ้าจะซื้อประกันอิสรภาพให้ติ๊ก “${esc(BAIL_INS)}” แล้วกรอกคนค้ำ ${BAIL_GUA_N} คนเพิ่ม ทีมงาน LawCraft จะโทรกลับและช่วยจัดหานายประกันให้ รวมถึงพาเข้ามอบตัวถ้าต้องการ ค่าประกันตัวคิดร้อยละ 17 ของวงเงินประกัน (โดยปกติวงเงินอยู่ที่หลักแสนบาทขึ้นไป) เรื่องเร่งด่วนโทร <a href="tel:0962963999">096-296-3999</a></p>
   <form id="bailForm" class="bf-form bf-grid" novalidate>
     <h3 class="bf-h">ผู้ติดต่อ</h3>
     <div class="bf-f"><label for="bf-name">ชื่อผู้ติดต่อ <em aria-hidden="true">*</em></label><input id="bf-name" name="name" type="text" required maxlength="120" autocomplete="name" aria-describedby="bf-e-name"><small class="bf-err" id="bf-e-name" hidden></small></div>
@@ -214,12 +239,14 @@ const bailFormHtml = () => `<section id="bail-form" class="ar-sec bf">
     <div class="bf-f" data-stage="ชั้นศาล"><label for="bf-caseno">เลขคดี <em aria-hidden="true">*</em></label><input id="bf-caseno" name="caseno" type="text" maxlength="60" autocomplete="off" placeholder="เช่น อ.123/2569" aria-describedby="bf-h-caseno bf-e-caseno"><small class="bf-hint" id="bf-h-caseno">เลขคดีดำหรือเลขฝากขัง ถ้ายังไม่มีให้พิมพ์ “ยังไม่ทราบ”</small><small class="bf-err" id="bf-e-caseno" hidden></small></div>
     <div class="bf-f"><label for="bf-date">วันนัด หรือวันที่จะมอบตัว</label><input id="bf-date" name="date" type="date"></div>
     <div class="bf-f wide"><label for="bf-charge">ข้อหา <em aria-hidden="true">*</em></label><input id="bf-charge" name="charge" type="text" maxlength="160" autocomplete="off" placeholder="ตามหมายเรียก หมายจับ หรือคำฟ้อง" aria-describedby="bf-e-charge"><small class="bf-err" id="bf-e-charge" hidden></small></div>
-    <fieldset class="bf-f wide"><legend>ต้องการให้ช่วยเรื่องใด</legend><div class="bf-needs">${BAIL_NEEDS.map((x, i) => `<label><input type="checkbox" name="needs" value="${esc(x)}"${i ? '' : ' checked'}> <span>${esc(x)}</span></label>`).join('')}</div></fieldset>
+    <fieldset class="bf-f wide"><legend>ต้องการให้ช่วยเรื่องใด</legend><div class="bf-needs">${BAIL_NEEDS.map((x, i) => `<label><input type="checkbox" name="needs" value="${esc(x)}"${i === (ins ? 1 : 0) ? ' checked' : ''}> <span>${esc(x)}</span></label>`).join('')}</div></fieldset>
     <h3 class="bf-h">ข้อมูลของจำเลย / ผู้ต้องหา</h3>
     ${bailFields('d', BAIL_DEF)}
-    <h3 class="bf-h">รายละเอียดคนค้ำ ${BAIL_GUA_N} คน</h3>
+    <div class="bf-grid wide" data-ins${ins ? '' : ' hidden'}>
+    <h3 class="bf-h">ซื้อประกันอิสรภาพ: รายละเอียดคนค้ำ ${BAIL_GUA_N} คน</h3>
     <p class="bf-hint wide">กรอกให้ครบ ${BAIL_GUA_N} คนเพื่อให้ทีมงานประเมินได้ทันที ถ้ายังหาไม่ครบ ส่งเท่าที่มีก่อนได้</p>
     ${Array.from({ length: BAIL_GUA_N }, (_, i) => `<details class="bf-g wide" name="bf-gua-${i + 1}"${i ? '' : ' open'}><summary>คนค้ำคนที่ ${i + 1}<span data-gua="${i + 1}"></span></summary><div class="bf-grid">${bailFields(`g${i + 1}`, BAIL_GUA)}</div></details>`).join('')}
+    </div>
     <div class="bf-f wide"><label for="bf-note">รายละเอียดเพิ่มเติม</label><textarea id="bf-note" name="note" rows="3" maxlength="400" aria-describedby="bf-h-note"></textarea><small class="bf-hint" id="bf-h-note">ไม่ต้องใส่เลขบัตรประชาชน เลขบัญชี หรือเล่าเหตุการณ์ในคดี คุยกับทีมงานทางโทรศัพท์ได้</small></div>
     <div class="bf-hp" aria-hidden="true"><label>เว็บไซต์ (ไม่ต้องกรอก)<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="bf-f wide"><label class="bf-chk"><input id="bf-consent" name="consent" type="checkbox" required aria-describedby="bf-e-consent"><span>ยินยอมให้ LawCraft เก็บและใช้ข้อมูลนี้เพื่อติดต่อกลับ และส่งต่อเท่าที่จำเป็นให้นายประกันหรือบริษัทประกันภัยเพื่อจัดหาประกันตัว และยืนยันว่าจำเลยกับคนค้ำรับทราบและยินยอมให้ส่งข้อมูลแล้ว ตาม<a href="/privacy/">นโยบายความเป็นส่วนตัว</a></span></label><small class="bf-err" id="bf-e-consent" hidden></small></div>
@@ -229,7 +256,7 @@ const bailFormHtml = () => `<section id="bail-form" class="ar-sec bf">
   <noscript><p>ต้องเปิด JavaScript เพื่อส่งฟอร์มนี้ หรือโทร 096-296-3999</p></noscript>
   <script type="module" src="/site/bail-form.js"></script>
 </section>`;
-const LEAD_FORMS = { 'bail-release-guide': { id: 'bail-form', label: 'ให้ LawCraft จัดหานายประกัน', lead: 'ต้องการนายประกัน หรือให้พาเข้ามอบตัว', html: bailFormHtml } };
+const LEAD_FORMS = { 'bail-release-guide': { id: 'bail-form', label: 'ให้ LawCraft จัดหานายประกัน', lead: 'ต้องการนายประกัน หรือให้พาเข้ามอบตัว', html: () => bailFormHtml() }, 'bail-insurance-guide': { id: 'bail-calc', label: 'โปรแกรมคำนวณเบี้ยประกันอิสรภาพ', lead: 'อยากรู้ว่าต้องจ่ายประมาณเท่าไร', cta: 'คำนวณเลย', html: () => bailFormHtml(true) } };
 
 /**
  * HTML ส่วนเนื้อหาของหน้าบทความ (วางใน <main class="ar-main"><div class="wrap ar-read">…) — a ต้องผ่าน normArticle แล้ว
@@ -266,7 +293,7 @@ export function renderArticleMain(a, opts = {}) {
       <article class="ar-body">
         ${one(a.summary) ? `<p class="ar-summary">${esc(a.summary)}</p>` : ''}
         ${arr(a.keyPoints).length ? `<div class="ar-key"><b>ใจความสำคัญ</b><ul>${a.keyPoints.map((k) => `<li>${esc(k)}</li>`).join('')}</ul></div>` : ''}
-        ${lead ? `<p class="bf-jump"><span>${esc(lead.lead)}</span><a class="btn-pill primary" href="#${lead.id}">กรอกให้ติดต่อกลับ</a></p>` : ''}
+        ${lead ? `<p class="bf-jump"><span>${esc(lead.lead)}</span><a class="btn-pill primary" href="#${lead.id}">${esc(lead.cta || 'กรอกให้ติดต่อกลับ')}</a></p>` : ''}
         ${sections.map(sectionHtml).join('')}
         ${arr(a.steps).length ? `<section id="r-steps" class="ar-sec"><h2>ขั้นตอนปฏิบัติ</h2><ol class="ar-steps">${a.steps.map((s) => `<li><b>${esc(s.title)}</b><p>${esc(s.detail)}</p></li>`).join('')}</ol></section>` : ''}
         ${checklist ? `<section id="r-check" class="ar-sec"><h2>${esc(checklist.title || 'รายการที่ควรเตรียม')}</h2><ul class="ar-check">${checklist.items.map((x) => `<li><label><input type="checkbox"> <span>${esc(x)}</span></label></li>`).join('')}</ul></section>` : ''}

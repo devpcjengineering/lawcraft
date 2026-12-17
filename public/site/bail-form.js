@@ -1,11 +1,12 @@
 // ฟอร์ม “ให้ LawCraft จัดหานายประกัน” ท้ายบทความประกันตัว (มาร์กอัปอยู่ใน shared/post-seo.js → bailFormHtml)
 // ส่งเข้าตาราง inquiries ชุดเดียวกับหน้าติดต่อ → ขึ้นในกล่องข้อความปรึกษาของหลังบ้าน
 import { formatPhone, nationalPhone, validMobile, sendInquiry, sentTimes, markSent, RL_MAX } from '/consult/consult.js';
-import { BAIL_DEF, BAIL_GUA, BAIL_GUA_N } from '/shared/post-seo.js';
+import { BAIL_DEF, BAIL_GUA, BAIL_GUA_N, BAIL_INS, bailQuote } from '/shared/post-seo.js';
 
 const one = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 const COURT = 'ชั้นศาล';
+const wantsIns = (v) => (v.needs || []).includes(BAIL_INS); // คนค้ำนับเฉพาะคนที่จะซื้อประกันอิสรภาพ
 const GUA = Array.from({ length: BAIL_GUA_N }, (_, i) => `g${i + 1}`);
 /** บรรทัด “ป้าย: ค่า” ของช่องที่กรอก */
 const block = (v, pre, list) => list.map(([k, label, max]) => [label, one(v[`${pre}_${k}`], max)]).filter(([, x]) => x).map(([l, x]) => `${l}: ${x}`);
@@ -24,7 +25,7 @@ export function bailPayload(v) {
   const parts = [rows.filter(([, x]) => x).map(([k, x]) => `${k}: ${x}`)];
   const def = block(v, 'd', BAIL_DEF);
   if (def.length) parts.push(['ข้อมูลของจำเลย', ...def]);
-  GUA.forEach((g, i) => { const b = block(v, g, BAIL_GUA); if (b.length) parts.push([`คนค้ำคนที่ ${i + 1}`, ...b]); });
+  if (wantsIns(v)) GUA.forEach((g, i) => { const b = block(v, g, BAIL_GUA); if (b.length) parts.push([`คนค้ำคนที่ ${i + 1}`, ...b]); });
   const note = String(v.note || '').trim().slice(0, 400);
   if (note) parts.push(['รายละเอียดเพิ่มเติม', note]);
   return {
@@ -49,7 +50,7 @@ export function bailErrors(v) {
   } else need('station', 2, 'กรอกชื่อ สน. หรือ สภ.');
   need('charge', 2, 'กรอกข้อหา');
   if (one(v.d_phone, 20) && !validMobile(v.d_phone)) e.push(['d_phone', PHONE_MSG]);
-  for (const g of GUA) {
+  for (const g of wantsIns(v) ? GUA : []) {
     if (!block(v, g, BAIL_GUA).length) continue;
     need(`${g}_name`, 2, 'กรอกชื่อ-นามสกุลคนค้ำ');
     if (!validMobile(v[`${g}_phone`])) e.push([`${g}_phone`, PHONE_MSG]);
@@ -91,6 +92,12 @@ function bind(form) {
   form.querySelectorAll('input[name=stage]').forEach((x) => x.addEventListener('change', syncStage));
   syncStage();
 
+  // ช่องคนค้ำขึ้นเฉพาะเมื่อติ๊กว่าจะซื้อประกันอิสรภาพ
+  const insBox = form.querySelector('[data-ins]');
+  const syncIns = () => { insBox.hidden = ![...form.querySelectorAll('input[name=needs]:checked')].some((x) => x.value === BAIL_INS); };
+  form.querySelectorAll('input[name=needs]').forEach((x) => x.addEventListener('change', syncIns));
+  syncIns();
+
   let sending = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -118,4 +125,19 @@ function bind(form) {
   });
 }
 
-if (typeof document !== 'undefined') { const f = document.getElementById('bailForm'); if (f) bind(f); }
+function bindCalc(box) {
+  const input = box.querySelector('input');
+  const show = () => {
+    const q = bailQuote(input.value);
+    box.querySelectorAll('[data-out]').forEach((x) => { x.textContent = q ? q[x.dataset.out] : '—'; });
+  };
+  input.addEventListener('input', show);
+  input.addEventListener('change', () => { const q = bailQuote(input.value); if (q) input.value = q.amount.replace(' บาท', ''); });
+  box.querySelectorAll('[data-amount]').forEach((b) => b.addEventListener('click', () => { input.value = Number(b.dataset.amount).toLocaleString('en-US'); show(); }));
+  show();
+}
+
+if (typeof document !== 'undefined') {
+  const f = document.getElementById('bailForm'); if (f) bind(f);
+  const c = document.querySelector('.bf-calc'); if (c) bindCalc(c);
+}
