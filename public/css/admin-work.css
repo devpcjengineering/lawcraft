@@ -735,3 +735,4 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .motion-sig-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .motion-sig-col > .f { margin: 0; }
 .role-no-row { flex-wrap: wrap; }
+.mandate-no { margin-top: 6px; }

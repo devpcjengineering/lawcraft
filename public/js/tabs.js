@@ -490,6 +490,7 @@ function tabCounsel() {
     </div>` : ''}
   </div>
   ${disclose('proxy', `<span class="sum-main"><span class="sum-title">ใบมอบอำนาจ (ถ้าใช้)</span><span class="sum-meta">ผู้มอบอำนาจ = ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก</span></span>`, `
+    ${roleTakesNo(roleWord(c, sideOf(c))) ? group('ผู้มอบอำนาจ', `<div class="role-no-row"><span>ลำดับ (โจทก์ที่ / จำเลยที่)</span>${roleNoField('proxy.grantorNo', c.proxy?.grantorNo, roleWord(c, sideOf(c)), roleWord(c, sideOf(c)))}</div><small class="hint">ไม่บังคับ — เช่น ใส่ 2 เมื่อ${esc(roleWord(c, sideOf(c)))}ที่ ๒ เป็นผู้มอบอำนาจ (ว่าง = ${esc(roleWord(c, sideOf(c)))}คนแรก)</small>`) : ''}
     ${group('ผู้รับมอบอำนาจ', `
       ${proxyPicker()}
       ${field('คำนำหน้า', 'proxy.holder.prefix', { cls: 's3', list: 'dl-prefix' })}
@@ -514,7 +515,7 @@ function mandatePanel() {
   return disclose('mandate', `<span class="sum-main"><span class="sum-title">ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน)</span><span class="sum-meta">ผู้มอบฉันทะ = ${esc(g.name || (g.kind === 'counsel' ? 'ทนายความ' : side + 'คนแรก'))}</span></span>`, `
     <div class="toolbar tight">${check('ออกใบมอบฉันทะในชุดเอกสาร', 'docs.mandate', { rerender: true, sw: true })}</div>
     ${group('ผู้มอบฉันทะ', `<div class="f s12">${seg('mandate.grantor', [['', `อัตโนมัติ (${c.counsel?.enabled ? 'ทนายความ' : side})`], ['counsel', 'ทนายความ'], ['party', side]], { rerender: true, label: 'ผู้มอบฉันทะ' })}
-      <small class="hint">ข้าพเจ้า ${esc(g.name || '…')} ${esc(g.status)}${g.license ? ` ใบอนุญาตเลขที่ ${esc(g.license)}` : ''}</small></div>`)}
+      <small class="hint">ข้าพเจ้า ${esc(g.name || '…')} ${esc(g.status)}${g.license ? ` ใบอนุญาตเลขที่ ${esc(g.license)}` : ''}</small>${roleTakesNo(roleWord(c, sideOf(c))) ? `<div class="role-no-row mandate-no"><span>ลำดับ (โจทก์ที่ / จำเลยที่)</span>${roleNoField('mandate.grantorNo', m.grantorNo, roleWord(c, sideOf(c)), roleWord(c, sideOf(c)))}</div>` : ''}</div>`)}
     ${group('ผู้รับมอบฉันทะ (ผู้ถือใบนี้ไปศาล)', `
       ${mandatePicker()}
       ${field('คำนำหน้า', 'mandate.holder.prefix', { cls: 's3', list: 'dl-prefix' })}

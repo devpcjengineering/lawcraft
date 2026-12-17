@@ -840,11 +840,17 @@ function proxyDoc(c, idx) {
       top(c, '๑๐', 'ใบมอบอำนาจ'),
       courtBlock(c, undefined, ownDate(c, 'proxy')),
       betweenBlock(c),
-      ...pl.slice(0, 1).map((x) => p([t('ข้าพเจ้า '), ...personRuns(x, pl.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true })),
+      ...(() => {
+        // ลำดับผู้มอบอำนาจ เช่น จำเลยที่ ๒ (proxy.grantorNo ไม่บังคับ): ใช้คู่ความลำดับนั้น
+        const gNo = cleanRoleNo(c.proxy?.grantorNo);
+        const nth = gNo ? partyByRoleNo(c, filerWord(c), gNo) : null;
+        if (nth) return [p([t('ข้าพเจ้า '), ...personRuns(nth, nthLabel(filerWord(c), gNo))], { indent: 1.5, justify: true })];
+        return pl.slice(0, 1).map((x) => p([t('ข้าพเจ้า '), ...personRuns(x, pl.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true }));
+      })(),
       p([t('ขอมอบอำนาจให้ '), ...personRuns(h, '')], { indent: 0, justify: true }),
       p([t('ทำการแทน โดยข้าพเจ้ายอมรับผิดชอบในการที่ผู้รับมอบอำนาจของข้าพเจ้าได้ทำการไปนั้นทุกประการ ในกิจการดังที่จะกล่าวต่อไปนี้ '), ...(c.proxy?.purpose ? [val(c.proxy.purpose)] : [dots(50)])], { indent: 0, justify: true }),
       sigBlock([
-        { label: 'ผู้มอบอำนาจ', name: pl[0] ? `(${partyName(pl[0])})` : '' },
+        { label: 'ผู้มอบอำนาจ', name: (() => { const gNo = cleanRoleNo(c.proxy?.grantorNo); const nth = gNo ? partyByRoleNo(c, filerWord(c), gNo) : null; const x = nth || pl[0]; return x ? `(${partyName(x)})` : ''; })() },
         { label: 'ผู้รับมอบอำนาจ', name: h.first || h.last ? `(${partyName(h)})` : '' },
         { label: 'พยาน', name: '' }, { label: 'พยาน', name: '' },
       ]),
@@ -857,12 +863,15 @@ export function mandateGrantor(c) {
   const m = c.mandate || {};
   const cn = c.counsel || {};
   const who = m.grantor === 'counsel' || m.grantor === 'party' ? m.grantor : (cn.enabled ? 'counsel' : 'party');
+  const gNo = cleanRoleNo(m.grantorNo); // ลำดับคู่ความที่มอบฉันทะ เช่น จำเลยที่ ๒ (ไม่บังคับ)
+  const nth = gNo ? partyByRoleNo(c, filerWord(c), gNo) : null;
   if (who === 'counsel') {
-    return { kind: 'counsel', name: counselName(cn), status: `ทนายความ${filerWord(c)}`, license: String(cn.license || '').trim(), idCard: cn.idCard || '' };
+    return { kind: 'counsel', name: counselName(cn), status: gNo ? `ทนายความ${nthLabel(filerWord(c), gNo)}` : `ทนายความ${filerWord(c)}`, license: String(cn.license || '').trim(), idCard: cn.idCard || '' };
   }
   const pl = filers(c);
-  const x = pl[0];
-  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status: x && (pl.length > 1 || cleanRoleNo(x.roleNo)) ? partyLabel(c, x) : filerWord(c), license: '', idCard: x?.idCard || '' };
+  const x = nth || pl[0];
+  const status = nth ? nthLabel(filerWord(c), gNo) : (x && (pl.length > 1 || cleanRoleNo(x.roleNo)) ? partyLabel(c, x) : filerWord(c));
+  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status, license: '', idCard: x?.idCard || '' };
 }
 /** ข้อความสิ่งที่มอบให้ทำแทน: “ยื่น… ต่อศาล รับ… และลงลายมือชื่อ…” */
 export function mandateActsText(m = {}) {
@@ -894,6 +903,7 @@ function mandateDoc(c) {
   const extra = String(m.extra || '').trim();
   return {
     id: 'mandate', title: 'ใบมอบฉันทะ',
+    fitFront: true, // ใบมอบฉันทะต้องอยู่แผ่นเดียว: ถ้าล้น (เช่น ข้อความกิจการยาว) ย่อทั้งแผ่น ไม่ให้ลายมือชื่อหลุดไปแผ่นสอง
     blocks: [
       top(c, '', 'ใบมอบฉันทะ'),
       // ใบมอบฉันทะไม่ต้องลงวันที่: ไม่กรอกวันที่ของใบนี้ = เว้นจุดทั้งวัน เดือน ปี (ไม่ใช้วันที่ของคดี)
