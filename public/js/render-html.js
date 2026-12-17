@@ -54,8 +54,11 @@ function blockHtml(b, doc, L) {
     // แถวช่องกรอกตำแหน่งคงที่ (รายละเอียดโจทก์/จำเลย) — ตำแหน่งมาจาก formRowLayout ชุดเดียวกับ Word
     case 'formrow': {
       const r = formRowLayout(b, L || resolveLayout(null, doc?.id));
+      // ความกว้างช่องเป็น % ของเนื้อที่แถว (ไม่ใช่ mm ตายตัว): ตอนส่วนหน้าถูกย่อ (CSS zoom) แถวยังยาวถึงขอบขวาเสมอ ตำแหน่งช่องคงสัดส่วนเดิม
+      const rowW = Math.max(1, r.width - r.indent);
       const cells = r.cells.map((c) => {
-        const st = `flex:0 0 ${c.w.toFixed(2)}mm;width:${c.w.toFixed(2)}mm`;
+        const pct = ((c.w / rowW) * 100).toFixed(3);
+        const st = `flex:0 0 ${pct}%;width:${pct}%`;
         if (c.id !== undefined) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span>${idBoxesHtml(c.id, true)}</span>`;
         if (c.plain) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span></span>`;
         return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span><span class="fc-fill${c.left ? ' l' : ''}${c.slack < 0 ? ' long' : ''}"><span class="strut">​</span><span class="fc-v"${c.scale < 1 ? ` style="font-size:${c.scale}em"` : ''}>${esc(c.value || '')}</span></span>${c.after ? `<span class="fc-lab">${esc(c.after)}</span>` : ''}</span>`;

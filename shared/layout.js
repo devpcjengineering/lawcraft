@@ -74,14 +74,18 @@ export const FORM_TITLE_PT = 20;
 export const LAYOUT_PREV_FONT_DEFAULTS = { 'font.size': 16, 'font.title': 20, 'font.small': 14 };
 export const LAYOUT_FONT_REV = 2;
 
+const HEADER_KEY_RE = /^(emblem|title|caseNo)\./;
+
 /** ค่าที่ใช้จริง: ค่าเริ่มต้น ← ค่าทุกแบบ ← ค่าเฉพาะแบบ
  *  ถ้ายังไม่มี layout.fontRev (>= 2) ค่าตัวหนังสือที่เท่ากับค่าเริ่มต้นเดิมจะไม่ทับค่าเริ่มต้นใหม่ */
 export function resolveLayout(layout, docId) {
   const out = { ...LAYOUT_DEFAULTS };
   const migrateFonts = !(Number(layout?.fontRev) >= LAYOUT_FONT_REV);
-  const apply = (o) => {
+  const apply = (o, perForm = false) => {
     for (const [k, v] of Object.entries(o || {})) {
       if (!(k in LAYOUT_DEFAULTS) || v === '' || v === null || Number.isNaN(+v)) continue;
+      // ตำแหน่งหัวแบบ (ตราครุฑ ชื่อแบบ เลขคดี) ใช้ค่ากลางค่าเดียวทุกแบบฟอร์ม — ค่าที่เคยตั้งเฉพาะแบบไม่มีผล
+      if (perForm && HEADER_KEY_RE.test(k)) continue;
       const n = +v;
       if (migrateFonts && k in LAYOUT_PREV_FONT_DEFAULTS && n === LAYOUT_PREV_FONT_DEFAULTS[k]) continue;
       out[k] = n;
@@ -90,7 +94,7 @@ export function resolveLayout(layout, docId) {
   apply(layout?.all);
   // บัญชีพยาน (เพิ่มเติม) ใช้แบบ ๑๕ เดียวกับบัญชีพยาน — ยังไม่เคยตั้งค่าเฉพาะแบบ ให้ใช้ค่าของบัญชีพยานไปก่อน
   const key = layoutKeyOf(docId), forms = layout?.forms;
-  apply(forms?.[key] ?? (key === 'witnessExtra' ? forms?.witness : key === 'witnessRequest' ? forms?.motion : undefined));
+  apply(forms?.[key] ?? (key === 'witnessExtra' ? forms?.witness : key === 'witnessRequest' ? forms?.motion : undefined), true);
   return out;
 }
 

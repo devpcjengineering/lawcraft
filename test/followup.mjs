@@ -167,9 +167,17 @@ for (const type of ['criminal', 'civil']) {
 }
 
 { // เลย์เอาต์: บัญชีพยานเพิ่มเติมใช้ค่าของบัญชีพยานถ้ายังไม่ตั้งเฉพาะแบบ
-  const L = { all: {}, forms: { witness: { 'caseNo.dy': 0.1 } } };
-  assert.equal(resolveLayout(L, 'witnessExtra')['caseNo.dy'], 0.1);
-  assert.equal(resolveLayout({ all: {}, forms: { witness: { 'caseNo.dy': 0.1 }, witnessExtra: { 'caseNo.dy': 2 } } }, 'witnessExtra')['caseNo.dy'], 2);
+  const L = { all: {}, forms: { witness: { 'court.before': 7 } } };
+  assert.equal(resolveLayout(L, 'witnessExtra')['court.before'], 7);
+  assert.equal(resolveLayout({ all: {}, forms: { witness: { 'court.before': 7 }, witnessExtra: { 'court.before': 2 } } }, 'witnessExtra')['court.before'], 2);
+}
+
+{ // ตำแหน่งหัวแบบ (ครุฑ ชื่อแบบ เลขคดี) ใช้ค่ากลางเดียวทุกแบบ — ค่าเฉพาะแบบไม่มีผล
+  const L = { all: { 'emblem.dy': 1, 'caseNo.dy': 2 }, forms: { witness: { 'caseNo.dy': 9, 'emblem.dy': 9, 'title.dx': 9 }, complaint: { 'emblem.width': 40 } } };
+  for (const id of ['witness', 'witnessExtra', 'complaint', 'motion-m1']) {
+    const r = resolveLayout(L, id);
+    assert.equal(r['caseNo.dy'], 2, id); assert.equal(r['emblem.dy'], 1, id); assert.equal(r['title.dx'], 0, id); assert.equal(r['emblem.width'], 24, id);
+  }
 }
 
 { // ขนาดตัวหนังสือ: ค่าเริ่มต้นใหม่ 18 / 22 / 16 — ค่าที่บันทึกเท่าของเดิมถือว่าใช้ค่าเริ่มต้น
