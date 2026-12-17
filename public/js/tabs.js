@@ -1062,6 +1062,38 @@ function witFilesLink() {
   const n = f.rows - f.missing.length;
   return `<div class="panel compact wit-files"><p><b>ไฟล์พยานเอกสาร</b> มีแล้ว ${n}/${f.rows}${f.missing.length ? ` · ยังไม่มี ${f.missing.length}` : ''}</p><a class="btn sm outline" href="#" data-act="goTab" data-tab="files">${icon('folder', { size: 15 })}<span>เปิดแฟ้มเอกสาร</span></a></div>`;
 }
+/** ผู้ยื่น/ผู้ระบุบัญชีพยาน: สถานะ (ตามรายการสถานะผู้ยื่นคำร้อง) + ลำดับ “ที่ …” + ชื่อ (ว่าง = หาจากสำนวนให้อัตโนมัติ) */
+function witnessSubmitterPanel() {
+  const c = S.c;
+  if (!c.witnessSubmitter || typeof c.witnessSubmitter !== 'object') c.witnessSubmitter = { role: '', roleNo: '', roleOther: '', name: '' };
+  const s = c.witnessSubmitter;
+  const role = String(s.role || '');
+  const A = roleWord(c, 'plaintiff'), B = roleWord(c, 'defendant');
+  const showRole = (x) => x.replace(/โจทก์|จำเลย/g, (m) => (m === 'โจทก์' ? A : (B || m)));
+  const pd = partyPreset(c).key === 'pd';
+  const roles = [...FILER_ROLES];
+  if (!roles.includes('ผู้รับมอบฉันทะ')) roles.splice(roles.indexOf('อื่น ๆ'), 0, 'ผู้รับมอบฉันทะ');
+  const seen = new Set();
+  const opts = [['', `ตามฝั่งสำนวน (${sideOf(c) === 'defendant' ? B || 'จำเลย' : A}ทั้งหมด)`], ...roles.filter((x) => {
+    if (x === role) return true;
+    if (!pd && (x === 'โจทก์ร่วม' || x === 'จำเลยร่วม')) return false;
+    if ((!B || B === 'ผู้ตาย') && /จำเลย/.test(x)) return false;
+    const sh = showRole(x);
+    if (seen.has(sh)) return false;
+    seen.add(sh); return true;
+  })].map((x) => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}" ${v === role ? 'selected' : ''}>${esc(showRole(t))}</option>`; }).join('');
+  const d = buildDocuments(c, { laws: [], items: [] }).find((x) => x.id === 'witness');
+  const txt = (runs) => (runs || []).map((r) => (typeof r === 'string' ? r : (r.text ?? ''))).join('');
+  const intro = d ? d.blocks.filter((b) => b.runs && txt(b.runs).startsWith('ข้าพเจ้า')).map((b) => txt(b.runs))[0] || '' : '';
+  return `<div class="panel compact wit-submitter">
+    <div class="grid">
+      <label class="f s6"><span>ผู้ยื่น / ผู้ระบุบัญชีพยาน</span><select data-bind="witnessSubmitter.role" data-rerender="1">${opts}</select>${role ? roleNoField('witnessSubmitter.roleNo', s.roleNo, role) : ''}</label>
+      ${role ? `<label class="f s6"><span>ชื่อผู้ยื่น (ไม่บังคับ)</span><input data-bind="witnessSubmitter.name" value="${esc(s.name || '')}" placeholder="ว่าง = ใช้ชื่อจากสำนวน" autocomplete="off"></label>` : ''}
+      ${role === 'อื่น ๆ' ? `<label class="f s6"><span>ระบุสถานะ</span><input data-bind="witnessSubmitter.roleOther" value="${esc(s.roleOther || '')}" placeholder="เช่น ผู้จัดการมรดก" autocomplete="off"></label>` : ''}
+    </div>
+    ${intro ? `<small class="hint">${esc(d.title)} · ${esc(intro)}</small>` : ''}
+  </div>`;
+}
 function tabWitness() {
   const w = S.c.witnesses;
   for (const x of w) { if (x.summons === undefined) x.summons = witnessNoteKeyword(x) !== 'นำ'; if (x.deliver !== 'officer' && x.deliver !== 'self') x.deliver = 'ems'; if (x.outside === undefined) x.outside = false; x.addr = { ...emptyAddress(), ...x.addr }; } // ข้อมูลเดิมไม่มีช่องใหม่ → เติมค่าเริ่มต้น
@@ -1073,6 +1105,7 @@ function tabWitness() {
   <datalist id="dl-wnote"><option value="นำ"><option value="หมายเรียก"><option value="เด็กอายุไม่เกิน 18 ปี"></datalist>
   <datalist id="dl-court-w">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
   <div class="panel compact">${check(sideOf(S.c) === 'defendant' ? 'จำเลยอ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อจำเลยเป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)' : 'โจทก์อ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อโจทก์เป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)', 'options.selfWitness', { rerender: true, sw: true })}</div>
+  ${witnessSubmitterPanel()}
   ${witFilesLink()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
   ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}

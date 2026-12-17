@@ -200,7 +200,7 @@ function betweenBlock(c) {
   const titled = (x) => !!String(x.title || '').trim();
   const side = (all, role) => {
     const list = all.filter((x) => !titled(x)), extra = all.filter(titled);
-    const main = list.length > 1 && !list.some((x) => cleanRoleNo(x.roleNo))
+    const main = list.length > 1
       ? [{ name: groupName(c, role), label: roleWord(c, role), role }]
       : list.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role }));
     return [...main, ...extra.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role }))];
@@ -417,7 +417,7 @@ const nthLabel = (word, no) => `${word}ที่ ${cleanRoleNo(no)}`;
 function specificPartyByRoleNo(c, word, no) {
   const nth = partyByRoleNo(c, word, no);
   if (!nth) return null;
-  if (/กับพวก/.test(partyName(nth))) return null;
+  if (/(กับพวก|และพวก)/.test(partyName(nth))) return null;
   return nth;
 }
 
@@ -432,7 +432,7 @@ function filerAsNumberedParty(c, m, word, no) {
   const fNo = cleanRoleNo(f.roleNo) || cleanRoleNo(m.sigRoleNo);
   if (fNo && fNo !== want) return null;
   const name = filerFullName(f);
-  if (!name || /กับพวก/.test(name)) return null;
+  if (!name || /(กับพวก|และพวก)/.test(name)) return null;
   return {
     kind: 'person', prefix: f.prefix || '', first: f.first || (f.prefix ? '' : name), last: f.last || '', name,
     idCard: f.idCard || '', age: f.age || '', occupation: f.occupation || '', ethnicity: f.ethnicity || '', nationality: f.nationality || '',
@@ -473,7 +473,7 @@ function sideIntro(c, role, o = {}) {
     return personRows(nth, nthLabel(word, filerNo), { lead: 'ข้าพเจ้า', complaint: !!o.complaint, indent: ITEM_INDENT });
   }
   const roleText = ownNo ? partyLabel(c, list[0]) : (filerNo && list.length === 1 ? `${word}ที่ ${filerNo}` : word);
-  const suffix = list.length > 1 ? `ที่ ${cleanRoleNo(list[0].roleNo) || 1} กับพวกรวม ${list.length} คน` : '';
+  const suffix = list.length > 1 && !/(กับพวก|และพวก)/.test(partyName(list[0])) ? `ที่ ${cleanRoleNo(list[0].roleNo) || 1} และพวก ${list.length} คน` : '';
   const out = personRows(list[0], roleText, { lead: self ? 'ข้าพเจ้า' : 'ขอยื่นฟ้อง', suffix, complaint: !!o.complaint, indent: self ? ITEM_INDENT : 0 });
   // อ้างเอกสารแนบท้ายคำฟ้องได้ก็ต่อเมื่อชุดเอกสารมีเอกสารนั้น (ฝั่งจำเลยไม่มีคำฟ้อง/เอกสารแนบ → ไม่ต้องอ้างถึง)
   if (list.length > 1 && c.docs?.attachment !== false) out.push(p([t(`(รายละเอียดของ${word}ทั้งหมดปรากฏตามเอกสารแนบท้ายคำฟ้อง)`)], { indent: 1.5, small: true }));
@@ -753,6 +753,71 @@ function witnessTableRows(c, list) {
     ];
   });
 }
+/**
+ * ผู้ยื่น/ผู้ระบุบัญชีพยาน (c.witnessSubmitter: { role, roleNo, roleOther, name } ไม่บังคับ)
+ * role ว่าง = ตามเดิม (ฝั่งผู้ยื่นของสำนวนทั้งฝ่าย) ; ระบุสถานะแล้วใช้ชื่อที่กรอกเองก่อน
+ * ไม่งั้นหาจากคู่ความลำดับนั้น (การ์ดแยก) / ผู้ยื่นคำร้อง·คำแถลงลำดับนั้น / ทนายความ / ผู้รับมอบอำนาจ / ผู้รับมอบฉันทะ / ผู้ยื่นคำร้องที่สถานะตรงกัน
+ */
+function witnessSubmitter(c) {
+  const s = c.witnessSubmitter && typeof c.witnessSubmitter === 'object' ? c.witnessSubmitter : {};
+  const role = String(s.role || '').trim();
+  if (!role) return null;
+  const word = role === 'อื่น ๆ' ? (String(s.roleOther || '').trim() || 'อื่น ๆ') : role;
+  const no = roleTakesNo(role) ? cleanRoleNo(s.roleNo) : '';
+  const label = no ? nthLabel(role, no) : word;
+  const custom = String(s.name || '').trim();
+  let name = custom;
+  const sideRole = role === 'โจทก์' || role === 'จำเลย' ? (role === 'โจทก์' ? 'plaintiff' : 'defendant') : '';
+  const list = sideRole ? c.parties.filter((x) => x.role === sideRole && !String(x.title || '').trim()) : [];
+  let specific = false;
+  if (!name && sideRole) {
+    if (no) {
+      const nth = specificPartyByRoleNo(c, role, no) || caseFilerAsNumberedParty(c, role, no);
+      if (nth) { name = partyName(nth); specific = true; }
+    } else if (list.length === 1 && !/(กับพวก|และพวก)/.test(partyName(list[0]))) {
+      name = partyName(list[0]); specific = true;
+    } else if (list.length) {
+      name = groupName(c, sideRole);
+    }
+  }
+  if (!name && !sideRole) {
+    const titled = (c.parties || []).filter((x) => String(x.title || '').trim() === role);
+    if (titled.length) {
+      const nth = no ? (titled.find((x) => cleanRoleNo(x.roleNo) === no) || titled[Number(no) - 1]) : (titled.length === 1 ? titled[0] : null);
+      if (nth) { name = partyName(nth); specific = true; }
+    }
+  }
+  if (!name && /^ทนาย/.test(role) && c.counsel?.enabled) { name = counselName(c.counsel); specific = !!name; }
+  if (!name && /^ผู้รับมอบอำนาจ/.test(role) && c.proxy?.holder) { const h = c.proxy.holder; name = (h.first || h.last || h.name) ? partyName(h) : ''; specific = !!name; }
+  if (!name && role === 'ผู้รับมอบฉันทะ' && c.mandate?.holder) { const h = c.mandate.holder; name = (h.first || h.last || h.name) ? partyName(h) : ''; specific = !!name; }
+  if (!name) {
+    for (const m of c.motions || []) {
+      const f = motionFilerOf(c, m);
+      if (!f || String(f.role || '').trim() !== role) continue;
+      const fNo = cleanRoleNo(f.roleNo) || cleanRoleNo(m.sigRoleNo);
+      if (no && fNo && fNo !== no) continue;
+      const n = filerFullName(f);
+      if (n && !/(กับพวก|และพวก)/.test(n)) { name = n; specific = true; break; }
+    }
+  }
+  // ทั้งฝ่าย (โจทก์/จำเลยหลายคน ไม่ระบุลำดับ): ต่อท้าย “ทั้งหมด” เหมือนเดิม
+  const all = sideRole && !no && !custom && list.length > 1;
+  return { role, label, name, status: `${label}${all ? 'ทั้งหมด' : ''}`, specific: specific || !!custom, sideRole };
+}
+function witnessTitleFor(c, sub, extra = '') {
+  if (sub) return `บัญชีพยาน${sub.role === 'อื่น ๆ' ? (sub.label === 'อื่น ๆ' ? '' : sub.label) : sub.label.replace(/ที่ \d+$/, '')}${extra}`;
+  return `${filerRole(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'}${extra}`;
+}
+function witnessIntroLine(c, sub) {
+  if (sub) return p([t('ข้าพเจ้า '), ...(sub.name ? [val(sub.name), t(' ')] : []), t(sub.status)], { indent: 1.5 });
+  return p([t('ข้าพเจ้า '), val(groupName(c, filerRole(c))), t(` ${filerAll(c)}`)], { indent: 1.5 });
+}
+function witnessSigName(c, sub, pl) {
+  if (sub) return sub.name && (sub.specific || !sub.sideRole) ? `(${sub.name})` : '';
+  return pl.length === 1 ? `(${partyName(pl[0])})` : '';
+}
+/** แถวว่างเติมตารางบัญชีพยาน: พยานน้อย (ไม่เกิน ๓ แถว) เติมให้ครบ ๓ แถวพอให้ดูเป็นแบบฟอร์ม แต่ไม่ดันช่องลงชื่อ/หมายเหตุไปแผ่นสอง ; มากกว่านั้นเติมครบ ๖ แถวตามเดิม */
+const witnessMinRows = (rows) => (rows.length <= 5 ? 3 : 6);
 const WITNESS_TABLE_HEAD = ['อันดับ', 'ชื่อและสกุลพยาน', 'บ้านเลขที่ หมู่ที่ ถนน ซอย ตำบล/แขวง อำเภอ/เขต จังหวัด', 'หมายเหตุ'];
 
 function witnessDoc(c, idx) {
@@ -760,16 +825,17 @@ function witnessDoc(c, idx) {
   // พยานที่เพิ่มภายหลังยื่นฟ้อง (extra) ไม่อยู่ในบัญชีนี้ — ไปอยู่ในบัญชีพยานเพิ่มเติม (witnessExtraDoc)
   const pl = filers(c);
   const rows = witnessTableRows(c, witnessList(c, 'base'));
-  const wtitle = filerRole(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน';
+  const sub = witnessSubmitter(c);
+  const wtitle = witnessTitleFor(c, sub);
   const blocks = [
     top(c, '๑๕', wtitle, { courtUse: true }),
     courtBlock(c, undefined, ownDate(c, 'witness')),
     betweenBlock(c),
-    p([t('ข้าพเจ้า '), val(groupName(c, filerRole(c))), t(` ${filerAll(c)}`)], { indent: 1.5 }),
+    witnessIntroLine(c, sub),
     p(nRuns('witness.intro', rows.length ? String(rows.length) : ''), { indent: 0 }),
-    { t: 'table', head: WITNESS_TABLE_HEAD, widths: [9, 34, 39, 18], rows, minRows: 6 },
-    sigBlock([{ label: 'ผู้ระบุ', name: pl.length === 1 ? `(${partyName(pl[0])})` : '' }]),
-    { t: 'rule' },
+    { t: 'table', head: WITNESS_TABLE_HEAD, widths: [9, 34, 39, 18], rows, minRows: witnessMinRows(rows), tightAfter: rows.length <= 5 },
+    { ...sigBlock([{ label: 'ผู้ระบุ', name: witnessSigName(c, sub, pl) }]), tight: rows.length <= 5 },
+    { t: 'rule', tight: rows.length <= 5 },
     p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('witness.child'))], { indent: 0, small: true }),
   ];
   return { id: 'witness', title: wtitle, blocks };
@@ -786,6 +852,7 @@ function witnessExtraDoc(c, idx, g) {
   const list = g.rows;
   const pl = filers(c);
   const rows = witnessTableRows(c, list);
+  const sub = witnessSubmitter(c);
   const first = list[0].no, last = list[list.length - 1].no;
   const round = g.label; // เลขครั้งที่ยื่นเพิ่มเติม (ว่าง = จุดไข่ปลาให้เขียนเติม)
   const title = ft('witnessExtra.title', { round: round || '......' });
@@ -793,11 +860,11 @@ function witnessExtraDoc(c, idx, g) {
     top(c, '๑๕', title, { courtUse: true }), // ใช้แบบฟอร์มบัญชีพยาน (แบบ ๑๕) เดียวกับบัญชีเดิม
     courtBlock(c, undefined, ownDate(c, 'witnessExtra')),
     betweenBlock(c),
-    p([t('ข้าพเจ้า '), val(groupName(c, filerRole(c))), t(` ${filerAll(c)}`)], { indent: 1.5 }),
+    witnessIntroLine(c, sub),
     p(tplRuns(ft('witnessExtra.intro'), { n: String(list.length), from: String(first), to: String(last), range: first === last ? String(first) : `${first} ถึง ${last}` }), { indent: 0 }),
-    { t: 'table', head: WITNESS_TABLE_HEAD, widths: [9, 34, 39, 18], rows, minRows: 6 },
-    sigBlock([{ label: 'ผู้ระบุ', name: pl.length === 1 ? `(${partyName(pl[0])})` : '' }]),
-    { t: 'rule' },
+    { t: 'table', head: WITNESS_TABLE_HEAD, widths: [9, 34, 39, 18], rows, minRows: witnessMinRows(rows), tightAfter: rows.length <= 5 },
+    { ...sigBlock([{ label: 'ผู้ระบุ', name: witnessSigName(c, sub, pl) }]), tight: rows.length <= 5 },
+    { t: 'rule', tight: rows.length <= 5 },
     p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('witness.child'))], { indent: 0, small: true }),
   ];
   return { id: g.id, title, blocks };
