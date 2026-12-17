@@ -93,6 +93,14 @@ function justifyPara(p, { d, win, seg, range }) {
     node.parentNode.replaceChild(frag, node);
   }
 
+  // จุดตัดบรรทัดถูกตรึงด้วย <br> แล้ว → ห้ามเบราว์เซอร์ตัดบรรทัดเองอีก (white-space:nowrap ทั้งย่อหน้า)
+  // เดิมตัดได้ที่รอยต่อระหว่าง span (เช่น “เมื่อวัน|ที่”): บรรทัดที่เต็มพอดีขอบ (Safari วัด/ปัดความกว้างหลังแยก span ต่างจากก่อนแยกเล็กน้อย) กลุ่มอักขระท้ายบรรทัด
+  // ถูกตัดไปอยู่บรรทัดใหม่คนเดียว (“ที่” “รู้”) แม้ไม่มีช่องไฟ ย่อหน้าสูงขึ้นหนึ่งบรรทัดแล้วทับย่อหน้าถัดไปที่วางตำแหน่งตายตัวไว้ใน PDF
+  // กล่องในบรรทัด (ช่องกรอก inline-block ฯลฯ) คงค่า white-space เดิมของตัวเอง
+  const boxes = [...p.querySelectorAll('*')].filter((el) => win.getComputedStyle(el).display !== 'inline').map((el) => [el, win.getComputedStyle(el).whiteSpace]);
+  p.style.whiteSpace = 'nowrap';
+  for (const [el, ws] of boxes) if (ws && ws !== 'nowrap') el.style.whiteSpace = ws;
+
   // ช่องไฟต่อกลุ่มอักขระ: ส่วนที่เหลือของบรรทัด ÷ จำนวนกลุ่ม แล้ววัดซ้ำหนึ่งรอบเพื่อแก้ส่วนต่าง (เบราว์เซอร์นับกลุ่มอักขระไม่ตรงกับ Intl.Segmenter เสมอไป เช่น สระอำ)
   const rightOf = (ln) => { let r = -Infinity; for (const sp of ln.spans) for (const q of sp.getClientRects()) if (q.width > 0) r = Math.max(r, q.right); return r; };
   const todo = lines.slice(0, -1).filter((ln) => ln.count > 2 && edge - ln.right > 0.25);

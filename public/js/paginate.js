@@ -34,6 +34,14 @@ function lineBoxes(el, doc) {
   return lines;
 }
 
+/** ระยะจากขอบบนของกล่องถึงขอบล่างของเนื้อหา (ข้อความ/ลูก) — ไม่รวม margin ของลูกที่ยุบรวมทะลุกล่อง จึงเทียบกันได้ทั้งตอนวัดและในแผ่น (absolute) */
+function contentBottom(el, rect = el.getBoundingClientRect()) {
+  const r = el.ownerDocument.createRange();
+  r.selectNodeContents(el);
+  const q = r.getBoundingClientRect();
+  return q.height > 0 ? q.bottom - rect.top : 0;
+}
+
 function atomsOf(sec, base, doc, limit = Infinity) {
   const atoms = [];
   const kids = []; // ตำแหน่งขอบบน + margin-top ของลูกแต่ละตัว (ดัชนี = pid - 1) ใช้ตอนตัดเนื้อหาให้แต่ละแผ่นเก็บเฉพาะส่วนที่เกี่ยวข้อง
@@ -42,7 +50,7 @@ function atomsOf(sec, base, doc, limit = Infinity) {
     if (pid >= limit) break; // จำกัดจำนวนลูกที่นำมาวัด (ใช้ตอนตรวจว่าส่วนหน้าพอดีหนึ่งแผ่นหรือไม่)
     pid++;
     const rect = el.getBoundingClientRect();
-    kids.push({ top: rect.top - base, mt: parseFloat(doc.defaultView.getComputedStyle(el).marginTop) || 0 });
+    kids.push({ top: rect.top - base, mt: parseFloat(doc.defaultView.getComputedStyle(el).marginTop) || 0, h: contentBottom(el, rect) });
     // ตัวคั่นหน้า (.pb จากบล็อก pagebreak, เช่น ด้านหลังหมายเรียกพยาน “คำเตือน”): อะตอมสูง 0 ที่บังคับให้อะตอมถัดไปขึ้นแผ่นใหม่
     if (el.classList.contains('pb')) { const y = rect.top - base; atoms.push({ top: y, bottom: y, cy: y, line: false, brk: true, pid, k: 0, n: 1 }); continue; }
     // ตาราง (บัญชีพยาน): แยกเป็นอะตอมรายแถว ให้ไหลต่อจากหัวเอกสารในแผ่นแรก ล้นแล้วค่อยขึ้นแผ่นถัดไป (แถวแรกรวมแถวหัวตาราง; แผ่นต่อไปซ้ำแถวหัวตาราง)
@@ -137,6 +145,8 @@ function sheetsOf(sec, doc) {
       if (ci + 1 < a0 || ci + 1 > a1) continue;
       const cl = ch.cloneNode(true);
       cl.style.top = `${round2(kids[ci].top - kids[ci].mt - pg.start + hdr)}px`; // ขอบบนของกล่อง = top + margin-top → หัก margin-top ออกให้ขอบบนตรงตำแหน่งที่วัดไว้
+      // ความสูงที่วัดตอนแบ่งหน้า — sheetsDrift() เทียบกับความสูงจริงที่แสดงผล ถ้าต่างกัน (ตัดบรรทัดไม่ตรงกับตอนวัด) ต้องแบ่งหน้าใหม่ ไม่งั้นบล็อกถัดไปที่วางด้วย top คงที่จะถูกทับ
+      if (!cl.matches?.('table.tbl') && kids[ci].h > 0) cl.dataset.mh = String(round2(kids[ci].h));
       if (cl.matches?.('table.tbl')) {
         // เก็บเฉพาะแถวที่อยู่ในแผ่นนี้; แผ่นต่อ = แถวหัวตารางซ้ำที่ขอบบนของแผ่น แล้วตามด้วยแถวต่อเนื่อง
         const mine = atoms.slice(pg.b, pg.e + 1).filter((x) => x.pid === ci + 1).map((x) => x.ri);
@@ -276,8 +286,8 @@ function fitFront(sec, doc) {
 }
 
 /** รับ HTML ของเอกสาร (หนึ่งหรือหลาย <section class="page">) คืน HTML ที่แบ่งเป็นแผ่น A4 แล้ว — ต้องเรียก initMeasureFrame() ให้เสร็จก่อนเพื่อผลที่ตรงกับตัวพิมพ์ */
-export function paginateHtml(html) {
-  const doc = measure?.doc || document;
+export function paginateHtml(html, { doc: inDoc } = {}) {
+  const doc = inDoc || measure?.doc || document; // inDoc = วัดในเอกสารที่แสดงผลจริง (ใช้เมื่อ sheetsDrift พบว่าตัดบรรทัดไม่ตรงกับ iframe วัด)
   const host = doc.createElement('div');
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = 'position:absolute;left:0;top:0;width:210mm;visibility:hidden;pointer-events:none;zoom:1;';
@@ -305,3 +315,42 @@ export const joinSheets = (list, duplex = true) => list.map((h, i) => (duplex &&
 
 /** (เดิม) โหลดฟอนต์เอกสาร — ตอนนี้รวมอยู่ใน initMeasureFrame */
 export const documentFontsReady = () => initMeasureFrame().then(() => {});
+
+// ---------- ตรวจว่าแผ่นที่แสดงผลจริงตัดบรรทัดตรงกับตอนวัดหรือไม่ ----------
+// บล็อกในแผ่นวางด้วย top คงที่ (doc.css: .flow > * absolute) จากการวัดใน iframe ซ่อน — ถ้าที่แสดงจริงตัดบรรทัดต่างไป
+// (ฟอนต์โหลดทีหลัง, Safari/iPhone ขยายตัวอักษรเอง, สไตล์/ซูมต่างกัน) บล็อกจะสูงกว่าที่วัด แล้วไปทับบล็อกถัดไปหรือถูกหน้าต่างตัดทิ้ง
+const SHEET_W = 210 * PX_PER_MM;
+const DRIFT_PX = 1.5;
+
+/** แผ่นใน root มีบล็อกที่ความสูงจริงต่างจากที่วัดตอนแบ่งหน้าหรือไม่ (ข้ามแผ่นที่ซ่อนอยู่) */
+export function sheetsDrift(root) {
+  if (!root) return false;
+  for (const sh of root.querySelectorAll('section.sheet')) {
+    const w = sh.getBoundingClientRect().width;
+    if (!w) continue;
+    const k = w / SHEET_W; // ซูมของแผ่น (CSS zoom ของแผงตัวอย่าง)
+    for (const el of sh.querySelectorAll(':scope > .flow-clip > .flow > [data-mh]')) {
+      if (Math.abs(contentBottom(el) / k - parseFloat(el.dataset.mh)) > DRIFT_PX) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * ตรวจแผ่นที่เพิ่งใส่ลงใน container ทันที และอีกครั้งเมื่อฟอนต์พร้อม — ถ้าตัดบรรทัดไม่ตรงกับตอนวัด แบ่งหน้าใหม่โดยวัดในเอกสารที่แสดงผลจริง
+ * (สไตล์/ฟอนต์/การปรับขนาดตัวอักษรชุดเดียวกับที่เห็น) บล็อกที่ยาวขึ้นจึงไหลไปแผ่นถัดไปแทนการทับกันหรือหายไป
+ * @param {Element} container กล่องที่มีแผ่น
+ * @param {string} html HTML ต้นฉบับ (ก่อนแบ่งหน้า) ของทุกเอกสารใน container
+ * @param {(h: string) => void} [render] วิธีใส่ผลลัพธ์ใหม่ (ค่าปริยาย innerHTML)
+ * @returns {() => boolean} ฟังก์ชันตรวจซ้ำ (เรียกเมื่อขนาด/ซูมเปลี่ยน) คืน true ถ้าแบ่งหน้าใหม่
+ */
+export function guardSheets(container, html, render = (h) => { container.innerHTML = h; }) {
+  const check = () => {
+    if (!container.isConnected || !sheetsDrift(container)) return false;
+    render(paginateHtml(html, { doc: container.ownerDocument }));
+    return true;
+  };
+  check();
+  container.ownerDocument.fonts?.ready?.then(() => check(), () => {});
+  return check;
+}

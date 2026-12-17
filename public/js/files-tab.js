@@ -287,7 +287,8 @@ async function generatedPdfs(docs) {
   for (let i = 0; i < docs.length; i++) {
     if (st.cancel) throw new Error('หยุดแล้ว');
     setBusy(`กำลังสร้าง PDF ${T(i + 1)}/${T(docs.length)}`);
-    const blob = await buildPdf(paginateHtml(docHtml(docs[i], S.data.layout)), { title: docs[i].title || S.c.title || 'เอกสาร' });
+    const src = docHtml(docs[i], S.data.layout);
+    const blob = await buildPdf(paginateHtml(src), { title: docs[i].title || S.c.title || 'เอกสาร', repaginate: (doc) => paginateHtml(src, { doc }) });
     out.set(docs[i].id, new Uint8Array(await blob.arrayBuffer()));
   }
   return { byId: out };

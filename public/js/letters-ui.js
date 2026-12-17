@@ -6,7 +6,7 @@ import { LETTERS, LETTER_GROUPS, letterById } from '/shared/letters.js';
 import { newLetter, normLetter, letterLabel, letterRoles, letterWarnings, LETTER_DELIVERY } from '/shared/letter-docs.js';
 import { buildDocuments } from '/shared/docs.js';
 import { docHtml } from './render-html.js';
-import { paginateHtml, joinSheets, documentFontsReady } from './paginate.js';
+import { paginateHtml, joinSheets, documentFontsReady, guardSheets } from './paginate.js';
 import { newParty } from '/shared/model.js';
 import { brandHtml, tbBtn } from './chrome.js';
 import { icon } from './icons.js';
@@ -154,7 +154,9 @@ function docs() { return S.c ? buildDocuments(S.c, S.data) : []; }
 function preview() {
   const box = $('#lt-pv');
   if (!box) return;
-  box.innerHTML = docs().map((d) => paginateHtml(docHtml(d, S.data.layout))).join('') || '<p class="hint">ยังไม่มีเนื้อหา</p>';
+  const src = docs().map((d) => docHtml(d, S.data.layout));
+  box.innerHTML = src.map((h) => paginateHtml(h)).join('') || '<p class="hint">ยังไม่มีเนื้อหา</p>';
+  if (src.length) guardSheets(box, src.join('')); // ตัดบรรทัดจริงไม่ตรงกับที่วัด → แบ่งหน้าใหม่ในหน้าที่แสดงจริง
 }
 
 function setState(t, tone = '') {

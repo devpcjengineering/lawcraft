@@ -42,7 +42,7 @@ function loadFonts() {
 // ---------- iframe สำหรับวัด (มีเฉพาะ css/doc.css, ไม่ซูม) ----------
 // วัดในเอกสารหลัก (ที่หน้าตัวอย่างแสดงแผ่นเดียวกันอยู่) ไม่ใช่ใน iframe แยก — Safari/iPhone จัดบรรทัดและฟอนต์ใน iframe ที่ซ่อนต่างจากหน้าหลัก
 // ทำให้ PDF ที่อัปโหลดไม่ตรงกับตัวอย่าง (ตัดคำกลางคำ ตัวอักษรกระจาย) ; วัดในเอกสารเดียวกับตัวอย่าง = เอนจิน ฟอนต์ และการตัดคำชุดเดียวกัน
-async function openMeasureFrame(sheetsHtml, fonts) {
+async function openMeasureFrame(sheetsHtml, fonts, repaginate) {
   const d = document;
   const host = d.createElement('div');
   host.setAttribute('aria-hidden', 'true');
@@ -67,6 +67,17 @@ async function openMeasureFrame(sheetsHtml, fonts) {
   host.insertAdjacentHTML('beforeend', sheetsHtml);
   d.body.appendChild(host);
   await Promise.all([...host.querySelectorAll('img')].map((im) => (im.decode ? im.decode().catch(() => {}) : null)));
+  // แผ่นถูกแบ่งหน้าใน iframe วัดของ paginate.js — Safari/iPhone ตัดบรรทัดใน iframe ต่างจากเอกสารหลักได้ (ย่อหน้ายาวขึ้นหนึ่งบรรทัด)
+  // บล็อกถูกวางตำแหน่งตายตัวตามความสูงที่วัดไว้ ย่อหน้าที่ยาวขึ้นจึงไปทับย่อหน้าถัดไปใน PDF → ถ้าความสูงจริงในกล่องนี้ไม่ตรงกับที่วัดไว้ แบ่งหน้าใหม่โดยวัดในเอกสารนี้
+  if (repaginate) {
+    try {
+      const { sheetsDrift } = await import('./paginate.js');
+      if (sheetsDrift(host)) {
+        host.innerHTML = repaginate(d);
+        await Promise.all([...host.querySelectorAll('img')].map((im) => (im.decode ? im.decode().catch(() => {}) : null)));
+      }
+    } catch (e) { console.warn('pdf-export: แบ่งหน้าใหม่ไม่สำเร็จ', e); }
+  }
   // Safari/iPhone ไม่กระจายตัวอักษรเวลาจัดชิดสองข้าง (ช่องว่างระหว่างคำถ่างมาก) → จัดเองให้เหมือน Chrome ก่อนวัดตำแหน่ง (js/justify.js)
   try { const { emulateJustify } = await import('./justify.js'); emulateJustify(host, { force: !!globalThis.__forceJustifyEmulation }); } catch (e) { console.warn('pdf-export: จัดชิดสองข้างแบบกระจายตัวอักษรไม่สำเร็จ', e); }
   return { frame: host, doc: d };
@@ -428,12 +439,12 @@ async function prepareEmblem(doc, root) {
 /**
  * สร้างไฟล์ PDF จากแผ่น A4 ที่แบ่งหน้าแล้ว
  * @param {string} sheetsHtml ผลลัพธ์ของ paginateHtml (หลายเอกสารต่อกันได้) — ลำดับ <section class="page ... sheet">
- * @param {{title?:string, onProgress?:(done:number,total:number)=>void, stats?:object}} [opt]
+ * @param {{title?:string, onProgress?:(done:number,total:number)=>void, stats?:object, repaginate?:(doc: Document)=>string}} [opt] repaginate = แบ่งหน้าใหม่โดยวัดในเอกสารที่ระบุ (ใช้เมื่อความสูงจริงไม่ตรงกับที่แบ่งหน้าไว้)
  * @returns {Promise<Blob>} application/pdf
  */
-export async function buildPdf(sheetsHtml, { title = 'ชุดเอกสาร', onProgress, stats: statsOut } = {}) {
+export async function buildPdf(sheetsHtml, { title = 'ชุดเอกสาร', onProgress, stats: statsOut, repaginate } = {}) {
   const [PDFDocument, fonts] = await Promise.all([loadPdfKit(), loadFonts()]);
-  const { frame, doc: d } = await openMeasureFrame(sheetsHtml, fonts);
+  const { frame, doc: d } = await openMeasureFrame(sheetsHtml, fonts, repaginate);
   const ascentOf = makeAscentProbe(d);
   try {
     const sheets = [...frame.querySelectorAll('section.sheet')]; // เฉพาะแผ่นในกล่องวัด (เอกสารหลักมีแผ่นของหน้าตัวอย่างอยู่ด้วย)

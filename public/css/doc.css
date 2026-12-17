@@ -5,6 +5,7 @@
   font-family: 'THSarabunIT9', 'TH Sarabun New', 'Sarabun', sans-serif;
   font-size: var(--fs, 18pt); line-height: var(--lh, 1.32); color: #000; position: relative; background: #fff;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; /* Safari/iPhone ห้ามขยายตัวอักษรเอง (ตัดบรรทัดไม่ตรงกับที่วัดตอนแบ่งหน้า → บรรทัดทับกัน) */
   --dot-gap: 0.14em; /* เส้นจุดชิดใต้เส้นฐาน หลบเชิง ย ประมาณ 1–2px ไม่ห้อยกลางบรรทัด */
   width: 210mm; min-height: 297mm; box-sizing: border-box;
   padding: var(--pt, 18mm) var(--pr, 18mm) var(--pb, 20mm) var(--pl, 25mm); margin: 0 auto;

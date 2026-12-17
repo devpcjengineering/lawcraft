@@ -133,7 +133,8 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   const title = S.c.title || 'ชุดเอกสาร';
   const sheetsHtml = docs.map((d) => paginateHtml(docHtml(d, S.data.layout))).join('');
   const { buildPdf } = await import('./pdf-export.js');
-  const blob = await buildPdf(sheetsHtml, { title, onProgress: (done, total) => setBusy(`กำลังสร้าง PDF… ${done}/${total} แผ่น`) });
+  const repaginate = (doc) => docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })).join('');
+  const blob = await buildPdf(sheetsHtml, { title, repaginate, onProgress: (done, total) => setBusy(`กำลังสร้าง PDF… ${done}/${total} แผ่น`) });
   const pages = countSheets(sheetsHtml);
   s.diag = `สร้าง PDF ${pages} แผ่น · ${fmtSize(blob.size)} · ${((Date.now() - t0) / 1000).toFixed(1)} วินาที`;
   setBusy(`กำลังอัปโหลด… (${fmtSize(blob.size)})`);

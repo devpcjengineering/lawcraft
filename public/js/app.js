@@ -17,7 +17,7 @@ import { mergeLawEdits } from '/shared/content-merge.js';
 import { mergeProcedureEdits } from '/shared/procedure-merge.js';
 import { openViewer } from './viewer.js';
 import { morphInto } from './morph.js';
-import { paginateHtml, countSheets, joinSheets, documentFontsReady } from './paginate.js';
+import { paginateHtml, countSheets, joinSheets, documentFontsReady, guardSheets, sheetsDrift } from './paginate.js';
 import { startConn, connHtml } from './conn.js';
 import { firstBlocked, isLocked, wizardNav, refreshWizard, STEPS, DEF_HIDDEN_STEPS } from './wizard.js';
 import { showInbox } from './inbox.js';
@@ -694,9 +694,12 @@ function renderPreview() {
   const same = inner.dataset.doc === doc.id;
   const keepTop = sc.scrollTop, keepLeft = sc.scrollLeft;
   const oldZoom = parseFloat(inner.style.zoom) || 1;
-  const sheetsHtml = paginateHtml(docHtml(doc, S.data.layout));
+  const srcHtml = docHtml(doc, S.data.layout);
+  const sheetsHtml = paginateHtml(srcHtml);
   const sheets = countSheets(sheetsHtml);
   if (same) morphInto(inner, sheetsHtml, { mark: false }); else inner.innerHTML = sheetsHtml;
+  // ตัดบรรทัดจริงไม่ตรงกับที่วัด (ฟอนต์/ซูม/Safari) → แบ่งหน้าใหม่ในหน้าที่แสดงจริง (ตรวจซ้ำเมื่อแผงเปลี่ยนขนาด)
+  inner._pvCheck = guardSheets(inner, srcHtml);
   inner.classList.toggle('pv-guides', !!S.ui.guides);
   // แผงตัวอย่างถูกซ่อนอยู่ (จอแคบ) → ยังไม่คำนวณขนาดพอดี รอตอนเปิดแผง (ResizeObserver จะคำนวณให้เองเมื่อแผงมีขนาด)
   if (!sc.clientWidth || !sc.clientHeight) { inner.dataset.doc = doc.id; inner.style.zoom = 0.5; return; }
@@ -756,6 +759,7 @@ function observePreview() {
     const old = parseFloat(inner.style.zoom) || 1, top = sc.scrollTop;
     const z = applyPvFit();
     if (z && Math.abs(z - old) > 1e-6) sc.scrollTop = top * (z / old);
+    inner._pvCheck?.(); // แผงเพิ่งมีขนาด/ซูมเปลี่ยน → ตรวจว่าตัดบรรทัดตรงกับที่วัด
   }).observe(sc);
 }
 actions.pvZoom = (el) => {
@@ -901,7 +905,8 @@ async function viewDocs(docs, title) {
     win.document.close();
     try {
       const { buildPdf } = await import('./pdf-export.js');
-      const blob = await buildPdf(html, { title, onProgress: (done, total) => { try { win.document.getElementById('m').textContent = `กำลังสร้าง PDF… ${done}/${total} แผ่น`; } catch { /* แท็บถูกปิด */ } } });
+      const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), S.c?.options?.duplex !== false);
+      const blob = await buildPdf(html, { title, repaginate, onProgress: (done, total) => { try { win.document.getElementById('m').textContent = `กำลังสร้าง PDF… ${done}/${total} แผ่น`; } catch { /* แท็บถูกปิด */ } } });
       win.location.replace(URL.createObjectURL(blob));
       return;
     } catch (e) {
@@ -914,7 +919,12 @@ async function viewDocs(docs, title) {
       <style>html{background:#d9d9de}body{margin:0;padding:14px 0 28px}@media print{html{background:#fff}body{padding:0;zoom:1!important}}</style></head><body>${html}</body></html>`);
   win.document.close();
   // ใช้ setTimeout เพื่อให้โหลดเสร็จก่อนค่อย focus
-  setTimeout(() => { if (win) { win.focus(); win.print(); } }, 500);
+  setTimeout(() => {
+    if (!win || win.closed) return;
+    // หน้าต่างพิมพ์ตัดบรรทัดไม่ตรงกับที่วัด → แบ่งหน้าใหม่โดยวัดในหน้าต่างนี้เอง (กันบรรทัดทับกัน/หาย)
+    try { if (sheetsDrift(win.document.body)) win.document.body.innerHTML = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc: win.document })), S.c?.options?.duplex !== false); } catch (e) { console.warn('viewDocs: แบ่งหน้าใหม่ไม่สำเร็จ', e); }
+    win.focus(); win.print();
+  }, 500);
 }
 share.bind({
   backend: () => backend,
