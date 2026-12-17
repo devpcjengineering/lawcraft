@@ -294,8 +294,13 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
     return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย', selfParty), DEFENDANT_SELF_COMPOSER, DEFENDANT_SELF_COMPOSER);
   }
   if (choice === 'จำเลย' || choice === 'โจทก์') {
-    const nth = partyByRoleNo(c, choice, typistNoOf(typistSrc));
-    return partyTypistBlocks(noun, nth ? partyName(nth) : typistPartyName(c, choice, selfParty), withRoleNo(choice, typistNoOf(typistSrc)));
+    const tNo = typistNoOf(typistSrc);
+    const nth = specificPartyByRoleNo(c, choice, tNo);
+    // ไม่มีการ์ดคู่ความลำดับนั้น (เช่น มีการ์ดจำเลยใบเดียวเขียนรวม “ที่ ๑ กับพวกรวม ๓ คน”) → ใช้ชื่อผู้ยื่นของคำร้อง/คำแถลงฉบับนี้ ถ้าผู้ยื่นเป็นลำดับเดียวกัน
+    const fromFiler = !nth && cleanRoleNo(tNo) && typistSrc && typeof typistSrc === 'object' && Array.isArray(c.motions) && c.motions.some((x) => x === typistSrc || (x && typistSrc.id && x.id === typistSrc.id))
+      ? filerAsNumberedParty(c, typistSrc, choice, tNo) : null;
+    const name = nth ? partyName(nth) : fromFiler ? filerFullName(fromFiler) : typistPartyName(c, choice, selfParty);
+    return partyTypistBlocks(noun, name, withRoleNo(choice, tNo));
   }
   if (choice === 'ผู้รับมอบอำนาจ') {
     return partyTypistBlocks(noun, typistProxyName(c, typistSrc), 'ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ');
@@ -404,6 +409,56 @@ function partyByRoleNo(c, word, no) {
   return list.find((x) => cleanRoleNo(x.roleNo) === n) || list[Number(n) - 1] || null;
 }
 const nthLabel = (word, no) => `${word}ที่ ${cleanRoleNo(no)}`;
+
+/**
+ * คู่ความลำดับที่ N แบบ “เฉพาะคนนั้นจริง”: ต้องมีการ์ดของลำดับนั้นแยกอยู่ และชื่อไม่ใช่ชื่อกลุ่ม “… ที่ ๑ กับพวกรวม N คน”
+ * ถ้าในสำนวนมีการ์ดจำเลยใบเดียวที่เขียนรวมเป็นกลุ่ม คืน null เพื่อให้ไปใช้ชื่อผู้ยื่นคำร้อง/คำแถลงแทน
+ */
+function specificPartyByRoleNo(c, word, no) {
+  const nth = partyByRoleNo(c, word, no);
+  if (!nth) return null;
+  if (/กับพวก/.test(partyName(nth))) return null;
+  return nth;
+}
+
+/** ผู้ยื่นของคำร้อง/คำแถลงที่เป็นคู่ความฐานะ word ลำดับ no (หรือไม่ได้ระบุลำดับ) และมีชื่อเฉพาะบุคคล */
+function filerAsNumberedParty(c, m, word, no) {
+  const want = cleanRoleNo(no);
+  if (!m || !want) return null;
+  const f = motionFilerOf(c, m);
+  if (!f) return null;
+  const role = String(f.role || '').trim();
+  if (role && role !== word) return null;
+  const fNo = cleanRoleNo(f.roleNo) || cleanRoleNo(m.sigRoleNo);
+  if (fNo && fNo !== want) return null;
+  const name = filerFullName(f);
+  if (!name || /กับพวก/.test(name)) return null;
+  return {
+    kind: 'person', prefix: f.prefix || '', first: f.first || (f.prefix ? '' : name), last: f.last || '', name,
+    idCard: f.idCard || '', age: f.age || '', occupation: f.occupation || '', ethnicity: f.ethnicity || '', nationality: f.nationality || '',
+    address: { ...(f.address || {}) }, phone: f.phone || '', fax: f.fax || '', email: f.email || '',
+  };
+}
+
+/** หาผู้ยื่นจากคำร้อง/คำแถลงทุกฉบับในคดี ที่เป็นคู่ความลำดับ no (ใช้กับใบมอบฉันทะ/ใบมอบอำนาจซึ่งไม่ผูกกับคำร้องฉบับใด) */
+function caseFilerAsNumberedParty(c, word, no) {
+  const want = cleanRoleNo(no);
+  const ms = c.motions || [];
+  const numbered = (m) => cleanRoleNo(motionFilerOf(c, m)?.roleNo) || cleanRoleNo(m.sigRoleNo);
+  // ก่อนอื่นใช้ฉบับที่ระบุลำดับผู้ยื่นตรงกับที่ขอ
+  for (const m of ms) {
+    if (numbered(m) !== want) continue;
+    const f = filerAsNumberedParty(c, m, word, no);
+    if (f) return f;
+  }
+  // ไม่มีฉบับไหนระบุลำดับ: ใช้ผู้ยื่นที่ระบุชื่อไว้ (ไม่ใช่ชื่อกลุ่ม)
+  if (ms.some(numbered)) return null;
+  for (const m of ms) {
+    const f = filerAsNumberedParty(c, m, word, no);
+    if (f) return f;
+  }
+  return null;
+}
 
 function sideIntro(c, role, o = {}) {
   const list = role === 'plaintiff' ? plaintiffs(c) : defendants(c);
@@ -843,14 +898,14 @@ function proxyDoc(c, idx) {
       ...(() => {
         // ลำดับผู้มอบอำนาจ เช่น จำเลยที่ ๒ (proxy.grantorNo ไม่บังคับ): ใช้คู่ความลำดับนั้น
         const gNo = cleanRoleNo(c.proxy?.grantorNo);
-        const nth = gNo ? partyByRoleNo(c, filerWord(c), gNo) : null;
+        const nth = gNo ? (specificPartyByRoleNo(c, filerWord(c), gNo) || caseFilerAsNumberedParty(c, filerWord(c), gNo)) : null;
         if (nth) return [p([t('ข้าพเจ้า '), ...personRuns(nth, nthLabel(filerWord(c), gNo))], { indent: 1.5, justify: true })];
         return pl.slice(0, 1).map((x) => p([t('ข้าพเจ้า '), ...personRuns(x, pl.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true }));
       })(),
       p([t('ขอมอบอำนาจให้ '), ...personRuns(h, '')], { indent: 0, justify: true }),
       p([t('ทำการแทน โดยข้าพเจ้ายอมรับผิดชอบในการที่ผู้รับมอบอำนาจของข้าพเจ้าได้ทำการไปนั้นทุกประการ ในกิจการดังที่จะกล่าวต่อไปนี้ '), ...(c.proxy?.purpose ? [val(c.proxy.purpose)] : [dots(50)])], { indent: 0, justify: true }),
       sigBlock([
-        { label: 'ผู้มอบอำนาจ', name: (() => { const gNo = cleanRoleNo(c.proxy?.grantorNo); const nth = gNo ? partyByRoleNo(c, filerWord(c), gNo) : null; const x = nth || pl[0]; return x ? `(${partyName(x)})` : ''; })() },
+        { label: 'ผู้มอบอำนาจ', name: (() => { const gNo = cleanRoleNo(c.proxy?.grantorNo); const nth = gNo ? (specificPartyByRoleNo(c, filerWord(c), gNo) || caseFilerAsNumberedParty(c, filerWord(c), gNo)) : null; const x = nth || pl[0]; return x ? `(${partyName(x)})` : ''; })() },
         { label: 'ผู้รับมอบอำนาจ', name: h.first || h.last ? `(${partyName(h)})` : '' },
         { label: 'พยาน', name: '' }, { label: 'พยาน', name: '' },
       ]),
@@ -864,7 +919,7 @@ export function mandateGrantor(c) {
   const cn = c.counsel || {};
   const who = m.grantor === 'counsel' || m.grantor === 'party' ? m.grantor : (cn.enabled ? 'counsel' : 'party');
   const gNo = cleanRoleNo(m.grantorNo); // ลำดับคู่ความที่มอบฉันทะ เช่น จำเลยที่ ๒ (ไม่บังคับ)
-  const nth = gNo ? partyByRoleNo(c, filerWord(c), gNo) : null;
+  const nth = gNo ? (specificPartyByRoleNo(c, filerWord(c), gNo) || caseFilerAsNumberedParty(c, filerWord(c), gNo)) : null;
   if (who === 'counsel') {
     return { kind: 'counsel', name: counselName(cn), status: gNo ? `ทนายความ${nthLabel(filerWord(c), gNo)}` : `ทนายความ${filerWord(c)}`, license: String(cn.license || '').trim(), idCard: cn.idCard || '' };
   }
