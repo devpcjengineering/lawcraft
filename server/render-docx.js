@@ -250,7 +250,7 @@ function blockToDocx(b) {
         spacing: { before: 0, after: 0, line: Math.round(emH * 15), lineRule: 'exact' },
         children: img && !b.noEmblem && L['emblem.show'] ? [new ImageRun({ data: img, type: 'png', transformation: { width: wpx, height: emH }, floating: {
           horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, offset: Math.round(((Math.max(25, L['emblem.width'] + 8) - L['emblem.width']) / 2 + emShift + 3.87) * 36000) },
-          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((L['emblem.dy'] - 17.3) * FIT * 36000) },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((L['emblem.dy'] - 15.5 + Math.max(0, L['caseNo.dy'])) * FIT * 36000) },
           allowOverlap: true, layoutInCell: true, wrap: { type: TextWrappingType.NONE },
         } })] : [],
       })];
