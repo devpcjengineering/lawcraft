@@ -268,6 +268,16 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(betweenChunk.includes('w:sz w:val="32"'), false, 'บล็อกระหว่างไม่คง 16 pt แล้ว');
 }
 
+{ // “สำหรับศาลใช้” ลอยบนสุดในกรอบ ไม่ดันหัวแบบ: ตารางหัวมีโครงสร้างเท่ากันกับแบบที่ไม่มี
+  const mk = (courtUse) => [{ id: 'x', title: 'x', blocks: [{ t: 'top', formNo: '(๑๕)', title: 'บัญชีพยาน', black: 'คม๙๐', yearBlack: '๒๕๖๙', showRed: true, courtUse }] }];
+  const read = async (d) => (await (await JSZip.loadAsync(await renderDocx(d, 'ท', { all: {}, forms: {} }))).file('word/document.xml').async('string'));
+  const withUse = await read(mk(true)), without = await read(mk(false));
+  assert.ok(withUse.includes('สำหรับศาลใช้') && withUse.includes('w:framePr'), 'สำหรับศาลใช้อยู่ในกรอบลอย');
+  assert.ok(!without.includes('สำหรับศาลใช้'));
+  const tbl = (x) => x.slice(x.indexOf('<w:tbl>'), x.lastIndexOf('</w:tbl>')).replace(/ id="\d+"|r:embed="[^"]*"/g, '');
+  assert.equal(tbl(withUse), tbl(without), 'ตารางหัวแบบเหมือนกัน ไม่ว่ามีสำหรับศาลใช้หรือไม่');
+}
+
 { // หัวแบบพิมพ์: คอลัมน์ซ้าย/ขวากว้างเท่ากัน แถวแดงว่างไม่มีจุดหรือทับ
   const docs = [{ id: 'complaint', title: 'คำฟ้อง', blocks: [
     { t: 'top', formNo: '(๔)', title: 'คำฟ้อง', black: 'คม๙๐', yearBlack: '๒๕๖๙', showRed: true },
