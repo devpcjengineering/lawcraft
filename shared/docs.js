@@ -6,7 +6,7 @@ import {
   thaiDigitsDoc, toNum, longDate, isoToThaiLong, formatCitizenId, toArabicDigits, addressText, isBkk, courtShort, THAI_MONTHS,
 } from './thai.js';
 import {
-  indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, roleWord, singleSided, chargeSectionsText, chargeNamesText,
+  indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, cleanRoleNo, withRoleNo, roleTakesNo, roleWord, singleSided, chargeSectionsText, chargeNamesText,
   resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice, ITEM_LINE_RE, textToItems,
@@ -200,7 +200,7 @@ function betweenBlock(c) {
   const titled = (x) => !!String(x.title || '').trim();
   const side = (all, role) => {
     const list = all.filter((x) => !titled(x)), extra = all.filter(titled);
-    const main = list.length > 1
+    const main = list.length > 1 && !list.some((x) => cleanRoleNo(x.roleNo))
       ? [{ name: groupName(c, role), label: roleWord(c, role), role }]
       : list.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role }));
     return [...main, ...extra.map((x) => ({ name: partyName(x), label: partyLabel(c, x), role }))];
@@ -221,7 +221,7 @@ const sigName = (s) => (typeof s === 'string' ? s.replace(/^\((.+?)\s+โดย\
 function sigBlock(lines, compact = false) { return { t: 'sig', lines: lines.map((l) => (l && l.name ? { ...l, name: sigName(l.name) } : l)), compact }; }
 
 function plaintiffSigs(c, role = roleWord(c, 'plaintiff')) {
-  return plaintiffs(c).map((x) => ({ label: plaintiffs(c).length > 1 ? partyLabel(c, x) : role, name: `(${partyName(x)})` }));
+  return plaintiffs(c).map((x) => ({ label: plaintiffs(c).length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : role, name: `(${partyName(x)})` }));
 }
 
 function typistRoleOf(src) {
@@ -283,6 +283,7 @@ function typistProxyName(c, typistSrc) {
   return '';
 }
 
+const typistNoOf = (src) => (src && typeof src === 'object' ? src.typistRoleNo : '');
 function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc = null) {
   // ผู้เรียงและพิมพ์: เลือกได้เป็นทนายความหรือคู่ความ (จำเลย/โจทก์) — ว่าง = ทนายความถ้ามี ไม่งั้นฝั่งยื่น
   const choice = typistRoleOf(typistSrc);
@@ -293,7 +294,7 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
     return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย', selfParty), DEFENDANT_SELF_COMPOSER, DEFENDANT_SELF_COMPOSER);
   }
   if (choice === 'จำเลย' || choice === 'โจทก์') {
-    return partyTypistBlocks(noun, typistPartyName(c, choice, selfParty), choice);
+    return partyTypistBlocks(noun, typistPartyName(c, choice, selfParty), withRoleNo(choice, typistNoOf(typistSrc)));
   }
   if (choice === 'ผู้รับมอบอำนาจ') {
     return partyTypistBlocks(noun, typistProxyName(c, typistSrc), 'ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ');
@@ -306,14 +307,14 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
     const fMatches = f && String(f.role || '').startsWith(choice);
     const titled = (c.parties || []).find((x) => String(x.title || '').trim() === choice);
     const name = (fMatches && fName) || (titled && partyName(titled)) || fName || typistPartyName(c, '', selfParty);
-    return partyTypistBlocks(noun, name, choice);
+    return partyTypistBlocks(noun, name, roleTakesNo(choice) ? withRoleNo(choice, typistNoOf(typistSrc)) : choice);
   }
   if (choice === 'ผู้ร้อง') {
     // ผู้ร้องเรียงเอง: ชื่อผู้ยื่นคำร้องฉบับนี้ (ถ้าระบุ) ไม่งั้นคู่ความฝ่ายแรกคนแรก
     const m = typistSrc && typeof typistSrc === 'object' ? typistSrc : null;
     const f = m ? motionFilerOf(c, m) : null;
     const name = (f && filerFullName(f)) || (plaintiffs(c)[0] ? partyName(plaintiffs(c)[0]) : '');
-    return partyTypistBlocks(noun, name, 'ผู้ร้อง');
+    return partyTypistBlocks(noun, name, withRoleNo('ผู้ร้อง', typistNoOf(typistSrc)));
   }
   if (hasCounselTypist(c)) return counselTypistBlocks(c, noun);
   // ไม่มีทนาย: ชื่อที่ระบุไว้ (c.author) หรือคู่ความคนแรกของฝั่งที่ยื่น — พิมพ์ชื่อใต้ช่องลงชื่อด้วย (เดิมเว้นว่าง)
@@ -388,8 +389,11 @@ function sideIntro(c, role, o = {}) {
   if (!list.length) return [];
   const word = role === 'plaintiff' ? 'โจทก์' : 'จำเลย';
   const self = o.asFiler || role === filerRole(c);
-  const suffix = list.length > 1 ? `ที่ 1 กับพวกรวม ${list.length} คน` : '';
-  const out = personRows(list[0], word, { lead: self ? 'ข้าพเจ้า' : 'ขอยื่นฟ้อง', suffix, complaint: !!o.complaint, indent: self ? ITEM_INDENT : 0 });
+  const ownNo = list.length === 1 ? cleanRoleNo(list[0].roleNo) : '';
+  const filerNo = self && list.length === 1 && o.filerNo && roleTakesNo(o.filerNo.role) && o.filerNo.role === word ? cleanRoleNo(o.filerNo.no) : '';
+  const roleText = ownNo ? partyLabel(c, list[0]) : (filerNo ? `${word}ที่ ${filerNo}` : word);
+  const suffix = list.length > 1 ? `ที่ ${cleanRoleNo(list[0].roleNo) || 1} กับพวกรวม ${list.length} คน` : '';
+  const out = personRows(list[0], roleText, { lead: self ? 'ข้าพเจ้า' : 'ขอยื่นฟ้อง', suffix, complaint: !!o.complaint, indent: self ? ITEM_INDENT : 0 });
   // อ้างเอกสารแนบท้ายคำฟ้องได้ก็ต่อเมื่อชุดเอกสารมีเอกสารนั้น (ฝั่งจำเลยไม่มีคำฟ้อง/เอกสารแนบ → ไม่ต้องอ้างถึง)
   if (list.length > 1 && c.docs?.attachment !== false) out.push(p([t(`(รายละเอียดของ${word}ทั้งหมดปรากฏตามเอกสารแนบท้ายคำฟ้อง)`)], { indent: 1.5, small: true }));
   return out;
@@ -402,13 +406,13 @@ function attachmentDoc(c) {
   const blocks = [top(c, '', 'เอกสารแนบท้ายคำฟ้อง', { showRed: false }), courtBlock(c, undefined, filingDate(c)), betweenBlock(c)];
   const section = (list, word) => {
     blocks.push(p([bold(`รายละเอียดของ${word}ทั้งหมด (รวม ${list.length} คน)`)], { indent: 0, gap: true }));
-    list.forEach((x, i) => blocks.push(p([bold(`${i + 1}.`), t(' '), ...personRuns(x, `${word}ที่ ${i + 1}`)], { indent: 1.5, justify: true, gap: true })));
+    list.forEach((x, i) => blocks.push(p([bold(`${i + 1}.`), t(' '), ...personRuns(x, cleanRoleNo(x.roleNo) ? partyLabel(c, x) : `${word}ที่ ${i + 1}`)], { indent: 1.5, justify: true, gap: true })));
   };
   if (pl.length > 1) section(pl, 'โจทก์');
   if (df.length > 1) section(df, 'จำเลย');
   blocks.push(
     p([t('เอกสารนี้เป็นส่วนหนึ่งของคำฟ้อง')], { indent: 1.5, gap: true }),
-    sigBlock(pl.length > 1 ? plaintiffSigs(c) : [{ label: 'โจทก์', name: pl[0] ? `(${partyName(pl[0])})` : '' }]),
+    sigBlock(pl.length > 1 || (pl[0] && cleanRoleNo(pl[0].roleNo)) ? plaintiffSigs(c) : [{ label: 'โจทก์', name: pl[0] ? `(${partyName(pl[0])})` : '' }]),
   );
   return { id: 'attachment', title: 'เอกสารแนบท้ายคำฟ้อง', blocks };
 }
@@ -475,7 +479,7 @@ function amendedDocs(c, idx) {
 
 function firstPlaintiffIntro(c) {
   const pl = plaintiffs(c);
-  return pl.map((x, i) => p([t(i === 0 ? 'ข้าพเจ้า ' : 'และ '), ...personRuns(x, plaintiffs(c).length > 1 ? partyLabel(c, x) : 'โจทก์')], { indent: 1.5, justify: true }));
+  return pl.map((x, i) => p([t(i === 0 ? 'ข้าพเจ้า ' : 'และ '), ...personRuns(x, plaintiffs(c).length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : 'โจทก์')], { indent: 1.5, justify: true }));
 }
 
 export const MOTION_KINDS = ['คำร้อง', 'คำแถลง', 'คำขอ'];
@@ -513,7 +517,7 @@ function motionIntro(c, m) {
   if ((f.role === 'จำเลย' || f.role === 'โจทก์') && !f.roleOther) {
     const role = f.role === 'จำเลย' ? 'defendant' : 'plaintiff';
     if (filerMatchesPartySide(f, c, role) || (m?.filerAutoFrom === 'จำเลย' && role === 'defendant')) {
-      return sideIntro(c, role, { asFiler: true });
+      return sideIntro(c, role, { asFiler: true, filerNo: { role: f.role, no: f.roleNo } });
     }
   }
   return filerOpeningRows(f);
@@ -539,8 +543,9 @@ function motionIntroRuns(kind) {
 function motionSigLabel(m, filer) {
   const override = String(m?.sigRole || '').trim();
   if (override === 'ผู้ร้อง') return kindSigner(m); // ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ” ตามประเภทเอกสาร
-  if (override && override !== 'auto') return override;
-  return filer ? (filerStatusLabel(filer) || kindSigner(m)) : kindSigner(m);
+  if (override && override !== 'auto') return roleTakesNo(override) ? withRoleNo(override, m?.sigRoleNo) : override;
+  const base = filer ? (filerStatusLabel(filer) || kindSigner(m)) : kindSigner(m);
+  return (!filer || filerStatusLabel(filer)) && roleTakesNo(base) ? withRoleNo(base, m?.sigRoleNo) : base;
 }
 
 function motionSigLines(c, m) {
@@ -551,7 +556,7 @@ function motionSigLines(c, m) {
   if (name) return [{ label, name: `(${name})` }];
   if (f.role === 'จำเลย' || f.role === 'โจทก์') {
     const list = f.role === 'จำเลย' ? defendants(c) : plaintiffs(c);
-    if (list.length) return list.map((x) => ({ label: list.length > 1 ? partyLabel(c, x) : label, name: `(${partyName(x)})` }));
+    if (list.length) return list.map((x) => ({ label: list.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : label, name: `(${partyName(x)})` }));
   }
   return [{ label, name: '' }];
 }
@@ -800,7 +805,7 @@ function proxyDoc(c, idx) {
       top(c, '๑๐', 'ใบมอบอำนาจ'),
       courtBlock(c, undefined, ownDate(c, 'proxy')),
       betweenBlock(c),
-      ...pl.slice(0, 1).map((x) => p([t('ข้าพเจ้า '), ...personRuns(x, pl.length > 1 ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true })),
+      ...pl.slice(0, 1).map((x) => p([t('ข้าพเจ้า '), ...personRuns(x, pl.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : filerWord(c))], { indent: 1.5, justify: true })),
       p([t('ขอมอบอำนาจให้ '), ...personRuns(h, '')], { indent: 0, justify: true }),
       p([t('ทำการแทน โดยข้าพเจ้ายอมรับผิดชอบในการที่ผู้รับมอบอำนาจของข้าพเจ้าได้ทำการไปนั้นทุกประการ ในกิจการดังที่จะกล่าวต่อไปนี้ '), ...(c.proxy?.purpose ? [val(c.proxy.purpose)] : [dots(50)])], { indent: 0, justify: true }),
       sigBlock([
@@ -822,7 +827,7 @@ export function mandateGrantor(c) {
   }
   const pl = filers(c);
   const x = pl[0];
-  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status: x && pl.length > 1 ? partyLabel(c, x) : filerWord(c), license: '', idCard: x?.idCard || '' };
+  return { kind: 'party', name: x ? shortName(partyName(x)) : '', status: x && (pl.length > 1 || cleanRoleNo(x.roleNo)) ? partyLabel(c, x) : filerWord(c), license: '', idCard: x?.idCard || '' };
 }
 /** ข้อความสิ่งที่มอบให้ทำแทน: “ยื่น… ต่อศาล รับ… และลงลายมือชื่อ…” */
 export function mandateActsText(m = {}) {
@@ -1076,7 +1081,7 @@ function answerDoc(c, idx) {
     top(c, '๑๑', 'คำให้การจำเลย', { courtUse: true }),
     courtBlock(c, undefined, ownDate(c, 'answer')),
     betweenBlock(c),
-    p([t('ข้าพเจ้า '), ...personRuns(d, df.length > 1 ? partyLabel(c, d) : 'จำเลย')], { indent: 1.5, justify: true }),
+    p([t('ข้าพเจ้า '), ...personRuns(d, df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย')], { indent: 1.5, justify: true }),
     p([t(ft('answer.intro'))], { indent: 0 }),
   ];
   if (items.length) {
@@ -1086,7 +1091,7 @@ function answerDoc(c, idx) {
     p([t(ft('motion.closing.2'))], { align: 'right' }),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    sigBlock([{ label: df.length > 1 ? partyLabel(c, d) : 'จำเลย', name: `(${partyName(d)})` }]),
+    sigBlock([{ label: df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย', name: `(${partyName(d)})` }]),
     ...authorLine(c, 'คำให้การ', d, c.answer),
   );
   return { id: 'answer', title: 'คำให้การจำเลย', blocks };
@@ -1110,8 +1115,8 @@ function settlementDoc(c, idx) {
   blocks.push(
     p([t(ft('settlement.closing'))], { indent: 1.5, justify: true, gap: true }),
     sigBlock([
-      ...pl.map((x) => ({ label: pl.length > 1 || x.title ? partyLabel(c, x) : roleWord(c, 'plaintiff'), name: `(${partyName(x)})` })),
-      ...df.map((x) => ({ label: df.length > 1 || x.title ? partyLabel(c, x) : roleWord(c, 'defendant'), name: `(${partyName(x)})` })),
+      ...pl.map((x) => ({ label: pl.length > 1 || x.title || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : roleWord(c, 'plaintiff'), name: `(${partyName(x)})` })),
+      ...df.map((x) => ({ label: df.length > 1 || x.title || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : roleWord(c, 'defendant'), name: `(${partyName(x)})` })),
       { label: 'พยาน', name: '' },
     ]),
   );
@@ -1151,7 +1156,7 @@ function appealDocs(c, idx) {
   if (!list.length) return [];
   const all = filers(c), word = filerWord(c);
   const civil = c.type === 'civil';
-  const label = (x) => (all.length > 1 ? partyLabel(c, x) : word);
+  const label = (x) => (all.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : word);
   const nameRuns = [];
   list.forEach((x, i) => { if (i) nameRuns.push(t(i === list.length - 1 ? ' และ' : ','), t(' ')); nameRuns.push(val(partyName(x)), t(' ' + label(x))); });
   const court = courtShort(c.court);

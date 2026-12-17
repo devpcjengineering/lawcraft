@@ -6,7 +6,7 @@ import {
   WITNESS_KINDS, newWitness, emptyAddress, witnessKind, witnessSummonsPlan, witnessWantsSummons, witnessAddrText, witnessWho,
   witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
   applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
-  PARTY_PRESETS, PARTY_TITLES, partyPreset, roleWord, singleSided,
+  PARTY_PRESETS, PARTY_TITLES, partyPreset, roleWord, singleSided, roleTakesNo,
   MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
@@ -268,6 +268,7 @@ function plaintiffNameCard(p, i) {
   const base = `parties.${i}`;
   const body = `<div class="item-toolbar">
       ${select('', base + '.kind', [['person', 'บุคคลธรรมดา'], ['juristic', 'นิติบุคคล']], { rerender: true, aria: 'ประเภทบุคคล' })}
+      ${partyRoleNoField(p, base)}
       <span class="grow"></span>
       ${S.c.parties.length > 2 ? `<button class="btn sm danger" data-act="delParty" data-i="${i}">${icon('trash', { size: 15 })}ลบคู่ความ</button>` : ''}
     </div>
@@ -278,6 +279,16 @@ function plaintiffNameCard(p, i) {
     { cls: 'item', open: !hasName(p), attrs: `data-sum="party" data-i="${i}"` });
 }
 
+/** ช่อง “ที่ …” เล็ก ๆ ข้างตัวเลือกฐานะ — กรอกลำดับ เช่น โจทก์ที่ ๒ / จำเลยที่ ๓ (ไม่บังคับ ว่าง = ตามเดิม) */
+function roleNoField(path, value, role, word = '') {
+  if (!roleTakesNo(role)) return '';
+  return `<label class="role-no" title="ลำดับที่ของ${esc(word || role)} เช่น ${esc(word || role)}ที่ ๒ — ไม่บังคับ"><span aria-hidden="true">ที่</span><input data-bind="${esc(path)}" value="${esc(value || '')}" inputmode="numeric" maxlength="3" placeholder="…" aria-label="ลำดับที่ของ${esc(word || role)} (ไม่บังคับ)" autocomplete="off"></label>`;
+}
+const partyRoleNoField = (p, base) => {
+  const own = String(p.title || '').trim();
+  const word = own || roleWord(S.c, p.role);
+  return roleNoField(`${base}.roleNo`, p.roleNo, word, word);
+};
 function partyCard(p, i) {
   if (sideOf(S.c) === 'defendant' && p.role === 'plaintiff') return plaintiffNameCard(p, i);
   const base = `parties.${i}`;
@@ -295,6 +306,7 @@ function partyCard(p, i) {
     <div class="item-toolbar">
       ${sideOf(S.c) === 'defendant' ? '' : select('', base + '.role', [['plaintiff', `ฝ่าย${roleWord(S.c, 'plaintiff')}`], ['defendant', singleSided(S.c) ? 'ฝ่ายอื่น' : `ฝ่าย${roleWord(S.c, 'defendant')}`]], { rerender: true, aria: 'ฝ่ายในคดี' })}
       ${select('', base + '.title', PARTY_TITLES, { rerender: true, aria: 'ฐานะเฉพาะตัว (เช่น โจทก์ร่วม ผู้ร้องสอด ผู้คัดค้าน)', value: p.title || '' })}
+      ${partyRoleNoField(p, base)}
       ${select('', base + '.kind', [['person', 'บุคคลธรรมดา'], ['juristic', 'นิติบุคคล']], { rerender: true, aria: 'ประเภทบุคคล' })}
       <span class="grow"></span>
       <div class="tb-book">${mine.length ? `<select data-onchange="usePerson" data-i="${i}" aria-label="เลือกจากสมุดรายชื่อ"><option value="">เลือกจากสมุดรายชื่อ…</option>${mine.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select>` : ''}
@@ -1338,7 +1350,7 @@ function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseK
       <label class="f"><span>สกุล</span><input id="${prefix}-last" class="filer-last" ${i != null ? `data-bind="motions.${i}.filerLast"` : ''} value="${esc(st.filerLast || '')}" maxlength="${FILER_LIMITS.last}" placeholder="ใจดี" autocomplete="off" ${dis}></label>
     </div>
     <label class="f s6"><span>สถานะ</span>
-      <select id="${prefix}-role" data-onchange="${onRole}" ${iAttr} ${dis}>${roleOpts}</select></label>
+      <select id="${prefix}-role" data-onchange="${onRole}" ${iAttr} ${dis}>${roleOpts}</select>${i != null ? roleNoField(`motions.${i}.filerRoleNo`, st.filerRoleNo, role) : ''}</label>
     ${disclose(discloseKey, `<span class="more-t">รายละเอียดผู้ยื่น</span><span class="hint">${esc(hint)}</span>`, `<div class="grid">${details}</div>`, { cls: 'more filer-more s6', open: false })}`;
 }
 function aiFilerFields() {
@@ -1634,7 +1646,7 @@ function tabMotions() {
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: x.amendId ? fillAmendMotion(S.c, { ...x, title: '' }, S.idx).title : 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
     ${filerFieldsHtml(`mo-${i}`, {
       filerPrefix: x.filerPrefix, filerFirst: x.filerFirst, filerLast: x.filerLast, filerName: x.filerName,
-      filerRole: x.filerRole, filerRoleOther: x.filerRoleOther, filerPrincipal: x.filerPrincipal,
+      filerRole: x.filerRole, filerRoleNo: x.filerRoleNo, filerRoleOther: x.filerRoleOther, filerPrincipal: x.filerPrincipal,
       filerIdCard: x.filerIdCard, filerAge: x.filerAge, filerOccupation: x.filerOccupation,
       filerPhone: x.filerPhone, filerEmail: x.filerEmail, filerProfileId: x.filerProfileId, filerAutoFrom: x.filerAutoFrom,
     }, { i, profileId: x.filerProfileId, discloseKey: `m-filer:${x.id || i}`, includeBlankRole: true })}
@@ -1663,6 +1675,8 @@ function typistRoleHint(x) {
     : 'ตอนนี้อัตโนมัติใช้ชื่อฝั่งยื่นหรือชื่อที่ระบุในหน้า “ผู้เรียงพิมพ์ / ทนายความ”';
 }
 
+/** ป้ายลงชื่อที่ใช้ตัดสินว่าใส่ลำดับได้: ที่เลือกเอง หรือ (อัตโนมัติ) สถานะผู้ยื่น */
+const sigRoleForNo = (x) => String(x?.sigRole || '').trim() || String(x?.filerRole || '').trim() || 'ผู้ร้อง';
 function motionClosingFields(i, x) {
   const on = x.closingOff !== true;
   const text = x.closingText || '';
@@ -1672,8 +1686,10 @@ function motionClosingFields(i, x) {
       ? `<label class="f"><span>ข้อความบรรทัดปิดท้าย</span><input data-bind="motions.${i}.closingText" value="${esc(text)}" placeholder="ขอศาลได้โปรดอนุญาต" maxlength="200"><small class="hint">ว่างไว้ใช้ข้อความมาตรฐาน «ขอศาลได้โปรดอนุญาต» — ปิดสวิตช์ถ้าไม่ต้องการบรรทัดนี้</small></label>`
       : `<p class="hint closing-off-note">ปิดไว้แล้ว จะไม่มีบรรทัดนี้ในเอกสาร</p>`}
     <div class="motion-sigs">
-      ${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', hint: 'เลือกป้ายใต้ช่องลงชื่อ — ทนายความ, จำเลย, หรือจำเลยเรียงและเขียนหรือพิมพ์เอง' })}
+      ${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', rerender: true, hint: 'เลือกป้ายใต้ช่องลงชื่อ — ทนายความ, จำเลย, หรือจำเลยเรียงและเขียนหรือพิมพ์เอง' })}
       ${select('ผู้เรียงและเขียนหรือพิมพ์', `motions.${i}.typistRole`, TYPIST_ROLE_CHOICES, { value: x.typistRole || '', rerender: true, hint: typistRoleHint(x) })}
+      ${roleNoField(`motions.${i}.sigRoleNo`, x.sigRoleNo, sigRoleForNo(x)) ? `<div class="role-no-row s12"><span>ลำดับของป้ายลงชื่อผู้ยื่น</span>${roleNoField(`motions.${i}.sigRoleNo`, x.sigRoleNo, sigRoleForNo(x))}</div>` : ''}
+      ${roleNoField(`motions.${i}.typistRoleNo`, x.typistRoleNo, x.typistRole) ? `<div class="role-no-row s12"><span>ลำดับของผู้เรียงและเขียนหรือพิมพ์</span>${roleNoField(`motions.${i}.typistRoleNo`, x.typistRoleNo, x.typistRole)}</div>` : ''}
     </div>
   </div>`;
 }
@@ -1712,7 +1728,7 @@ function tabExtras() {
       <label class="f s6"><span>แม่แบบ</span><select id="ans-tpl"><option value="">เลือกแม่แบบคำให้การ…</option>${ans.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
       <div class="f s12"><div><button class="btn outline" data-act="useAnswerTpl">ใช้แม่แบบนี้ (แทนที่ข้อความ)</button></div></div>`)}
     ${group('ข้อความ', field('ข้อความคำให้การ (แยกข้อด้วยบรรทัดว่าง)', 'answer.text', { cls: 's12', type: 'textarea', rows: 9 }))}
-    ${group('ผู้เรียงและเขียนหรือพิมพ์', select('', 'answer.typistRole', TYPIST_ROLE_CHOICES, { value: c.answer.typistRole || '', rerender: true, hint: typistRoleHint(c.answer), aria: 'ผู้เรียงและเขียนหรือพิมพ์', cls: 's12' }))}`)}
+    ${group('ผู้เรียงและเขียนหรือพิมพ์', select('', 'answer.typistRole', TYPIST_ROLE_CHOICES, { value: c.answer.typistRole || '', rerender: true, hint: typistRoleHint(c.answer), aria: 'ผู้เรียงและเขียนหรือพิมพ์', cls: 's12' }))}${roleNoField('answer.typistRoleNo', c.answer.typistRoleNo, c.answer.typistRole) ? `<div class="role-no-row"><span>ลำดับของผู้เรียงและเขียนหรือพิมพ์</span>${roleNoField('answer.typistRoleNo', c.answer.typistRoleNo, c.answer.typistRole)}</div>` : ''}`)}
   ${docPanel(c, 'settlement', 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)', nCl ? `มีข้อตกลง ${nCl} ข้ออยู่แล้ว แต่ยังไม่ออกในชุด` : 'ยังไม่ได้ใช้', `
     ${group('แม่แบบ', `
       <label class="f s8"><span>แม่แบบ</span><select id="set-tpl"><option value="">เลือกแม่แบบสัญญา…</option>${sets.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>

@@ -194,14 +194,31 @@ export const singleSided = (c) => !roleWord(c, 'defendant');
 export function plaintiffs(c) { return c.parties.filter((p) => p.role === 'plaintiff'); }
 export function defendants(c) { return c.parties.filter((p) => p.role === 'defendant'); }
 
+/** ลำดับที่ผู้ใช้กรอกเองต่อท้ายฐานะ เช่น “โจทก์ที่ ๒” — รับเลขไทย/อารบิก เก็บเป็นข้อความ ; ว่าง = ไม่ระบุ */
+export function cleanRoleNo(v) {
+  const d = toArabicDigits(String(v ?? '')).replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 3);
+  return d && +d > 0 ? d : '';
+}
+/** ต่อ “ที่ N” ท้ายฐานะ ถ้ากรอกลำดับไว้ (ไม่ต่อซ้ำถ้ามี “ที่ N” อยู่แล้ว) */
+export function withRoleNo(label, no) {
+  const n = cleanRoleNo(no);
+  const l = String(label || '');
+  return n && l && !/ที่\s*\d+\s*$/.test(l) ? `${l}ที่ ${n}` : l;
+}
+/** ฐานะที่ใส่ลำดับได้ (โจทก์ จำเลย ผู้ร้อง โจทก์ร่วม …) — ไม่ใช่ทนายความ/ผู้รับมอบอำนาจ/ผู้แทนโดยชอบธรรม/อื่น ๆ */
+export const roleTakesNo = (role) => /^(โจทก์|จำเลย|ผู้ร้อง|ผู้คัดค้าน|ผู้ต้องหา|ผู้กล่าวหา|ผู้ถูกกล่าวหา|ผู้ร้องขอ|ลูกหนี้)/.test(String(role || '').trim());
+
 export function partyLabel(c, p) {
+  const fixed = cleanRoleNo(p?.roleNo); // ลำดับที่กรอกเอง ใช้ก่อนลำดับอัตโนมัติ
   const own = String(p.title || '').trim();
   if (own) { // ฐานะเฉพาะตัว: นับลำดับเฉพาะคนที่มีฐานะเดียวกัน
     const same = c.parties.filter((x) => String(x.title || '').trim() === own);
+    if (fixed) return `${own}ที่ ${fixed}`;
     return same.length > 1 ? `${own}ที่ ${same.indexOf(p) + 1}` : own;
   }
   const list = c.parties.filter((x) => x.role === p.role && !String(x.title || '').trim());
   const base = p.role === 'plaintiff' || p.role === 'defendant' ? roleWord(c, p.role) : p.role;
+  if (fixed) return `${base}ที่ ${fixed}`;
   return list.length > 1 ? `${base}ที่ ${list.indexOf(p) + 1}` : base;
 }
 

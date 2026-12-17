@@ -720,3 +720,16 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 /* วันที่แยกของแต่ละเอกสาร (หน้าข้อมูลคดี) */
 details.doc-dates > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 details.doc-dates > .grid { margin-top: 8px; }
+/* ช่อง “ที่ …” ลำดับฐานะคู่ความ (โจทก์ที่ ๒ / จำเลยที่ ๓) — เล็ก วางข้างตัวเลือกฐานะ */
+.role-no { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; margin: 0; min-width: 0; }
+.role-no > span { font-size: 14px; color: var(--muted, #667085); white-space: nowrap; }
+.role-no input { width: 3.4em; min-width: 0; min-height: 38px; padding: 4px 4px; text-align: center; }
+label.f:has(> select + .role-no) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px; }
+label.f:has(> select + .role-no) > span { grid-column: 1 / -1; }
+label.f:has(> select + .role-no) > select { min-width: 0; }
+.item-toolbar > .role-no { flex: 0 0 auto; }
+.role-no-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.role-no-row > span { color: var(--muted, #667085); }
+@media (max-width: 640px) { .role-no input { min-height: 44px; } }
+.motion-sigs > .role-no-row { grid-column: 1 / -1; flex-wrap: wrap; }
+.motion-sigs > .role-no-row { flex-wrap: nowrap; }

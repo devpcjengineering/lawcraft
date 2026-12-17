@@ -1,5 +1,5 @@
 // ผู้ยื่นคำร้อง — ใช้ร่วมกันทั้งฟอร์ม แบบพิมพ์ และ API ร่างคำร้อง
-import { partyName, plaintiffs, defendants } from './model.js';
+import { partyName, plaintiffs, defendants, withRoleNo, roleTakesNo, cleanRoleNo } from './model.js';
 import { validCitizenId, formatCitizenId, toThaiDigits, toArabicDigits } from './thai.js';
 
 export const FILER_ROLES = [
@@ -215,7 +215,8 @@ export function defaultFilerCaption(c = {}) {
 export function filerStatusLabel(filer) {
   if (!filer) return '';
   if (filer.role === 'อื่น ๆ') return String(filer.roleOther || '').trim();
-  return String(filer.role || '').trim();
+  const role = String(filer.role || '').trim();
+  return roleTakesNo(role) ? withRoleNo(role, filer.roleNo) : role; // “จำเลยที่ ๓” เมื่อกรอกลำดับไว้
 }
 
 export function filerHasDetails(filer) {
@@ -299,6 +300,7 @@ function readFilerInput(input) {
     address: input.address ?? input.filerAddress ?? null,
     name: input.name ?? input.filerName ?? '',
     role: input.role ?? input.filerRole ?? '',
+    roleNo: input.roleNo ?? input.filerRoleNo ?? '',
     roleOther: input.roleOther ?? input.filerRoleOther ?? '',
     principal: input.principal ?? input.filerPrincipal ?? '',
     prefix: input.prefix ?? input.filerPrefix ?? '',
@@ -391,7 +393,7 @@ export function parseFiler(input, c = {}, { required = false } = {}) {
 
   // เชื้อชาติ สัญชาติ โทรสาร ที่อยู่ — พิมพ์ในคำขึ้นต้นเต็มรูปแบบตามแบบพิมพ์ศาล (ไม่ส่งให้โมเดล)
   const filer = {
-    name, role, roleOther, principal,
+    name, role, roleNo: roleTakesNo(role) ? cleanRoleNo(raw.roleNo) : '', roleOther, principal,
     prefix: prefixC.value, first: firstC.value, last: lastC.value,
     idCard, age, occupation: occC.value, phone, email,
     ethnicity: sanitizePlain(raw.ethnicity, 40), nationality: sanitizePlain(raw.nationality, 40), fax: cleanPhone(raw.fax),
