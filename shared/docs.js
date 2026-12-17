@@ -12,7 +12,7 @@ import {
   caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice, ITEM_LINE_RE, textToItems,
 } from './model.js';
 import { amendmentsOf, amendedView, originalView, amendMotionOf, amendTitle, fillAmendMotion } from './amend.js';
-import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
+import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, TYPIST_TITLE_ROLES, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
 // ---------- runs ----------
 const t = (text, extra = {}) => ({ text, ...extra });
@@ -227,7 +227,7 @@ function plaintiffSigs(c, role = roleWord(c, 'plaintiff')) {
 function typistRoleOf(src) {
   const raw = src && typeof src === 'object' ? src.typistRole : src;
   const r = String(raw || '').trim();
-  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === 'ผู้รับมอบอำนาจ' || r === 'ผู้ร้อง' || r === DEFENDANT_SELF_COMPOSER) ? r : '';
+  return (r === 'จำเลย' || r === 'โจทก์' || r === 'ทนายความ' || r === 'ผู้รับมอบอำนาจ' || r === 'ผู้ร้อง' || r === 'ผู้แทนโดยชอบธรรม' || TYPIST_TITLE_ROLES.includes(r) || r === DEFENDANT_SELF_COMPOSER) ? r : '';
 }
 
 function hasCounselTypist(c) {
@@ -297,6 +297,16 @@ function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc 
   }
   if (choice === 'ผู้รับมอบอำนาจ') {
     return partyTypistBlocks(noun, typistProxyName(c, typistSrc), 'ผู้รับมอบอำนาจ', 'ผู้รับมอบอำนาจ');
+  }
+  if (TYPIST_TITLE_ROLES.includes(choice) || choice === 'ผู้แทนโดยชอบธรรม') {
+    // สถานะเฉพาะ (โจทก์ร่วม จำเลยร่วม ผู้ร้องสอด ผู้คัดค้าน ผู้แทนโดยชอบธรรม): ชื่อผู้ยื่นฉบับนี้ถ้าสถานะตรงกัน → คู่ความที่ตั้งฐานะนี้ → ชื่อผู้ยื่น → คู่ความคนแรก
+    const m = typistSrc && typeof typistSrc === 'object' ? typistSrc : null;
+    const f = m ? motionFilerOf(c, m) : null;
+    const fName = f ? filerFullName(f) : '';
+    const fMatches = f && String(f.role || '').startsWith(choice);
+    const titled = (c.parties || []).find((x) => String(x.title || '').trim() === choice);
+    const name = (fMatches && fName) || (titled && partyName(titled)) || fName || typistPartyName(c, '', selfParty);
+    return partyTypistBlocks(noun, name, choice);
   }
   if (choice === 'ผู้ร้อง') {
     // ผู้ร้องเรียงเอง: ชื่อผู้ยื่นคำร้องฉบับนี้ (ถ้าระบุ) ไม่งั้นคู่ความฝ่ายแรกคนแรก

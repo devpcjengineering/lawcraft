@@ -418,6 +418,20 @@ assert.ok(TYPIST_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง'));
   assert.match(line, /คำร้องฉบับนี้ ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง เป็นผู้เรียงและเขียนหรือพิมพ์/);
 }
 
+// ผู้เรียงและเขียนหรือพิมพ์ = โจทก์ร่วม / จำเลยร่วม / ผู้ร้องสอด / ผู้คัดค้าน / ผู้แทนโดยชอบธรรม
+for (const r of ['โจทก์ร่วม', 'จำเลยร่วม', 'ผู้ร้องสอด', 'ผู้คัดค้าน', 'ผู้แทนโดยชอบธรรม']) {
+  assert.ok(TYPIST_ROLE_CHOICES.some((x) => x[0] === r), 'มีตัวเลือก ' + r);
+}
+{
+  const x = structuredClone(c);
+  x.counsel = { ...x.counsel, enabled: false };
+  x.parties = [{ ...newParty('plaintiff'), first: 'สมชาย', last: 'ใจดี' }, { ...newParty('plaintiff'), first: 'สมหญิง', last: 'รักดี', title: 'โจทก์ร่วม' }, { ...newParty('defendant'), first: 'ก', last: 'ข' }];
+  x.motions = [{ id: 'm-co', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', typistRole: 'โจทก์ร่วม' }];
+  const blocks = buildDocuments(x, data).find((y) => y.id === 'motion-m-co').blocks;
+  const line = textLines(blocks).find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s));
+  assert.match(line, /ข้าพเจ้า .*สมหญิง รักดี โจทก์ร่วม เป็นผู้เรียงและเขียนหรือพิมพ์/, line);
+}
+
 // เลือกบุคคลจากสมุดรายชื่อที่บันทึกจากการ์ดคู่ความ (role = plaintiff/defendant) ต้องใช้ได้ ไม่ขึ้น “ใช้รายการนี้ไม่ได้”
 {
   const rec = { id: 'b1', kind: 'party', label: 'นายณัฐวัฒน์ จันทร์สว่าง', data: { ...newParty('defendant'), first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', age: '19', occupation: 'นักศึกษา' } };
