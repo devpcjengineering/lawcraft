@@ -76,3 +76,17 @@
 @media (max-width: 320px) {
   .panel.share-panel .share-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (max-width: 760px) {
+  /* มือถือ: รูป + อีเมล/สถานะ อยู่แถวแรกเต็มความกว้าง ; ปุ่ม (ส่งอีเมลอีกครั้ง / ถอนสิทธิ์ / ออกจากคดีนี้) ลงไปอยู่แถวที่สองเต็มแถว
+     ไม่ให้ .r-main (flex-basis 0) ถูกบีบจนอีเมลแตกเป็นตัวอักษรละบรรทัด */
+  .main .panel.share-panel .share-members > li { flex-wrap: wrap; align-items: flex-start; }
+  .main .panel.share-panel .share-members > li > .r-main { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .main .panel.share-panel .share-members > li > .r-act:not(:empty) {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+    margin-top: 10px;
+  }
+}
