@@ -28,9 +28,9 @@ export function prefixOf(numberText) {
 }
 
 /** ข้อความประทับ (หัว = หมายเลข · ท้าย = ชื่อพยาน) */
-export const stampParts = (number, name) => ({ head: `พยานเอกสารหมายเลข ${String(number ?? '').trim() || '……'}`, tail: `ชื่อพยาน ${String(name ?? '').trim() || '……'}` });
+export const stampParts = (number, name, word = 'พยานเอกสาร') => ({ head: `${word}หมายเลข ${String(number ?? '').trim() || '……'}`, tail: `ชื่อพยาน ${String(name ?? '').trim() || '……'}` });
 /** ข้อความประทับบรรทัดเดียว (หัวกับท้ายคั่นด้วยช่องว่างสองช่อง) */
-export const stampLine = (number, name) => { const p = stampParts(number, name); return `${p.head}  ${p.tail}`; };
+export const stampLine = (number, name, word) => { const p = stampParts(number, name, word); return `${p.head}  ${p.tail}`; };
 
 /** ขนาดตัวอักษรต่ำกว่านี้ (pt) ถือว่าเล็กเกินอ่านสบายเมื่อพิมพ์ — ยังประทับครบบรรทัดเดียว แต่เตือนให้ย่อชื่อบนตรา */
 export const STAMP_SMALL_PT = 7;

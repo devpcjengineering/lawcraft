@@ -8,7 +8,7 @@ import { backend } from './api.js';
 import { sideOf, slimCase } from '/shared/model.js';
 import { toThaiDigits } from '/shared/thai.js';
 import { stampLine, fmtBytes, safeFileBase, buildPdfFromJpegs } from '/shared/wit-stamp.js';
-import { evidenceRows, evidenceNumber, matchFiles, evidenceFileBase, defaultEvidencePrefix, padNo, isoThaiDate, zipRoot, ZIP_DIRS, generatedDocNames } from '/shared/case-files.js';
+import { evidenceRows, rowPrefix, rowWord, evidenceNumber, matchFiles, evidenceFileBase, defaultEvidencePrefix, padNo, isoThaiDate, zipRoot, ZIP_DIRS, generatedDocNames } from '/shared/case-files.js';
 import { buildDocuments } from '/shared/docs.js';
 import { buildZip } from '/shared/zip.js';
 import * as store from './file-store.js';
@@ -51,7 +51,7 @@ function jobs() {
     const name = (st.meta?.stampName?.[r.id] || '').trim() || r.name;
     const split = st.meta?.split?.[r.id] && fl.length > 1;
     const parts = split ? fl.map((f, i) => [[f], i + 1]) : [[fl, 0]];
-    for (const [files, sub] of parts) out.push({ key: `w:${r.id}${sub ? '#' + sub : ''}`, group: 'evidence', row: r, files, text: stampLine(evidenceNumber(prefix(), r.no, sub), name), certify: null, dir: ZIP_DIRS.evidence, base: evidenceFileBase(prefix(), r.no, sub) });
+    for (const [files, sub] of parts) out.push({ key: `w:${r.id}${sub ? '#' + sub : ''}`, group: 'evidence', row: r, files, text: stampLine(evidenceNumber(rowPrefix(prefix(), r), r.no, sub), name, rowWord(r)), certify: null, dir: ZIP_DIRS.evidence, base: evidenceFileBase(rowPrefix(prefix(), r), r.no, sub, rowWord(r)) });
   }
   for (const [pid, label] of attachParents(c)) {
     slotFiles(`a:${pid}`).forEach((f, i) => {
@@ -94,16 +94,16 @@ function evidenceHtml(all) {
     const showMore = fl.length > 1 || !!st.meta?.stampName?.[r.id] || !!fit?.small;
     const more = fl.length ? disclose(`lf:o:${r.id}`, `<span class="more-t">${fl.length > 1 ? 'ชื่อบนตรา · แยกเลขย่อย' : 'ย่อชื่อบนตรา'}</span>`, `<div class="grid">
         <label class="f s8"><span>ชื่อบนตรา (เว้นว่าง = ชื่อในบัญชีพยาน)</span><input type="text" value="${esc(st.meta?.stampName?.[r.id] || '')}" data-onchange="lfStampName" data-id="${esc(r.id)}" placeholder="${esc(r.name)}" autocomplete="off"></label>
-        ${fl.length > 1 ? `<label class="chk s12"><input type="checkbox" data-onchange="lfSplit" data-id="${esc(r.id)}" ${st.meta?.split?.[r.id] ? 'checked' : ''}><span>แยกเลขย่อยทีละไฟล์ (${esc(evidenceNumber(prefix(), r.no, 1))}, ${esc(evidenceNumber(prefix(), r.no, 2))} …)</span></label>` : ''}</div>`, { cls: 'more lf-more', attrs: `data-more="${esc(r.id)}"${showMore ? '' : ' hidden'}` }) : '';
+        ${fl.length > 1 ? `<label class="chk s12"><input type="checkbox" data-onchange="lfSplit" data-id="${esc(r.id)}" ${st.meta?.split?.[r.id] ? 'checked' : ''}><span>แยกเลขย่อยทีละไฟล์ (${esc(evidenceNumber(rowPrefix(prefix(), r), r.no, 1))}, ${esc(evidenceNumber(rowPrefix(prefix(), r), r.no, 2))} …)</span></label>` : ''}</div>`, { cls: 'more lf-more', attrs: `data-more="${esc(r.id)}"${showMore ? '' : ' hidden'}` }) : '';
     return `<li class="lf-row${fl.length ? '' : ' lf-none'}" data-drop-slot="w:${esc(r.id)}">
-      <div class="lf-head"><span class="lf-no">${esc(evidenceNumber(prefix(), r.no))}</span><span class="lf-name">${esc(r.name || 'ไม่มีชื่อ')}</span>${s ? pill(s) : '<span class="pill warn">ยังไม่มีไฟล์</span>'}${big ? '<span class="pill err">ไฟล์ใหญ่เกิน</span>' : ''}</div>
+      <div class="lf-head"><span class="lf-no">${esc(evidenceNumber(rowPrefix(prefix(), r), r.no))}</span><span class="lf-name">${esc(r.name || 'ไม่มีชื่อ')}</span>${s ? pill(s) : '<span class="pill warn">ยังไม่มีไฟล์</span>'}${big ? '<span class="pill err">ไฟล์ใหญ่เกิน</span>' : ''}</div>
       <p class="lf-warn" data-fit="${esc(r.id)}"${fit?.small ? '' : ' hidden'}>${fit?.small ? fitMsg(fit.fs) : ''}</p>
       ${fl.length ? `<ol class="lf-files">${fl.map((f, i) => fileChip(f, fl, i)).join('')}</ol>` : ''}
       <div class="lf-acts">${addBtn(`w:${r.id}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${dl}</div>${more}</li>`;
   }).join('');
   return `<div class="panel lf-panel"><h3>พยานเอกสาร<span class="pill ${have === rows.length ? 'ok' : ''}">มีไฟล์ ${T(have)}/${T(rows.length)}</span><span class="grow"></span>
     <label class="lf-prefix"><span>อักษรนำ</span><input type="text" value="${esc(prefix())}" data-onchange="lfPrefix" maxlength="6" aria-label="อักษรนำหมายเลขพยานเอกสาร" autocomplete="off"></label></h3>
-    <p class="hint panel-note">เลขตามลำดับในบัญชีพยาน · ไฟล์หลายไฟล์ในเลขเดียวรวมเป็น PDF เดียวตามลำดับ</p><ol class="lf-list">${li}</ol></div>`;
+    <p class="hint panel-note">เลขนับแยกตามชนิด ไม่นับพยานบุคคล: เอกสาร จ.๑ จ.๒ … · วัตถุ วจ.๑ วจ.๒ … (ฝั่งจำเลย ล. / วล.) · ไฟล์หลายไฟล์ในเลขเดียวรวมเป็น PDF เดียวตามลำดับ</p><ol class="lf-list">${li}</ol></div>`;
 }
 
 function attachHtml(all) {
@@ -133,7 +133,7 @@ function courtHtml() {
 }
 
 function targetOptions(sel) {
-  const ev = evidenceRows(S.c).map((r) => [`w:${r.id}`, `${evidenceNumber(prefix(), r.no)} ${r.name}`]);
+  const ev = evidenceRows(S.c).map((r) => [`w:${r.id}`, `${evidenceNumber(rowPrefix(prefix(), r), r.no)} ${r.name}`]);
   const at = attachParents(S.c).map(([pid, l]) => [`a:${pid}`, `แนบท้าย${l}`]);
   const o = (v, t) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`;
   return `${o('', 'ยังไม่ใส่ (ข้าม)')}${ev.length ? `<optgroup label="พยานเอกสาร">${ev.map(([v, t]) => o(v, t)).join('')}</optgroup>` : ''}<optgroup label="เอกสารแนบท้าย">${at.map(([v, t]) => o(v, t)).join('')}</optgroup><optgroup label="อื่น ๆ">${o('c:court', 'หมายและคำสั่งศาล')}</optgroup>`;
@@ -178,7 +178,7 @@ export function tabFiles() {
     <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ดาวน์โหลดทั้งหมด (zip)</span></button>
     ${st.busy ? '<button type="button" class="btn ghost" data-act="lfCancel">หยุด</button>' : ''}</div>
     <p class="hint lf-msg" role="status" aria-live="polite">${esc(st.busy)}</p>
-    ${(() => { const miss = evidenceRows(S.c).filter((r) => !slotFiles(`w:${r.id}`).length); return miss.length ? `<p class="lf-missing">ยังไม่มีไฟล์: ${miss.map((r) => esc(evidenceNumber(prefix(), r.no))).join(', ')} — zip จะลงรายการไว้ในสารบัญ</p>` : ''; })()}
+    ${(() => { const miss = evidenceRows(S.c).filter((r) => !slotFiles(`w:${r.id}`).length); return miss.length ? `<p class="lf-missing">ยังไม่มีไฟล์: ${miss.map((r) => esc(evidenceNumber(rowPrefix(prefix(), r), r.no))).join(', ')} — zip จะลงรายการไว้ในสารบัญ</p>` : ''; })()}
     ${settingsHtml()}</div>`;
 }
 
@@ -365,7 +365,7 @@ actions.lfZip = async () => {
       toc.push([d, true]); inDir.forEach((e) => toc.push([e.name.slice(root.length + d.length + 2), false]));
     }
     const missing = evidenceRows(c).filter((r) => !slotFiles(`w:${r.id}`).length);
-    if (missing.length) { toc.push(['ยังไม่มีไฟล์', true]); missing.forEach((r) => toc.push([`${evidenceNumber(prefix(), r.no)} ${r.name}`, false])); }
+    if (missing.length) { toc.push(['ยังไม่มีไฟล์', true]); missing.forEach((r) => toc.push([`${evidenceNumber(rowPrefix(prefix(), r), r.no)} ${r.name}`, false])); }
     if (notes.length) { toc.push(['หมายเหตุ', true]); notes.forEach((n) => toc.push([n, false])); }
     entries.unshift({ name: `${root}/${ZIP_DIRS.toc}.pdf`, data: await tocPdf(`สารบัญ ${root}`, toc) });
     const zip = buildZip(entries);

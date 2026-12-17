@@ -5,11 +5,20 @@ import { toThaiDigits, toArabicDigits } from './thai.js';
 import { safeFileBase, caseFileLabel, stampNumber } from './wit-stamp.js';
 import { docKey, motionDateOf } from './docs.js';
 
-/** พยานเอกสารตามลำดับในบัญชีพยาน (เลขตามบัญชี ข้ามได้ เพราะพยานบุคคล/วัตถุนับรวม) */
+/**
+ * พยานเอกสาร (จ./ล.) และพยานวัตถุ (วจ./วล.) ตามลำดับในบัญชีพยาน — ไม่นับพยานบุคคล
+ * เลขแยกชุดตามชนิด: เอกสาร ๑ ๒ ๓ … · วัตถุ ๑ ๒ ๓ … (ไม่ข้ามเลข) · เอกสารมาก่อนวัตถุ
+ */
 export function evidenceRows(c) {
-  return witnessList(c).filter((r) => !r.self && witnessKind(r.w) === 'document')
-    .map((r) => ({ id: r.w.id, no: r.no, name: String(r.w.name || '').trim(), extra: !!r.w.extra }));
+  const list = witnessList(c).filter((r) => !r.self);
+  const make = (kind) => list.filter((r) => witnessKind(r.w) === kind)
+    .map((r, i) => ({ id: r.w.id, no: i + 1, kind, name: String(r.w.name || '').trim(), extra: !!r.w.extra }));
+  return [...make('document'), ...make('object')];
 }
+/** อักษรนำของแถว: เอกสาร = จ./ล. · วัตถุ = วจ./วล. (นำ “ว” หน้าอักษรนำเอกสาร) */
+export const rowPrefix = (prefix, row) => (row?.kind === 'object' ? `ว${prefix || ''}` : (prefix || ''));
+/** คำนำหน้าบนตรา: พยานเอกสาร / พยานวัตถุ */
+export const rowWord = (row) => (row?.kind === 'object' ? 'พยานวัตถุ' : 'พยานเอกสาร');
 
 /** หมายเลขบนตรา: อักษรนำ + เลขบัญชี (+ /เลขย่อย) เช่น จ.๗ · จ.๗/๒ */
 export const evidenceNumber = (prefix, no, sub = 0) => stampNumber(prefix, no) + (sub ? `/${toThaiDigits(sub)}` : '');
@@ -48,8 +57,9 @@ const collator = new Intl.Collator('th', { numeric: true, sensitivity: 'base' })
  */
 export function matchFiles(names, rows, filled = new Set()) {
   const out = names.map((name, index) => ({ index, name, rowId: null, why: null }));
-  const byNo = new Map(rows.map((r) => [r.no, r]));
-  for (const o of out) { const r = byNo.get(numberFromFileName(o.name)); if (r) { o.rowId = r.id; o.why = 'number'; } }
+  const byNo = new Map(rows.map((r) => [`${r.kind === 'object' ? 'o' : 'd'}${r.no}`, r]));
+  const isObj = (n) => /(?:^|[^ก-ฮ])ว\s*[จล]/.test(String(n ?? ''));
+  for (const o of out) { const r = byNo.get(`${isObj(o.name) ? 'o' : 'd'}${numberFromFileName(o.name)}`); if (r) { o.rowId = r.id; o.why = 'number'; } }
   for (const o of out.filter((x) => !x.rowId)) {
     let best = null, score = 0;
     for (const r of rows) { const s = nameSimilarity(o.name, r.name); if (s > score) { score = s; best = r; } }
@@ -94,5 +104,5 @@ export function generatedDocNames(c, docs) {
 }
 
 /** ชื่อไฟล์พยานเอกสาร (ไม่ใส่ชื่อพยาน — ตามที่ผู้ใช้กำหนด): “๐๗_พยานเอกสารหมายเลข จ.๗” · เลขย่อย “๐๗-๒_พยานเอกสารหมายเลข จ.๗-๒” */
-export const evidenceFileBase = (prefix, no, sub = 0) => safeFileBase(`${padNo(no)}${sub ? '-' + toThaiDigits(sub) : ''}_พยานเอกสารหมายเลข ${evidenceNumber(prefix, no, sub)}`);
+export const evidenceFileBase = (prefix, no, sub = 0, word = 'พยานเอกสาร') => safeFileBase(`${word === 'พยานวัตถุ' ? 'ว_' : ''}${padNo(no)}${sub ? '-' + toThaiDigits(sub) : ''}_${word}หมายเลข ${evidenceNumber(prefix, no, sub)}`);
 export const defaultEvidencePrefix = (c) => (sideOf(c) === 'defendant' ? 'ล.' : 'จ.');
