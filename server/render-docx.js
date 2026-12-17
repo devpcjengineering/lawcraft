@@ -240,6 +240,13 @@ function blockToDocx(b) {
         caseRows.push(caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack));
         if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true));
       }
+      // “สำหรับศาลใช้” ใต้เลขคดี (แถวรวม 3 คอลัมน์) — ไม่ดันเลขแบบ/ตราครุฑ/เลขคดีลง
+      if (b.courtUse && caseRows.length) {
+        caseRows.push(new TableRow({ children: [new TableCell({
+          children: [para([txt('สำหรับศาลใช้', { underline: {} })], { after: 0, opts: { alignment: AlignmentType.RIGHT } })],
+          columnSpan: 3, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE },
+        })] }));
+      }
       const caseTbl = caseRows.length ? new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
         rows: caseRows,
@@ -263,7 +270,6 @@ function blockToDocx(b) {
         ] }),
       ];
       const out = [];
-      if (b.courtUse) out.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { after: 0, line: headLine }, children: [txt('สำหรับศาลใช้', { underline: {} })] }));
       out.push(new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
         rows,

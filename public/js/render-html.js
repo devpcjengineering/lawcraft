@@ -70,8 +70,9 @@ function blockHtml(b, doc, L) {
       const caseNo = (no) => (no ? `<span class="val">${esc(no)}</span>` : '');
       const caseYr = (year, plainEmpty = false) => (year ? `/${esc(year)}` : (plainEmpty ? '' : '/<span class="dots" style="min-width:2.4em"></span>'));
       const caseRow = (lab, no, year, plainEmpty = false) => `<span class="top-case-lab">${esc(lab)}</span><span class="top-case-no">${caseNo(no)}</span><span class="top-case-yr">${caseYr(year, plainEmpty)}</span>`;
-      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true) : ''}</div>`;
-      const cls = `top${b.kinds ? ' kinds' : ''}${b.courtUse ? ' has-use' : ''}${b.noEmblem ? ' no-em' : ''}`;
+      // “สำหรับศาลใช้” อยู่ใต้เลขคดีในคอลัมน์ขวา — ไม่ดันเลขแบบ/ตราครุฑ/เลขคดีลง ทุกแบบฟอร์มจึงอยู่ตำแหน่งเดียวกัน
+      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true) : ''}${b.courtUse ? '<span class="court-use">สำหรับศาลใช้</span>' : ''}</div>`;
+      const cls = `top${b.kinds ? ' kinds' : ''}${b.noEmblem ? ' no-em' : ''}`;
       return `<div class="${cls}">
         <div class="top-l">
           <div class="top-form"><span class="circle" aria-hidden="true"></span><span class="form-no">${b.formNo ? esc(b.formNo) : '&nbsp;'}</span></div>
@@ -79,7 +80,6 @@ function blockHtml(b, doc, L) {
           ${b.copyMark ? `<div class="copy-mark${b.noEmblem ? ' low' : ''}">${esc(b.copyMark)}</div>` : ''}
         </div>
         <div class="top-c">${b.noEmblem ? '' : '<img src="/garuda.png" alt="ตราครุฑ">'}</div>
-        ${b.courtUse ? '<div class="court-use">สำหรับศาลใช้</div>' : ''}
         ${cases}
       </div>`;
     }

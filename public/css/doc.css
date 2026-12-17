@@ -38,7 +38,6 @@
   position: relative;
   margin-bottom: 4mm;
 }
-.page .top.has-use { padding-top: calc(var(--fs, 18pt) * 1.2); }
 .page .top-l { grid-area: left; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .page .top-form { display: flex; align-items: center; gap: 6px; font-size: var(--fs-form-title, 20pt); line-height: 1.15; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); min-width: 0; }
 .page .form-no { line-height: 1.15; }
@@ -82,7 +81,7 @@
 .page .top-case-lab { justify-self: start; }
 .page .top-case-no { justify-self: end; text-align: right; min-width: 2.6em; }
 .page .top-case-yr { justify-self: start; }
-.page .court-use { position: absolute; top: 0; right: 0; text-align: right; text-decoration: underline; margin: 0; font-size: var(--fs, 18pt); transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); }
+.page .court-use { grid-column: 1 / -1; text-align: right; text-decoration: underline; margin: 0; }
 /* สำเนาชุดที่ 2 ขึ้นไป: “สำเนาถูกต้อง” ใต้ชื่อเอกสาร (อุทธรณ์ / ท้ายอุทธรณ์) มุมซ้ายบน — ต่อบรรทัดปกติ ไม่ทับตัวหนังสือ */
 .page .copy-mark { text-decoration: underline; margin-top: .15em; white-space: nowrap; }
 .page .copy-mark.low { margin-top: 2.6em; } /* หัวแบบไม่มีตราครุฑ (ท้ายอุทธรณ์ ฯลฯ): วางลงมาในพื้นที่ว่างใต้ชื่อเอกสาร */
