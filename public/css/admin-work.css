@@ -731,5 +731,7 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .role-no-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
 .role-no-row > span { color: var(--muted, #667085); }
 @media (max-width: 640px) { .role-no input { min-height: 44px; } }
-.motion-sigs > .role-no-row { grid-column: 1 / -1; flex-wrap: wrap; }
-.motion-sigs > .role-no-row { flex-wrap: nowrap; }
+/* แต่ละช่องลำดับอยู่ใต้ตัวเลือกของตัวเอง (ลงชื่อผู้ยื่น / ผู้เรียงและเขียนหรือพิมพ์) */
+.motion-sig-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.motion-sig-col > .f { margin: 0; }
+.role-no-row { flex-wrap: wrap; }

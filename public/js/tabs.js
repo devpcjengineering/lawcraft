@@ -282,7 +282,7 @@ function plaintiffNameCard(p, i) {
 /** ช่อง “ที่ …” เล็ก ๆ ข้างตัวเลือกฐานะ — กรอกลำดับ เช่น โจทก์ที่ ๒ / จำเลยที่ ๓ (ไม่บังคับ ว่าง = ตามเดิม) */
 function roleNoField(path, value, role, word = '') {
   if (!roleTakesNo(role)) return '';
-  return `<label class="role-no" title="ลำดับที่ของ${esc(word || role)} เช่น ${esc(word || role)}ที่ ๒ — ไม่บังคับ"><span aria-hidden="true">ที่</span><input data-bind="${esc(path)}" value="${esc(value || '')}" inputmode="numeric" maxlength="3" placeholder="…" aria-label="ลำดับที่ของ${esc(word || role)} (ไม่บังคับ)" autocomplete="off"></label>`;
+  return `<label class="role-no" title="ลำดับที่ของ${esc(word || role)} เช่น ${esc(word || role)}ที่ ๒ — ไม่บังคับ"><span aria-hidden="true">ที่</span><input data-bind="${esc(path)}" value="${esc(value || '')}" inputmode="numeric" maxlength="3" placeholder="เช่น 2" aria-label="ลำดับที่ของ${esc(word || role)} (ไม่บังคับ)" autocomplete="off"></label>`;
 }
 const partyRoleNoField = (p, base) => {
   const own = String(p.title || '').trim();
@@ -1659,7 +1659,11 @@ function tabMotions() {
 
 function typistRoleHint(x) {
   const r = String(x?.typistRole || '').trim();
-  if (r === 'จำเลย') return 'ใช้ชื่อจำเลยคนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์';
+  if (r === 'จำเลย' || r === 'โจทก์') {
+    const n = String(x?.typistRoleNo || '').trim();
+    if (n) return `ใช้ชื่อ${r}ลำดับที่ ${n} ในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์ — พิมพ์ “${r}ที่ ${n}”`;
+    return `ใช้ชื่อ${r}คนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์ — ใส่ลำดับในช่อง “ที่” ถ้าเป็น${r}คนอื่น เช่น ${r}ที่ ๒`;
+  }
   if (r === DEFENDANT_SELF_COMPOSER) return 'จำเลยเรียงและเขียนหรือพิมพ์เอง — ใช้ชื่อจำเลยคนแรก และป้ายท้ายเอกสารเป็น «จำเลยผู้เรียงและพิมพ์»';
   if (r === 'โจทก์') return 'ใช้ชื่อโจทก์คนแรกในสำนวน เป็นผู้เรียงและเขียนหรือพิมพ์';
   if (r === 'ผู้รับมอบอำนาจ') return 'ใช้ชื่อผู้รับมอบอำนาจจากผู้ยื่นคำร้องหรือใบมอบอำนาจ เป็นผู้เรียงและเขียนหรือพิมพ์';
@@ -1676,6 +1680,8 @@ function typistRoleHint(x) {
 }
 
 /** ป้ายลงชื่อที่ใช้ตัดสินว่าใส่ลำดับได้: ที่เลือกเอง หรือ (อัตโนมัติ) สถานะผู้ยื่น */
+/** ช่องลำดับใต้ตัวเลือกของตัวเอง: “ลำดับ (โจทก์ที่ / จำเลยที่) ที่ [เช่น 2]” */
+const roleNoUnder = (path, value, role) => (roleNoField(path, value, role) ? `<div class="role-no-row"><span>ลำดับ (โจทก์ที่ / จำเลยที่)</span>${roleNoField(path, value, role)}</div>` : '');
 const sigRoleForNo = (x) => String(x?.sigRole || '').trim() || String(x?.filerRole || '').trim() || 'ผู้ร้อง';
 function motionClosingFields(i, x) {
   const on = x.closingOff !== true;
@@ -1686,10 +1692,8 @@ function motionClosingFields(i, x) {
       ? `<label class="f"><span>ข้อความบรรทัดปิดท้าย</span><input data-bind="motions.${i}.closingText" value="${esc(text)}" placeholder="ขอศาลได้โปรดอนุญาต" maxlength="200"><small class="hint">ว่างไว้ใช้ข้อความมาตรฐาน «ขอศาลได้โปรดอนุญาต» — ปิดสวิตช์ถ้าไม่ต้องการบรรทัดนี้</small></label>`
       : `<p class="hint closing-off-note">ปิดไว้แล้ว จะไม่มีบรรทัดนี้ในเอกสาร</p>`}
     <div class="motion-sigs">
-      ${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', rerender: true, hint: 'เลือกป้ายใต้ช่องลงชื่อ — ทนายความ, จำเลย, หรือจำเลยเรียงและเขียนหรือพิมพ์เอง' })}
-      ${select('ผู้เรียงและเขียนหรือพิมพ์', `motions.${i}.typistRole`, TYPIST_ROLE_CHOICES, { value: x.typistRole || '', rerender: true, hint: typistRoleHint(x) })}
-      ${roleNoField(`motions.${i}.sigRoleNo`, x.sigRoleNo, sigRoleForNo(x)) ? `<div class="role-no-row s12"><span>ลำดับของป้ายลงชื่อผู้ยื่น</span>${roleNoField(`motions.${i}.sigRoleNo`, x.sigRoleNo, sigRoleForNo(x))}</div>` : ''}
-      ${roleNoField(`motions.${i}.typistRoleNo`, x.typistRoleNo, x.typistRole) ? `<div class="role-no-row s12"><span>ลำดับของผู้เรียงและเขียนหรือพิมพ์</span>${roleNoField(`motions.${i}.typistRoleNo`, x.typistRoleNo, x.typistRole)}</div>` : ''}
+      <div class="motion-sig-col">${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', rerender: true, hint: 'เลือกป้ายใต้ช่องลงชื่อ — ทนายความ, จำเลย, หรือจำเลยเรียงและเขียนหรือพิมพ์เอง' })}${roleNoUnder(`motions.${i}.sigRoleNo`, x.sigRoleNo, sigRoleForNo(x))}</div>
+      <div class="motion-sig-col">${select('ผู้เรียงและเขียนหรือพิมพ์', `motions.${i}.typistRole`, TYPIST_ROLE_CHOICES, { value: x.typistRole || '', rerender: true, hint: typistRoleHint(x) })}${roleNoUnder(`motions.${i}.typistRoleNo`, x.typistRoleNo, x.typistRole)}</div>
     </div>
   </div>`;
 }
@@ -1728,7 +1732,7 @@ function tabExtras() {
       <label class="f s6"><span>แม่แบบ</span><select id="ans-tpl"><option value="">เลือกแม่แบบคำให้การ…</option>${ans.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
       <div class="f s12"><div><button class="btn outline" data-act="useAnswerTpl">ใช้แม่แบบนี้ (แทนที่ข้อความ)</button></div></div>`)}
     ${group('ข้อความ', field('ข้อความคำให้การ (แยกข้อด้วยบรรทัดว่าง)', 'answer.text', { cls: 's12', type: 'textarea', rows: 9 }))}
-    ${group('ผู้เรียงและเขียนหรือพิมพ์', select('', 'answer.typistRole', TYPIST_ROLE_CHOICES, { value: c.answer.typistRole || '', rerender: true, hint: typistRoleHint(c.answer), aria: 'ผู้เรียงและเขียนหรือพิมพ์', cls: 's12' }))}${roleNoField('answer.typistRoleNo', c.answer.typistRoleNo, c.answer.typistRole) ? `<div class="role-no-row"><span>ลำดับของผู้เรียงและเขียนหรือพิมพ์</span>${roleNoField('answer.typistRoleNo', c.answer.typistRoleNo, c.answer.typistRole)}</div>` : ''}`)}
+    ${group('ผู้เรียงและเขียนหรือพิมพ์', select('', 'answer.typistRole', TYPIST_ROLE_CHOICES, { value: c.answer.typistRole || '', rerender: true, hint: typistRoleHint(c.answer), aria: 'ผู้เรียงและเขียนหรือพิมพ์', cls: 's12' }))}${roleNoUnder('answer.typistRoleNo', c.answer.typistRoleNo, c.answer.typistRole)}`)}
   ${docPanel(c, 'settlement', 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)', nCl ? `มีข้อตกลง ${nCl} ข้ออยู่แล้ว แต่ยังไม่ออกในชุด` : 'ยังไม่ได้ใช้', `
     ${group('แม่แบบ', `
       <label class="f s8"><span>แม่แบบ</span><select id="set-tpl"><option value="">เลือกแม่แบบสัญญา…</option>${sets.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
