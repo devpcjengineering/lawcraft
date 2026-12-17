@@ -387,7 +387,7 @@ function tabParties() {
     <span class="grow"></span>
     ${defSide || single ? '' : `<button class="btn" data-act="swapRoles" title="สลับสถานะ ${esc(A)} ↔ ${esc(B)} ทั้งหมด">${icon('swap', { size: 16 })}สลับ${esc(A)}/${esc(B)}</button>`}
   </div>
-  ${multi ? `<div class="caution note-multi">${icon('info', { size: 18 })}<div>มีคู่ความหลายคน — หัวเอกสารใช้คนแรกเป็นหลัก (“นาย… ที่ ๑ กับพวกรวม … คน”) และระบบสร้างเอกสารแนบท้ายคำฟ้องที่มีรายละเอียดทุกคนให้
+  ${multi ? `<div class="caution note-multi">${icon('info', { size: 18 })}<div>มีคู่ความหลายคน — หัวเอกสารใช้คนแรกเป็นหลัก (“นาย… ที่ ๑ และพวกรวม … คน”) และระบบสร้างเอกสารแนบท้ายคำฟ้องที่มีรายละเอียดทุกคนให้
     <div class="caution-act">${check('ออกเอกสารแนบท้ายคำฟ้องในชุด', 'docs.attachment', { sw: true })}</div></div></div>` : ''}
   ${addressBookPanel()}
   ${side(A, pl, 'plaintiff')}

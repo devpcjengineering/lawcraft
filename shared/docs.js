@@ -473,7 +473,7 @@ function sideIntro(c, role, o = {}) {
     return personRows(nth, nthLabel(word, filerNo), { lead: 'ข้าพเจ้า', complaint: !!o.complaint, indent: ITEM_INDENT });
   }
   const roleText = ownNo ? partyLabel(c, list[0]) : (filerNo && list.length === 1 ? `${word}ที่ ${filerNo}` : word);
-  const suffix = list.length > 1 && !/(กับพวก|และพวก)/.test(partyName(list[0])) ? `ที่ ${cleanRoleNo(list[0].roleNo) || 1} และพวก ${list.length} คน` : '';
+  const suffix = list.length > 1 && !/(กับพวก|และพวก)/.test(partyName(list[0])) ? `ที่ ${cleanRoleNo(list[0].roleNo) || 1} และพวกรวม ${list.length} คน` : '';
   const out = personRows(list[0], roleText, { lead: self ? 'ข้าพเจ้า' : 'ขอยื่นฟ้อง', suffix, complaint: !!o.complaint, indent: self ? ITEM_INDENT : 0 });
   // อ้างเอกสารแนบท้ายคำฟ้องได้ก็ต่อเมื่อชุดเอกสารมีเอกสารนั้น (ฝั่งจำเลยไม่มีคำฟ้อง/เอกสารแนบ → ไม่ต้องอ้างถึง)
   if (list.length > 1 && c.docs?.attachment !== false) out.push(p([t(`(รายละเอียดของ${word}ทั้งหมดปรากฏตามเอกสารแนบท้ายคำฟ้อง)`)], { indent: 1.5, small: true }));

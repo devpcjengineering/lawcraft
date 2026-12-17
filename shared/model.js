@@ -229,7 +229,7 @@ export function groupName(c, role) {
   const first = partyName(list[0]);
   // ชื่อคนแรกเขียนรวมเป็นกลุ่มไว้แล้ว (เช่น “บริษัท … ที่ ๑ กับพวกรวม ๓ คน”) → ไม่ต่อ “ที่ ๑ กับพวกรวม N คน” ซ้ำ
   if (/(กับพวก|และพวก)/.test(first)) return first;
-  return list.length > 1 ? `${first} ที่ ${cleanRoleNo(list[0].roleNo) || 1} และพวก ${list.length} คน` : first;
+  return list.length > 1 ? `${first} ที่ ${cleanRoleNo(list[0].roleNo) || 1} และพวกรวม ${list.length} คน` : first;
 }
 
 export function partyName(p) { return p.kind === 'juristic' ? (p.name || '').trim() : fullName(p); }
