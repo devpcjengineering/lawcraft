@@ -165,7 +165,7 @@ body.viewer-open { overflow: hidden; }
 .forms-tbl tbody tr:hover td { background: var(--surface-2); }
 table.simple.forms-tbl tr.used td { background: #f4f8ff; }
 table.simple.forms-tbl tr.used:hover td { background: #eaf2ff; }
-.form-no { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 8px; background: var(--surface-3); font-size: 13px; font-weight: 600; color: #3f4654; font-variant-numeric: tabular-nums; }
+.forms-tbl .form-no { display: inline-flex; align-items: center; min-height: 26px; padding: 0 10px; border-radius: 8px; background: var(--surface-3); font-size: 13px; font-weight: 600; color: #3f4654; font-variant-numeric: tabular-nums; }
 .form-title { line-height: 1.5; }
 .form-title .pill { margin-left: 6px; vertical-align: 1px; }
 .form-files { display: flex; gap: 8px; }
