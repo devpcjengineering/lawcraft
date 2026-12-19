@@ -69,6 +69,9 @@ function atomsOf(sec, base, doc, limit = Infinity) {
     }
     if (rect.height > 0) atoms.push({ top: rect.top - base, bottom: rect.bottom - base, cy: (rect.top + rect.bottom) / 2 - base, line: false, pid, k: 0, n: 1 });
   }
+  // กลุ่มที่ต้องอยู่แผ่นเดียวกัน (data-grp ของลูกแต่ละตัว) — breakPoints จะไม่ตัดแผ่นกลางกลุ่ม
+  const grps = [...sec.children].slice(0, pid).map((e) => e.dataset?.grp || '');
+  for (const a of atoms) a.grp = grps[a.pid - 1] || '';
   return { atoms, kids };
 }
 
@@ -105,6 +108,12 @@ function breakPoints(atoms, H) {
       if (prev && a.pid === prev.pid && a.n >= 3 && b - 1 > ps) {
         if (a.k === a.n - 1) b -= 1; // บรรทัดสุดท้ายของย่อหน้าจะไปแผ่นใหม่คนเดียว → พาบรรทัดก่อนหน้าไปด้วย
         else if (a.k === 1) b -= 1; // บรรทัดแรกจะค้างท้ายแผ่นคนเดียว → ย้ายไปแผ่นใหม่ด้วย
+      }
+      // อะตอมที่ตัดอยู่กลางกลุ่ม (data-grp เดียวกัน) → ย้ายทั้งกลุ่มไปแผ่นใหม่ (ถ้ากลุ่มไม่ได้เริ่มที่หัวแผ่นนี้อยู่แล้ว)
+      if (atoms[b].grp && atoms[b - 1] && atoms[b - 1].grp === atoms[b].grp) {
+        let g = b;
+        while (g - 1 > ps && atoms[g - 1].grp === atoms[b].grp) g--;
+        if (g > ps) b = g;
       }
       starts.push(b); ps = b; i = b; continue;
     }

@@ -176,7 +176,8 @@ export function docHtml(doc, layout) {
   // js/paginate.js วัดส่วนนี้แล้วย่อให้พอดีหนึ่งแผ่น A4 (พอดีอยู่แล้ว = ถอดตัวห่อออก ผลเหมือนเดิมทุกไบต์)
   const bi = doc.blocks.findIndex((b) => b.t === 'pagebreak');
   const n = bi > 0 ? bi : bi < 0 && doc.fitFront ? doc.blocks.length : 0;
-  const parts = doc.blocks.map((b) => blockHtml(b, doc, L));
+  // b.grp = กลุ่มที่ต้องอยู่แผ่นเดียวกัน (เช่น ช่องลงชื่อ + บรรทัดผู้เรียงพิมพ์ + ลงชื่อผู้เรียง) — paginate.js ไม่ตัดแผ่นกลางกลุ่ม
+  const parts = doc.blocks.map((b) => { const h = blockHtml(b, doc, L); return b.grp && typeof h === 'string' ? h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1 data-grp="${escRaw(b.grp)}"`) : h; });
   const body = n ? `<div class="fitseg">${parts.slice(0, n).join('')}</div>${parts.slice(n).join('')}` : parts.join('');
   return `<section class="page" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
 }

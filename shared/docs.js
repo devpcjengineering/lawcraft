@@ -284,7 +284,12 @@ function typistProxyName(c, typistSrc) {
 }
 
 const typistNoOf = (src) => (src && typeof src === 'object' ? src.typistRoleNo : '');
-function authorLine(c, noun = 'คำฟ้อง', selfParty = null, typistSrc = null) {
+/** บรรทัดผู้เรียงและเขียนหรือพิมพ์ + ช่องลงชื่อผู้เรียง: ติดกลุ่ม 'sign' ให้อยู่แผ่นเดียวกัน (ไม่แยกลงชื่อไปคนละหน้า) */
+function authorLine(...args) {
+  const out = authorLineRaw(...args);
+  return Array.isArray(out) ? out.map((b) => ({ ...b, grp: 'sign' })) : out;
+}
+function authorLineRaw(c, noun = 'คำฟ้อง', selfParty = null, typistSrc = null) {
   // ผู้เรียงและพิมพ์: เลือกได้เป็นทนายความหรือคู่ความ (จำเลย/โจทก์) — ว่าง = ทนายความถ้ามี ไม่งั้นฝั่งยื่น
   const choice = typistRoleOf(typistSrc);
   if (choice === 'ทนายความ') {
@@ -677,7 +682,7 @@ function motionDoc(c, idx, m, n) {
     ...motionClosingBlocks(m),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    sigBlock(motionSigLines(c, m)),
+    { ...sigBlock(motionSigLines(c, m)), grp: 'sign' }, // ลงชื่อผู้ยื่น + ผู้เรียงพิมพ์ = ก้อนเดียว ไม่แยกหน้า
     ...authorLine(c, motionKind(m), null, m),
   );
   return { id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}`, blocks };

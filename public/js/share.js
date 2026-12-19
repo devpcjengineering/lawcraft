@@ -96,7 +96,7 @@ export function panelHtml() {
       <p class="hint">เชิญแล้วระบบส่งอีเมลแจ้งให้อัตโนมัติ (ผู้ส่ง alert@law-craft.co) · ผู้ที่ถูกเชิญเข้าสู่ระบบด้วย Google ด้วยอีเมลนี้ แล้วเปิดลิงก์คดี (หรือเลือกคดีนี้จากรายการ) จะเห็นและแก้คดีนี้ได้ · ลบคดี/เชิญคนอื่นไม่ได้ · ถ้ามีคนแก้พร้อมกัน ระบบจะเตือนก่อนเขียนทับ</p>`
     : '<p class="hint">เฉพาะเจ้าของคดีหรือผู้ดูแลระบบเท่านั้นที่เชิญหรือถอนผู้ร่วมแก้ไขได้</p>';
   const all = ctx.docs(), skip = s.skip || new Set(), nPick = all.filter((d) => !skip.has(d.id)).length;
-  const pick = `<div class="dl-sub share-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (${nPick}/${all.length} ฉบับ)</div>
+  const pick = `<div class="dl-sub share-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (<span id="share-pick-n">${nPick}/${all.length}</span> ฉบับ)</div>
     ${all.length ? `<div class="btn-group share-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
     <ul class="rows share-docs">${all.map((d) => `<li><label class="share-doc"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${skip.has(d.id) ? '' : ' checked'}${dis}> <span class="r-main">${esc(d.title)}</span></label></li>`).join('')}</ul>
     <p class="hint">ติ๊กเฉพาะคำร้อง/เอกสารที่ต้องการ — ไฟล์ PDF ที่อัปโหลดและลิงก์ดูจะมีเฉพาะฉบับที่เลือก (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
@@ -153,14 +153,24 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   hooks.toast(`อัปโหลด PDF แล้ว (${s.pdf.pages || '-'} แผ่น · ${fmtSize(s.pdf.sizeBytes || blob.size)}) — ทับไฟล์เดิมเรียบร้อย`, { type: 'success' });
 });
 
+/** อัปเดตช่องติ๊กและตัวนับในหน้าทันที โดยไม่วาดทั้งหน้าใหม่ (ไม่กระโดดตำแหน่งเลื่อน/ไม่เสียโฟกัส) — ตัวจัดการคลิกกลางเรียก preventDefault จึงตั้งค่า checked หลังเหตุการณ์จบ */
+function syncDocPick() {
+  const s = st(), skip = s.skip || new Set();
+  const boxes = [...document.querySelectorAll('.share-docs input[data-act="shareDocToggle"]')];
+  setTimeout(() => {
+    let n = 0;
+    for (const b of boxes) { const on = !skip.has(b.dataset.id); b.checked = on; if (on) n++; }
+    const c = document.getElementById('share-pick-n'); if (c) c.textContent = `${n}/${boxes.length}`;
+  }, 0);
+}
 actions.shareDocToggle = (el) => {
   const s = st(), id = el.dataset.id;
   s.skip = new Set(s.skip || []);
   if (s.skip.has(id)) s.skip.delete(id); else s.skip.add(id);
-  hooks.rerender();
+  syncDocPick();
 };
-actions.shareDocsAll = () => { st().skip = new Set(); hooks.rerender(); };
-actions.shareDocsNone = () => { st().skip = new Set(ctx.docs().map((d) => d.id)); hooks.rerender(); };
+actions.shareDocsAll = () => { st().skip = new Set(); syncDocPick(); };
+actions.shareDocsNone = () => { st().skip = new Set(ctx.docs().map((d) => d.id)); syncDocPick(); };
 
 actions.shareOpenPdf =() => guarded('เปิดไฟล์ไม่สำเร็จ', async () => {
   const w = window.open('', '_blank'); // เปิดหน้าต่างก่อน await เพื่อไม่ให้ถูกบล็อกป๊อปอัป
