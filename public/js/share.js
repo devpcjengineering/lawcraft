@@ -75,7 +75,7 @@ export function panelHtml() {
   const pdf = s.pdf;
   const status = pdf
     ? `<span class="st-ico ok" aria-hidden="true">${icon('check')}</span><span class="r-main">ไฟล์ล่าสุดบน Supabase: ${pdf.pages ? pdf.pages + ' แผ่น · ' : ''}${esc(fmtSize(pdf.sizeBytes || 0))}<span class="r-note">อัปโหลดเมื่อ ${esc(fmtTime(pdf.updatedAt))}${pdf.by ? ' โดย ' + esc(pdf.by) : ''} · อัปโหลดใหม่จะทับไฟล์นี้</span></span>`
-    : `<span class="st-ico todo" aria-hidden="true">${icon('circle')}</span><span class="r-main">ยังไม่เคยอัปโหลด PDF ของคดีนี้<span class="r-note">กด “สร้าง PDF แล้วอัปโหลด” — ไฟล์จะรวมทุกฉบับในชุดที่เลือกไว้ด้านบน</span></span>`;
+    : `<span class="st-ico todo" aria-hidden="true">${icon('circle')}</span><span class="r-main">ยังไม่เคยอัปโหลด PDF ของคดีนี้<span class="r-note">ติ๊กเอกสารที่ต้องการด้านบน แล้วกด “สร้าง PDF แล้วอัปโหลด” — ได้ไฟล์เดียวรวมเฉพาะฉบับที่เลือก</span></span>`;
   const shareBox = !pdf ? '' : pdf.shareUrl
     ? `<div class="share-link"><input type="text" readonly value="${esc(pdf.shareUrl)}" aria-label="ลิงก์ดู PDF" onfocus="this.select()"></div>
       <div class="btn-group share-btns share-grid"><button class="btn primary" data-act="shareCopy"${dis}>${icon('copy', { size: 15 })}<span>คัดลอกลิงก์</span></button>
@@ -95,9 +95,15 @@ export function panelHtml() {
       <div class="btn-group share-btns share-grid"><button class="btn outline share-full" data-act="shareCopyCase">${icon('copy', { size: 15 })}<span>คัดลอกลิงก์เปิดคดี</span></button></div>
       <p class="hint">เชิญแล้วระบบส่งอีเมลแจ้งให้อัตโนมัติ (ผู้ส่ง alert@law-craft.co) · ผู้ที่ถูกเชิญเข้าสู่ระบบด้วย Google ด้วยอีเมลนี้ แล้วเปิดลิงก์คดี (หรือเลือกคดีนี้จากรายการ) จะเห็นและแก้คดีนี้ได้ · ลบคดี/เชิญคนอื่นไม่ได้ · ถ้ามีคนแก้พร้อมกัน ระบบจะเตือนก่อนเขียนทับ</p>`
     : '<p class="hint">เฉพาะเจ้าของคดีหรือผู้ดูแลระบบเท่านั้นที่เชิญหรือถอนผู้ร่วมแก้ไขได้</p>';
+  const all = ctx.docs(), skip = s.skip || new Set(), nPick = all.filter((d) => !skip.has(d.id)).length;
+  const pick = `<div class="dl-sub share-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (${nPick}/${all.length} ฉบับ)</div>
+    ${all.length ? `<div class="btn-group share-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
+    <ul class="rows share-docs">${all.map((d) => `<li><label class="share-doc"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${skip.has(d.id) ? '' : ' checked'}${dis}> <span class="r-main">${esc(d.title)}</span></label></li>`).join('')}</ul>
+    <p class="hint">ติ๊กเฉพาะคำร้อง/เอกสารที่ต้องการ — ไฟล์ PDF ที่อัปโหลดและลิงก์ดูจะมีเฉพาะฉบับที่เลือก (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
   return `<div class="panel share-panel"><h3>PDF ชุดเอกสาร &amp; แชร์</h3>
     <p class="hint panel-note">สร้าง PDF รวมทั้งชุด (หน้าตาตรงกับตัวอย่าง) แล้วอัปโหลดขึ้น Supabase ทับไฟล์เดิมของคดีนี้ จากนั้นแชร์ลิงก์ดู หรือเชิญคนอื่นเข้ามาช่วยแก้คดี</p>
     ${s.err ? `<div class="share-err" role="alert">${icon('alertCircle', { size: 16 })}<span>${esc(s.err)}</span></div>` : ''}
+    ${pick}
     <ul class="rows"><li>${s.loading && !s.loaded ? `<span class="r-main">กำลังโหลด…</span>` : status}
       <span class="r-act"></span></li></ul>
     <div class="btn-group share-btns share-grid"><button class="btn primary share-full${b ? ' is-busy' : ''}" data-act="shareUpload"${dis}${b ? ' aria-busy="true"' : ''}>${b ? '<span class="share-spin" aria-hidden="true"></span>' : icon('upload', { size: 16 })}<span>${b ? 'กำลังสร้าง…' : pdf ? 'สร้าง PDF แล้วอัปโหลดทับไฟล์เดิม' : 'สร้าง PDF แล้วอัปโหลด'}</span></button>
@@ -123,8 +129,8 @@ const guarded = async (title, fn) => {
 
 actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำเร็จ', async (s) => {
   if (!(await ctx.guard())) return;
-  const docs = ctx.docs();
-  if (!docs.length) return alertBox('ยังไม่ได้เลือกเอกสารในชุด — เลือกเอกสารที่ต้องการด้านบนก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
+  const docs = ctx.docs().filter((d) => !s.skip?.has(d.id)); // เฉพาะฉบับที่ติ๊กไว้ในแผงนี้
+  if (!docs.length) return alertBox('ยังไม่ได้เลือกเอกสารที่จะรวมเป็น PDF — ติ๊กเอกสารที่ต้องการในแผงนี้ก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
   const t0 = Date.now();
   setBusy('กำลังบันทึกคดี…');
   await ctx.flush();
@@ -147,7 +153,16 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   hooks.toast(`อัปโหลด PDF แล้ว (${s.pdf.pages || '-'} แผ่น · ${fmtSize(s.pdf.sizeBytes || blob.size)}) — ทับไฟล์เดิมเรียบร้อย`, { type: 'success' });
 });
 
-actions.shareOpenPdf = () => guarded('เปิดไฟล์ไม่สำเร็จ', async () => {
+actions.shareDocToggle = (el) => {
+  const s = st(), id = el.dataset.id;
+  s.skip = new Set(s.skip || []);
+  if (s.skip.has(id)) s.skip.delete(id); else s.skip.add(id);
+  hooks.rerender();
+};
+actions.shareDocsAll = () => { st().skip = new Set(); hooks.rerender(); };
+actions.shareDocsNone = () => { st().skip = new Set(ctx.docs().map((d) => d.id)); hooks.rerender(); };
+
+actions.shareOpenPdf =() => guarded('เปิดไฟล์ไม่สำเร็จ', async () => {
   const w = window.open('', '_blank'); // เปิดหน้าต่างก่อน await เพื่อไม่ให้ถูกบล็อกป๊อปอัป
   try {
     const u = await ctx.backend().casePdfViewUrl(S.c.id);

@@ -409,6 +409,7 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
     /** วาดหนึ่งแผ่น (sheet) ลงหน้า PDF ปัจจุบัน */
     sheet(sheet) {
       const sr = sheet.getBoundingClientRect(), clip = sheet.querySelector('.flow-clip');
+      if (!clip) return; // แผ่นเปล่า (เติมท้ายเอกสารหน้าคี่สำหรับพิมพ์หน้า-หลัง) — ปล่อยหน้า PDF ว่าง
       sx = sr.left; sy = sr.top;
       clipR = clip.getBoundingClientRect();
       doc.save();

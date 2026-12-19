@@ -90,3 +90,9 @@
     margin-top: 10px;
   }
 }
+
+/* เลือกเอกสารที่จะรวมเป็น PDF */
+.panel.share-panel .share-docs > li { padding: 0; }
+.panel.share-panel .share-doc { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 4px; cursor: pointer; }
+.panel.share-panel .share-doc input { width: 18px; height: 18px; flex: none; }
+.panel.share-panel .share-doc .r-main { min-width: 0; overflow-wrap: anywhere; }
