@@ -72,9 +72,10 @@ function cell(children, o = {}) {
 
 /** ปีกกา “{” แบบเวกเตอร์สูง hMm มม. (ปลายแหลมตรงกลาง หัว/ท้ายโค้งขนาดคงที่) */
 function braceSvg(hMm) {
-  const h = Math.round(hMm * 10), mid = h / 2, c = 60;
-  const d = `M58 4 C40 4 30 18 30 ${c} L30 ${mid - c} C30 ${mid - c / 2.2} 20 ${mid} 2 ${mid} C20 ${mid} 30 ${mid + c / 2.2} 30 ${mid + c} L30 ${h - c} C30 ${h - 18} 40 ${h - 4} 58 ${h - 4}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="${h}" viewBox="0 0 60 ${h}"><path d="${d}" fill="none" stroke="#000" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  // ตัดมาจากรูปต้นแบบ: กว้าง 2.3 มม. (23 หน่วย) เส้นตั้งที่ x=9 ปลายแหลมซ้ายสุด x=1 หัว/ท้ายโค้งขวาสูง 1.9 มม. ปลายแหลมกลางสูง 2.6 มม.
+  const h = Math.round(hMm * 10), mid = h / 2;
+  const d = `M22 3 C14 3 9 6 9 20 L9 ${mid - 13} C9 ${mid - 5} 5 ${mid} 1 ${mid} C5 ${mid} 9 ${mid + 5} 9 ${mid + 13} L9 ${h - 20} C9 ${h - 6} 14 ${h - 3} 22 ${h - 3}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="${h}" viewBox="0 0 24 ${h}"><path d="${d}" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
 
 /** ช่องว่างแนวตั้งเป็นมิลลิเมตร (ย่อหน้าว่างที่บางมาก) */
@@ -95,7 +96,9 @@ function courtSkIndent(b) {
   const court = b.court ? TD(String(b.court)) : '.'.repeat(18);
   const kind = b.kind ? TD(String(b.kind)) : '.'.repeat(6);
   const pairMm = Math.max(widthMm('ศาล ' + court), widthMm('ความ ' + kind));
-  const leftMm = Math.max(0, (textWidthMm() - pairMm) / 2 + (Number(L['court.dx']) || 0));
+  void pairMm;
+  // ศาล/ความ เริ่มที่กลางตัวครุฑ (ตราอยู่กึ่งกลางหน้า A4 = 105 มม.) ชื่อยาวต่อไปทางขวา
+  const leftMm = Math.max(0, 103.8 - L['page.left'] + (Number(L['court.dx']) || 0));
   return { left: mmToTwip(leftMm) };
 }
 
@@ -296,7 +299,7 @@ function blockToDocx(b) {
       const sk = courtSkIndent(b);
       return [
         new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ศาล '), dotted(b.court)], spacing: { before: mmToTwip(L['court.before'] * FIT), after: 0, line: lineSp() } }),
-        new Paragraph({ alignment: AlignmentType.CENTER, indent: ind, children: [txt('วันที่ '), dotted(b.day, undefined, 4), txt(' เดือน '), dotted(b.month, undefined, 14), txt(' พุทธศักราช '), dotted(b.year, undefined, 8)], spacing: { after: 0, line: lineSp() } }),
+        new Paragraph({ alignment: AlignmentType.LEFT, indent: { left: mmToTwip(Math.max(0, (210 - L['emblem.width']) / 2 - 3.7 - L['page.left'] + (Number(L['court.dx']) || 0))) }, children: [txt('วันที่ '), dotted(b.day, undefined, 4), txt(' เดือน '), dotted(b.month, undefined, 14), txt(' พุทธศักราช '), dotted(b.year, undefined, 8)], spacing: { after: 0, line: lineSp() } }),
         new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ความ '), dotted(b.kind, undefined, 6)], spacing: { after: mmToTwip(L['court.after'] * FIT), line: lineSp() } }),
       ];
     }
@@ -307,7 +310,7 @@ function blockToDocx(b) {
       const sides = b.single && !b.df.length ? mk(b.pl, b.plLabel || 'โจทก์') : [...mk(b.pl, b.plLabel || 'โจทก์'), null, ...mk(b.df, b.dfLabel || 'จำเลย')];
       let lines = 0;
       for (const x of sides) {
-        if (!x) { rows.push(new Paragraph({ children: [], spacing: { after: Math.round(120 * FIT) }, ...paraMark() })); continue; }
+        if (!x) { rows.push(new Paragraph({ children: [], spacing: { before: 0, after: 0, line: mmToTwip(6 * FIT), lineRule: 'exact' }, ...paraMark() })); continue; }
         lines += Math.max(1, Math.ceil((x.name || '').length / (40 / FIT)));
         rows.push(new Paragraph({
           tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(wMm * 0.76) }],
@@ -316,10 +319,11 @@ function blockToDocx(b) {
         }));
       }
       // ปีกกา “{” แบบรูปเวกเตอร์ สูงเท่าบล็อกรายชื่อ (ประมาณจากจำนวนบรรทัด) — ขนาดตัวอักษรคงที่ 16 pt
-      const braceMm = Math.max(16 * FIT, lines * (L['font.size'] * 0.3528 * L['font.line'] * FIT + 1.5 * FIT) + 5 * FIT);
+      // ต้นแบบ: ปีกกาสูง = ระยะเส้นฐานโจทก์–จำเลย + 3 มม. ≈ ความสูงบล็อกรายชื่อ − 5.8 มม.
+      const braceMm = Math.max(8 * FIT, lines * (L['font.size'] * 0.3528 * L['font.line'] * FIT + 1.5 * FIT) + (sides.includes(null) ? 6 : 0) * FIT - 4.6 * FIT);
       const brace = [new Paragraph({
         alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 },
-        children: [new ImageRun({ type: 'svg', data: Buffer.from(braceSvg(braceMm), 'utf8'), fallback: { type: 'png', data: Buffer.from(BRACE_PNG, 'base64') }, transformation: { width: mmToPx(6), height: mmToPx(braceMm) } })],
+        children: [new ImageRun({ type: 'svg', data: Buffer.from(braceSvg(braceMm), 'utf8'), fallback: { type: 'png', data: Buffer.from(BRACE_PNG, 'base64') }, transformation: { width: mmToPx(2.4), height: mmToPx(braceMm) } })],
       })];
       return [gap(L['between.before']), new Table({
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
@@ -361,6 +365,8 @@ function blockToDocx(b) {
       // มี runs = “ศาล …” ชิดซ้าย และ “(พลิก)” ชิดขอบขวาในบรรทัดเดียวกัน (แท็บขวา)
       if (b.runs) return [para([...b.runs.map((r) => run(r, {})), txt('\t'), txt('(พลิก)')], { opts: { tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()) }] }, after: 60 + mmToTwip(L['body.gap']) })];
       return [new Paragraph({ alignment: AlignmentType.RIGHT, children: [txt('(พลิก)')] })];
+    // ป้ายกำกับหมาย (หมายศาล/หมายนำ · ปิดหมาย/ไปรษณีย์): Word พิมพ์เป็นบรรทัดตัวหนาชิดซ้าย (กินบรรทัด ไม่ลอยเหมือนพรีวิว)
+    case 'marks': return [b.kind, b.serve].filter(Boolean).map((s) => para([txt(s, { bold: true })], { after: 0 }));
     case 'rule': return [new Paragraph({ border: { bottom: LINE }, spacing: { before: Math.round((b.tight ? 60 : 200) * FIT), after: Math.round((b.tight ? 40 : 100) * FIT) }, children: [], ...paraMark() })];
     case 'lines': {
       const side = b.center ? mmToTwip(textWidthMm() * 0.06) : 0;

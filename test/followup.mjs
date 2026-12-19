@@ -176,7 +176,7 @@ for (const type of ['criminal', 'civil']) {
   const L = { all: { 'emblem.dy': 1, 'caseNo.dy': 2 }, forms: { witness: { 'caseNo.dy': 9, 'emblem.dy': 9, 'title.dx': 9 }, complaint: { 'emblem.width': 40 } } };
   for (const id of ['witness', 'witnessExtra', 'complaint', 'motion-m1']) {
     const r = resolveLayout(L, id);
-    assert.equal(r['caseNo.dy'], 2, id); assert.equal(r['emblem.dy'], 1, id); assert.equal(r['title.dx'], 0, id); assert.equal(r['emblem.width'], 30, id);
+    assert.equal(r['caseNo.dy'], 2, id); assert.equal(r['emblem.dy'], 1, id); assert.equal(r['title.dx'], 0, id); assert.equal(r['emblem.width'], 27, id);
   }
 }
 

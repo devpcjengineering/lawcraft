@@ -1072,6 +1072,17 @@ function whenRuns(hd, time, tw = 10) {
   return [hd ? t(' วันที่ ') : t(' วันที่ ........ เดือน ................ พ.ศ. ..................'), ...(hd ? [val(hd)] : []), t(' เวลา '), time ? val(time) : dots(tw), t(' นาฬิกา')];
 }
 
+/**
+ * ป้ายกำกับหมาย (ไม่บังคับ): บรรทัด ๑ “หมายศาล” / “หมายนำ” · บรรทัด ๒ “ไม่มีผู้รับโดยชอบให้ปิดหมาย” / “ไปรษณีย์”
+ * พิมพ์ตัวหนาชิดซ้ายใต้ชื่อแบบ (ระดับบรรทัดในพระปรมาภิไธย/ศาล) และซ้ำข้างช่องลงชื่อผู้รับหมายท้ายใบรับ ; ไม่ติ๊กเลย = null
+ */
+export const WRIT_KINDS = ['หมายศาล', 'หมายนำ'];
+export const WRIT_SERVES = ['ไม่มีผู้รับโดยชอบให้ปิดหมาย', 'ไปรษณีย์'];
+function writMarks(src, at = '') {
+  const kind = WRIT_KINDS.includes(src?.writKind) ? src.writKind : '', serve = WRIT_SERVES.includes(src?.writServe) ? src.writServe : '';
+  return kind || serve ? [{ t: 'marks', kind, serve, at }] : [];
+}
+
 /** หมายนัดไต่สวนมูลฟ้อง — จำเลยหลายคนออกแยกเป็นฉบับต่อคน (target = จำเลยที่รับหมาย) */
 function summonsDoc(c, idx, data = {}, target = null) {
   const df = defendants(c);
@@ -1088,6 +1099,7 @@ function summonsDoc(c, idx, data = {}, target = null) {
     title: multi ? `หมายนัดไต่สวนมูลฟ้อง – ${partyLabel(c, d0)} ${partyName(d0)}` : 'หมายนัดไต่สวนมูลฟ้อง (ร่าง)',
     blocks: [
       top(c, '๑๙ ตรี', 'หมายนัด\nไต่สวนมูลฟ้อง', { courtUse: true }),
+      ...writMarks(h),
       { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
       courtBlock(c, 'อาญา', ownDate(c, 'summons')),
       betweenBlock(c),
@@ -1101,6 +1113,7 @@ function summonsDoc(c, idx, data = {}, target = null) {
       p([t('ผู้รับหมาย '), ...(d0 ? fields([...addrPairs(d0.address), ['โทรศัพท์', d0.phone]], ' ', true) : [dots(40)])], { indent: 0, fit: true }),
       { t: 'center', text: 'ใบรับหมายนัดไต่สวนมูลฟ้อง', u: true, b: false },
       p([t('วันที่ ........ เดือน ................ พ.ศ. .................. ข้าพเจ้า '), val(dName), t(' ได้รับหมายนัดไต่สวนมูลฟ้องของศาล'), val(courtShort(c.court)), t(' ในคดีระหว่าง '), val(pName), t(' โจทก์ '), val(allD), t(' จำเลย ซึ่งนัดไต่สวนมูลฟ้อง'), ...whenRuns(hd, h.time, 8), t(' ไว้แล้ว')], { indent: 1.5, justify: true }),
+      ...writMarks(h, 'sig'),
       sigBlock([{ label: 'ผู้รับหมาย', name: '' }, { label: 'ผู้ส่งหมาย', name: '' }], true),
       p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('summons.note'))], { indent: 0, small: true, fit: true }),
     ],
@@ -1168,6 +1181,7 @@ function witnessSummonsDoc(c, data, g) {
   const courtVal = court ? val(court) : dots(18);
   const blocks = [
     top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : crim ? 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)' : 'คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีแพ่ง)', { courtUse: true }),
+    ...writMarks(w0),
     { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
     courtBlock(c, undefined, ownDate(c, 'witnessSummons')),
     betweenBlock(c),
@@ -1185,6 +1199,7 @@ function witnessSummonsDoc(c, data, g) {
       { t: 'rule' },
       { t: 'center', text: 'ใบรับหมายเรียกพยานบุคคล', u: true },
       p([t(BLANK_DATE + ' ข้าพเจ้า '), val(name), ...(pos ? [t(' '), val(pos)] : []), t(' ได้รับหมายเรียกพยานของศาล'), courtVal, t(' ซึ่งได้กำหนดให้ข้าพเจ้าไปเบิกความเป็นพยาน ในคดีระหว่าง '), val(pName), t(' โจทก์ '), val(allD), t(' จำเลย'), ...whenRuns(h.hd, h.time, 8), t(' ไว้แล้ว')], { indent: 1.5, justify: true }),
+      ...writMarks(w0, 'sig'),
       sigBlock([{ label: 'ผู้รับหมาย', name: '' }, { label: 'ผู้ส่งหมาย', name: '' }], true),
       { t: 'pagebreak' },
       { t: 'center', text: 'คำเตือนพยาน', u: true, b: true },
@@ -1244,6 +1259,7 @@ function witnessSummonsDoc(c, data, g) {
     row([{ label: 'ศาล', value: court, w: 62 }, { label: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
     row([{ label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, left: true, after: 'โจทก์' }]),
     row([{ label: '', value: allD, w: 72, left: true, after: 'จำเลย' }, { label: 'ก่อนวันที่', value: hp.d, w: 27 }, { label: 'เดือน', value: hp.m, w: 33 }, { label: 'พ.ศ.', value: hp.y, w: 0, after: 'ไว้แล้ว' }]),
+    ...writMarks(w0, 'sig'),
     sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true),
     { t: 'pagebreak' },
     { t: 'center', text: 'คำเตือน', u: true, b: true },

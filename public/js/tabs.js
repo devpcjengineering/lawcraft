@@ -10,7 +10,7 @@ import {
   MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor, WRIT_KINDS, WRIT_SERVES } from '/shared/docs.js';
 import { amendmentsOf, lastAmendment, amendMotionOf, amendTitle, startAmendment, addAmendMotion, cancelLastAmendment, fillAmendMotion } from '/shared/amend.js';
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
@@ -1019,6 +1019,12 @@ function witnessRequestPanel() {
 /** ช่องชื่อผู้รับหมาย: รายการแนะนำชื่อที่เคยกรอกในคดีนี้ + ผูกให้เติมที่อยู่อัตโนมัติเมื่อชื่อตรงกัน */
 const whoOpt = (i) => ({ attrs: `data-wwho="${i}"`, ...(witnessWhoOptions(S.c).length ? { list: 'dl-wwho' } : {}) });
 
+/** ป้ายกำกับบนหมาย (ไม่บังคับ): หมายศาล/หมายนำ · ไม่มีผู้รับโดยชอบให้ปิดหมาย/ไปรษณีย์ — พิมพ์ตัวหนามุมซ้ายบนของหมายและข้างช่องลงชื่อท้ายใบรับ */
+function writMarkFields(base) {
+  return `<div class="f s6" role="group" aria-label="ป้ายบนหมาย: ประเภทหมาย"><span>ป้ายบนหมาย (ไม่บังคับ)</span>${seg(`${base}.writKind`, [['', 'ไม่พิมพ์'], ...WRIT_KINDS.map((k) => [k, k])], { label: 'ป้ายบนหมาย: ประเภทหมาย' })}</div>
+      <div class="f s6" role="group" aria-label="ป้ายบนหมาย: วิธีส่ง"><span>ป้ายวิธีส่ง (ไม่บังคับ)</span>${seg(`${base}.writServe`, [['', 'ไม่พิมพ์'], ...WRIT_SERVES.map((k) => [k, k])], { label: 'ป้ายบนหมาย: วิธีส่ง' })}</div>`;
+}
+
 function witnessFields(x, i) {
   const k = witnessKind(x), person = k === 'person', base = `witnesses.${i}`;
   const posHint = 'พิมพ์ในหมายเรียกเป็นบรรทัดใต้ชื่อ · ไม่บังคับ (เว้นว่าง = ไม่พิมพ์บรรทัดนี้)';
@@ -1042,6 +1048,7 @@ function witnessFields(x, i) {
         ${witnessNoteKeyword(x) === 'หมายเรียก' && !witnessWantsSummons(x) ? '<small class="hint">ปิดอยู่ — หมายเหตุในบัญชียังเป็น “หมายเรียก” แต่ระบบจะไม่ออกหมายเรียกและไม่ใส่พยานรายนี้ในคำร้องขอหมายเรียก</small>' : '<small class="hint">ปิดได้โดยหมายเหตุในบัญชีคงเดิม — ใช้เมื่อยังไม่ขอให้ศาลออกหมายรายนี้ตอนนี้</small>'}</div>
       ${witnessWantsSummons(x) ? `<div class="f s12 wit-deliver" role="group" aria-label="วิธีส่งหมายเรียก"><span>วิธีส่งหมายเรียก (ใช้ในคำร้องขอให้ศาลออกหมายเรียก)</span>${seg(`${base}.deliver`, [['ems', 'ไปรษณีย์ตอบรับด่วนพิเศษ'], ['officer', 'เจ้าพนักงานศาล'], ['self', 'ส่งเอง']], { rerender: true, label: 'วิธีส่งหมายเรียก' })}
         <small class="hint">${x.deliver === 'officer' ? 'ถ้าเจ้าพนักงานส่งไม่ได้เพราะไม่มีผู้รับหมายโดยชอบ คำร้องจะขอให้ศาลสั่งส่งโดยวิธีปิดหมาย' : x.deliver === 'self' ? 'ส่งเอง: ต้องมีผู้ลงลายมือชื่อรับหมาย และนำหางหมายส่งคืนศาล (ปิดหมายไม่ได้)' : 'ไปรษณีย์ตอบรับด่วนพิเศษ: ต้องมีผู้ลงลายมือชื่อรับหมาย (ปิดหมายไม่ได้)'}</small>${x.deliver === 'officer' ? officerFeeHtml(x, x.addr, base, 'calcWitnessFee', `data-i="${i}"`) : ''}</div>
+      ${writMarkFields(base)}
       <div class="f s12">${check('พยาน/ผู้ครอบครองอยู่นอกเขตอำนาจของศาล — ขอส่งหมายผ่านศาลปลายทาง', `${base}.outside`, { sw: true, rerender: true })}</div>
       ${x.outside ? field('ศาลปลายทางที่จะส่งหมาย', `${base}.destCourt`, { cls: 's12', list: 'dl-court-w', ph: 'เช่น ศาลจังหวัดเชียงใหม่' }) : ''}` : ''}
       <div class="f s12"><span>บัญชีพยาน</span>${check('เพิ่มเติมภายหลังยื่นฟ้อง — ลงบัญชีพยาน (เพิ่มเติม) ครั้งที่ … ไม่ลงบัญชีพยานเดิม', `${base}.extra`, { sw: true, rerender: true })}</div>
@@ -1096,7 +1103,7 @@ function witnessSubmitterPanel() {
 }
 function tabWitness() {
   const w = S.c.witnesses;
-  for (const x of w) { if (x.summons === undefined) x.summons = witnessNoteKeyword(x) !== 'นำ'; if (x.deliver !== 'officer' && x.deliver !== 'self') x.deliver = 'ems'; if (x.outside === undefined) x.outside = false; x.addr = { ...emptyAddress(), ...x.addr }; } // ข้อมูลเดิมไม่มีช่องใหม่ → เติมค่าเริ่มต้น
+  for (const x of w) { if (x.summons === undefined) x.summons = witnessNoteKeyword(x) !== 'นำ'; if (x.deliver !== 'officer' && x.deliver !== 'self') x.deliver = 'ems'; if (x.outside === undefined) x.outside = false; if (x.writKind == null) x.writKind = ''; if (x.writServe == null) x.writServe = ''; x.addr = { ...emptyAddress(), ...x.addr }; } // ข้อมูลเดิมไม่มีช่องใหม่ → เติมค่าเริ่มต้น
   const nPerson = w.filter((x) => witnessKind(x) === 'person').length;
   const unnamed = w.filter((x) => !(x.name || '').trim()).length;
   const filed = isFiled(S.c), nExtra = w.filter((x) => x.extra).length, nFill = witnessAutofillRows(S.c).length;
@@ -2188,11 +2195,14 @@ actions.resetServiceText = async () => {
 
 // ===================== หน้า: หมายนัดไต่สวนมูลฟ้อง =====================
 function tabSummons() {
+  const hg = S.c.hearing || (S.c.hearing = {});
+  if (hg.writKind == null) hg.writKind = ''; if (hg.writServe == null) hg.writServe = '';
   return `${pageHead('หมายนัดไต่สวนมูลฟ้อง (แบบ ๑๙ ตรี)', 'ศาลเป็นผู้ออกหมายนี้ — ระบบเตรียมร่างให้ ระบุวันนัดเมื่อศาลกำหนดแล้ว')}
   <div class="panel"><h3>วันนัด</h3>
     ${group('', `
     ${field('วันนัดไต่สวนมูลฟ้อง', 'hearing.date', { type: 'date', cls: 's6' })}
-    ${field('เวลา (น.)', 'hearing.time', { cls: 's6', ph: '09.00' })}`)}
+    ${field('เวลา (น.)', 'hearing.time', { cls: 's6', ph: '09.00' })}
+    ${writMarkFields('hearing')}`)}
     <p class="hint">การขอให้ศาลออกหมายนัดไต่สวนมูลฟ้อง/หมายเรียก เลือกได้ที่หน้า “คำขอท้ายฟ้อง”</p>
     <div class="panel-foot">${check('ออกร่างหมายนัดนี้ในชุดเอกสาร', 'docs.summons', { sw: true })}</div></div>`;
 }
@@ -2296,7 +2306,7 @@ const LAYOUT_FORMS = [
   ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['mandate', 'ใบมอบฉันทะ', 'mandate'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)', 'appeal'],
 ];
 const LAYOUT_PRESETS = {
-  'emblem.width': [['เล็ก', 24], ['มาตรฐาน', 30], ['ใหญ่', 38]],
+  'emblem.width': [['เล็ก', 22], ['มาตรฐาน', 27], ['ใหญ่', 34]],
   'font.size': [['๑๖', 16], ['๑๗', 17], ['๑๘', 18]],
   'font.title': [['๒๐', 20], ['๒๒', 22], ['๒๔', 24]],
   'font.small': [['๑๔', 14], ['๑๖', 16], ['๑๘', 18]],

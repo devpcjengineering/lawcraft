@@ -22,11 +22,13 @@ function runHtml(r, o = {}) {
 // ปีกกา “{” ประกอบจากชิ้นส่วน: หัว (สูงคงที่) – เส้นตรงยืดได้ – ปลายแหลมกลาง (สูงคงที่) – เส้นตรงยืดได้ – ท้าย (สูงคงที่)
 // ปลายหัว/ท้ายอยู่ที่ขอบบน/ล่างของกล่องปีกกาพอดี และ CSS (.brace) เว้นขอบบน/ล่างให้ตรงกึ่งกลางบรรทัดโจทก์/จำเลย; ปลายแหลมอยู่กึ่งกลางกล่องพอดี
 const BRACE = [
-  '<svg class="bc" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M10 0 C6.4 0 5 1.6 5 5 L5 10"/></svg>',
-  '<svg class="bl" viewBox="0 0 10 1" preserveAspectRatio="none"><path d="M5 0 L5 1"/></svg>',
-  '<svg class="bm" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M5 0 L5 2.4 C5 4.2 3 5 0 5 C3 5 5 5.8 5 7.6 L5 10"/></svg>',
-  '<svg class="bl" viewBox="0 0 10 1" preserveAspectRatio="none"><path d="M5 0 L5 1"/></svg>',
-  '<svg class="bc" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M5 0 L5 5 C5 8.4 6.4 10 10 10"/></svg>',
+  // เส้นตั้งอยู่ชิดซ้าย (x=1.5 ของ 10) ปลายแหลมกลางยื่นซ้ายเพียงนิด ปลายหัว/ท้ายโค้งไปทางขวา — ตามปีกกาในต้นแบบ (กว้างรวม ≈ 4.8 มม.)
+  // ตัดมาจากรูปต้นแบบ (วัดพิกเซล): กว้างรวม 2.3 มม. · เส้นตั้งห่างปลายแหลมซ้าย 0.9 มม. · ปลายหัว/ท้ายโค้งไปขวา สูง 1.9 มม. · ปลายแหลมกลางสูง 2.6 มม.
+  '<svg class="bc" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M10 0 C6 0 3.9 1.4 3.9 5 L3.9 10"/></svg>',
+  '<svg class="bl" viewBox="0 0 10 1" preserveAspectRatio="none"><path d="M3.9 0 L3.9 1"/></svg>',
+  '<svg class="bm" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M3.9 0 L3.9 2.6 C3.9 4.2 2.4 5 0 5 C2.4 5 3.9 5.8 3.9 7.4 L3.9 10"/></svg>',
+  '<svg class="bl" viewBox="0 0 10 1" preserveAspectRatio="none"><path d="M3.9 0 L3.9 1"/></svg>',
+  '<svg class="bc" viewBox="0 0 10 10" preserveAspectRatio="none"><path d="M3.9 0 L3.9 5 C3.9 8.6 6 10 10 10"/></svg>',
 ].join('');
 
 const ID_BOX_GROUPS = [1, 4, 5, 2, 1];
@@ -92,7 +94,7 @@ function blockHtml(b, doc, L) {
     case 'subtitle': return `<div class="subtitle">${esc(b.text)}</div>`;
     case 'court':
       return `<div class="court"><div class="court-stack">
-        <div class="court-sk">ศาล ${dotField(b.court, 18)}</div>
+        <div class="court-sk">ศาล ${dotField(b.court, 9)}</div>
         <div class="court-date"><span class="court-date-m">วันที่ ${dotField(b.day, 1.5)} เดือน ${dotField(b.month, 6)} พุทธศักราช ${dotField(b.year, 3)}</span></div>
         <div class="court-sk">ความ ${dotField(b.kind, 6)}</div>
       </div></div>`;
@@ -132,6 +134,8 @@ function blockHtml(b, doc, L) {
     case 'sig':
       return `<div class="sig${b.compact ? ' compact' : ''}${b.tight ? ' tight' : ''}${b.center ? ' sig-c' : ''}">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span>ลงชื่อ</span><span class="sig-dots"></span><span>${esc(l.label)}</span></div>${l.name ? `<div class="sig-name">${esc(l.name)}</div>` : ''}</div>`).join('')}</div>`;
     case 'flip': if (b.runs) return `<div class="flip flip-l"><span>${runsHtml(b.runs)}</span><span>(พลิก)</span></div>`; return b.note ? `<div class="flip flip-n"><span>${esc(b.note)}</span><span>(พลิก)</span></div>` : '<div class="flip">(พลิก)</div>';
+    // ป้ายกำกับหมาย (หมายศาล/หมายนำ · ปิดหมาย/ไปรษณีย์): กล่องสูง 0 ลอยชิดซ้าย ไม่ดันเนื้อหา — บรรทัด ๑ ระดับ “ในพระปรมาภิไธย” บรรทัด ๒ ระดับ “ศาล” ; at='sig' = ข้างช่องลงชื่อท้ายใบรับ
+    case 'marks': return `<div class="marks${b.at === 'sig' ? ' marks-sig' : ''}">${b.kind ? `<div class="mk1">${esc(b.kind)}</div>` : ''}${b.serve ? `<div class="mk2">${esc(b.serve)}</div>` : ''}</div>`;
     case 'rule': return `<hr class="rule${b.tight ? ' tight' : ''}">`;
     case 'lines': return Array.from({ length: b.n }, () => `<div class="dline${b.center ? ' dline-c' : ''}"></div>`).join('');
     case 'table': {
