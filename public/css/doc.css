@@ -216,6 +216,8 @@
 @media print { .pv-guides .page::after { display: none; } }
 
 .page .sig.compact { margin-top: 3mm; margin-bottom: 1mm; }
+.page .sig[data-grp="sign"] { margin-top: 6mm; margin-bottom: 1mm; } /* กลุ่มลงชื่อท้ายคำร้อง: กระชับให้ยัดลงหน้าเดียวกับเนื้อหาได้มากขึ้น */
+.page .sig[data-grp="sign"] .sig-row { margin-bottom: 1mm; }
 .page .sig.sig-c { margin-left: auto; margin-right: auto; width: 62%; }
 .page .sig.compact .sig-row { margin-bottom: 1mm; }
 
