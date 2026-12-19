@@ -1216,7 +1216,7 @@ function witnessSummonsDoc(c, data, g) {
     ...addrRows,
     row([{ label: 'ด้วย', value: side, w: 42 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 0 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 47 }]),
     row([{ label: 'อ้าง', value: ITEMS_REF, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
-    row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: ITEMS_REF, w: 0 }], { indent: 1.5 }),
+    row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
     row([{ label: 'ไปยังศาล', value: court, w: 0 }, { label: 'ก่อนวันที่', value: hp.d, w: 30 }, { label: 'เดือน', value: hp.m, w: 36 }, { label: 'พ.ศ.', value: hp.y, w: 26 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
     sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
@@ -1224,7 +1224,7 @@ function witnessSummonsDoc(c, data, g) {
     row([{ label: 'โทรศัพท์', value: phone, w: 70 }, { label: '', w: 0, plain: true }]),
     { t: 'rule' },
     { t: 'center', text: `ใบรับ${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}พยานเอกสารหรือพยานวัตถุ`, u: true },
-    row([{ label: 'วันที่', value: '', w: 30 }, { label: 'เดือน', value: '', w: 45 }, { label: 'พ.ศ.', value: '', w: 32 }, { label: '', w: 0, plain: true }], { indent: 1.5 }),
+    row([{ label: '', w: 0, plain: true }, { label: 'วันที่', value: '', w: 30 }, { label: 'เดือน', value: '', w: 45 }, { label: 'พ.ศ.', value: '', w: 32 }]), // ช่องว่างหน้าแถวดันวันที่ เดือน พ.ศ. ชิดขอบขวา
     row([{ label: 'ข้าพเจ้า', value: who, w: 0, left: true, after: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของ` }]),
     row([{ label: 'ศาล', value: court, w: 62 }, { label: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
     row([{ label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, left: true, after: 'โจทก์' }]),

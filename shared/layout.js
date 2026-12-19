@@ -7,7 +7,7 @@ export const LAYOUT_DEFAULTS = {
   'font.size': 18, 'font.title': 22, 'font.small': 16, 'font.line': 1.32,
   'body.indent': 0,          // ซม. เพิ่ม/ลดย่อหน้าบรรทัดแรกของเนื้อหา
   'body.gap': 0,             // มม. ระยะห่างระหว่างย่อหน้าที่เพิ่ม
-  'emblem.show': 1, 'emblem.width': 24, 'emblem.dx': 0, 'emblem.dy': 0,
+  'emblem.show': 1, 'emblem.width': 30, 'emblem.dx': 0, 'emblem.dy': 0,
   'title.dx': 0, 'title.dy': 0,
   'caseNo.dx': 0, 'caseNo.dy': 0,
   'court.dx': 0, 'court.before': 3, 'court.after': 6,
