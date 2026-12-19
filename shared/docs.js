@@ -1215,7 +1215,7 @@ function witnessSummonsDoc(c, data, g) {
     row([{ label: crim ? 'หมายถึง' : 'ถึง', value: who, w: 0, left: true }]),
     ...addrRows,
     row([{ label: 'ด้วย', value: side, w: 42 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 0 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 47 }]),
-    row([{ label: 'อ้าง', value: ITEMS_REF, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
+    row([{ label: 'อ้าง', value: itemsText || `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // กรอกรายการพยานเอกสาร/วัตถุจริงลงบรรทัด อ้าง
     row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
     row([{ label: 'ไปยังศาล', value: court, w: 0 }, { label: 'ก่อนวันที่', value: hp.d, w: 30 }, { label: 'เดือน', value: hp.m, w: 36 }, { label: 'พ.ศ.', value: hp.y, w: 26 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
