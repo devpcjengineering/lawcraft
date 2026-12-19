@@ -1193,6 +1193,7 @@ function witnessSummonsDoc(c, data, g) {
   const holderPos = (g.holder && g.holderPos) || ''; // ตำแหน่งมีความหมายเมื่อมีชื่อผู้ครอบครองเท่านั้น
   const items = g.rows.map((r) => r.w.name.trim());
   const itemsText = items.length > 1 ? items.map((x, i) => `(${i + 1}) ${x}`).join(' ') : items[0];
+  const cites = g.rows.map((r) => String(r.w.cite || '').trim() || r.w.name.trim());
   const mark = crim ? 'หมาย' : 'คำสั่ง';
   const kinds = new Set(g.rows.map((r) => r.w.kind));
   const kindLabel = kinds.has('document') && kinds.has('object') ? 'พยานเอกสาร/วัตถุ' : kinds.has('object') ? 'พยานวัตถุ' : 'พยานเอกสาร';
@@ -1215,7 +1216,7 @@ function witnessSummonsDoc(c, data, g) {
     row([{ label: crim ? 'หมายถึง' : 'ถึง', value: who, w: 0, left: true }]),
     ...addrRows,
     row([{ label: 'ด้วย', value: side, w: 42 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 0 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 47 }]),
-    row([{ label: 'อ้าง', value: itemsText || `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // กรอกรายการพยานเอกสาร/วัตถุจริงลงบรรทัด อ้าง
+    row([{ label: 'อ้าง', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // กรอกรายการพยานเอกสาร/วัตถุจริงลงบรรทัด อ้าง
     row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
     row([{ label: 'ไปยังศาล', value: court, w: 0 }, { label: 'ก่อนวันที่', value: hp.d, w: 30 }, { label: 'เดือน', value: hp.m, w: 36 }, { label: 'พ.ศ.', value: hp.y, w: 26 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
@@ -1235,7 +1236,7 @@ function witnessSummonsDoc(c, data, g) {
     p([t(ft(crim ? 'wsum.item.warn.criminal' : 'wsum.item.warn.civil'))], { indent: 1.5, justify: true, gap: true }),
     { t: 'rule' },
     { t: 'center', text: `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}ฉบับนี้`, b: true }, // ไม่ขีดเส้นใต้ (ตามที่ผู้ใช้กำหนด)
-    ...items.map((x, i) => p([t(items.length > 1 ? `(${i + 1}) ` : ''), val(x)], { indent: 0, align: 'center' })),
+    ...cites.map((x, i) => p([t(cites.length > 1 ? `(${i + 1}) ` : ''), val(x)], { indent: 0, align: 'center' })), // ด้านหลัง: ข้อความช่อง “อ้าง” ของแต่ละรายการ (ไม่กรอก = ชื่อรายการ)
   );
   return { id: g.id, title: g.title, fitFront: true, blocks };
 }

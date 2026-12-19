@@ -281,7 +281,7 @@ export const emptyAddress = () => ({ no: '', moo: '', building: '', soi: '', roa
  *  address เป็นข้อความรวมช่องเดียว (ข้อมูลเดิม) ส่วน addr เป็นที่อยู่แยกช่องตามแบบพิมพ์ศาล — ถ้ามี addr จะใช้ addr ก่อน
  */
 export function newWitness(kind = 'person', extra = false) {
-  return { id: uid(), kind: kind === 'object' || kind === 'document' ? kind : 'person', name: '', position: '', holder: '', holderPos: '', address: '', addr: emptyAddress(), phone: '', purpose: '', note: '', summons: true, extra: !!extra, deliver: 'ems', outside: false, destCourt: '' };
+  return { id: uid(), kind: kind === 'object' || kind === 'document' ? kind : 'person', name: '', position: '', holder: '', holderPos: '', address: '', addr: emptyAddress(), phone: '', purpose: '', cite: '', note: '', summons: true, extra: !!extra, deliver: 'ems', outside: false, destCourt: '' };
 }
 /** วิธีส่งหมายเรียกพยาน: 'officer' = เจ้าพนักงานศาล · อย่างอื่น/ว่าง (ข้อมูลเดิม) = 'ems' ไปรษณีย์ตอบรับด่วนพิเศษ */
 export const witnessDeliver = (w) => (w?.deliver === 'officer' ? 'officer' : w?.deliver === 'self' ? 'self' : 'ems');   // ems | officer | self
