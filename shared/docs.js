@@ -597,7 +597,7 @@ function motionIntro(c, m) {
   const r0 = Array.isArray(rows) ? rows[0] : null;
   if (!r0 || r0.t !== 'formrow') return rows;
   const lab = kindSigner(m);
-  return lab ? [{ ...r0, cells: [...r0.cells, { label: lab, w: 22, plain: true, right: true }] }, ...rows.slice(1)] : rows;
+  return lab ? [{ ...r0, cells: [...r0.cells, { label: lab, w: 9, plain: true, right: true }] }, ...rows.slice(1)] : rows;
 }
 function motionIntroRows(c, m) {
   const f = motionFilerOf(c, m);
@@ -631,7 +631,7 @@ function motionIntroRuns(kind) {
 
 function motionSigLabel(m, filer) {
   const override = String(m?.sigRole || '').trim();
-  if (override === 'ผู้ร้อง') return kindSigner(m); // ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ” ตามประเภทเอกสาร
+  if (override === 'ผู้ร้อง' || ((override === 'จำเลย' || override === 'โจทก์') && !cleanRoleNo(m?.sigRoleNo))) return kindSigner(m); // เลือก จำเลย/โจทก์ (ไม่ระบุลำดับ) = ผู้ร้อง/ผู้แถลง/ผู้ขอ ตามประเภทเอกสาร // ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ” ตามประเภทเอกสาร
   if (override && override !== 'auto') return roleTakesNo(override) ? withRoleNo(override, m?.sigRoleNo) : override;
   // โจทก์ร่วม/จำเลยร่วมเป็นผู้ยื่น: คำขึ้นต้น “ข้าพเจ้า … โจทก์ร่วม …” แต่ลงชื่อเป็น ผู้ร้อง/ผู้แถลง/ผู้ขอ ตามประเภทเอกสาร
   if (filer && (filer.role === 'โจทก์ร่วม' || filer.role === 'จำเลยร่วม' || filer.role === 'โจทก์' || filer.role === 'จำเลย')) return kindSigner(m); // โจทก์/จำเลย/โจทก์ร่วม/จำเลยร่วมที่ยื่นเอง ลงชื่อตามประเภทเอกสาร: ผู้ร้อง/ผู้แถลง/ผู้ขอ
