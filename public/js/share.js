@@ -10,7 +10,7 @@ import { icon } from './icons.js';
 import { confirmBox, alertBox } from './modal.js';
 import { go, urls } from './router.js';
 import { docHtml } from './render-html.js';
-import { paginateHtml, countSheets } from './paginate.js';
+import { paginateHtml, countSheets, joinSheets } from './paginate.js';
 
 let ctx = null;
 /** app.js ส่งตัวช่วยของตัวเองเข้ามา: backend() · docs() = เอกสารในชุดที่เลือก · guard() = ตรวจก่อนออกเอกสาร · flush() = บันทึกคดีที่ค้างให้เสร็จ */
@@ -131,9 +131,10 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   // สร้าง PDF ในเบราว์เซอร์ (js/pdf-export.js) จากแผ่น A4 ชุดเดียวกับหน้าตัวอย่าง
   setBusy('กำลังสร้าง PDF…');
   const title = S.c.title || 'ชุดเอกสาร';
-  const sheetsHtml = docs.map((d) => paginateHtml(docHtml(d, S.data.layout))).join('');
+  const duplex = S.c?.options?.duplex !== false; // เอกสารหน้าคี่เติมแผ่นเปล่า 1 แผ่นต่อท้าย (เหมือน PDF ทั้งชุด/พิมพ์ทั้งชุด) ให้ฉบับถัดไปเริ่มหน้าใหม่เมื่อพิมพ์หน้า-หลัง
+  const sheetsHtml = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), duplex);
   const { buildPdf } = await import('./pdf-export.js');
-  const repaginate = (doc) => docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })).join('');
+  const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), duplex);
   const blob = await buildPdf(sheetsHtml, { title, repaginate, onProgress: (done, total) => setBusy(`กำลังสร้าง PDF… ${done}/${total} แผ่น`) });
   const pages = countSheets(sheetsHtml);
   s.diag = `สร้าง PDF ${pages} แผ่น · ${fmtSize(blob.size)} · ${((Date.now() - t0) / 1000).toFixed(1)} วินาที`;
