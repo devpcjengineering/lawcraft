@@ -12,9 +12,13 @@ assert.equal(numberFromFileName('scan.pdf'), 0);
 assert.equal(numberFromFileName('2569 สัญญา.pdf'), 0, 'ปี พ.ศ. ไม่นับ');
 
 const c = newCase('criminal'); c.options = { ...c.options, selfWitness: false };
-const d = (name) => ({ ...newWitness('document'), name });
-c.witnesses = [{ ...newWitness('person'), name: 'นายก' }, d('สำเนาสัญญากู้ยืมเงิน'), d('รายการเดินบัญชีธนาคาร'), { ...newWitness('object'), name: 'มีด' }, d('ภาพถ่ายที่เกิดเหตุ'), d('หนังสือทวงถาม')];
+const d = (name) => ({ ...newWitness('document'), name, note: 'อ้างส่ง' });
+c.witnesses = [{ ...newWitness('person'), name: 'นายก' }, d('สำเนาสัญญากู้ยืมเงิน'), d('รายการเดินบัญชีธนาคาร'), { ...newWitness('object'), name: 'มีด', note: 'อ้างส่ง' }, d('ภาพถ่ายที่เกิดเหตุ'), d('หนังสือทวงถาม')];
 const rows = evidenceRows(c);
+{ // แฟ้มเอกสารแสดงเฉพาะที่อ้างส่ง แต่เลขยังนับจากบัญชีทั้งหมด
+  const c2 = JSON.parse(JSON.stringify(c)); c2.witnesses[2].note = 'ผู้ครอบครอง ธนาคาร';
+  assert.deepEqual(evidenceRows(c2).map((r) => [r.kind, r.no]), [['document', 1], ['document', 3], ['document', 4], ['object', 1]], 'ไม่อ้างส่ง = ไม่ขึ้นแฟ้ม · เลขไม่เลื่อน');
+}
 assert.deepEqual(rows.map((r) => [r.kind, r.no]), [['document', 1], ['document', 2], ['document', 3], ['document', 4], ['object', 1]], 'ไม่นับพยานบุคคล · เอกสารเรียง ๑ ๒ ๓ ไม่ข้ามเลข · วัตถุนับแยกชุด');
 assert.equal(rowPrefix('จ.', rows[0]), 'จ.'); assert.equal(rowPrefix('ล.', rows[4]), 'วล.'); assert.equal(rowWord(rows[4]), 'พยานวัตถุ');
 assert.equal(evidenceNumber(rowPrefix('จ.', rows[4]), rows[4].no), 'วจ.๑');
