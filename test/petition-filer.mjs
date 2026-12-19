@@ -231,7 +231,7 @@ const opening = paras.find((x) => x.startsWith('ข้าพเจ้า'));
 assert.ok(opening, 'มีบรรทัดคำขึ้นต้นจำเลย');
 assert.equal(
   opening,
-  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ - เดือน - พ.ศ. - อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล/แขวง กุดป่อง อำเภอ/เขต เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
+  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย ผู้ร้อง เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ - เดือน - พ.ศ. - อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล/แขวง กุดป่อง อำเภอ/เขต เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
 );
 assert.match(paras.join('\n'), /ขอยื่นคำร้อง \/ คำแถลง \/ คำขอ มีข้อความตามที่จะกล่าวต่อไปนี้/);
 assert.equal(opening.includes('ของ'), false);
@@ -267,10 +267,16 @@ const typistPara = (doc) => doc.blocks.filter((b) => b.t === 'p').map((b) => (b.
 
 c.counsel = { ...(c.counsel || {}), enabled: true, prefix: 'นาย', first: 'นฤเบศน์', last: 'รักษ์วิจิตร', license: '1234/2560' };
 
-// อัตโนมัติ: ผู้ยื่นเป็นจำเลย → ลงชื่อจำเลย, มีทนาย → ผู้เรียงเป็นทนายความ
+// อัตโนมัติ: ผู้ยื่นเป็นจำเลย → ลงชื่อ ผู้ร้อง/ผู้แถลง/ผู้ขอ ตามประเภทเอกสาร, มีทนาย → ผู้เรียงเป็นทนายความ
 c.motions = [{ id: 'm-auto', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', ...defFields }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-auto');
-assert.equal(signerSig(d).lines[0].label, 'จำเลย');
+assert.equal(signerSig(d).lines[0].label, 'ผู้ร้อง');
+for (const [kind, lab] of [['คำแถลง', 'ผู้แถลง'], ['คำขอ', 'ผู้ขอ']]) {
+  c.motions = [{ id: 'm-k', kind, title: kind, text: 'ข้อความ', ...defFields }];
+  assert.equal(signerSig(buildDocuments(c, data).find((x) => x.id === 'motion-m-k')).lines[0].label, lab, kind);
+}
+c.motions = [{ id: 'm-auto', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', ...defFields }];
+d = buildDocuments(c, data).find((x) => x.id === 'motion-m-auto');
 assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันทร์สว่าง/);
 assert.match(typistSig(d).lines[0].name, /นฤเบศน์ รักษ์วิจิตร/);
 assert.match(typistPara(d), /นายนฤเบศน์ รักษ์วิจิตร ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์/);

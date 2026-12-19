@@ -591,7 +591,15 @@ function filerOpeningRows(f) {
   return personRows(asParty, label, { name: nm ? shortName(nm) : '', indent: ITEM_INDENT });
 }
 
+/** ท้ายบรรทัด “ข้าพเจ้า … จำเลย” ใส่ ผู้ร้อง / ผู้แถลง / ผู้ขอ (ตามประเภทเอกสาร) ชิดขวา */
 function motionIntro(c, m) {
+  const rows = motionIntroRows(c, m);
+  const r0 = Array.isArray(rows) ? rows[0] : null;
+  if (!r0 || r0.t !== 'formrow') return rows;
+  const lab = kindSigner(m);
+  return lab ? [{ ...r0, cells: [...r0.cells, { label: lab, w: 22, plain: true, right: true }] }, ...rows.slice(1)] : rows;
+}
+function motionIntroRows(c, m) {
   const f = motionFilerOf(c, m);
   if (!f) return sideIntro(c, filerRole(c));
   // จำเลย/โจทก์ (รวมค่าเริ่มต้นเมื่อไม่เลือกโปรไฟล์) ใช้บรรทัดเต็มตามแบบพิมพ์คู่ความจากสำนวน
@@ -626,7 +634,7 @@ function motionSigLabel(m, filer) {
   if (override === 'ผู้ร้อง') return kindSigner(m); // ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ” ตามประเภทเอกสาร
   if (override && override !== 'auto') return roleTakesNo(override) ? withRoleNo(override, m?.sigRoleNo) : override;
   // โจทก์ร่วม/จำเลยร่วมเป็นผู้ยื่น: คำขึ้นต้น “ข้าพเจ้า … โจทก์ร่วม …” แต่ลงชื่อเป็น ผู้ร้อง/ผู้แถลง/ผู้ขอ ตามประเภทเอกสาร
-  if (filer && (filer.role === 'โจทก์ร่วม' || filer.role === 'จำเลยร่วม')) return kindSigner(m);
+  if (filer && (filer.role === 'โจทก์ร่วม' || filer.role === 'จำเลยร่วม' || filer.role === 'โจทก์' || filer.role === 'จำเลย')) return kindSigner(m); // โจทก์/จำเลย/โจทก์ร่วม/จำเลยร่วมที่ยื่นเอง ลงชื่อตามประเภทเอกสาร: ผู้ร้อง/ผู้แถลง/ผู้ขอ
   const base = filer ? (filerStatusLabel(filer) || kindSigner(m)) : kindSigner(m);
   return (!filer || filerStatusLabel(filer)) && roleTakesNo(base) ? withRoleNo(base, m?.sigRoleNo) : base;
 }

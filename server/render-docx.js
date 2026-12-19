@@ -144,6 +144,7 @@ function formCellRuns(c, x0, size, kids, tabs) {
   const tw = (mm) => mmToTwip(mm - x0);
   const start = c.x + c.labelMm + 1, stop = c.x + c.w - c.afterMm - 1;
   const tight = c.value && c.slack < 5; // ค่าเกือบเต็มช่อง: ไม่ใส่แท็บจุดนำ (แท็บที่ถูกข้อความเลยไปแล้วจะทำให้ช่องถัดไปเลื่อน/ตกบรรทัด)
+  if (c.plain && c.right) { tabs.push({ type: TabStopType.RIGHT, position: tw(c.x + c.w) }); kids.push(txt('\t', { size })); } // ป้ายชิดขวาสุดของช่อง
   kids.push(txt(c.label, { size }));
   if (c.plain) return;
   if (c.value) {

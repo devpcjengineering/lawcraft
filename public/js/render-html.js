@@ -60,7 +60,7 @@ function blockHtml(b, doc, L) {
         const pct = ((c.w / rowW) * 100).toFixed(3);
         const st = `flex:0 0 ${pct}%;width:${pct}%`;
         if (c.id !== undefined) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span>${idBoxesHtml(c.id, true)}</span>`;
-        if (c.plain) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span></span>`;
+        if (c.plain) return `<span class="fc" style="${st}${c.right ? ';justify-content:flex-end;padding-right:0' : ''}"><span class="fc-lab">${esc(c.label)}</span></span>`;
         return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span><span class="fc-fill${c.left ? ' l' : ''}${c.slack < 0 ? ' long' : ''}"><span class="strut">​</span><span class="fc-v"${c.scale < 1 ? ` style="font-size:${c.scale}em"` : ''}>${esc(c.value || '')}</span></span>${c.after ? `<span class="fc-lab">${esc(c.after)}</span>` : ''}</span>`;
       }).join('');
       return `<div class="formrow" style="${r.indent ? `padding-left:${r.indent}mm;` : ''}${r.k < 1 ? `font-size:calc(var(--fs, 18pt) * ${r.k.toFixed(3)})` : ''}">${cells}</div>`;
