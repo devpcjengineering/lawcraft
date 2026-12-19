@@ -54,8 +54,8 @@
 .page .top-c {
   grid-area: em;
   align-self: start;
-  height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.09452));
-  min-height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.09452));
+  height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.09452) - var(--em-feet, 9.6mm)); /* ครุฑถูกยกขึ้น em-feet จึงหักระยะนั้นออกจากความสูงแถวหัว → “ศาล …” อยู่ใกล้ตีนครุฑ */
+  min-height: calc(var(--em-w, 24mm) * var(--em-ratio, 1.09452) - var(--em-feet, 9.6mm));
 }
 /* ตราครุฑกึ่งกลางหน้ากระดาษ A4 (ไม่ถูกดันด้วยคอลัมน์ซ้าย/ขวา) — ชดเชยขอบซ้าย/ขวาที่ไม่เท่ากัน */
 .page .top-c img {

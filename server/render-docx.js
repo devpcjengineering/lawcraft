@@ -247,7 +247,7 @@ function blockToDocx(b) {
       }) : null;
       const midKids = [new Paragraph({
         alignment: AlignmentType.CENTER, indent: shiftIndent(emShift, true),
-        spacing: { before: 0, after: 0, line: Math.round(emH * 15), lineRule: 'exact' },
+        spacing: { before: 0, after: 0, line: Math.max(200, Math.round((emH - mmToPx(15.5) * FIT) * 15)), lineRule: 'exact' }, // ครุฑถูกยกขึ้น 15.5 มม. จึงหักออกจากความสูงแถว → “ศาล …” ใกล้ตีนครุฑ
         children: img && !b.noEmblem && L['emblem.show'] ? [new ImageRun({ data: img, type: 'png', transformation: { width: wpx, height: emH }, floating: {
           horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, offset: Math.round(((Math.max(25, L['emblem.width'] + 8) - L['emblem.width']) / 2 + emShift + 3.87) * 36000) },
           verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((L['emblem.dy'] - 15.5 + Math.max(0, L['caseNo.dy'])) * FIT * 36000) },
@@ -456,7 +456,7 @@ function estimateBlockMm(b, k) {
   const nl = (text, w = W, first = 0) => wrapLines(text, w * 0.985, cw, first);
   const sp = (twip) => (twip / 56.693) * k;
   switch (b.t) {
-    case 'top': return Math.max(L['emblem.width'] * EMBLEM_ASPECT * k + Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
+    case 'top': return Math.max((L['emblem.width'] * EMBLEM_ASPECT - 15.5) * k +Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
     case 'subtitle': return titleMm + sp(60);
     case 'center': return ((b.big || b.mid) ? (b.big ? titleMm : formTitleMm) : lineMm) + sp(100);
     case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
