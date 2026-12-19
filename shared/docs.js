@@ -1217,7 +1217,7 @@ function witnessSummonsDoc(c, data, g) {
     row([{ label: crim ? 'หมายถึง' : 'ถึง', value: who, w: 0, left: true }]),
     ...addrRows,
     row([{ label: 'ด้วย', value: side, w: 42 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 0 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 47 }]),
-    row([{ label: 'อ้างว่า', value: citeText || `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // บรรทัด อ้าง = ช่อง อ้าง ที่กรอก (ว่าง = รายละเอียดปรากฏตามท้ายหมายนี้) · แยกจากรายการด้านหลัง
+    row([{ label: 'อ้างว่า', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // หน้าหมายคงข้อความนี้ · ข้อความที่กรอกในช่อง อ้างว่า อยู่ด้านหลังใต้คำเตือน
     row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
     row([{ label: 'ไปยังศาล', value: court, w: 0 }, { label: 'ก่อนวันที่', value: hp.d, w: 30 }, { label: 'เดือน', value: hp.m, w: 36 }, { label: 'พ.ศ.', value: hp.y, w: 26 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
@@ -1235,6 +1235,7 @@ function witnessSummonsDoc(c, data, g) {
     { t: 'pagebreak' },
     { t: 'center', text: 'คำเตือน', u: true, b: true },
     p([t(ft(crim ? 'wsum.item.warn.criminal' : 'wsum.item.warn.civil'))], { indent: 1.5, justify: true, gap: true }),
+    p([t('ด้วย '), val(side), t(' อ้างว่า '), citeText ? val(citeText) : dots(40)], { indent: 1.5, justify: true, gap: true }), // ใต้คำเตือน: ด้วย โจทก์/จำเลย อ้างว่า … (ช่อง อ้างว่า ในบัญชีพยาน)
     { t: 'rule' },
     { t: 'center', text: `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}ฉบับนี้`, b: true }, // ไม่ขีดเส้นใต้ (ตามที่ผู้ใช้กำหนด)
     ...items.map((x, i) => p([t(items.length > 1 ? `(${i + 1}) ` : ''), val(x)], { indent: 0, align: 'center' })), // ด้านหลัง: ชื่อรายการพยานหลักฐานที่ต้องจัดส่ง
