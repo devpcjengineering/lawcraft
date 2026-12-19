@@ -1193,8 +1193,6 @@ function witnessSummonsDoc(c, data, g) {
   const holderPos = (g.holder && g.holderPos) || ''; // ตำแหน่งมีความหมายเมื่อมีชื่อผู้ครอบครองเท่านั้น
   const items = g.rows.map((r) => r.w.name.trim());
   const itemsText = items.length > 1 ? items.map((x, i) => `(${i + 1}) ${x}`).join(' ') : items[0];
-  const cs = g.rows.map((r) => String(r.w.cite || '').trim()).filter(Boolean);
-  const citeText = cs.length > 1 ? cs.map((x, i) => `(${i + 1}) ${x}`).join(' ') : (cs[0] || '');
   const mark = crim ? 'หมาย' : 'คำสั่ง';
   const kinds = new Set(g.rows.map((r) => r.w.kind));
   const kindLabel = kinds.has('document') && kinds.has('object') ? 'พยานเอกสาร/วัตถุ' : kinds.has('object') ? 'พยานวัตถุ' : 'พยานเอกสาร';
@@ -1235,7 +1233,6 @@ function witnessSummonsDoc(c, data, g) {
     { t: 'pagebreak' },
     { t: 'center', text: 'คำเตือน', u: true, b: true },
     p([t(ft(crim ? 'wsum.item.warn.criminal' : 'wsum.item.warn.civil'))], { indent: 1.5, justify: true, gap: true }),
-    p([t('ด้วย '), val(side), t(' อ้างว่า '), citeText ? val(citeText) : dots(40)], { indent: 1.5, justify: true, gap: true }), // ใต้คำเตือน: ด้วย โจทก์/จำเลย อ้างว่า … (ช่อง อ้างว่า ในบัญชีพยาน)
     { t: 'rule' },
     { t: 'center', text: `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}ฉบับนี้`, b: true }, // ไม่ขีดเส้นใต้ (ตามที่ผู้ใช้กำหนด)
     ...items.map((x, i) => p([t(items.length > 1 ? `(${i + 1}) ` : ''), val(x)], { indent: 0, align: 'center' })), // ด้านหลัง: ชื่อรายการพยานหลักฐานที่ต้องจัดส่ง
