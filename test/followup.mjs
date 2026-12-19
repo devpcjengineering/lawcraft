@@ -393,3 +393,14 @@ for (const type of ['criminal', 'civil']) {
   assert.equal(wx.blocks.find((b) => b.t === 'table').rows[0][0], '๓');
 }
 console.log('followup OK');
+
+// ผู้ยื่นเป็นโจทก์ร่วม/จำเลยร่วม: คำขึ้นต้น “ข้าพเจ้า … โจทก์ร่วม” แต่ลงชื่อ ผู้ร้อง/ผู้แถลง/ผู้ขอ ตามประเภทเอกสาร
+{
+  const c = base('criminal');
+  for (const role of ['โจทก์ร่วม', 'จำเลยร่วม']) for (const [kind, sig] of [['คำร้อง', 'ผู้ร้อง'], ['คำแถลง', 'ผู้แถลง'], ['คำขอ', 'ผู้ขอ']]) {
+    c.motions = [{ id: 'mc', kind, title: 'ทดสอบ', text: 'ข้อความ', filerRole: role, filerFirst: 'สมชาย', filerLast: 'ใจดี' }];
+    const d = buildDocuments(c, data).find((x) => x.id === 'motion-mc');
+    assert.match(JSON.stringify(d.blocks), new RegExp(`ข้าพเจ้า[\\s\\S]*${role}`), `${role}: คำขึ้นต้นมีสถานะ`);
+    assert.equal(d.blocks.find((b) => b.t === 'sig').lines[0].label, sig, `${role}/${kind}: ลงชื่อเป็น ${sig}`);
+  }
+}

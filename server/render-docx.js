@@ -345,7 +345,7 @@ function blockToDocx(b) {
     case 'leader': return formRowDocx({ cells: [{ label: b.label, value: '', w: 0 }] });
     case 'amount': return formRowDocx({ cells: [{ label: 'จำนวนทุนทรัพย์', value: String(b.baht || ''), after: 'บาท', w: 0 }, { label: '', value: String(b.satang || ''), after: 'สตางค์', w: 40 }] });
     case 'center':
-      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
+      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: Math.round(100 * FIT) }, children: [txt(b.text, { size: b.royal ? Math.round(fzTitle() * 1.2) : b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
     case 'sig': {
       const out = [];
       const left = mmToTwip(textWidthMm() * (L['sig.left'] / 100));

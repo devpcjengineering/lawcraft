@@ -277,6 +277,8 @@ function fitFront(sec, doc) {
     return Math.floor(a * 1000) / 1000;
   };
   let tight = false, k = search(false, FIT_SOFT, 1);
+  // ย่อแล้วยังไม่เต็มขนาด: ลองบีบระยะห่างแทน ถ้าได้ตัวอักษรใหญ่กว่า (ตัวหนังสือใหญ่สำคัญกว่าช่องไฟ) ใช้แบบบีบ
+  if (k && k < 1) { const kt = search(true, k, 1); if (kt > k) { k = kt; tight = true; } }
   if (!k) { tight = true; k = search(true, FIT_SOFT, 1); }
   if (!k) k = search(true, FIT_ABS, FIT_SOFT);
   if (!k) { k = FIT_ABS; apply(k, true); } // เป็นไปไม่ได้ในทางปฏิบัติ — กันตกหล่น: ย่อสุดแล้วให้หน้าต่างตัดแทนล้น

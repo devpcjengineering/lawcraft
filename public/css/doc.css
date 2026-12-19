@@ -19,6 +19,7 @@
 .page .p.just { text-align: justify; text-justify: inter-character; }
 .page .p.center { text-align: center; }
 .page .p.big { font-size: var(--fs-title, 22pt); }
+.page .p.royal { font-size: calc(var(--fs-title, 22pt) * 1.2); } /* “ในพระปรมาภิไธยพระมหากษัตริย์” ใหญ่สุดในแผ่น */
 .page .p.mid { font-size: var(--fs-form-title, 20pt); }
 .page .p.small { font-size: var(--fs-small, 16pt); }
 .page .b { font-weight: 700; }

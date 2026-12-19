@@ -625,6 +625,8 @@ function motionSigLabel(m, filer) {
   const override = String(m?.sigRole || '').trim();
   if (override === 'ผู้ร้อง') return kindSigner(m); // ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ” ตามประเภทเอกสาร
   if (override && override !== 'auto') return roleTakesNo(override) ? withRoleNo(override, m?.sigRoleNo) : override;
+  // โจทก์ร่วม/จำเลยร่วมเป็นผู้ยื่น: คำขึ้นต้น “ข้าพเจ้า … โจทก์ร่วม …” แต่ลงชื่อเป็น ผู้ร้อง/ผู้แถลง/ผู้ขอ ตามประเภทเอกสาร
+  if (filer && (filer.role === 'โจทก์ร่วม' || filer.role === 'จำเลยร่วม')) return kindSigner(m);
   const base = filer ? (filerStatusLabel(filer) || kindSigner(m)) : kindSigner(m);
   return (!filer || filerStatusLabel(filer)) && roleTakesNo(base) ? withRoleNo(base, m?.sigRoleNo) : base;
 }
@@ -1073,7 +1075,7 @@ function summonsDoc(c, idx, data = {}, target = null) {
     title: multi ? `หมายนัดไต่สวนมูลฟ้อง – ${partyLabel(c, d0)} ${partyName(d0)}` : 'หมายนัดไต่สวนมูลฟ้อง (ร่าง)',
     blocks: [
       top(c, '๑๙ ตรี', 'หมายนัด\nไต่สวนมูลฟ้อง', { courtUse: true }),
-      { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true },
+      { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
       courtBlock(c, 'อาญา', ownDate(c, 'summons')),
       betweenBlock(c),
       p([t('หมายถึง '), val(dName), t(' ' + dWord)], { indent: 0 }),
@@ -1153,7 +1155,7 @@ function witnessSummonsDoc(c, data, g) {
   const courtVal = court ? val(court) : dots(18);
   const blocks = [
     top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : crim ? 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)' : 'คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีแพ่ง)', { courtUse: true }),
-    { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true },
+    { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
     courtBlock(c, undefined, ownDate(c, 'witnessSummons')),
     betweenBlock(c),
   ];
