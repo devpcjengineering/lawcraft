@@ -1209,7 +1209,9 @@ function witnessSummonsDoc(c, data, g) {
   const s = (x) => String(x ?? '').trim();
   const a = witnessAddr(w0), cn = c.counsel, side = filerAll(c), hasCn = cn?.enabled && (cn.first || cn.last);
   const who = [holderName, holderPos].filter(Boolean).join(' ');
-  const hp = /^\d{4}-\d{2}-\d{2}/.test(c.hearing?.date || '') ? { d: String(+c.hearing.date.slice(8, 10)), m: THAI_MONTHS[+c.hearing.date.slice(5, 7) - 1] || '', y: String(+c.hearing.date.slice(0, 4) + 543) } : { d: '', m: '', y: '' };
+  const due = c.docDates?.witnessSummonsDue || {}; // วันที่ให้ส่งหลักฐานที่ผู้ใช้กรอก (ว่างทั้งชุด = ใช้วันนัดพิจารณา)
+  const hasDue = ['d', 'm', 'y'].some((k) => String(due[k] ?? '').trim() !== '');
+  const hp = hasDue ? { d: String(due.d ?? '').trim(), m: THAI_MONTHS[+due.m - 1] || '', y: String(due.y ?? '').trim() } : /^\d{4}-\d{2}-\d{2}/.test(c.hearing?.date || '') ? { d: String(+c.hearing.date.slice(8, 10)), m: THAI_MONTHS[+c.hearing.date.slice(5, 7) - 1] || '', y: String(+c.hearing.date.slice(0, 4) + 543) } : { d: '', m: '', y: '' };
   const addrRows = legacyOnly
     ? [row([{ label: 'อยู่', value: '', w: 0, left: true }, { label: 'โทรศัพท์', value: s(w0.phone), w: 55 }])]
     : !witnessHasAddr(w0) && s(w0.address)
@@ -1224,7 +1226,7 @@ function witnessSummonsDoc(c, data, g) {
     ...addrRows,
     row([{ label: 'ด้วย', value: side, w: 42 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 0 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 47 }]),
     row([{ label: 'อ้างว่า', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // หน้าหมายคงข้อความนี้ · ข้อความที่กรอกในช่อง อ้างว่า อยู่ด้านหลังใต้คำเตือน
-    row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
+    row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `พยานเอกสารและ/หรือพยานวัตถุตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
     row([{ label: 'ไปยังศาล', value: court, w: 0 }, { label: 'ก่อนวันที่', value: hp.d, w: 30 }, { label: 'เดือน', value: hp.m, w: 36 }, { label: 'พ.ศ.', value: hp.y, w: 26 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
     sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
