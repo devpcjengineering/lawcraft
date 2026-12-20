@@ -1188,13 +1188,13 @@ function witnessAddrRuns(w, useLegacy = true) {
 /** “ด้วย โจทก์ โดย … ทนายความ …” — ไม่มีทนายความ = “ด้วย โจทก์” (โจทก์อ้างพยานเอง) */
 function citeByRuns(c) {
   const cn = c.counsel, side = filerAll(c);
-  return [t('ด้วย '), val(side), ...(cn?.enabled && (cn.first || cn.last) ? [t(' โดย '), val(counselName(cn)), t(' ทนายความ '), val(side)] : [])];
+  return [t('ด้วย '), val(side), ...(cn?.enabled && (cn.first || cn.last) && !c.options?.wsumNoCounsel ? [t(' โดย '), val(counselName(cn)), t(' ทนายความ '), val(side)] : [])];
 }
 
 /** แบบ ๑๗/๑๘: “ด้วย โจทก์ โดย ชื่อทนาย ทนายความ โจทก์” — ไม่มีทนายความ = เว้นช่องไว้ (จุดไข่ปลา) ให้เขียนเติมเอง */
 function citeByRunsItem(c) {
   const cn = c.counsel, side = filerAll(c);
-  const has = cn?.enabled && (cn.first || cn.last);
+  const has = cn?.enabled && (cn.first || cn.last) && !c.options?.wsumNoCounsel; // options.wsumNoCounsel = ไม่ใส่ชื่อทนายความในหมายเรียกพยาน (เว้นช่องว่าง)
   return [t('ด้วย '), val(side), t(' โดย '), has ? val(counselName(cn)) : dots(18), t(' ทนายความ '), has ? val(side) : dots(8)];
 }
 
@@ -1253,7 +1253,7 @@ function witnessSummonsDoc(c, data, g) {
   // ตามแบบพิมพ์ศาล: เส้นจุดตำแหน่งคงที่ทุกช่อง (formrow) ข้อมูลที่กรอกพิมพ์ทับบนเส้น — ช่องว่าง = เส้นจุดเปล่าให้เขียนเติม ; ค่ายาวเกินช่องย่อตัวอักษรเอง
   const row = (cells, x = {}) => ({ t: 'formrow', cells, ...x });
   const s = (x) => String(x ?? '').trim();
-  const a = witnessAddr(w0), cn = c.counsel, side = filerAll(c), hasCn = cn?.enabled && (cn.first || cn.last);
+  const a = witnessAddr(w0), cn = c.counsel, side = filerAll(c), hasCn = cn?.enabled && (cn.first || cn.last) && !c.options?.wsumNoCounsel;
   const who = [holderName, holderPos].filter(Boolean).join(' ');
   const due = c.docDates?.witnessSummonsDue || {}; // วันที่ให้ส่งหลักฐานที่ผู้ใช้กรอก (ว่างทั้งชุด = ใช้วันนัดพิจารณา)
   const hasDue = ['d', 'm', 'y'].some((k) => String(due[k] ?? '').trim() !== '');
