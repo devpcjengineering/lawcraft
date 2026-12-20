@@ -366,10 +366,18 @@ actions.lfWitBundle = async () => {
     setBusy('กำลังรวมไฟล์…');
     const { PDFDocument } = await loadPdfLib();
     const out = await PDFDocument.create();
-    const append = async (bytes) => { const src = await PDFDocument.load(bytes, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); };
-    for (const d of lists) { const b = g.byId.get(d.id); if (b) await append(b); }
+    // พิมพ์หน้า-หลัง (สวิตช์ options.duplex เดียวกับ PDF ทั้งชุด): ฉบับที่มีจำนวนหน้าเป็นเลขคี่ เติมแผ่นเปล่า 1 แผ่นต่อท้าย (ยกเว้นฉบับสุดท้าย) ให้ฉบับถัดไปเริ่มแผ่นใหม่
+    const duplex = c?.options?.duplex !== false;
+    const parts = [];
+    for (const d of lists) { const b = g.byId.get(d.id); if (b) parts.push(b); }
     let n = 0;
-    for (const j of ev()) { const s = st.stamped.get(j.key); if (s) { await append(new Uint8Array(await s.blob.arrayBuffer())); n++; } }
+    for (const j of ev()) { const s = st.stamped.get(j.key); if (s) { parts.push(new Uint8Array(await s.blob.arrayBuffer())); n++; } }
+    for (let i = 0; i < parts.length; i++) {
+      const src = await PDFDocument.load(parts[i], { ignoreEncryption: true });
+      const pages = await out.copyPages(src, src.getPageIndices());
+      pages.forEach((p) => out.addPage(p));
+      if (duplex && pages.length % 2 === 1 && i < parts.length - 1) { const last = pages[pages.length - 1].getSize(); out.addPage([last.width, last.height]); }
+    }
     const bytes = await out.save();
     const name = safeFileBase(`${zipRoot(c).replace(/ ชุดเอกสารคดี$/, '')} ${sideOf(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} พร้อมพยานหมายเลข ${prefix()}`, 140);
     saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${name}.pdf`);
