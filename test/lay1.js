@@ -10,8 +10,8 @@ const set = async (k, v) => {
   r.value = v; r.dispatchEvent(new Event('input', { bubbles: true }));
   await sleep(60);   // เพียง 60 มิลลิวินาที — ต้องเห็นเลื่อนแล้ว (ไม่รอ debounce)
 };
-await set('emblem.dx', 25); out.dx25 = rect();
-await set('emblem.dy', 15); out.dy15 = rect();
+await set('emblem.x', 25); out.dx25 = rect();
+await set('emblem.y', 15); out.dy15 = rect();
 await set('emblem.width', 40); out.w40 = rect();
 out.numberInputSynced = document.querySelector('input[type=number][data-k="emblem.width"]').value;
 out.pageStyle = document.querySelector('#pv-inner .page').getAttribute('style').slice(0, 120);

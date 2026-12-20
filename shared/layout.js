@@ -7,10 +7,10 @@ export const LAYOUT_DEFAULTS = {
   'font.size': 18, 'font.title': 22, 'font.small': 16, 'font.line': 1.32,
   'body.indent': 0,          // ซม. เพิ่ม/ลดย่อหน้าบรรทัดแรกของเนื้อหา
   'body.gap': 0,             // มม. ระยะห่างระหว่างย่อหน้าที่เพิ่ม
-  'emblem.show': 1, 'emblem.width': 27, 'emblem.dx': 0, 'emblem.dy': 0,
+  'emblem.show': 1, 'emblem.width': 27, 'emblem.x': 0, 'emblem.y': 0,
   'title.dx': 0, 'title.dy': 0,
-  'caseNo.dx': 0, 'caseNo.dy': 0,
-  'court.dx': 0, 'court.before': 0.3, 'court.after': 6,
+  'caseNo.x': 0, 'caseNo.y': 0,
+  'court.x': 0, 'court.before': 0.3, 'court.after': 6,
   'between.before': 4, 'between.after': 5,
   'brand.site': 22,          // px — ความสูงโลโก้ตราชั่งบนเว็บไซต์
   'brand.admin': 28,         // px — ความสูงโลโก้ตราชั่งบนหลังบ้าน
@@ -36,8 +36,8 @@ export const LAYOUT_GROUPS = [
   { title: 'ตราครุฑ', fields: [
     { k: 'emblem.show', label: 'แสดงตราครุฑ', type: 'check' },
     { k: 'emblem.width', label: 'ขนาด (กว้าง)', unit: 'มม.', min: 10, max: 45, step: 0.5 },
-    { k: 'emblem.dx', label: 'เลื่อนซ้าย-ขวา', unit: 'มม.', min: -40, max: 40, step: 0.5 },
-    { k: 'emblem.dy', label: 'เลื่อนขึ้น-ลง', unit: 'มม.', min: -15, max: 40, step: 0.5, hint: 'ในไฟล์ Word เลื่อนลงได้เท่านั้น (ค่าติดลบใช้เฉพาะตัวอย่างและ PDF)' },
+    { k: 'emblem.x', label: 'เลื่อนซ้าย-ขวา', unit: 'มม.', min: -40, max: 40, step: 0.5 },
+    { k: 'emblem.y', label: 'เลื่อนขึ้น-ลง', unit: 'มม.', min: -15, max: 40, step: 0.5, hint: 'ในไฟล์ Word เลื่อนลงได้เท่านั้น (ค่าติดลบใช้เฉพาะตัวอย่างและ PDF)' },
   ] },
   { title: 'โลโก้ LawCraft (เว็บไซต์ / หลังบ้าน)', scope: 'all', fields: [
     { k: 'brand.site', label: 'ขนาดโลโก้บนเว็บไซต์ (ความสูง)', unit: 'px', min: 14, max: 56, step: 1 },
@@ -46,11 +46,11 @@ export const LAYOUT_GROUPS = [
   { title: 'หัวเรื่อง & เลขคดี', fields: [
     { k: 'title.dx', label: 'ชื่อแบบ (“(๔) คำฟ้อง”) เลื่อนซ้าย-ขวา', unit: 'มม.', min: -20, max: 40, step: 0.5 },
     { k: 'title.dy', label: 'ชื่อแบบ เลื่อนบน-ล่าง', unit: 'มม.', min: -10, max: 30, step: 0.5 },
-    { k: 'caseNo.dx', label: 'บล็อกเลขคดี เลื่อนซ้าย-ขวา', unit: 'มม.', min: -40, max: 30, step: 0.5 },
-    { k: 'caseNo.dy', label: 'บล็อกเลขคดี เลื่อนบน-ล่าง', unit: 'มม.', min: -10, max: 30, step: 0.5 },
+    { k: 'caseNo.x', label: 'บล็อกเลขคดี เลื่อนซ้าย-ขวา', unit: 'มม.', min: -40, max: 30, step: 0.5 },
+    { k: 'caseNo.y', label: 'บล็อกเลขคดี เลื่อนบน-ล่าง', unit: 'มม.', min: -10, max: 30, step: 0.5 },
   ] },
   { title: 'ศาล / วันที่ / ความ & “ระหว่าง”', fields: [
-    { k: 'court.dx', label: 'บล็อกศาล-วันที่-ความ เลื่อนซ้าย-ขวา', unit: 'มม.', min: -40, max: 40, step: 0.5 },
+    { k: 'court.x', label: 'บล็อกศาล-วันที่-ความ เลื่อนซ้าย-ขวา', unit: 'มม.', min: -40, max: 40, step: 0.5 },
     { k: 'court.before', label: 'ระยะก่อนบล็อกศาล', unit: 'มม.', min: 0, max: 30, step: 0.5 },
     { k: 'court.after', label: 'ระยะหลังบล็อกศาล', unit: 'มม.', min: 0, max: 30, step: 0.5 },
     { k: 'between.before', label: 'ระยะก่อน “ระหว่าง”', unit: 'มม.', min: 0, max: 30, step: 0.5 },
@@ -106,10 +106,10 @@ export function layoutCssVars(L) {
     `--pt:${mm(L['page.top'])}`, `--pb:${mm(L['page.bottom'])}`, `--pl:${mm(L['page.left'])}`, `--pr:${mm(L['page.right'])}`,
     `--fs:${L['font.size']}pt`, `--fs-title:${L['font.title']}pt`, `--fs-small:${L['font.small']}pt`, `--fs-form-title:${FORM_TITLE_PT}pt`, `--lh:${L['font.line']}`,
     `--ind-add:${L['body.indent']}cm`, `--p-gap:${mm(L['body.gap'])}`,
-    `--em-w:${mm(L['emblem.width'])}`, `--em-ratio:${EMBLEM_ASPECT}`, `--em-x:${mm(L['emblem.dx'])}`, `--em-y:${mm(L['emblem.dy'])}`, `--em-show:${L['emblem.show'] ? 'block' : 'none'}`,
+    `--em-w:${mm(L['emblem.width'])}`, `--em-ratio:${EMBLEM_ASPECT}`, `--em-x:${mm(L['emblem.x'])}`, `--em-y:${mm(L['emblem.y'])}`, `--em-show:${L['emblem.show'] ? 'block' : 'none'}`,
     `--ti-x:${mm(L['title.dx'])}`, `--ti-y:${mm(L['title.dy'])}`,
-    `--cn-x:${mm(L['caseNo.dx'])}`, `--cn-y:${mm(L['caseNo.dy'])}`,
-    `--ct-x:${mm(L['court.dx'])}`, `--ct-b:${mm(L['court.before'])}`, `--ct-a:${mm(L['court.after'])}`,
+    `--cn-x:${mm(L['caseNo.x'])}`, `--cn-y:${mm(L['caseNo.y'])}`,
+    `--ct-x:${mm(L['court.x'])}`, `--ct-b:${mm(L['court.before'])}`, `--ct-a:${mm(L['court.after'])}`,
     `--bt-b:${mm(L['between.before'])}`, `--bt-a:${mm(L['between.after'])}`,
     `--sig-l:${L['sig.left']}%`,
   ].join(';');

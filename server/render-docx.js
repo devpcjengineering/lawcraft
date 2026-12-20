@@ -98,7 +98,7 @@ function courtSkIndent(b) {
   const pairMm = Math.max(widthMm('ศาล ' + court), widthMm('ความ ' + kind));
   void pairMm;
   // ศาล/ความ เริ่มที่กลางตัวครุฑ (ตราอยู่กึ่งกลางหน้า A4 = 105 มม.) ชื่อยาวต่อไปทางขวา
-  const leftMm = Math.max(0, 103.8 - L['page.left'] + (Number(L['court.dx']) || 0));
+  const leftMm = Math.max(0, 103.8 - L['page.left'] + (Number(L['court.x']) || 0));
   return { left: mmToTwip(leftMm) };
 }
 
@@ -205,7 +205,7 @@ function blockToDocx(b) {
       const leftW = Math.floor((100 - midW) / 2);
       const rightW = leftW;
       midW = 100 - leftW - rightW;
-      const emShift = (L['page.right'] - L['page.left']) / 2 + L['emblem.dx'];
+      const emShift = (L['page.right'] - L['page.left']) / 2 + L['emblem.x'];
       const ti = shiftIndent(L['title.dx']);
       const headLine = lineSp();
       const formPara = new Paragraph({
@@ -254,14 +254,14 @@ function blockToDocx(b) {
         spacing: { before: 0, after: 0, line: Math.max(200, Math.round((emH - mmToPx(15.5) * FIT) * 15)), lineRule: 'exact' }, // ครุฑถูกยกขึ้น 15.5 มม. จึงหักออกจากความสูงแถว → “ศาล …” ใกล้ตีนครุฑ
         children: img && !b.noEmblem && L['emblem.show'] ? [new ImageRun({ data: img, type: 'png', transformation: { width: wpx, height: emH }, floating: {
           horizontalPosition: { relative: HorizontalPositionRelativeFrom.COLUMN, offset: Math.round(((Math.max(25, L['emblem.width'] + 8) - L['emblem.width']) / 2 + emShift + 3.87) * 36000) },
-          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((L['emblem.dy'] - 15.5 + Math.max(0, L['caseNo.dy'])) * FIT * 36000) },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((L['emblem.y'] - 15.5 + Math.max(0, L['caseNo.y'])) * FIT * 36000) },
           allowOverlap: true, layoutInCell: true, wrap: { type: TextWrappingType.NONE },
         } })] : [],
       })];
       const rightMargins = {
-        top: mmToTwip(Math.max(0, L['caseNo.dy']) * FIT),
-        left: mmToTwip(Math.max(0, L['caseNo.dx'])),
-        right: mmToTwip(Math.max(0, -L['caseNo.dx'])),
+        top: mmToTwip(Math.max(0, L['caseNo.y']) * FIT),
+        left: mmToTwip(Math.max(0, L['caseNo.x'])),
+        right: mmToTwip(Math.max(0, -L['caseNo.x'])),
         bottom: 0,
       };
       const rows = [
@@ -295,11 +295,11 @@ function blockToDocx(b) {
     }
     case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true, size: fzTitle() })] })];
     case 'court': {
-      const ind = shiftIndent(L['court.dx'], true);
+      const ind = shiftIndent(L['court.x'], true);
       const sk = courtSkIndent(b);
       return [
         new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ศาล '), dotted(b.court)], spacing: { before: mmToTwip((L['court.before'] + 4.4) * FIT), after: 0, line: lineSp() } }), // +4.4 มม. = ส่วนที่เลขคดีแดงยื่นใต้ตีนครุฑในพรีวิว (Word ไม่ได้เลื่อนเลขคดีลง)
-        new Paragraph({ alignment: AlignmentType.LEFT, indent: { left: mmToTwip(Math.max(0, (210 - L['emblem.width']) / 2 - 3.7 - L['page.left'] + (Number(L['court.dx']) || 0))) }, children: [txt('วันที่ '), dotted(b.day, undefined, 4), txt(' เดือน '), dotted(b.month, undefined, 14), txt(' พุทธศักราช '), dotted(b.year, undefined, 8)], spacing: { after: 0, line: lineSp() } }),
+        new Paragraph({ alignment: AlignmentType.LEFT, indent: { left: mmToTwip(Math.max(0, (210 - L['emblem.width']) / 2 - 3.7 - L['page.left'] + (Number(L['court.x']) || 0))) }, children: [txt('วันที่ '), dotted(b.day, undefined, 4), txt(' เดือน '), dotted(b.month, undefined, 14), txt(' พุทธศักราช '), dotted(b.year, undefined, 8)], spacing: { after: 0, line: lineSp() } }),
         new Paragraph({ alignment: AlignmentType.LEFT, indent: sk, children: [txt('ความ '), dotted(b.kind, undefined, 6)], spacing: { after: mmToTwip(L['court.after'] * FIT), line: lineSp() } }),
       ];
     }
@@ -463,10 +463,10 @@ function estimateBlockMm(b, k) {
   const nl = (text, w = W, first = 0) => wrapLines(text, w * 0.985, cw, first);
   const sp = (twip) => (twip / 56.693) * k;
   switch (b.t) {
-    case 'top': return Math.max((L['emblem.width'] * EMBLEM_ASPECT - 15.5) * k +Math.max(0, L['emblem.dy']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.dy']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
+    case 'top': return Math.max((L['emblem.width'] * EMBLEM_ASPECT - 15.5) * k +Math.max(0, L['emblem.y']) * k, formTitleMm * (1 + (b.title ? String(b.title).split('\n').length : 0) + (b.kinds ? 1 : 0)), lineMm * ((b.courtUse ? 1 : 0) + 1 + (b.showRed && !b.noEmblem ? 1 : 0)) + Math.max(0, L['caseNo.y']) * k) + lineMm + sp(60); // + ย่อหน้าว่างใต้ตาราง
     case 'subtitle': return titleMm + sp(60);
     case 'center': return ((b.big || b.mid) ? (b.big ? titleMm : formTitleMm) : lineMm) + sp(100);
-    case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.dx']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
+    case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.x']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
     case 'between': {
       const cwBt = L['font.size'] * 0.3528 * k * 0.365;
       const nlBt = (text, w = W) => wrapLines(text, w * 0.985, cwBt, 0);

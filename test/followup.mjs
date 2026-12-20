@@ -173,10 +173,10 @@ for (const type of ['criminal', 'civil']) {
 }
 
 { // ตำแหน่งหัวแบบ (ครุฑ ชื่อแบบ เลขคดี) ใช้ค่ากลางเดียวทุกแบบ — ค่าเฉพาะแบบไม่มีผล
-  const L = { all: { 'emblem.dy': 1, 'caseNo.dy': 2 }, forms: { witness: { 'caseNo.dy': 9, 'emblem.dy': 9, 'title.dx': 9 }, complaint: { 'emblem.width': 40 } } };
+  const L = { all: { 'emblem.y': 1, 'caseNo.y': 2 }, forms: { witness: { 'caseNo.y': 9, 'emblem.y': 9, 'title.dx': 9 }, complaint: { 'emblem.width': 40 } } };
   for (const id of ['witness', 'witnessExtra', 'complaint', 'motion-m1']) {
     const r = resolveLayout(L, id);
-    assert.equal(r['caseNo.dy'], 2, id); assert.equal(r['emblem.dy'], 1, id); assert.equal(r['title.dx'], 0, id); assert.equal(r['emblem.width'], 27, id);
+    assert.equal(r['caseNo.y'], 2, id); assert.equal(r['emblem.y'], 1, id); assert.equal(r['title.dx'], 0, id); assert.equal(r['emblem.width'], 27, id);
   }
 }
 
