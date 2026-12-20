@@ -78,8 +78,9 @@
   justify-content: start;
   font-size: var(--fs, 18pt);
   line-height: 1.35;
-  margin-top: 7.2mm; /* เลื่อนลงแบบกินที่จริง (ไม่ใช้ transform) — บรรทัด “ศาล” จึงอยู่ใต้เลขคดีแดงเสมอ ไม่ทับกันแม้ตั้ง “ระยะก่อนบล็อกศาล” เป็น 0 */
-  transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); /* ต้นแบบ: เส้นฐานคดีดำอยู่สูงกว่าตีนครุฑ ~5.8 มม. คดีแดงต่ำกว่าตีนครุฑ ~1.1 มม. */
+  margin-top: calc(7.2mm + var(--cn-y, 0mm)); /* เลื่อนลงแบบกินที่จริง (ไม่ใช้ transform) รวมค่า “เลขคดี เลื่อนขึ้น-ลง” ที่ตั้งในหลังบ้านด้วย — บรรทัด “ศาล” จึงอยู่ใต้เลขคดีแดงเสมอ ไม่ชิด/ทับกัน */
+  margin-bottom: 1.5mm; /* ช่องไฟขั้นต่ำระหว่างเลขคดีแดงกับบรรทัด “ศาล” */
+  transform: translateX(var(--cn-x, 0mm)); /* ต้นแบบ: เส้นฐานคดีดำอยู่สูงกว่าตีนครุฑ ~5.8 มม. คดีแดงต่ำกว่าตีนครุฑ ~1.1 มม. */
   white-space: nowrap;
 }
 .page .top-case-lab { justify-self: start; }
@@ -232,6 +233,9 @@
 /* กลุ่มลงชื่อท้ายคำร้อง: ขยับช่องลงชื่อมาทางซ้าย และป้ายยาว (เช่น “ผู้ร้อง / ผู้รับมอบอำนาจจำเลย”) อยู่บรรทัดเดียว ไม่ตกบรรทัด */
 .page .sig[data-grp="sign"] { margin-left: 25%; }
 .page .sig[data-grp="sign"] .sig-line > span:last-child { max-width: none; white-space: nowrap; }
+/* เส้นลงชื่อยาวเท่ากันทั้งช่องผู้ยื่นและช่องผู้เรียง → ป้าย “ผู้ร้อง …” กับ “ผู้เรียงและพิมพ์” เริ่มตรงกัน ; ชื่อในวงเล็บอยู่กึ่งกลางใต้เส้น */
+.page .sig[data-grp="sign"] .sig-dots { flex: 0 1 55mm; }
+.page .sig[data-grp="sign"] .sig-name { margin-left: 12mm; width: 55mm; }
 .page .sig.sig-c { margin-left: auto; margin-right: auto; width: 62%; }
 .page .sig.compact .sig-row { margin-bottom: 1mm; }
 

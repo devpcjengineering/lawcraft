@@ -185,6 +185,7 @@ export function tabFiles() {
   ${courtHtml()}
   <div class="panel lf-run"><div class="toolbar lf-run-acts">
     <button type="button" class="btn primary" data-act="lfStampAll"${st.busy || !todo ? ' disabled' : ''}>${icon('check', { size: 16 })}<span>${todo ? `ประทับทั้งหมด (${T(todo)})` : 'ประทับครบแล้ว'}</span></button>
+    <button type="button" class="btn outline" data-act="lfWitBundle"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: บัญชีพยาน ต่อด้วยไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>${sideOf(S.c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} + พยานหมายเลข ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>
     <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ดาวน์โหลดทั้งหมด (zip)</span></button>
     ${st.busy ? '<button type="button" class="btn ghost" data-act="lfCancel">หยุด</button>' : ''}</div>
     <p class="hint lf-msg" role="status" aria-live="polite">${esc(st.busy)}</p>
@@ -336,6 +337,47 @@ async function tocPdf(title, lines) {
   await flush();
   return buildPdfFromJpegs(pages, { title });
 }
+
+// ---------- PDF เดียว: บัญชีพยาน + พยานเอกสาร/วัตถุทุกหมายเลข ----------
+let pdfLibP = null;
+/** pdf-lib (js/vendor) โหลดเมื่อใช้ครั้งแรก — ใช้ต่อหน้า PDF หลายไฟล์เป็นไฟล์เดียวโดยไม่แปลงเป็นภาพ */
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  return (pdfLibP ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = '/js/vendor/pdf-lib.min.js';
+    s.onload = () => (window.PDFLib ? res(window.PDFLib) : rej(new Error('โหลดตัวรวม PDF ไม่สำเร็จ')));
+    s.onerror = () => { pdfLibP = null; rej(new Error('โหลดตัวรวม PDF ไม่สำเร็จ')); };
+    document.head.appendChild(s);
+  }));
+}
+actions.lfWitBundle = async () => {
+  if (st.busy) return;
+  st.cancel = false; st.err = ''; setBusy('กำลังเตรียม…'); rerender();
+  try {
+    const c = S.c;
+    // ๑) บัญชีพยาน (และบัญชีพยานเพิ่มเติม ถ้ามี) จากชุดเอกสาร
+    const lists = buildDocuments(c, S.data).filter((d) => d.id === 'witness' || String(d.id).startsWith('witness-') || String(d.id).startsWith('witnessExtra'));
+    if (!lists.length) throw new Error('ยังไม่มีบัญชีพยานในชุดเอกสาร — เพิ่มพยานที่หน้าบัญชีพยานก่อน');
+    // ๒) พยานเอกสาร/วัตถุ: ประทับที่ยังไม่ได้ทำก่อน แล้วเรียงตามหมายเลข (เอกสารก่อนวัตถุ)
+    const ev = () => jobs().filter((j) => j.group === 'evidence');
+    const pend = ev().filter((j) => stateOf(j) !== 'done');
+    if (pend.length) await stampPending(pend);
+    const g = await generatedPdfs(lists);
+    setBusy('กำลังรวมไฟล์…');
+    const { PDFDocument } = await loadPdfLib();
+    const out = await PDFDocument.create();
+    const append = async (bytes) => { const src = await PDFDocument.load(bytes, { ignoreEncryption: true }); (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); };
+    for (const d of lists) { const b = g.byId.get(d.id); if (b) await append(b); }
+    let n = 0;
+    for (const j of ev()) { const s = st.stamped.get(j.key); if (s) { await append(new Uint8Array(await s.blob.arrayBuffer())); n++; } }
+    const bytes = await out.save();
+    const name = safeFileBase(`${zipRoot(c).replace(/ ชุดเอกสารคดี$/, '')} ${sideOf(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} พร้อมพยานหมายเลข ${prefix()}`, 140);
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${name}.pdf`);
+    const miss = evidenceRows(c).filter((r) => !slotFiles(`w:${r.id}`).length);
+    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: บัญชีพยาน + พยาน ${T(n)} ไฟล์ · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}${miss.length ? ` — ยังไม่มีไฟล์ ${miss.map((r) => evidenceNumber(rowPrefix(prefix(), r), r.no)).join(', ')}` : ''}`, { type: miss.length ? 'warn' : 'success', duration: 7000 });
+  } catch (e) { st.err = e?.message || 'รวม PDF ไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
 
 const coll = new Intl.Collator('th', { numeric: true });
 actions.lfZip = async () => {
