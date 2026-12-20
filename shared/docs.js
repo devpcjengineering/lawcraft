@@ -1546,7 +1546,9 @@ function motionClosingBlocks(mOrC, key) {
 
 /** เอกสารหลังยื่นฟ้อง = หมายเรียกพยาน · บัญชีพยานเพิ่มเติม · คำร้อง/คำแถลง (ไม่รวมคำร้องส่งหมายซึ่งเป็นของชุดคำฟ้อง) */
 export const POST_FILING_KEYS = ['motions', 'complaintAmend', 'witnessExtra', 'witnessRequest', 'witnessSummons'];
-export const isPostFilingDoc = (d) => /^(witnessSummons-|motion-|complaintAmend-)/.test(d.id) || /^witnessExtra(-|$)/.test(d.id) || d.id === 'witnessRequest';
+/** เอกสารที่ต้องพิมพ์หน้า-หลังทุกครั้ง: คำฟ้อง · บัญชีพยาน (รวมเพิ่มเติม) · คำร้อง/คำแถลง/คำขอ (รวมคำร้องขอหมายเรียกพยาน) — ในชุดรวมจึงเติมแผ่นเปล่าท้ายฉบับหน้าคี่เสมอ ไม่ขึ้นกับสวิตช์ options.duplex */
+export const alwaysDuplexDoc = (d) => d.id === 'complaint' || d.id === 'witness' || /^witnessExtra(-|$)/.test(d.id) || /^motion-/.test(d.id) || d.id === 'witnessRequest';
+export const isPostFilingDoc =(d) => /^(witnessSummons-|motion-|complaintAmend-)/.test(d.id) || /^witnessExtra(-|$)/.test(d.id) || d.id === 'witnessRequest';
 
 /**
  * ลำดับเอกสารมาตรฐานในชุด (ทั้งตัวอย่าง PDF ไฟล์ที่อัปโหลด และ Word) — ผู้ใช้จัดเองได้ที่ c.docOrder

@@ -185,9 +185,11 @@ export function tabFiles() {
   ${courtHtml()}
   <div class="panel lf-run"><div class="toolbar lf-run-acts">
     <button type="button" class="btn primary" data-act="lfStampAll"${st.busy || !todo ? ' disabled' : ''}>${icon('check', { size: 16 })}<span>${todo ? `ประทับทั้งหมด (${T(todo)})` : 'ประทับครบแล้ว'}</span></button>
-    <button type="button" class="btn outline" data-act="lfWitBundle"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: บัญชีพยาน ต่อด้วยไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>${sideOf(S.c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} + พยานหมายเลข ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>
+    <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="ev"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: ไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>รวมพยานหมาย ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>
+    <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="all"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: บัญชีพยาน ต่อด้วยไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>${sideOf(S.c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} + พยานหมาย ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>
     <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ดาวน์โหลดทั้งหมด (zip)</span></button>
     ${st.busy ? '<button type="button" class="btn ghost" data-act="lfCancel">หยุด</button>' : ''}</div>
+    <label class="chk lf-evblank"><input type="checkbox" data-onchange="lfEvBlank" ${evBlank() ? 'checked' : ''}><span>PDF รวม: ใส่แผ่นเปล่าหน้าหลังให้ไฟล์พยานหมาย ${esc(prefix())} ที่มีจำนวนหน้าคี่ (พิมพ์หน้า-หลังแล้วหมายเลขถัดไปขึ้นแผ่นใหม่) — บัญชีพยานใส่ให้เสมอ</span></label>
     <p class="hint lf-msg" role="status" aria-live="polite">${esc(st.busy)}</p>
     ${(() => { const miss = evidenceRows(S.c).filter((r) => !slotFiles(`w:${r.id}`).length); return miss.length ? `<p class="lf-missing">ยังไม่มีไฟล์: ${miss.map((r) => esc(evidenceNumber(rowPrefix(prefix(), r), r.no))).join(', ')} — zip จะลงรายการไว้ในสารบัญ</p>` : ''; })()}
     ${settingsHtml()}</div>`;
@@ -350,39 +352,45 @@ function loadPdfLib() {
     document.head.appendChild(s);
   }));
 }
-actions.lfWitBundle = async () => {
+/** แผ่นเปล่าหน้าหลังของไฟล์พยานหมาย จ./ล. ใน PDF รวม (ค่าเริ่มต้น = ใส่) — บัญชีพยานใส่เสมอ ไม่ขึ้นกับตัวเลือกนี้ */
+const evBlank = () => st.meta?.evBlank !== false;
+actions.lfEvBlank = (el) => { st.meta.evBlank = el.checked; saveMeta(); };
+/** data-mode="ev" = เฉพาะพยานหมาย จ./ล. · อื่น ๆ = บัญชีพยาน + พยานหมาย จ./ล. */
+actions.lfWitBundle = async (el) => {
   if (st.busy) return;
+  const withList = el?.dataset?.mode !== 'ev';
   st.cancel = false; st.err = ''; setBusy('กำลังเตรียม…'); rerender();
   try {
     const c = S.c;
     // ๑) บัญชีพยาน (และบัญชีพยานเพิ่มเติม ถ้ามี) จากชุดเอกสาร
-    const lists = buildDocuments(c, S.data).filter((d) => d.id === 'witness' || String(d.id).startsWith('witness-') || String(d.id).startsWith('witnessExtra'));
-    if (!lists.length) throw new Error('ยังไม่มีบัญชีพยานในชุดเอกสาร — เพิ่มพยานที่หน้าบัญชีพยานก่อน');
+    const lists = withList ? buildDocuments(c, S.data).filter((d) => d.id === 'witness' || String(d.id).startsWith('witness-') || String(d.id).startsWith('witnessExtra')) : [];
+    if (withList && !lists.length) throw new Error('ยังไม่มีบัญชีพยานในชุดเอกสาร — เพิ่มพยานที่หน้าบัญชีพยานก่อน');
     // ๒) พยานเอกสาร/วัตถุ: ประทับที่ยังไม่ได้ทำก่อน แล้วเรียงตามหมายเลข (เอกสารก่อนวัตถุ)
     const ev = () => jobs().filter((j) => j.group === 'evidence');
     const pend = ev().filter((j) => stateOf(j) !== 'done');
     if (pend.length) await stampPending(pend);
-    const g = await generatedPdfs(lists);
+    const g = lists.length ? await generatedPdfs(lists) : { byId: new Map() };
     setBusy('กำลังรวมไฟล์…');
     const { PDFDocument } = await loadPdfLib();
     const out = await PDFDocument.create();
-    // พิมพ์หน้า-หลัง (สวิตช์ options.duplex เดียวกับ PDF ทั้งชุด): ฉบับที่มีจำนวนหน้าเป็นเลขคี่ เติมแผ่นเปล่า 1 แผ่นต่อท้าย (ยกเว้นฉบับสุดท้าย) ให้ฉบับถัดไปเริ่มแผ่นใหม่
-    const duplex = c?.options?.duplex !== false;
-    const parts = [];
-    for (const d of lists) { const b = g.byId.get(d.id); if (b) parts.push(b); }
+    // พิมพ์หน้า-หลัง: ฉบับที่มีจำนวนหน้าเป็นเลขคี่ เติมแผ่นเปล่า 1 แผ่นต่อท้าย (ยกเว้นฉบับสุดท้าย) ให้ฉบับถัดไปเริ่มแผ่นใหม่ — บัญชีพยานเติมเสมอ · ไฟล์พยานหมาย จ./ล. ตามที่ติ๊ก
+    const parts = [], padEv = evBlank();
+    for (const d of lists) { const b = g.byId.get(d.id); if (b) parts.push({ bytes: b, pad: true }); }
     let n = 0;
-    for (const j of ev()) { const s = st.stamped.get(j.key); if (s) { parts.push(new Uint8Array(await s.blob.arrayBuffer())); n++; } }
+    for (const j of ev()) { const s = st.stamped.get(j.key); if (s) { parts.push({ bytes: new Uint8Array(await s.blob.arrayBuffer()), pad: padEv }); n++; } }
+    if (!parts.length) throw new Error('ยังไม่มีไฟล์พยานหมายเลขให้รวม — อัปโหลดไฟล์ก่อน');
     for (let i = 0; i < parts.length; i++) {
-      const src = await PDFDocument.load(parts[i], { ignoreEncryption: true });
+      const src = await PDFDocument.load(parts[i].bytes, { ignoreEncryption: true });
       const pages = await out.copyPages(src, src.getPageIndices());
       pages.forEach((p) => out.addPage(p));
-      if (duplex && pages.length % 2 === 1 && i < parts.length - 1) { const last = pages[pages.length - 1].getSize(); out.addPage([last.width, last.height]); }
+      if (parts[i].pad && pages.length % 2 === 1 && i < parts.length - 1) { const last = pages[pages.length - 1].getSize(); out.addPage([last.width, last.height]); }
     }
     const bytes = await out.save();
-    const name = safeFileBase(`${zipRoot(c).replace(/ ชุดเอกสารคดี$/, '')} ${sideOf(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} พร้อมพยานหมายเลข ${prefix()}`, 140);
+    const listName = sideOf(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน';
+    const name = safeFileBase(`${zipRoot(c).replace(/ ชุดเอกสารคดี$/, '')} ${withList ? `${listName} พร้อมพยานหมายเลข` : 'พยานหมายเลข'} ${prefix()}`, 140);
     saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${name}.pdf`);
     const miss = evidenceRows(c).filter((r) => !slotFiles(`w:${r.id}`).length);
-    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: บัญชีพยาน + พยาน ${T(n)} ไฟล์ · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}${miss.length ? ` — ยังไม่มีไฟล์ ${miss.map((r) => evidenceNumber(rowPrefix(prefix(), r), r.no)).join(', ')}` : ''}`, { type: miss.length ? 'warn' : 'success', duration: 7000 });
+    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: ${withList ? 'บัญชีพยาน + ' : ''}พยาน ${T(n)} ไฟล์ · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}${miss.length ? ` — ยังไม่มีไฟล์ ${miss.map((r) => evidenceNumber(rowPrefix(prefix(), r), r.no)).join(', ')}` : ''}`, { type: miss.length ? 'warn' : 'success', duration: 7000 });
   } catch (e) { st.err = e?.message || 'รวม PDF ไม่สำเร็จ'; }
   finally { st.busy = ''; rerender(); }
 };

@@ -1000,7 +1000,7 @@ function witnessSummonsPanel() {
   return `<div class="panel wit-panel">
     <h3>${icon('send', { size: 18 })}<span class="h-t">ระบบสร้างหมายเรียกให้อัตโนมัติ: ${on ? plan.length : 0} ฉบับ</span><span class="grow"></span>${check('สร้างหมายเรียกพยานอัตโนมัติ', 'docs.witnessSummons', { sw: true, rerender: true })}</h3>
     <p class="hint">ระบบสร้างให้ฉบับละพยาน (พยานบุคคล = แบบ ๑๖ · เอกสาร/วัตถุ = ${civil ? 'แบบ ๑๘' : 'แบบ ๑๗'} ผู้ครอบครองรายเดียวกันรวมเป็นฉบับเดียว) ดึงศาล คู่ความ ทนายความ และวัน-เวลานัดมาเติมเอง · ถ้า${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}นำพยานมาเอง พิมพ์ “นำ” ในหมายเหตุของรายนั้น (หรือปิดสวิตช์ “ขอให้ศาลออกหมายเรียก”) — ระบบอ้างอิงหมายเหตุเป็นหลัก สวิตช์กับหมายเหตุจะตรงกันให้เอง</p>
-    ${on && plan.length && c.counsel?.enabled ? `<div class="f s12">${check('ไม่ใส่ชื่อทนายความในหมายเรียกพยาน (เว้นช่อง “โดย … ทนายความ …” ว่างไว้)', 'options.wsumNoCounsel', { sw: true })}</div>` : ''}
+    ${on && plan.length && c.counsel?.enabled ? `<div class="wit-opt">${check('ไม่ใส่ชื่อทนายความในหมายเรียกพยาน (เว้นช่อง “โดย … ทนายความ …” ว่างไว้)', 'options.wsumNoCounsel', { sw: true })}</div>` : ''}
     ${!on ? `<p class="hint wit-off">ปิดอยู่ — ไม่สร้างหมายเรียกพยานในชุดเอกสาร</p>`
     : plan.length ? `${plan.some((g) => g.kind !== 'person') ? `<div class="grid">${dateFields('docDates.witnessSummonsDue', 'วันที่ให้ส่งหลักฐาน (“ก่อนวันที่ …” ในหมายเรียกพยานเอกสาร/วัตถุ)', { cls: 's12', hint: 'ไม่กรอก = ใช้วันนัดพิจารณาของคดี · ถ้าคดียังไม่มีวันนัด ช่องในหมายจะเว้นว่างให้เขียนเติม' })}</div>` : ''}<ul class="rows">${plan.map(row).join('')}</ul>` : `<p class="hint wit-off">ยังไม่มีพยานที่ต้องออกหมายเรียก — เพิ่มพยานบุคคล เอกสาร หรือวัตถุด้านล่าง (ต้องระบุชื่อ/รายการก่อน)</p>`}
   </div>`;
@@ -2013,7 +2013,7 @@ function tabExport() {
     : `<ul class="rows"><li><span class="st-ico ok" aria-hidden="true">${ix('check')}</span><span class="r-main">ข้อมูลครบถ้วน ไม่พบประเด็นที่ต้องแก้</span></li></ul>`}</div>
   <div class="panel"><h3>${sideOf(c) === 'defendant' ? 'เลือกเอกสารฝั่งจำเลย' : filed ? 'เลือกเอกสารในชุดคำฟ้อง' : 'เลือกเอกสารในชุด'}</h3>
     <div class="doc-pick">${packTypes.map((d) => check(esc(sideOf(c) === 'defendant' && d.key === 'witness' ? 'บัญชีพยานจำเลย (แบบ ๑๕)' : d.label), `docs.${d.key}`, { rerender: true })).join('')}</div>
-    <div class="panel-foot">${check('เอกสารที่มีจำนวนหน้าคี่ เติมกระดาษเปล่าปิดท้าย 1 แผ่น — สั่งพิมพ์หน้า-หลังทั้งชุดแล้วทุกฉบับเริ่มหน้าใหม่ (PDF ทั้งชุด / พิมพ์ทั้งชุด)', 'options.duplex', { sw: true })}</div></div>
+    <div class="panel-foot">${check('เอกสารที่มีจำนวนหน้าคี่ เติมกระดาษเปล่าปิดท้าย 1 แผ่น — สั่งพิมพ์หน้า-หลังทั้งชุดแล้วทุกฉบับเริ่มหน้าใหม่ (PDF ทั้งชุด / พิมพ์ทั้งชุด) · คำฟ้อง บัญชีพยาน และคำร้อง เติมให้เสมอแม้ปิดสวิตช์นี้', 'options.duplex', { sw: true })}</div></div>
   ${docOrderPanel(c)}
   <div class="panel"><h3>ดาวน์โหลด</h3>
     <div class="dl-main"><div class="btn-group"><button class="btn primary" data-act="printAll">${ix('print')}<span>ดู PDF ทั้งชุด</span></button>

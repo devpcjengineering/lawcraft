@@ -322,7 +322,8 @@ export const countSheets = (html) => (html.match(/<section class="[^"]*\bsheet\b
 export const BLANK_SHEET = '<section class="page sheet blank" data-blank="1" aria-hidden="true"></section>';
 export const duplexPad = (sheetsHtml) => (countSheets(sheetsHtml) % 2 ? sheetsHtml + BLANK_SHEET : sheetsHtml);
 /** ประกอบหลายเอกสารเป็นชุด: เติมแผ่นเปล่าให้เอกสารหน้าคี่ทุกฉบับยกเว้นฉบับสุดท้าย (duplex=false = ต่อกันเฉย ๆ) */
-export const joinSheets = (list, duplex = true) => list.map((h, i) => (duplex && i < list.length - 1 ? duplexPad(h) : h)).join('');
+/** always[i] = true → ฉบับนั้นเติมแผ่นเปล่าเสมอแม้ปิด duplex (คำฟ้อง บัญชีพยาน คำร้อง — ต้องพิมพ์หน้า-หลังทุกครั้ง) */
+export const joinSheets = (list, duplex = true, always = []) => list.map((h, i) => ((duplex || always[i]) && i < list.length - 1 ? duplexPad(h) : h)).join('');
 
 /** (เดิม) โหลดฟอนต์เอกสาร — ตอนนี้รวมอยู่ใน initMeasureFrame */
 export const documentFontsReady = () => initMeasureFrame().then(() => {});

@@ -3,7 +3,7 @@ import { S, esc, actions, hooks, getPath, setPath } from './store.js';
 import { NAV, TABS, postFilingState } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
-import { buildDocuments, movedDocItemOrder } from '/shared/docs.js';
+import { buildDocuments, movedDocItemOrder, alwaysDuplexDoc } from '/shared/docs.js';
 import { lastAmendment } from '/shared/amend.js';
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { docsHtml, docHtml } from './render-html.js';
@@ -896,7 +896,7 @@ const printsAsPdf = (nav = navigator) => /iPad|iPhone|iPod/.test(nav.userAgent |
 async function viewDocs(docs, title) {
   await documentFontsReady();
   // พิมพ์หลายฉบับ: เอกสารหน้าคี่เติมแผ่นเปล่าปิดท้าย (ยกเว้นฉบับสุดท้าย) ให้พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่ — ปิดได้ที่ตัวเลือกในหน้าออกเอกสาร
-  const html = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), S.c?.options?.duplex !== false);
+  const html = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
   const win = window.open('', '_blank');
   if (!win) return alertBox('โปรดอนุญาต Pop-up ของเบราว์เซอร์ แล้วกดอีกครั้งเพื่อเปิดเอกสารในแท็บใหม่', { title: 'เปิดเอกสารไม่ได้', tone: 'warn' });
   // iPhone/iPad: Safari สั่งพิมพ์หน้าเว็บแล้วใส่ขอบกระดาษกับข้อความท้ายหน้า (ที่อยู่เว็บ วันที่ เลขหน้า) เองเสมอ — @page margin:0 ไม่มีผล
@@ -906,7 +906,7 @@ async function viewDocs(docs, title) {
     win.document.close();
     try {
       const { buildPdf } = await import('./pdf-export.js');
-      const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), S.c?.options?.duplex !== false);
+      const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
       const blob = await buildPdf(html, { title, repaginate, onProgress: (done, total) => { try { win.document.getElementById('m').textContent = `กำลังสร้าง PDF… ${done}/${total} แผ่น`; } catch { /* แท็บถูกปิด */ } } });
       win.location.replace(URL.createObjectURL(blob));
       return;
@@ -923,7 +923,7 @@ async function viewDocs(docs, title) {
   setTimeout(() => {
     if (!win || win.closed) return;
     // หน้าต่างพิมพ์ตัดบรรทัดไม่ตรงกับที่วัด → แบ่งหน้าใหม่โดยวัดในหน้าต่างนี้เอง (กันบรรทัดทับกัน/หาย)
-    try { if (sheetsDrift(win.document.body)) win.document.body.innerHTML = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc: win.document })), S.c?.options?.duplex !== false); } catch (e) { console.warn('viewDocs: แบ่งหน้าใหม่ไม่สำเร็จ', e); }
+    try { if (sheetsDrift(win.document.body)) win.document.body.innerHTML = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc: win.document })), S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc)); } catch (e) { console.warn('viewDocs: แบ่งหน้าใหม่ไม่สำเร็จ', e); }
     win.focus(); win.print();
   }, 500);
 }

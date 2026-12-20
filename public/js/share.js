@@ -6,6 +6,7 @@
 // สิทธิ์จริงบังคับที่ฐานข้อมูล (supabase/migrations/20261006000000_case_sharing.sql) — หน้านี้เป็นเพียงตัวควบคุม
 import { S, esc, actions, hooks } from './store.js';
 import { slimCase } from '/shared/model.js';
+import { alwaysDuplexDoc } from '/shared/docs.js';
 import { icon } from './icons.js';
 import { confirmBox, alertBox } from './modal.js';
 import { go, urls } from './router.js';
@@ -139,9 +140,9 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   setBusy('กำลังสร้าง PDF…');
   const title = S.c.title || 'ชุดเอกสาร';
   const duplex = S.c?.options?.duplex !== false; // เอกสารหน้าคี่เติมแผ่นเปล่า 1 แผ่นต่อท้าย (เหมือน PDF ทั้งชุด/พิมพ์ทั้งชุด) ให้ฉบับถัดไปเริ่มหน้าใหม่เมื่อพิมพ์หน้า-หลัง
-  const sheetsHtml = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), duplex);
+  const sheetsHtml = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), duplex, docs.map(alwaysDuplexDoc));
   const { buildPdf } = await import('./pdf-export.js');
-  const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), duplex);
+  const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), duplex, docs.map(alwaysDuplexDoc));
   const blob = await buildPdf(sheetsHtml, { title, repaginate, onProgress: (done, total) => setBusy(`กำลังสร้าง PDF… ${done}/${total} แผ่น`) });
   const pages = countSheets(sheetsHtml);
   s.diag = `สร้าง PDF ${pages} แผ่น · ${fmtSize(blob.size)} · ${((Date.now() - t0) / 1000).toFixed(1)} วินาที`;
