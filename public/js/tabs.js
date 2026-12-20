@@ -1115,6 +1115,7 @@ function tabWitness() {
   ${witnessSubmitterPanel()}
   ${witFilesLink()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
+  ${witKindSorted(w) ? '' : `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witSortKind">${icon('arrowDown', { size: 15 })}<span>จัดลำดับ: พยานบุคคลก่อน ตามด้วยพยานเอกสาร และพยานวัตถุ</span></button></div>`}
   ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}
   ${w.length ? w.map((x, i) => disclose(`w:${x.id || i}`, `<span class="sum-main">${witSummary(x)}</span>
       <span class="sum-act"><button class="btn sm danger" data-act="delWit" data-i="${i}" aria-label="ลบพยานลำดับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`,
@@ -1128,6 +1129,15 @@ function tabWitness() {
   </div>
   ${witGenFold()}`;
 }
+// จัดลำดับบัญชีพยาน: พยานบุคคล → พยานเอกสาร → พยานวัตถุ (ลำดับภายในชนิดเดียวกันคงเดิม เลข จ./ล. · วจ./วล. จึงไม่เปลี่ยน ; เปลี่ยนเฉพาะ “อันดับ” ในตาราง)
+const WIT_KIND_RANK = { person: 0, document: 1, object: 2 };
+const witKindSorted = (w) => w.every((x, i) => !i || WIT_KIND_RANK[witnessKind(w[i - 1])] <= WIT_KIND_RANK[witnessKind(x)]);
+actions.witSortKind = () => {
+  const w = S.c.witnesses;
+  const sorted = w.map((x, i) => [x, i]).sort((a, b) => (WIT_KIND_RANK[witnessKind(a[0])] - WIT_KIND_RANK[witnessKind(b[0])]) || (a[1] - b[1])).map((p) => p[0]);
+  w.splice(0, w.length, ...sorted);
+  rerender(); hooks.changed();
+};
 actions.viewPdf = (el) => window.open(el.getAttribute('href'), '_blank');
 // คดีที่ฟ้องแล้ว: พยานที่เพิ่มใหม่ถือเป็น “เพิ่มเติม” (บัญชีพยานเดิมยื่นไปแล้ว) · ยังไม่ฟ้อง: ปุ่ม “เพิ่มพยานเพิ่มเติม” ติดธงให้
 actions.addWit = (el) => { S.c.witnesses.push(newWitness(el.dataset.kind, isFiled(S.c) || el.dataset.extra === '1')); rerender(); hooks.changed(); };

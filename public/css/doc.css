@@ -229,6 +229,9 @@
 .page .sig.compact { margin-top: 3mm; margin-bottom: 1mm; }
 .page .sig[data-grp="sign"] { margin-top: 6mm; margin-bottom: 1mm; } /* กลุ่มลงชื่อท้ายคำร้อง: กระชับให้ยัดลงหน้าเดียวกับเนื้อหาได้มากขึ้น */
 .page .sig[data-grp="sign"] .sig-row { margin-bottom: 1mm; }
+/* กลุ่มลงชื่อท้ายคำร้อง: ขยับช่องลงชื่อมาทางซ้าย และป้ายยาว (เช่น “ผู้ร้อง / ผู้รับมอบอำนาจจำเลย”) อยู่บรรทัดเดียว ไม่ตกบรรทัด */
+.page .sig[data-grp="sign"] { margin-left: 25%; }
+.page .sig[data-grp="sign"] .sig-line > span:last-child { max-width: none; white-space: nowrap; }
 .page .sig.sig-c { margin-left: auto; margin-right: auto; width: 62%; }
 .page .sig.compact .sig-row { margin-bottom: 1mm; }
 

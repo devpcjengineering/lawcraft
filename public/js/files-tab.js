@@ -45,7 +45,7 @@ const slotFiles = (slot) => st.files.filter((f) => f.slot === slot);
 /** รายการไฟล์ที่ต้องได้หลังประทับ (ชิ้นละไฟล์ PDF) พร้อมข้อความตราและชื่อไฟล์ */
 function jobs() {
   const c = S.c, o = opts(), out = [];
-  for (const r of evidenceRows(c)) {
+  for (const r of evidenceRows(c, true)) { // รวมแถวหมายเรียกที่เคยแนบไฟล์ไว้ก่อน (ไม่มีไฟล์ = ข้าม)
     const fl = slotFiles(`w:${r.id}`);
     if (!fl.length) continue;
     const name = (st.meta?.stampName?.[r.id] || '').trim() || r.name;
@@ -81,10 +81,23 @@ const pill = (s) => (s === 'done' ? `<span class="pill ok">ประทับแ
 function tooBig(size) { const mb = +opts().limitMb; return mb > 0 && size > mb * 1048576; }
 
 function evidenceHtml(all) {
-  const rows = evidenceRows(S.c);
-  if (!rows.length) return `<div class="panel"><h3>พยานเอกสาร</h3><p class="hint">ยังไม่มีพยานเอกสารในบัญชีพยาน — เพิ่มที่หน้า <a href="#" data-act="goTab" data-tab="witness">บัญชีพยาน</a> ก่อน เลขบนตราจะตามลำดับในบัญชี</p></div>`;
+  const everyRow = evidenceRows(S.c, true); // ทุกหมายเลข รวมที่ขอหมายเรียก (แสดงเลขไว้ ไม่ต้องอัปโหลด)
+  const rows = everyRow.filter((r) => r.submit || slotFiles(`w:${r.id}`).length);
+  if (!everyRow.length) return `<div class="panel"><h3>พยานเอกสาร</h3><p class="hint">ยังไม่มีพยานเอกสารในบัญชีพยาน — เพิ่มที่หน้า <a href="#" data-act="goTab" data-tab="witness">บัญชีพยาน</a> ก่อน เลขบนตราจะตามลำดับในบัญชี</p></div>`;
   const have = rows.filter((r) => slotFiles(`w:${r.id}`).length).length;
-  const li = rows.map((r) => {
+  const firstObj = everyRow.find((r) => r.kind === 'object');
+  const li = everyRow.map((r) => {
+    const sub = r === firstObj ? `<li class="lf-sub">พยานวัตถุ</li>` : '';
+    // ขอหมายเรียก (ไม่ใช่ นำ/อ้างส่ง): ลงหมายเลขไว้ให้เห็นลำดับ แต่ไม่ต้องอัปโหลดไฟล์
+    if (!rows.includes(r)) return `${sub}<li class="lf-row lf-summons"><div class="lf-head"><span class="lf-no">${esc(evidenceNumber(rowPrefix(prefix(), r), r.no))}</span><span class="lf-name">${esc(r.name || 'ไม่มีชื่อ')}</span><span class="pill">หมายเรียก · ไม่ต้องอัปโหลด</span></div></li>`;
+    return sub + evidenceRowHtml(r, all);
+  }).join('');
+  return `<div class="panel lf-panel"><h3>พยานเอกสาร / พยานวัตถุ<span class="pill ${have === rows.length ? 'ok' : ''}">มีไฟล์ ${T(have)}/${T(rows.length)}</span><span class="grow"></span>
+    <label class="lf-prefix"><span>อักษรนำ</span><input type="text" value="${esc(prefix())}" data-onchange="lfPrefix" maxlength="6" aria-label="อักษรนำหมายเลขพยานเอกสาร" autocomplete="off"></label></h3>
+    <p class="hint panel-note">เลขนับแยกตามชนิด ไม่นับพยานบุคคล: เอกสาร จ.๑ จ.๒ … · วัตถุ วจ.๑ วจ.๒ … (ฝั่งจำเลย ล. / วล.) · อัปโหลดเฉพาะรายการที่หมายเหตุเป็น นำ/อ้างส่ง — รายการที่ขอหมายเรียกลงหมายเลขไว้ให้ ไม่ต้องอัปโหลด · ไฟล์หลายไฟล์ในเลขเดียวรวมเป็น PDF เดียวตามลำดับ</p><ol class="lf-list">${li}</ol></div>`;
+}
+function evidenceRowHtml(r, all) {
+  {
     const fl = slotFiles(`w:${r.id}`), js = all.filter((j) => j.row?.id === r.id);
     const states = js.map(stateOf), s = !fl.length ? '' : states.every((x) => x === 'done') ? 'done' : states.some((x) => x === 'stale') ? 'stale' : 'todo';
     const big = js.some((j) => st.stamped.get(j.key) && tooBig(st.stamped.get(j.key).size));
@@ -100,10 +113,7 @@ function evidenceHtml(all) {
       <p class="lf-warn" data-fit="${esc(r.id)}"${fit?.small ? '' : ' hidden'}>${fit?.small ? fitMsg(fit.fs) : ''}</p>
       ${fl.length ? `<ol class="lf-files">${fl.map((f, i) => fileChip(f, fl, i)).join('')}</ol>` : ''}
       <div class="lf-acts">${addBtn(`w:${r.id}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${dl}</div>${more}</li>`;
-  }).join('');
-  return `<div class="panel lf-panel"><h3>พยานเอกสาร<span class="pill ${have === rows.length ? 'ok' : ''}">มีไฟล์ ${T(have)}/${T(rows.length)}</span><span class="grow"></span>
-    <label class="lf-prefix"><span>อักษรนำ</span><input type="text" value="${esc(prefix())}" data-onchange="lfPrefix" maxlength="6" aria-label="อักษรนำหมายเลขพยานเอกสาร" autocomplete="off"></label></h3>
-    <p class="hint panel-note">เลขนับแยกตามชนิด ไม่นับพยานบุคคล: เอกสาร จ.๑ จ.๒ … · วัตถุ วจ.๑ วจ.๒ … (ฝั่งจำเลย ล. / วล.) · ไฟล์หลายไฟล์ในเลขเดียวรวมเป็น PDF เดียวตามลำดับ</p><ol class="lf-list">${li}</ol></div>`;
+  }
 }
 
 function attachHtml(all) {

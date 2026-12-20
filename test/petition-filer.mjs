@@ -352,14 +352,14 @@ assert.equal(signerSig(d).lines[0].label, 'ผู้ร้อง / ผู้ร�
 const typistProxySig = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'ผู้เรียงและพิมพ์').at(-1);
 assert.ok(typistProxySig, 'ป้ายช่องลงชื่อผู้เรียงเป็นผู้รับมอบอำนาจ');
 assert.equal(typistProxySig.lines[0].name, '(นายนฤเบศน์ รักษ์วิจิตร)');
-assert.match(typistPara(d), /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ เป็นผู้เรียงและพิมพ์/);
+assert.match(typistPara(d), /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจจำเลย เป็นผู้เรียงและพิมพ์/);
 assert.ok(!typistPara(d).includes('ใบอนุญาตที่'), 'ไม่ใส่ใบอนุญาตในบรรทัดผู้เรียงของผู้รับมอบอำนาจ');
 
 // ไม่มีชื่อในผู้ยื่น — ใช้ชื่อผู้รับมอบอำนาจจากใบมอบอำนาจในสำนวน
 c.proxy = { ...(c.proxy || {}), holder: { ...(c.proxy?.holder || {}), prefix: 'นางสาว', first: 'มนธิรา', last: 'มณีรัตน์' } };
 c.motions = [{ id: 'm-proxy-holder', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', typistRole: 'ผู้รับมอบอำนาจ' }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-proxy-holder');
-assert.match(typistPara(d), /ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ผู้รับมอบอำนาจ เป็นผู้เรียงและพิมพ์/);
+assert.match(typistPara(d), /ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ผู้รับมอบอำนาจจำเลย เป็นผู้เรียงและพิมพ์/);
 
 // ประเภทเอกสาร: ประโยคนำ “ขอยื่น…” และป้ายลงชื่อ (ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ”) เปลี่ยนตามคำร้อง/คำแถลง/คำขอ
 for (const [kind, signer] of [['คำร้อง', 'ผู้ร้อง'], ['คำแถลง', 'ผู้แถลง'], ['คำขอ', 'ผู้ขอ']]) {

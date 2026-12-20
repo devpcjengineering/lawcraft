@@ -9,12 +9,14 @@ import { docKey, motionDateOf } from './docs.js';
  * พยานเอกสาร (จ./ล.) และพยานวัตถุ (วจ./วล.) ตามลำดับในบัญชีพยาน — ไม่นับพยานบุคคล
  * เลขแยกชุดตามชนิด: เอกสาร ๑ ๒ ๓ … · วัตถุ ๑ ๒ ๓ … (ไม่ข้ามเลข) · เอกสารมาก่อนวัตถุ
  */
-export function evidenceRows(c) {
+export function evidenceRows(c, all = false) {
   const list = witnessList(c).filter((r) => !r.self);
   const make = (kind) => list.filter((r) => witnessKind(r.w) === kind)
     .map((r, i) => ({ id: r.w.id, no: i + 1, kind, name: String(r.w.name || '').trim(), extra: !!r.w.extra, submit: isSubmitNote(r.w.note) }));
-  // แฟ้มเอกสารแสดงเฉพาะที่ฝ่ายเรา “อ้างส่ง” (หมายเหตุ อ้างส่ง/นำ…) — เลข no ยังนับจากบัญชีทั้งหมด ให้ตรงกับเลขบนตรา/บัญชีพยาน
-  return [...make('document'), ...make('object')].filter((r) => r.submit);
+  // อัปโหลด/ประทับได้เฉพาะที่ฝ่ายเรา “อ้างส่ง” (หมายเหตุ อ้างส่ง/นำ…) — เลข no นับจากบัญชีทั้งหมด ให้ตรงกับเลขบนตรา/บัญชีพยาน
+  // all = true: คืนทุกแถวรวมที่ขอหมายเรียก (submit: false) ไว้แสดงหมายเลขในแฟ้มเอกสารให้เห็นว่าเลขไม่ได้ข้าม
+  const rows = [...make('document'), ...make('object')];
+  return all ? rows : rows.filter((r) => r.submit);
 }
 /** อักษรนำของแถว: เอกสาร = จ./ล. · วัตถุ = วจ./วล. (นำ “ว” หน้าอักษรนำเอกสาร) */
 export const rowPrefix = (prefix, row) => (row?.kind === 'object' ? `ว${prefix || ''}` : (prefix || ''));
