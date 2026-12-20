@@ -13,6 +13,7 @@ import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
 import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor, WRIT_KINDS, WRIT_SERVES, motionSignerLabel } from '/shared/docs.js';
 import { amendmentsOf, lastAmendment, amendMotionOf, amendTitle, startAmendment, addAmendMotion, cancelLastAmendment, fillAmendMotion } from '/shared/amend.js';
 import { openViewer } from './viewer.js';
+import { isSubmitNote } from '/shared/wit-stamp.js';
 import { icon as ix } from './icons.js';
 import { FORM_TEXT, defaultFormText } from '/shared/formtext.js';
 import { validCitizenId, isBkk, toThaiDigits, longDate, isoToThaiLong, todayParts, formatCitizenId, THAI_MONTHS, toNum } from '/shared/thai.js';
@@ -1115,7 +1116,7 @@ function tabWitness() {
   ${witnessSubmitterPanel()}
   ${witFilesLink()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
-  ${witKindSorted(w) ? '' : `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witSortKind">${icon('arrowDown', { size: 15 })}<span>จัดลำดับ: พยานบุคคลก่อน ตามด้วยพยานเอกสาร และพยานวัตถุ</span></button></div>`}
+  ${witKindSorted(w) ? '' : `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witSortKind">${icon('arrowDown', { size: 15 })}<span>จัดลำดับ: พยานบุคคล → พยานที่นำ/อ้างส่ง → พยานที่ขอหมายเรียก</span></button></div>`}
   ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}
   ${w.length ? w.map((x, i) => disclose(`w:${x.id || i}`, `<span class="sum-main">${witSummary(x)}</span>
       <span class="sum-act"><button class="btn sm danger" data-act="delWit" data-i="${i}" aria-label="ลบพยานลำดับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`,
@@ -1129,12 +1130,13 @@ function tabWitness() {
   </div>
   ${witGenFold()}`;
 }
-// จัดลำดับบัญชีพยาน: พยานบุคคล → พยานเอกสาร → พยานวัตถุ (ลำดับภายในชนิดเดียวกันคงเดิม เลข จ./ล. · วจ./วล. จึงไม่เปลี่ยน ; เปลี่ยนเฉพาะ “อันดับ” ในตาราง)
-const WIT_KIND_RANK = { person: 0, document: 1, object: 2 };
-const witKindSorted = (w) => w.every((x, i) => !i || WIT_KIND_RANK[witnessKind(w[i - 1])] <= WIT_KIND_RANK[witnessKind(x)]);
+// จัดลำดับบัญชีพยาน: พยานบุคคล → พยานเอกสาร/วัตถุที่ นำ/อ้างส่ง → พยานเอกสาร/วัตถุที่ขอหมายเรียก (ในแต่ละกลุ่ม เอกสารก่อนวัตถุ ลำดับเดิมคงไว้)
+// เลข จ./ล. · วจ./วล. นับตามลำดับใหม่ — รายการ นำ/อ้างส่ง จึงได้เลขต้น ๆ ต่อเนื่องกัน
+const witRank = (x) => { const k = witnessKind(x); return k === 'person' ? 0 : (isSubmitNote(x.note) ? 1 : 3) + (k === 'object' ? 1 : 0); };
+const witKindSorted = (w) => w.every((x, i) => !i || witRank(w[i - 1]) <= witRank(x));
 actions.witSortKind = () => {
   const w = S.c.witnesses;
-  const sorted = w.map((x, i) => [x, i]).sort((a, b) => (WIT_KIND_RANK[witnessKind(a[0])] - WIT_KIND_RANK[witnessKind(b[0])]) || (a[1] - b[1])).map((p) => p[0]);
+  const sorted = w.map((x, i) => [x, i]).sort((a, b) => (witRank(a[0]) - witRank(b[0])) || (a[1] - b[1])).map((p) => p[0]);
   w.splice(0, w.length, ...sorted);
   rerender(); hooks.changed();
 };

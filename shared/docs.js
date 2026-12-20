@@ -844,7 +844,9 @@ function witnessSubmitter(c) {
   return { role, label, name, status: `${label}${all ? 'ทั้งหมด' : ''}`, specific: specific || !!custom, sideRole };
 }
 function witnessTitleFor(c, sub, extra = '') {
-  if (sub) return `บัญชีพยาน${sub.role === 'อื่น ๆ' ? (sub.label === 'อื่น ๆ' ? '' : sub.label) : sub.label.replace(/ที่ \d+$/, '')}${extra}`;
+  // ชื่อบัญชี = บัญชีพยานของคู่ความ: ผู้รับมอบอำนาจจำเลย/ผู้แทนโดยชอบธรรมจำเลย/ทนายจำเลย ยื่นแทน → “บัญชีพยานจำเลย” (ไม่ใส่ฐานะผู้ยื่นแทนในชื่อ)
+  const forParty = (s) => { const x = String(s || '').replace(/^(ผู้รับมอบอำนาจ|ผู้แทนโดยชอบธรรม|ทนายความ|ทนาย)(?=จำเลย|โจทก์)/, ''); return /^(ผู้รับมอบอำนาจ|ผู้แทนโดยชอบธรรม|ทนายความ|ทนาย)$/.test(x) ? (filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์') : x; };
+  if (sub) return `บัญชีพยาน${sub.role === 'อื่น ๆ' ? (sub.label === 'อื่น ๆ' ? '' : sub.label) : forParty(sub.label.replace(/ที่ \d+$/, ''))}${extra}`;
   return `${filerRole(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'}${extra}`;
 }
 function witnessIntroLine(c, sub) {
