@@ -547,7 +547,7 @@ function prayerDoc(c, idx) {
     for (let i = 1; i <= 4; i++) blocks.push(p([t(`${i}. `), dots(60)], { indent: 3 }));
   }
   blocks.push(p([...nRuns('prayer.copies', c.copies)], { indent: 1.5, justify: true }));
-  blocks.push(sigBlock(plaintiffSigs(c)));
+  blocks.push({ ...sigBlock(plaintiffSigs(c)), grp: 'sign' }); // กลุ่มเดียวกับช่องผู้เรียง → เส้นลงชื่อ 2 จุดเริ่มตรงกัน
   if (civil) blocks.push({ t: 'flip' }); // คำขอท้ายคำฟ้องอาญาไม่พิมพ์ “(พลิก)”
   blocks.push(...authorLine(c, 'คำฟ้อง'));
   return { id: 'prayer', title: civil ? 'คำขอท้ายคำฟ้อง (แพ่ง)' : 'คำขอท้ายคำฟ้อง (อาญา)', blocks };
@@ -727,7 +727,7 @@ function witnessRequestItemRuns(c, w) {
   const runs = [];
   if (kind === 'person') {
     const full = [who.name, who.pos].filter(Boolean).join(' ');
-    runs.push(t(`${f}มีความจำเป็นต้องอ้าง `), val(full), t(` เป็นพยานบุคคล ซึ่ง${f}ไม่อาจนำมาเบิกความเองได้ ${f}จึงขอให้ศาลออกหมายเรียก `), val(who.name), t(` มาเบิกความเป็นพยานต่อศาลใน${day}`));
+    runs.push(t(`${f}มีความจำเป็นต้องอ้าง `), val(full), t(` เป็นพยานบุคคล ซึ่ง${f}ไม่อาจนำมาเบิกความเองได้ ${f}จึงขอให้ศาลออกหมายเรียก `), val(who.name), t(` มาเบิกความเป็นพยานต่อศาลใน${witnessPrelim(c) ? day : 'วันนัดพิจารณา'}`), ...(() => { const h = hearingParts(c); return whenRuns(h.hd, h.time, 8); })()); // พยานบุคคล: ระบุวันนัดพิจารณา (วันนัดของคดี c.hearing) — ยังไม่กรอก = เว้นช่องให้เขียนเติม
   } else {
     const noun = kind === 'object' ? 'พยานวัตถุ' : 'พยานเอกสาร', thing = kind === 'object' ? 'วัตถุ' : 'เอกสาร';
     const holder = [nameOf(who)];
@@ -768,7 +768,7 @@ function witnessRequestDoc(c, idx) {
     ...motionClosingBlocks(c, 'witnessRequest'),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    sigBlock(pl.map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }))),
+    { ...sigBlock(pl.map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }))), grp: 'sign' },
     ...authorLine(c, 'คำร้อง').map((b) => (b.t === 'p' ? { ...b, runs: b.runs.map((r) => (r.text === 'คำฟ้องฉบับนี้ ข้าพเจ้า ' ? { ...r, text: 'คำร้องฉบับนี้ ข้าพเจ้า ' } : r)) } : b)),
   ];
   // ชั้นไต่สวนมูลฟ้อง = เอกสารชุดก่อนฟ้อง (เรียงไว้กับคำฟ้อง/หมายนัดไต่สวน) ; ชั้นพิจารณา = ตาม DOC_STAGE ('trial')
@@ -1317,7 +1317,7 @@ function answerDoc(c, idx) {
     p([t(ft('motion.closing.2'))], { align: 'right' }),
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    sigBlock([{ label: df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย', name: `(${partyName(d)})` }]),
+    { ...sigBlock([{ label: df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย', name: `(${partyName(d)})` }]), grp: 'sign' },
     ...authorLine(c, 'คำให้การ', d, c.answer),
   );
   return { id: 'answer', title: 'คำให้การจำเลย', blocks };

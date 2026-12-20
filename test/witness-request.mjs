@@ -56,7 +56,14 @@ assert.match(its[3], /นอกเขตอำนาจ/); assert.match(its[3], 
 assert.match(its[4], /มีดของกลาง/); assert.match(its[4], /พยานวัตถุ/); assert.match(its[4], /ส่งวัตถุดังกล่าวต่อศาล/);
 assert.ok(its.every((s) => s.includes('โจทก์')), 'ฝั่งโจทก์ใช้คำว่าโจทก์');
 assert.ok(!its[0].includes('นอกเขต'));
-assert.match(its[0], /มาเบิกความเป็นพยานต่อศาลในวันสืบพยาน/);
+// พยานบุคคล: ระบุวันนัดพิจารณา — ยังไม่กรอกวันนัด = เว้นช่องให้เขียนเติม ; พยานเอกสาร/วัตถุไม่ระบุวันที่
+assert.match(its[0], /มาเบิกความเป็นพยานต่อศาลในวันนัดพิจารณา วันที่ \.{4,}/);
+assert.ok(!its[3].includes('วันนัดพิจารณา'));
+{
+  const ch = { ...c, hearing: { date: '2027-01-15', time: '09.00' } };
+  const first = items(buildDocuments(ch, data).find((d) => d.id === 'witnessRequest')).map(text)[0].replace(/\s+/g, ' ');
+  assert.match(first, /ในวันนัดพิจารณา วันที่ .*มกราคม.*เวลา \S+ นาฬิกา/);
+}
 
 // ชั้นไต่สวนมูลฟ้อง (คดีอาญาฝั่งโจทก์): ชื่อเรื่อง + ถ้อยคำเปลี่ยน + จัดเป็นเอกสารชุดก่อนฟ้อง
 assert.equal(newCase('criminal').witnessStage, 'trial');
