@@ -656,15 +656,15 @@ function motionSigLines(c, m) {
   const lab = motionSignerLabel(c, m);
   return motionSigLinesByRole(c, m).map((l) => ({ ...l, label: lab }));
 }
-/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและพิมพ์” (แบบย่อที่ใช้กับเอกสารกลุ่มนี้ — คำฟ้อง/คำให้การคงถ้อยคำเต็มตามแบบพิมพ์) */
+/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและเขียนหรือพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและเขียนหรือพิมพ์” (ถ้อยคำเต็มตามแบบพิมพ์) */
 function motionTypistBlocks(c, m, blocks) {
   const side = filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
   // ผู้รับมอบอำนาจ → “ผู้รับมอบอำนาจจำเลย/โจทก์”: ใช้สถานะผู้ยื่นถ้าเป็นผู้รับมอบอำนาจอยู่แล้ว ไม่งั้นต่อท้ายด้วยฝั่งของสำนวน
   const f = motionFilerOf(c, m), fs = f ? String(filerStatusLabel(f) || '').trim() : '';
   const proxy = fs.startsWith('ผู้รับมอบอำนาจ') && fs !== 'ผู้รับมอบอำนาจ' ? fs : `ผู้รับมอบอำนาจ${side}`;
   return blocks.map((b) => {
-    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' เป็นผู้เรียงและเขียนหรือพิมพ์' ? { ...r, text: ' เป็นผู้เรียงและพิมพ์' } : r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r.text === ' ผู้รับมอบอำนาจ' ? { ...r, text: ` ${proxy}` } : r)) };
-    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและพิมพ์' })) };
+    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r.text === ' ผู้รับมอบอำนาจ' ? { ...r, text: ` ${proxy}` } : r)) };
+    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและเขียนหรือพิมพ์' })) }; // ถ้อยคำเต็มตามแบบพิมพ์
     return b;
   });
 }
