@@ -10,7 +10,7 @@ import {
   MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor, WRIT_KINDS, WRIT_SERVES } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor, WRIT_KINDS, WRIT_SERVES, motionSignerLabel } from '/shared/docs.js';
 import { amendmentsOf, lastAmendment, amendMotionOf, amendTitle, startAmendment, addAmendMotion, cancelLastAmendment, fillAmendMotion } from '/shared/amend.js';
 import { openViewer } from './viewer.js';
 import { icon as ix } from './icons.js';
@@ -1733,7 +1733,7 @@ function motionClosingFields(i, x) {
       ? `<label class="f"><span>ข้อความบรรทัดปิดท้าย</span><input data-bind="motions.${i}.closingText" value="${esc(text)}" placeholder="ขอศาลได้โปรดอนุญาต" maxlength="200"><small class="hint">ว่างไว้ใช้ข้อความมาตรฐาน «ขอศาลได้โปรดอนุญาต» — ปิดสวิตช์ถ้าไม่ต้องการบรรทัดนี้</small></label>`
       : `<p class="hint closing-off-note">ปิดไว้แล้ว จะไม่มีบรรทัดนี้ในเอกสาร</p>`}
     <div class="motion-sigs">
-      <div class="motion-sig-col">${select('ลงชื่อผู้ยื่น', `motions.${i}.sigRole`, SIG_ROLE_CHOICES, { value: x.sigRole || '', rerender: true, hint: 'เลือกป้ายใต้ช่องลงชื่อ — ทนายความ, จำเลย, หรือจำเลยเรียงและเขียนหรือพิมพ์เอง' })}${roleNoUnder(`motions.${i}.sigRoleNo`, x.sigRoleNo, sigRoleForNo(x))}</div>
+      <div class="motion-sig-col"><div class="f"><span>ลงชื่อผู้ยื่น</span><input type="text" readonly value="${esc(motionSignerLabel(S.c, x))}" aria-label="ป้ายลงชื่อผู้ยื่น"><small class="hint">ป้ายใต้ช่องลงชื่อ = ผู้ร้อง / ผู้แถลง / ผู้ขอ ตามประเภทเอกสาร ต่อด้วยสถานะที่เลือกไว้ด้านบน (เช่น ผู้ร้อง / ทนายจำเลย) — เปลี่ยนได้ที่ช่อง “สถานะ”</small></div></div>
       <div class="motion-sig-col">${select('ผู้เรียงและเขียนหรือพิมพ์', `motions.${i}.typistRole`, TYPIST_ROLE_CHOICES, { value: x.typistRole || '', rerender: true, hint: typistRoleHint(x) })}${roleNoUnder(`motions.${i}.typistRoleNo`, x.typistRoleNo, x.typistRole)}</div>
     </div>
   </div>`;

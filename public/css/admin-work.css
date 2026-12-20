@@ -684,6 +684,8 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 .panel-note, .lf-missing, .main .sub { text-wrap: pretty; }
 .panel-note { max-width: 72ch; }
 
+.docrow-pick { display: grid; place-items: center; flex: none; width: 36px; height: 36px; cursor: pointer; } /* ติ๊กเลือกฉบับที่จะรวมเป็น PDF แชร์ */
+.docrow-pick input { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent, #f26b1d); }
 .docrow-move { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 .docrow-move .btn.icon { min-width: 36px; min-height: 36px; }
 .docrow-grip { display: none; cursor: grab; color: #6b7280; }

@@ -793,8 +793,9 @@ function renderDocList() {
   if (!box) return;
   const all = currentDocs();
   const n = all.length;
+  const pickOn = share.available(); // ติ๊กเลือกฉบับที่จะรวมเป็น PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
   box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
-      <span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>
+      ${pickOn ? `<label class="docrow-pick" title="รวมฉบับนี้ในไฟล์ PDF ที่อัปโหลด/แชร์"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${share.isPicked(d.id) ? ' checked' : ''} aria-label="รวมในไฟล์ PDF แชร์: ${esc(d.title)}"></label>` : `<span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>`}
       <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
       <span class="docrow-move">
         <button type="button" class="btn sm icon outline docrow-grip" data-grip="1" tabindex="-1" aria-label="ลากเพื่อย้าย ${esc(d.title)}">${ico2('grip', { size: 16 })}</button>

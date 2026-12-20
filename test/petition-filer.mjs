@@ -98,8 +98,8 @@ assert.match(s1, /นายก ใจดี/);
 assert.match(s1, /ผู้รับมอบอำนาจจำเลย/);
 assert.equal(/ของ\s*นายณัฐวัฒน์/.test(s1), false, 'คำขึ้นต้นไม่มี ของ ผู้มอบอำนาจ');
 assert.match(s1, /ณัฐวัฒน์/);
-assert.match(s1, /"label":"ผู้รับมอบอำนาจจำเลย"/);
-assert.ok(!s1.includes('"label":"ผู้ร้อง"') || s1.indexOf('"label":"ผู้รับมอบอำนาจจำเลย"') >= 0);
+assert.ok(!s1.includes('"label":"ผู้รับมอบอำนาจจำเลย"'), 'ป้ายลงชื่อผู้ยื่นขึ้นต้นด้วย ผู้ร้อง/ผู้แถลง/ผู้ขอ เสมอ');
+assert.equal(d.blocks.filter((b) => b.t === 'sig')[0].lines[0].label, 'ผู้ร้อง / ผู้รับมอบอำนาจจำเลย');
 
 // อื่น ๆ
 c.motions = [{ id: 'm3', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', filerName: 'นายสมชาย ใจดี', filerRole: 'อื่น ๆ', filerRoleOther: 'ผู้จัดการมรดก' }];
@@ -107,7 +107,7 @@ d = buildDocuments(c, data).find((x) => x.id === 'motion-m3');
 const s2 = textOf(d);
 assert.match(s2, /นายสมชาย ใจดี/);
 assert.match(s2, /ผู้จัดการมรดก/);
-assert.match(s2, /"label":"ผู้จัดการมรดก"/);
+assert.equal(d.blocks.filter((b) => b.t === 'sig')[0].lines[0].label, 'ผู้ร้อง / ผู้จัดการมรดก');
 
 
 // รายละเอียดผู้ยื่น: อายุ อาชีพ เลขบัตร โทร อีเมล — แบบพิมพ์มีครบ แต่พรอมต์ไม่มีเลขบัตร/โทร/อีเมล
@@ -261,8 +261,8 @@ assert.equal(opening.includes('ของ'), false);
 
 
 // ลงชื่อผู้ยื่นและผู้เรียงพิมพ์ท้ายคำร้อง: เลือกทนายความหรือจำเลยได้ (หรืออัตโนมัติตามผู้ยื่น/มีทนาย)
-const typistSig = (doc) => doc.blocks.filter((b) => b.t === 'sig').find((b) => b.lines[0].label === 'ผู้เรียงและเขียนหรือพิมพ์');
-const signerSig = (doc) => doc.blocks.filter((b) => b.t === 'sig').find((b) => b.lines[0].label !== 'ผู้เรียงและเขียนหรือพิมพ์');
+const typistSig = (doc) => doc.blocks.filter((b) => b.t === 'sig').find((b) => b.lines[0].label === 'ผู้เรียงและพิมพ์');
+const signerSig = (doc) => doc.blocks.filter((b) => b.t === 'sig').find((b) => b.lines[0].label !== 'ผู้เรียงและพิมพ์');
 const typistPara = (doc) => doc.blocks.filter((b) => b.t === 'p').map((b) => (b.runs || []).map((r) => r.text || '').join('')).find((x) => x.includes('ฉบับนี้ ข้าพเจ้า'));
 
 c.counsel = { ...(c.counsel || {}), enabled: true, prefix: 'นาย', first: 'นฤเบศน์', last: 'รักษ์วิจิตร', license: '1234/2560' };
@@ -279,13 +279,13 @@ c.motions = [{ id: 'm-auto', kind: 'คำร้อง', title: 'คำร้อ
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-auto');
 assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันทร์สว่าง/);
 assert.match(typistSig(d).lines[0].name, /นฤเบศน์ รักษ์วิจิตร/);
-assert.match(typistPara(d), /นายนฤเบศน์ รักษ์วิจิตร ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์/);
+assert.match(typistPara(d), /นายนฤเบศน์ รักษ์วิจิตร ทนายความจำเลย เป็นผู้เรียงและพิมพ์/);
 assert.ok(!typistPara(d).includes('ใบอนุญาตที่') && !typistPara(d).includes('๑๒๓๔/๒๕๖๐'), 'บรรทัดผู้เรียงของทนายความไม่ใส่ใบอนุญาต');
 {
   const saved = c.counsel;
   c.counsel = { ...saved, address: { houseNo: '140/1', moo: '6', province: 'เลย' }, officeSameAsHome: false, office: { houseNo: '140/1', moo: '6', province: 'เลย' }, phone: '081-000-0000', officePhone: '081-000-0000' };
   const line = typistPara(buildDocuments(c, data).find((x) => x.id === 'motion-m-auto'));
-  assert.equal(line, 'คำร้องฉบับนี้ ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์', 'บรรทัดผู้เรียงของทนายความไม่ใส่ที่อยู่/โทรศัพท์');
+  assert.equal(line, 'คำร้องฉบับนี้ ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ทนายความจำเลย เป็นผู้เรียงและพิมพ์', 'บรรทัดผู้เรียงของทนายความไม่ใส่ที่อยู่/โทรศัพท์');
   c.counsel = saved;
 }
 assert.ok(!typistPara(d).includes('จำเลย ผู้เรียง'), 'อัตโนมัติเมื่อมีทนายไม่ได้ใส่คำว่าจำเลยในบรรทัดผู้เรียง');
@@ -297,11 +297,11 @@ c.motions = [{
   filerName: 'นายนฤเบศน์ รักษ์วิจิตร', filerRole: 'ผู้รับมอบอำนาจจำเลย', typistRole: 'จำเลย',
 }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-swap');
-assert.equal(signerSig(d).lines[0].label, 'ผู้รับมอบอำนาจจำเลย');
+assert.equal(signerSig(d).lines[0].label, 'ผู้ร้อง / ผู้รับมอบอำนาจจำเลย');
 assert.match(signerSig(d).lines[0].name, /นฤเบศน์ รักษ์วิจิตร/);
-assert.equal(typistSig(d).lines[0].label, 'ผู้เรียงและเขียนหรือพิมพ์');
+assert.equal(typistSig(d).lines[0].label, 'ผู้เรียงและพิมพ์');
 assert.equal(typistSig(d).lines[0].name, '(นายณัฐวัฒน์ จันทร์สว่าง)');
-assert.match(typistPara(d), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เป็นผู้เรียงและเขียนหรือพิมพ์/);
+assert.match(typistPara(d), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย เป็นผู้เรียงและพิมพ์/);
 assert.ok(!typistPara(d).includes('นฤเบศน์'), 'เลือกจำเลยแล้วไม่ใช้ชื่อทนายเป็นผู้เรียง');
 
 // บังคับป้ายลงชื่อเป็นทนายความ และผู้เรียงเป็นทนายความ
@@ -310,7 +310,7 @@ c.motions = [{
   ...defFields, sigRole: 'ทนายความ', typistRole: 'ทนายความ',
 }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-att');
-assert.equal(signerSig(d).lines[0].label, 'ทนายความ');
+assert.equal(signerSig(d).lines[0].label, 'ผู้ร้อง', 'เลือกป้ายทนายความไว้ก็ยังลงชื่อเป็นผู้ร้อง');
 assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันทร์สว่าง/, 'ชื่อผู้ยื่นยังเป็นจำเลยที่เลือกไว้ แต่ป้ายเป็นทนายความตามที่กำหนด');
 assert.match(typistSig(d).lines[0].name, /นฤเบศน์ รักษ์วิจิตร/);
 assert.match(typistPara(d), /นายนฤเบศน์ รักษ์วิจิตร/);
@@ -320,7 +320,7 @@ c.counsel.enabled = false;
 c.motions = [{ id: 'm-blank-att', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', ...defFields, typistRole: 'ทนายความ' }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-blank-att');
 assert.equal(typistSig(d).lines[0].name, '');
-assert.match(typistPara(d), /ทนายความ เป็นผู้เรียงและเขียนหรือพิมพ์/);
+assert.match(typistPara(d), /ทนายความจำเลย เป็นผู้เรียงและพิมพ์/);
 
 // จำเลยเรียงและเขียนหรือพิมพ์เอง — ใช้ชื่อจำเลย และป้ายท้ายเป็นจำเลยผู้เรียงและพิมพ์ (แม้มีทนาย)
 c.counsel.enabled = true;
@@ -329,11 +329,11 @@ c.motions = [{
   ...defFields, sigRole: 'จำเลยผู้เรียงและพิมพ์', typistRole: 'จำเลยผู้เรียงและพิมพ์',
 }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-self');
-assert.equal(signerSig(d).lines[0].label, 'จำเลยผู้เรียงและพิมพ์');
+assert.equal(signerSig(d).lines[0].label, 'ผู้ร้อง');
 assert.match(signerSig(d).lines[0].name, /ณัฐวัฒน์ จันทร์สว่าง/);
-const typistSelf = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'จำเลยผู้เรียงและพิมพ์');
-assert.equal(typistSelf.length, 2, 'ทั้งป้ายผู้ยื่นและผู้เรียงใช้จำเลยผู้เรียงและพิมพ์');
-assert.equal(typistSelf[1].lines[0].name, '(นายณัฐวัฒน์ จันทร์สว่าง)');
+const typistSelf = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'ผู้เรียงและพิมพ์');
+assert.equal(typistSelf.length, 1, 'เฉพาะช่องผู้เรียงใช้จำเลยผู้เรียงและพิมพ์ (ช่องผู้ยื่นเป็นผู้ร้อง)');
+assert.equal(typistSelf[0].lines[0].name, '(นายณัฐวัฒน์ จันทร์สว่าง)');
 assert.match(typistPara(d), /ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลยผู้เรียงและพิมพ์$/);
 assert.ok(!typistPara(d).includes('นฤเบศน์'), 'เลือกจำเลยเรียงเองแล้วไม่ใช้ชื่อทนาย');
 assert.equal((typistPara(d).match(/จำเลยผู้เรียงและพิมพ์/g) || []).length, 1, 'ไม่ซ้ำป้ายในบรรทัดผู้เรียง');
@@ -348,18 +348,18 @@ c.motions = [{
   filerName: 'นายนฤเบศน์ รักษ์วิจิตร', filerRole: 'ผู้รับมอบอำนาจจำเลย', typistRole: 'ผู้รับมอบอำนาจ',
 }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-proxy-typist');
-assert.equal(signerSig(d).lines[0].label, 'ผู้รับมอบอำนาจจำเลย');
-const typistProxySig = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'ผู้รับมอบอำนาจ').at(-1);
+assert.equal(signerSig(d).lines[0].label, 'ผู้ร้อง / ผู้รับมอบอำนาจจำเลย');
+const typistProxySig = d.blocks.filter((b) => b.t === 'sig').filter((b) => b.lines[0].label === 'ผู้เรียงและพิมพ์').at(-1);
 assert.ok(typistProxySig, 'ป้ายช่องลงชื่อผู้เรียงเป็นผู้รับมอบอำนาจ');
 assert.equal(typistProxySig.lines[0].name, '(นายนฤเบศน์ รักษ์วิจิตร)');
-assert.match(typistPara(d), /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ เป็นผู้เรียงและเขียนหรือพิมพ์/);
+assert.match(typistPara(d), /ข้าพเจ้า นายนฤเบศน์ รักษ์วิจิตร ผู้รับมอบอำนาจ เป็นผู้เรียงและพิมพ์/);
 assert.ok(!typistPara(d).includes('ใบอนุญาตที่'), 'ไม่ใส่ใบอนุญาตในบรรทัดผู้เรียงของผู้รับมอบอำนาจ');
 
 // ไม่มีชื่อในผู้ยื่น — ใช้ชื่อผู้รับมอบอำนาจจากใบมอบอำนาจในสำนวน
 c.proxy = { ...(c.proxy || {}), holder: { ...(c.proxy?.holder || {}), prefix: 'นางสาว', first: 'มนธิรา', last: 'มณีรัตน์' } };
 c.motions = [{ id: 'm-proxy-holder', kind: 'คำร้อง', title: 'คำร้อง', text: 'ข้อความ', typistRole: 'ผู้รับมอบอำนาจ' }];
 d = buildDocuments(c, data).find((x) => x.id === 'motion-m-proxy-holder');
-assert.match(typistPara(d), /ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ผู้รับมอบอำนาจ เป็นผู้เรียงและเขียนหรือพิมพ์/);
+assert.match(typistPara(d), /ข้าพเจ้า นางสาวมนธิรา มณีรัตน์ ผู้รับมอบอำนาจ เป็นผู้เรียงและพิมพ์/);
 
 // ประเภทเอกสาร: ประโยคนำ “ขอยื่น…” และป้ายลงชื่อ (ตัวเลือก “ผู้ร้อง / ผู้แถลง / ผู้ขอ”) เปลี่ยนตามคำร้อง/คำแถลง/คำขอ
 for (const [kind, signer] of [['คำร้อง', 'ผู้ร้อง'], ['คำแถลง', 'ผู้แถลง'], ['คำขอ', 'ผู้ขอ']]) {
@@ -421,7 +421,7 @@ assert.ok(TYPIST_ROLE_CHOICES.some((x) => x[0] === 'ผู้ร้อง'));
   x.motions = [{ id: 'm-typ', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', typistRole: 'ผู้ร้อง', filerRole: 'ผู้ร้อง', filerPrefix: 'นาย', filerFirst: 'ณัฐวัฒน์', filerLast: 'จันทร์สว่าง' }];
   const blocks = buildDocuments(x, data).find((y) => y.id === 'motion-m-typ').blocks;
   const line = textLines(blocks).find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s));
-  assert.match(line, /คำร้องฉบับนี้ ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง เป็นผู้เรียงและเขียนหรือพิมพ์/);
+  assert.match(line, /คำร้องฉบับนี้ ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง ผู้ร้อง เป็นผู้เรียงและพิมพ์/);
 }
 
 // ผู้เรียงและเขียนหรือพิมพ์ = โจทก์ร่วม / จำเลยร่วม / ผู้ร้องสอด / ผู้คัดค้าน / ผู้แทนโดยชอบธรรม
@@ -435,7 +435,7 @@ for (const r of ['โจทก์ร่วม', 'จำเลยร่วม', '
   x.motions = [{ id: 'm-co', kind: 'คำร้อง', title: 'ท', text: 'ข้อความ', typistRole: 'โจทก์ร่วม' }];
   const blocks = buildDocuments(x, data).find((y) => y.id === 'motion-m-co').blocks;
   const line = textLines(blocks).find((s) => /ฉบับนี้ ข้าพเจ้า/.test(s));
-  assert.match(line, /ข้าพเจ้า .*สมหญิง รักดี โจทก์ร่วม เป็นผู้เรียงและเขียนหรือพิมพ์/, line);
+  assert.match(line, /ข้าพเจ้า .*สมหญิง รักดี โจทก์ร่วม เป็นผู้เรียงและพิมพ์/, line);
 }
 
 // เลือกบุคคลจากสมุดรายชื่อที่บันทึกจากการ์ดคู่ความ (role = plaintiff/defendant) ต้องใช้ได้ ไม่ขึ้น “ใช้รายการนี้ไม่ได้”

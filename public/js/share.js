@@ -17,6 +17,8 @@ let ctx = null;
 export function bind(c) { ctx = c; }
 
 export const available = () => !!ctx?.backend()?.canShare && !!S.c;
+/** ฉบับนี้ถูกติ๊กให้รวมในไฟล์ PDF แชร์หรือไม่ (ค่าเริ่มต้น = รวมทุกฉบับ) */
+export const isPicked = (id) => !(S.c && S.ui.share?.id === S.c.id && S.ui.share.skip?.has(id));
 const blank = (id) => ({ id, loaded: false, loading: false, pdf: null, members: [], owner: false, me: '', busy: '', err: '' });
 const st = () => { if (!S.ui.share || S.ui.share.id !== S.c.id) S.ui.share = blank(S.c.id); return S.ui.share; };
 
@@ -75,7 +77,7 @@ export function panelHtml() {
   const pdf = s.pdf;
   const status = pdf
     ? `<span class="st-ico ok" aria-hidden="true">${icon('check')}</span><span class="r-main">ไฟล์ล่าสุดบน Supabase: ${pdf.pages ? pdf.pages + ' แผ่น · ' : ''}${esc(fmtSize(pdf.sizeBytes || 0))}<span class="r-note">อัปโหลดเมื่อ ${esc(fmtTime(pdf.updatedAt))}${pdf.by ? ' โดย ' + esc(pdf.by) : ''} · อัปโหลดใหม่จะทับไฟล์นี้</span></span>`
-    : `<span class="st-ico todo" aria-hidden="true">${icon('circle')}</span><span class="r-main">ยังไม่เคยอัปโหลด PDF ของคดีนี้<span class="r-note">ติ๊กเอกสารที่ต้องการด้านบน แล้วกด “สร้าง PDF แล้วอัปโหลด” — ได้ไฟล์เดียวรวมเฉพาะฉบับที่เลือก</span></span>`;
+    : `<span class="st-ico todo" aria-hidden="true">${icon('circle')}</span><span class="r-main">ยังไม่เคยอัปโหลด PDF ของคดีนี้<span class="r-note">ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านบน แล้วกด “สร้าง PDF แล้วอัปโหลด” — ได้ไฟล์เดียวรวมเฉพาะฉบับที่เลือก</span></span>`;
   const shareBox = !pdf ? '' : pdf.shareUrl
     ? `<div class="share-link"><input type="text" readonly value="${esc(pdf.shareUrl)}" aria-label="ลิงก์ดู PDF" onfocus="this.select()"></div>
       <div class="btn-group share-btns share-grid"><button class="btn primary" data-act="shareCopy"${dis}>${icon('copy', { size: 15 })}<span>คัดลอกลิงก์</span></button>
@@ -98,8 +100,7 @@ export function panelHtml() {
   const all = ctx.docs(), skip = s.skip || new Set(), nPick = all.filter((d) => !skip.has(d.id)).length;
   const pick = `<div class="dl-sub share-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (<span id="share-pick-n">${nPick}/${all.length}</span> ฉบับ)</div>
     ${all.length ? `<div class="btn-group share-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
-    <ul class="rows share-docs">${all.map((d) => `<li><label class="share-doc"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${skip.has(d.id) ? '' : ' checked'}${dis}> <span class="r-main">${esc(d.title)}</span></label></li>`).join('')}</ul>
-    <p class="hint">ติ๊กเฉพาะคำร้อง/เอกสารที่ต้องการ — ไฟล์ PDF ที่อัปโหลดและลิงก์ดูจะมีเฉพาะฉบับที่เลือก (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
+    <p class="hint">ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านบน เฉพาะคำร้อง/เอกสารที่ต้องการ — ไฟล์ PDF ที่อัปโหลดและลิงก์ดูจะมีเฉพาะฉบับที่เลือก (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
   return `<div class="panel share-panel"><h3>PDF ชุดเอกสาร &amp; แชร์</h3>
     <p class="hint panel-note">สร้าง PDF รวมทั้งชุด (หน้าตาตรงกับตัวอย่าง) แล้วอัปโหลดขึ้น Supabase ทับไฟล์เดิมของคดีนี้ จากนั้นแชร์ลิงก์ดู หรือเชิญคนอื่นเข้ามาช่วยแก้คดี</p>
     ${s.err ? `<div class="share-err" role="alert">${icon('alertCircle', { size: 16 })}<span>${esc(s.err)}</span></div>` : ''}
@@ -130,7 +131,7 @@ const guarded = async (title, fn) => {
 actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำเร็จ', async (s) => {
   if (!(await ctx.guard())) return;
   const docs = ctx.docs().filter((d) => !s.skip?.has(d.id)); // เฉพาะฉบับที่ติ๊กไว้ในแผงนี้
-  if (!docs.length) return alertBox('ยังไม่ได้เลือกเอกสารที่จะรวมเป็น PDF — ติ๊กเอกสารที่ต้องการในแผงนี้ก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
+  if (!docs.length) return alertBox('ยังไม่ได้เลือกเอกสารที่จะรวมเป็น PDF — ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
   const t0 = Date.now();
   setBusy('กำลังบันทึกคดี…');
   await ctx.flush();
@@ -156,7 +157,7 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
 /** อัปเดตช่องติ๊กและตัวนับในหน้าทันที โดยไม่วาดทั้งหน้าใหม่ (ไม่กระโดดตำแหน่งเลื่อน/ไม่เสียโฟกัส) — ตัวจัดการคลิกกลางเรียก preventDefault จึงตั้งค่า checked หลังเหตุการณ์จบ */
 function syncDocPick() {
   const s = st(), skip = s.skip || new Set();
-  const boxes = [...document.querySelectorAll('.share-docs input[data-act="shareDocToggle"]')];
+  const boxes = [...document.querySelectorAll('input[data-act="shareDocToggle"]')]; // ช่องติ๊กอยู่ในแถวรายการจัดลำดับ (#doclist)
   setTimeout(() => {
     let n = 0;
     for (const b of boxes) { const on = !skip.has(b.dataset.id); b.checked = on; if (on) n++; }

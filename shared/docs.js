@@ -644,7 +644,28 @@ function motionSigLabel(m, filer) {
   return (!filer || filerStatusLabel(filer)) && roleTakesNo(base) ? withRoleNo(base, m?.sigRoleNo) : base;
 }
 
+/** ช่องลงชื่อผู้ยื่นท้ายคำร้อง/คำแถลง/คำขอ: ป้ายเป็น ผู้ร้อง / ผู้แถลง / ผู้ขอ ตามประเภทเอกสารเท่านั้น (ไม่ใช้ โจทก์/จำเลยที่ …/ผู้ร้องสอด ฯลฯ) — ฐานะที่เลือกไว้ใช้หาชื่อในวงเล็บอย่างเดียว */
+const PLAIN_FILER_ROLES = ['โจทก์', 'จำเลย', 'โจทก์ร่วม', 'จำเลยร่วม', 'ผู้ร้อง'];
+/** ป้ายลงชื่อผู้ยื่น: “ผู้ร้อง” (คู่ความยื่นเอง) หรือ “ผู้ร้อง / ทนายจำเลย”, “ผู้ร้อง / ผู้รับมอบอำนาจจำเลย” — ส่วนหลังมาจากช่อง “สถานะ” ของผู้ยื่นด้านบนเท่านั้น (ไม่มีช่องเลือกป้ายแยก) */
+export function motionSignerLabel(c, m) {
+  const lab = kindSigner(m), f = motionFilerOf(c, m);
+  const status = f && !PLAIN_FILER_ROLES.includes(String(f.role || '').trim()) ? String(filerStatusLabel(f) || '').trim() : '';
+  return status && status !== lab ? `${lab} / ${status}` : lab;
+}
 function motionSigLines(c, m) {
+  const lab = motionSignerLabel(c, m);
+  return motionSigLinesByRole(c, m).map((l) => ({ ...l, label: lab }));
+}
+/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและพิมพ์” (แบบย่อที่ใช้กับเอกสารกลุ่มนี้ — คำฟ้อง/คำให้การคงถ้อยคำเต็มตามแบบพิมพ์) */
+function motionTypistBlocks(c, blocks) {
+  const side = filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
+  return blocks.map((b) => {
+    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' เป็นผู้เรียงและเขียนหรือพิมพ์' ? { ...r, text: ' เป็นผู้เรียงและพิมพ์' } : r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r)) };
+    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและพิมพ์' })) };
+    return b;
+  });
+}
+function motionSigLinesByRole(c, m) {
   const f = motionFilerOf(c, m);
   const label = motionSigLabel(m, f);
   const override = String(m?.sigRole || '').trim();
@@ -683,7 +704,7 @@ function motionDoc(c, idx, m, n) {
     { t: 'rule' },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
     { ...sigBlock(motionSigLines(c, m)), grp: 'sign' }, // ลงชื่อผู้ยื่น + ผู้เรียงพิมพ์ = ก้อนเดียว ไม่แยกหน้า
-    ...authorLine(c, motionKind(m), null, m),
+    ...motionTypistBlocks(c, authorLine(c, motionKind(m), null, m)),
   );
   return { id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}`, blocks };
 }

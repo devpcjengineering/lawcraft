@@ -10,7 +10,7 @@ export const LAYOUT_DEFAULTS = {
   'emblem.show': 1, 'emblem.width': 27, 'emblem.dx': 0, 'emblem.dy': 0,
   'title.dx': 0, 'title.dy': 0,
   'caseNo.dx': 0, 'caseNo.dy': 0,
-  'court.dx': 0, 'court.before': 4.7, 'court.after': 6,
+  'court.dx': 0, 'court.before': 0.3, 'court.after': 6,
   'between.before': 4, 'between.after': 5,
   'brand.site': 22,          // px — ความสูงโลโก้ตราชั่งบนเว็บไซต์
   'brand.admin': 28,         // px — ความสูงโลโก้ตราชั่งบนหลังบ้าน

@@ -78,7 +78,8 @@
   justify-content: start;
   font-size: var(--fs, 18pt);
   line-height: 1.35;
-  transform: translate(var(--cn-x, 0mm), calc(var(--cn-y, 0mm) + 7.2mm)); /* ต้นแบบ: เส้นฐานคดีดำอยู่สูงกว่าตีนครุฑ ~5.8 มม. คดีแดงต่ำกว่าตีนครุฑ ~1.1 มม. */
+  margin-top: 7.2mm; /* เลื่อนลงแบบกินที่จริง (ไม่ใช้ transform) — บรรทัด “ศาล” จึงอยู่ใต้เลขคดีแดงเสมอ ไม่ทับกันแม้ตั้ง “ระยะก่อนบล็อกศาล” เป็น 0 */
+  transform: translate(var(--cn-x, 0mm), var(--cn-y, 0mm)); /* ต้นแบบ: เส้นฐานคดีดำอยู่สูงกว่าตีนครุฑ ~5.8 มม. คดีแดงต่ำกว่าตีนครุฑ ~1.1 มม. */
   white-space: nowrap;
 }
 .page .top-case-lab { justify-self: start; }
