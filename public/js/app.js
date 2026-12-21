@@ -793,9 +793,9 @@ function renderDocList() {
   if (!box) return;
   const all = currentDocs();
   const n = all.length;
-  const pickOn = share.available(); // ติ๊กเลือกฉบับที่จะรวมเป็น PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
+  const pickOn = !!S.c; // ติ๊กเลือกฉบับที่จะรวมเป็น PDF ต้นฉบับ + สำเนา และ PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
   box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
-      ${pickOn ? `<label class="docrow-pick" title="รวมฉบับนี้ในไฟล์ PDF ที่อัปโหลด/แชร์"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${share.isPicked(d.id) ? ' checked' : ''} aria-label="รวมในไฟล์ PDF แชร์: ${esc(d.title)}"></label>` : `<span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>`}
+      ${pickOn ? `<label class="docrow-pick" title="รวมฉบับนี้ในไฟล์ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${share.isPicked(d.id) ? ' checked' : ''} aria-label="รวมในไฟล์ PDF แชร์: ${esc(d.title)}"></label>` : `<span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>`}
       <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
       <span class="docrow-move">
         <button type="button" class="btn sm icon outline docrow-grip" data-grip="1" tabindex="-1" aria-label="ลากเพื่อย้าย ${esc(d.title)}">${ico2('grip', { size: 16 })}</button>
@@ -966,14 +966,18 @@ actions.printCopies = async () => {
   if (!(await guardExport())) return;
   const n = Math.max(0, Math.min(20, parseInt(String(S.c.copies || '').replace(/[^\d]/g, ''), 10) || 0));
   if (!n) return alertBox('ระบุจำนวนสำเนาก่อน (ช่อง “สำเนา … ชุด”)', { title: 'ยังไม่ระบุจำนวนสำเนา', tone: 'warn' });
-  const all = currentDocs(), hasComplaint = all.some((d) => d.id === 'complaint'), tail = hasComplaint ? all.filter(COMPLAINT_TAIL) : [];
+  // เฉพาะฉบับที่ติ๊กไว้ในรายการจัดลำดับ (ชุดเดียวกับไฟล์ PDF แชร์) — คำขอท้ายฟ้อง/เอกสารแนบท้ายไปกับคำฟ้องเสมอเมื่อเลือกคำฟ้อง แม้ไม่ได้ติ๊กแยก
+  const every = currentDocs(), all = every.filter((d) => share.isPicked(d.id));
+  if (!all.length) return alertBox('ยังไม่ได้เลือกเอกสาร — ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านล่างก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
+  const hasComplaint = all.some((d) => d.id === 'complaint'), tail = hasComplaint ? every.filter(COMPLAINT_TAIL) : [];
   const docs = [], flags = [];
   const push = (d, f) => { docs.push(d); flags.push(f); };
   const use = copyUses(S.c, n); // [ต้นฉบับ, สำเนาชุดที่ 1, …]
   for (const d of all) {
     if (hasComplaint && COMPLAINT_TAIL(d)) continue; // ไปกับคำฟ้อง
     const unit = d.id === 'complaint' ? [d, ...tail] : [d];
-    if (NO_COPY_DOC(d)) { unit.forEach((x) => push(x, null)); continue; }
+    // คำขอท้ายฟ้องที่เลือกมาโดยไม่มีคำฟ้อง: ออกฉบับเดียว ไม่ทำสำเนา
+    if (NO_COPY_DOC(d) || COMPLAINT_TAIL(d)) { unit.forEach((x) => push(x, null)); continue; }
     unit.forEach((x) => push(x, null)); // ต้นฉบับ = ฉบับยื่นศาล: ไม่มีคำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ
     for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, use[i] === COPY_USE_CHOICES[0] ? null : { copy: true, use: use[i] })); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน
   }
