@@ -222,6 +222,7 @@ function tabCaseDefendant() {
       ${caseNoPair('คดีหมายเลขแดงที่', 'Red', 'เช่น พ.456')}`)}
     ${group('ประเภทคดี', `<div class="f s12">${seg('type', [['criminal', 'คดีอาญา'], ['civil', 'คดีแพ่ง']], { rerender: true, label: 'ประเภทคดี' })}</div>${civilKindField()}`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
+  ${courtTrackPanel()}
   <div class="panel"><h3>ข้อหาและทุนทรัพย์</h3>
     ${chargeAmountFields('', { title: 'แสดงในอุทธรณ์และเอกสารที่มีบรรทัดนี้', amountHint: 'ว่างไว้ = ขีดจุดตามแบบพิมพ์ · สตางค์แสดงสองหลัก · แก้เฉพาะฉบับได้ที่หน้าอุทธรณ์' })}
   </div>
