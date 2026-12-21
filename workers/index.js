@@ -110,6 +110,7 @@ export function routeRequest(request) {
 
   if (path === '/api/pdf' || path.startsWith('/api/pdf/')) return { type: 'api-pdf' };
   if (path === '/api/draft-petition' || path.startsWith('/api/draft-petition/')) return { type: 'api-draft' };
+  if (path === '/api/court-track') return { type: 'api-court-track' };
   if (path === '/api/sitemap') return { type: 'sitemap', part: url.searchParams.get('part') || 'index', n: url.searchParams.get('n') };
   if (path === '/api/share-pdf') {
     const token = (url.searchParams.get('t') || '').toLowerCase();
@@ -152,6 +153,7 @@ const HANDLERS = {
   sitemap: () => import('../api/sitemap.js'),
   share: () => import('../api/share-pdf.js'),
   draft: () => import('../api/draft-petition.js'),
+  courtTrack: () => import('../api/court-track.js'),
 };
 
 let fetchPatched = false;
@@ -231,6 +233,7 @@ export async function handleRequest(request, env, ctx) {
     }
     if (route.type === 'api-node') return withEdgeCache(request, ctx, () => runApi(route.handler, request, env));
     if (route.type === 'api-draft') return runApi('draft', request, env);
+    if (route.type === 'api-court-track') return runApi('courtTrack', request, env);
     if (route.type === 'share-pdf') {
       const q = `/api/share-pdf?t=${encodeURIComponent(route.token || '')}${route.asPdf ? '&f=pdf' : ''}`;
       return runApi('share', request, env, q);

@@ -271,6 +271,19 @@ app.post('/api/draft-petition', async (req, res) => {
   }
 });
 
+// ----- ค้นหาวันนัดพิจารณาจากระบบติดตามสำนวนคดีศาลยุติธรรม (ในเครื่องไม่ต้องล็อกอิน) -----
+app.post('/api/court-track', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { trackCase } = await import('../shared/court-track.js');
+    const b = req.body || {}, str = (v, n) => String(v ?? '').trim().slice(0, n);
+    return res.status(200).json(await trackCase({ court: str(b.court, 120), caseNo: str(b.caseNo, 40), year: str(b.year, 8) }));
+  } catch (e) {
+    const status = { BAD_INPUT: 400, NO_COURT: 400, TIMEOUT: 504, UPSTREAM: 502 }[e?.code] || 500;
+    return res.status(status).json({ error: e?.code ? e.message : 'ค้นหาวันนัดไม่สำเร็จ', code: e?.code || '' });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 // HOST=0.0.0.0 เพื่อให้เครื่องอื่นในเครือข่ายเข้าได้ (ควรตั้ง ADMIN_PASSWORD คู่กันเสมอ)
 const HOST = process.env.HOST || '127.0.0.1';

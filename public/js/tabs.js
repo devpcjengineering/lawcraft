@@ -27,7 +27,7 @@ import { LAYOUT_GROUPS, resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/service-fee.js';
 import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
-import { officerFeeOf, suggestDeliver } from '/shared/model.js';
+import { officerFeeOf, suggestDeliver, caseNoParts } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
 import { backend } from './api.js';
@@ -64,7 +64,55 @@ function caseNoPair(label, kind, ph) {
 }
 
 /** การ์ด “เลขคดี”: ศาลให้เลขเมื่อไรก็เติมได้ — ไม่บังคับและไม่มีผลต่อการออกเอกสาร (ไม่ใส่ = เว้นจุดไข่ปลาที่หัวเอกสาร) */
-function postFilingCard() {
+// ---------- ค้นหาวันนัดพิจารณาจากระบบติดตามสำนวนคดีศาลยุติธรรม (POST /api/court-track → shared/court-track.js) ----------
+const trackSt = () => { if (!S.ui.track || S.ui.track.id !== S.c.id) S.ui.track = { id: S.c.id, busy: false, err: '', data: null }; return S.ui.track; };
+function courtTrackPanel() {
+  const c = S.c, t = trackSt(), ready = !!(String(c.court || '').trim() && String(c.caseNoBlack || '').trim());
+  const today = new Date().toISOString().slice(0, 10), d = t.data;
+  const next = d?.hearings?.find((h) => h.iso && h.iso >= today);
+  const row = (h, i) => {
+    const cur = h.iso && h.iso === c.hearing?.date && (!c.hearing?.time || !h.time || c.hearing.time === h.time);
+    return `<li class="${h === next ? 'ct-next' : h.iso && h.iso < today ? 'ct-past' : ''}"><span class="r-main"><b>${esc(h.date)}</b>${h.time ? ` เวลา ${esc(h.time)} น.` : ''}${h === next ? ' <span class="pill ok">นัดถัดไป</span>' : ''}
+      <small>${esc([h.what, h.room ? `ห้องพิจารณา ${h.room}` : '', h.note].filter(Boolean).join(' · ') || '-')}</small></span>
+      <span class="r-act">${cur ? '<span class="pill ok">ใช้เป็นวันนัดอยู่</span>' : h.iso ? `<button type="button" class="btn sm outline" data-act="courtTrackUse" data-i="${i}">ใช้เป็นวันนัด</button>` : ''}</span></li>`;
+  };
+  const info = d?.found ? Object.entries(d.fields || {}).filter(([, v]) => v).map(([k, v]) => `${esc(k)}: <b>${esc(v)}</b>`).join(' · ') : '';
+  return `<div class="panel court-track" id="court-track">
+    <h3>${icon('search', { size: 18 })}ค้นหาวันนัดพิจารณาจากศาล<span class="grow"></span><button type="button" class="btn sm primary${t.busy ? ' is-busy' : ''}" data-act="courtTrack"${t.busy || !ready ? ' disabled' : ''}>${t.busy ? 'กำลังค้นหา…' : d ? 'ค้นหาอีกครั้ง' : 'ค้นหาวันนัด'}</button></h3>
+    <p class="hint panel-note">ดึงรายการนัดจากระบบติดตามสำนวนคดีของศาลยุติธรรม (cios.coj.go.th) ด้วย <b>ศาล + เลขคดีดำ + ปี</b> ของสำนวนนี้ — ส่งออกไปเฉพาะสามค่านี้ ไม่ส่งข้อมูลอื่นของคดี${ready ? '' : ' · <b>กรอกศาลและเลขคดีดำก่อน</b>จึงค้นหาได้'}</p>
+    ${t.err ? `<p class="lf-missing" role="alert">${esc(t.err)}</p>` : ''}
+    ${!d ? '' : !d.found ? `<p class="hint">ไม่พบคดี ${esc(d.caseNo)} ที่${esc(d.court)} ในระบบศาล — ตรวจอักษรย่อ เลขคดี ปี และศาลอีกครั้ง</p>`
+    : `${info ? `<p class="hint ct-info">${info}</p>` : ''}${d.hearings.length ? `<ul class="rows ct-rows">${d.hearings.map(row).join('')}</ul>` : '<p class="hint">ระบบศาลยังไม่มีรายการนัดของคดีนี้</p>'}
+      <p class="hint">กด “ใช้เป็นวันนัด” เพื่อใส่วันและเวลาลงช่องวันนัดของสำนวน (ใช้ในหมายเรียกพยานและคำร้อง) · ข้อมูลมาจากระบบศาล ณ เวลาที่ค้นหา ควรตรวจกับรายงานกระบวนพิจารณาอีกครั้ง</p>`}</div>`;
+}
+actions.courtTrack = async () => {
+  const t = trackSt(), c = S.c;
+  if (t.busy) return;
+  const token = await backend.accessToken?.();
+  if (!token && backend.mode !== 'local') return hooks.toast('เข้าสู่ระบบก่อนจึงค้นหาวันนัดได้');
+  const { black, yearBlack } = caseNoParts(c);
+  t.busy = true; t.err = ''; rerender();
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch('/api/court-track', { method: 'POST', headers, body: JSON.stringify({ court: c.court, caseNo: black, year: yearBlack }) });
+    const data = await res.json().catch(() => ({}));
+    if (S.c?.id !== t.id) return;
+    if (!res.ok) { t.err = data.error || 'ค้นหาวันนัดไม่สำเร็จ'; return; }
+    t.data = data;
+  } catch { t.err = 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่'; }
+  finally { t.busy = false; rerender(); }
+};
+actions.courtTrackUse = (el) => {
+  const h = trackSt().data?.hearings?.[+el.dataset.i];
+  if (!h?.iso) return;
+  S.c.hearing = { ...(S.c.hearing || {}), date: h.iso, time: h.time || S.c.hearing?.time || '' };
+  hooks.changed(); rerender();
+  hooks.toast(`ใส่วันนัด ${h.date}${h.time ? ` เวลา ${h.time} น.` : ''} ในสำนวนแล้ว`, { type: 'success' });
+};
+
+function postFilingCard() { return postFilingCardOnly() + courtTrackPanel(); }
+function postFilingCardOnly() {
   const st = postFilingState(S.c);
   return `<div class="panel post-filing${isFiled(S.c) ? ' is-filed' : ''}" id="post-filing">
     <h3>${icon('gavel', { size: 18 })}เลขคดีที่ศาลให้ (ถ้ามี)<span class="grow"></span><span class="pill ${st.tone}" id="pf-state" role="status">${esc(st.text)}</span></h3>

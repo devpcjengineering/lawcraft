@@ -386,6 +386,11 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .wit-panel .rows .r-act .btn { min-width: 128px; justify-content: center; }
 /* เลือกชั้นที่ใช้คำร้องขอหมายเรียกพยาน (ไต่สวนมูลฟ้อง / พิจารณา) — อยู่ระหว่างหัวกล่องกับคำอธิบาย */
 .wit-panel > .wit-stage { margin: 6px 0 10px; }
+/* ค้นหาวันนัดจากศาล: รายการนัด — วันนัดตัวหนา รายละเอียดบรรทัดล่าง นัดที่ผ่านแล้วจางลง */
+.ct-rows .r-main small { display: block; color: var(--muted-2, #5f6674); font-size: .92em; }
+.ct-rows .ct-past .r-main { opacity: .6; }
+.ct-rows .ct-next { background: var(--surface-2, #f6f7f9); border-radius: 10px; }
+.ct-info { margin: 10px 0 4px; }
 /* แผงดาวน์โหลด: ปุ่มหลัก 3 ปุ่มกว้างเท่ากัน · กล่อง “ต้นฉบับ + สำเนา” แยกเป็นกลุ่ม ตั้งค่าก่อนแล้วปุ่มสร้างอยู่ล่างสุดเต็มความกว้าง */
 .dl-main > .btn-group, .lf-run-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .dl-main > .btn-group > .btn, .lf-run-grid > .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
