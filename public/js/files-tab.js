@@ -39,7 +39,7 @@ const saveMeta = () => store.putMeta(st.meta).catch(() => {});
 // ---------- ชิ้นงานที่ต้องประทับ ----------
 const motionLabel = (m) => { const k = (m.kind || 'คำร้อง').trim(); const t = String(m.title || '').trim().replace(/^(คำร้อง|คำแถลง|คำขอ)\s*[:\-–]?\s*/, ''); return t ? `${k}${t.startsWith('ขอ') && k === 'คำขอ' ? t.slice(2) : t}` : k; };
 export function attachParents(c) {
-  return [['complaint', sideOf(c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง'], ...(c.motions || []).map((m) => [`motion:${m.id}`, motionLabel(m)])];
+  return [['complaint', sideOf(c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง'], ...(c.motions || []).map((m) => [`motion:${m.id}`, motionLabel(m), (m.kind || 'คำร้อง').trim()])]; // [รหัส, ชื่อในรายการ, คำบนตรา (คำร้อง/คำแถลง/คำขอ — ไม่ใส่ชื่อเรื่อง)]
 }
 const slotFiles = (slot) => st.files.filter((f) => f.slot === slot);
 /** รายการไฟล์ที่ต้องได้หลังประทับ (ชิ้นละไฟล์ PDF) พร้อมข้อความตราและชื่อไฟล์ */
@@ -53,9 +53,9 @@ function jobs() {
     const parts = split ? fl.map((f, i) => [[f], i + 1]) : [[fl, 0]];
     for (const [files, sub] of parts) out.push({ key: `w:${r.id}${sub ? '#' + sub : ''}`, group: 'evidence', row: r, files, text: stampLine(evidenceNumber(rowPrefix(prefix(), r), r.no, sub), name, rowWord(r)), certify: null, dir: ZIP_DIRS.evidence, base: evidenceFileBase(rowPrefix(prefix(), r), r.no, sub, rowWord(r)) });
   }
-  for (const [pid, label] of attachParents(c)) {
+  for (const [pid, label, kind] of attachParents(c)) {
     slotFiles(`a:${pid}`).forEach((f, i) => {
-      const head = `เอกสารแนบท้าย${label} หมายเลข ${T(i + 1)}`;
+      const head = kind ? `เอกสารแนบท้าย${kind}หมายเลข ${T(i + 1)}` : `เอกสารแนบท้าย${label} หมายเลข ${T(i + 1)}`; // คำร้อง: “เอกสารแนบท้ายคำร้องหมายเลข ๑”
       out.push({ key: `a:${pid}#${f.id}`, group: 'attach', files: [f], text: head, certify: o.certify ? (o.signer || '').trim() : null, dir: `${ZIP_DIRS.attach}/${safeFileBase(label, 80)}`, base: safeFileBase(`${padNo(i + 1)}_${head}`) });
     });
   }
@@ -125,10 +125,10 @@ function attachHtml(all) {
       <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa">${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : `<button type="button" class="btn sm icon ghost" data-act="lfStampOne" data-key="${esc(j.key)}" aria-label="ประทับ ${esc(f.name)}" title="ประทับไฟล์นี้"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}</button>`}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>
       <div class="lf-acts">${addBtn(`a:${pid}`)}</div></li>`;
   }).join('');
-  return `<div class="panel lf-panel"><h3>เอกสารแนบท้าย</h3>
-    <p class="hint panel-note">หัวกระดาษ “เอกสารแนบท้าย… หมายเลข …” เรียงเลขตามลำดับไฟล์${opts().certify ? ' · หน้าแรกมี “สำเนาถูกต้อง” และช่องลงชื่อ' : ''}</p>
+  return `<div class="panel lf-panel"><h3 id="lf-attach">เอกสารแนบท้ายคำฟ้อง / คำร้อง</h3>
+    <p class="hint panel-note">หัวกระดาษ “เอกสารแนบท้าย… หมายเลข …” เรียงเลขตามลำดับไฟล์ · คำร้อง/คำแถลง/คำขอ ประทับ “เอกสารแนบท้ายคำร้องหมายเลข …” ที่ด้านบน${opts().certify ? ' · หน้าแรกมี “สำเนาถูกต้อง” และช่องลงชื่อ' : ''}</p>
     ${groups ? `<ol class="lf-list">${groups}</ol>` : ''}
-    <div class="lf-attach-add"><label class="f"><span>แนบท้าย</span><select id="lf-parent" aria-label="เลือกเอกสารที่จะแนบท้าย">${parents.map(([pid, l]) => `<option value="${esc(pid)}">${esc(l)}</option>`).join('')}</select></label>
+    <div class="lf-attach-add"><label class="f"><span>แนบท้าย</span><select id="lf-parent" aria-label="เลือกเอกสารที่จะแนบท้าย">${parents.map(([pid, l]) => `<option value="${esc(pid)}"${S.ui.lfParent === pid ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="btn outline lf-add">${icon('plus', { size: 16 })}<span>เลือกไฟล์</span><input type="file" multiple accept="application/pdf,image/*,.pdf,.heic,.heif" class="vh" data-onchange="lfAddAttach"></label></div></div>`;
 }
 

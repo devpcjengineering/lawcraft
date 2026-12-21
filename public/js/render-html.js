@@ -117,6 +117,7 @@ function blockHtml(b, doc, L) {
       if (b.gap) cls.push('gap');
       if (b.keep) cls.push('keep');
       if (b.fit) cls.push('fit1');
+      if (b.fit2) cls.push('fit2');
       if (b.fillEdge) cls.push('edge-fill');
       const ind = (b.fillEdge && b.indent && !b.hang)
         ? `<span class="ind" style="width:calc(${b.indent}cm + var(--ind-add, 0cm))"></span>`

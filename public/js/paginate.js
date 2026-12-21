@@ -221,8 +221,21 @@ export function initMeasureFrame() {
  * ย่อตัวอักษรของย่อหน้า .fit1 (หมายเหตุท้ายหมาย / ที่อยู่ผู้รับหมาย) ให้ข้อความทั้งหมดอยู่บรรทัดเดียวพอดีความกว้าง — ยิ่งยาวยิ่งเล็ก
  * ย่อได้ไม่เกิน 60% ของขนาดเดิม ถ้ายาวกว่านั้นให้ตัดขึ้นบรรทัดใหม่ตามปกติ (ยังอ่านได้) ผลฝังเป็น font-size ในแท็ก จึงตรงกันทั้งตัวอย่างและ PDF
  */
-const FIT_SEL = '.p.fit1, .bt-name';
+const FIT_SEL = '.p.fit1, .bt-name, .p.fit2';
+/** ย่อหน้า .fit2 (ข้อหาหรือฐานความผิดในหัวคำฟ้อง/คำร้อง): ยาวได้ไม่เกิน ๒ บรรทัด — เกินกว่านั้นลดขนาดตัวอักษรทีละน้อยจนพอดี (ต่ำสุด 40% ของขนาดเดิม) ระยะบรรทัดคงเดิม */
+function fitTwo(el, doc) {
+  el.style.fontSize = ''; el.style.lineHeight = '';
+  const cs = doc.defaultView.getComputedStyle(el), fs0 = parseFloat(cs.fontSize) || 21;
+  const lh = parseFloat(cs.lineHeight) || fs0 * 1.5;
+  const lines = () => Math.round(el.getBoundingClientRect().height / lh);
+  if (!lh || lines() <= 2) return;
+  el.style.lineHeight = `${lh.toFixed(2)}px`;
+  let lo = 0.4, hi = 1;
+  for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; el.style.fontSize = `${(fs0 * k).toFixed(2)}px`; if (lines() <= 2) lo = k; else hi = k; }
+  el.style.fontSize = `${(fs0 * lo).toFixed(2)}px`;
+}
 function fitOne(el, doc) {
+  if (el.classList.contains('fit2')) return fitTwo(el, doc);
   el.style.fontSize = ''; el.style.whiteSpace = ''; // ล้างค่าที่ย่อไว้ก่อนหน้า (เรียกซ้ำได้เมื่อความกว้างเปลี่ยน เช่น หลังย่อส่วนหน้า)
   // ชื่อคู่ความในบล็อก “ระหว่าง”: ปกติตัดบรรทัดได้ — วัดแบบบรรทัดเดียวก่อน ถ้าเกินจึงย่อ (ยิ่งยาวยิ่งเล็ก) พอดีอยู่แล้วคงเดิมทุกอย่าง
   const bt = el.classList.contains('bt-name');

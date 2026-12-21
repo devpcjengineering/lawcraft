@@ -178,7 +178,7 @@ function chargeAmountBlocks(c, idx, own) {
   const charges = docChargeText(c, idx, own);
   const amt = formatAmountParts(docAmount(c, own));
   return [
-    charges ? p([t('ข้อหาหรือฐานความผิด '), val(charges)], { gap: false, tailFill: true }) : { t: 'leader', label: 'ข้อหาหรือฐานความผิด' },
+    charges ? p([t('ข้อหาหรือฐานความผิด '), val(charges)], { gap: false, tailFill: true, justify: true, fit2: true }) : { t: 'leader', label: 'ข้อหาหรือฐานความผิด' }, // ขอบขวาเท่ากันทุกบรรทัด · ยาวสุด ๒ บรรทัด เกินนั้นย่อตัวอักษร (paginate.js fitTwo)
     { t: 'amount', baht: amt.baht, satang: amt.satang },
   ];
 }
