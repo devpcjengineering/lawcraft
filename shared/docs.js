@@ -1281,7 +1281,8 @@ function witnessSummonsDoc(c, data, g) {
     { t: 'rule' },
     { t: 'center', text: `ใบรับ${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}พยานเอกสารหรือพยานวัตถุ`, u: true },
     row([{ label: '', w: 0, plain: true }, { label: 'วันที่', value: '', w: 30 }, { label: 'เดือน', value: '', w: 45 }, { label: 'พ.ศ.', value: '', w: 32 }]), // ช่องว่างหน้าแถวดันวันที่ เดือน พ.ศ. ชิดขอบขวา
-    row([{ label: 'ข้าพเจ้า', value: who, w: 0, left: true, after: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของ` }]),
+    // ใบรับหมาย: ลงเฉพาะชื่อผู้ครอบครอง — ไม่ต่อด้วยตำแหน่ง/ที่อยู่ ; ชื่อนิติบุคคลที่พิมพ์ที่อยู่ต่อท้ายไว้ ตัดหลัง “จำกัด” / “จำกัด (มหาชน)”
+    row([{ label: 'ข้าพเจ้า', value: holderName.replace(/^(.*?จำกัด(?:\s*\(มหาชน\))?)(?=\s).*$/, '$1'), w: 0, left: true, after: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของ` }]),
     row([{ label: 'ศาล', value: court, w: 62 }, { label: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
     row([{ label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, left: true, after: 'โจทก์' }]),
     row([{ label: '', value: allD, w: 72, left: true, after: 'จำเลย' }, { label: 'ก่อนวันที่', value: hp.d, w: 27 }, { label: 'เดือน', value: hp.m, w: 33 }, { label: 'พ.ศ.', value: hp.y, w: 0, after: 'ไว้แล้ว' }]),

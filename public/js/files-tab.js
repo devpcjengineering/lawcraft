@@ -12,7 +12,7 @@ import { evidenceRows, rowPrefix, rowWord, evidenceNumber, matchFiles, evidenceF
 import { buildDocuments } from '/shared/docs.js';
 import { buildZip } from '/shared/zip.js';
 import * as store from './file-store.js';
-import { stampToPdf, measureStamp, PRESETS, loadFont, A4 } from './stamp-engine.js';
+import { stampToPdf, certifyCopyToPdf, measureStamp, PRESETS, loadFont, A4 } from './stamp-engine.js';
 
 const LIMITS = [['0', 'ไม่ตรวจ'], ['1', '1 MB'], ['10', '10 MB'], ['30', '30 MB']];
 const DEF_OPTS = { every: true, preset: 'balanced', gray: false, pos: 'auto', certify: true, signer: '', limitMb: '0' };
@@ -142,6 +142,65 @@ function courtHtml() {
     <div class="lf-acts">${addBtn('c:court', 'เพิ่มหมาย / คำสั่ง')}</div></div>`;
 }
 
+// ---------- ทำสำเนาเอกสาร (สำเนาถูกต้อง + ลายเซ็น) ----------
+// ไฟล์ที่เลือกอยู่ในหน่วยความจำของหน้านี้เท่านั้น ; รูปลายเซ็นและชื่อผู้รับรองเก็บในเบราว์เซอร์เครื่องนี้ (localStorage) ใช้ได้กับทุกคดี — ไม่ส่งขึ้นเซิร์ฟเวอร์
+const CP_KEY = 'lc:copy-cert';
+const cp = { files: [], set: null };
+function cpSet() {
+  if (!cp.set) { try { cp.set = JSON.parse(localStorage.getItem(CP_KEY) || '{}') || {}; } catch { cp.set = {}; } }
+  return cp.set;
+}
+const cpSave = () => { try { localStorage.setItem(CP_KEY, JSON.stringify(cp.set)); } catch { st.err = 'บันทึกลายเซ็นในเครื่องไม่ได้ (พื้นที่เบราว์เซอร์เต็ม)'; } };
+function copyHtml() {
+  const s = cpSet(), n = cp.files.length;
+  return `<div class="panel lf-panel lf-copy"><h3>ทำสำเนาเอกสาร (สำเนาถูกต้อง)</h3>
+    <p class="hint panel-note">อัปโหลด PDF หรือรูป ระบบพิมพ์ “สำเนาถูกต้อง” และวางลายเซ็นไว้ด้านบนของหน้า ในที่ว่างที่ไม่ทับเนื้อหา — หน้าไหนไม่มีที่ว่าง ระบบเพิ่มแถบว่างเหนือหน้านั้นให้ · ไฟล์และลายเซ็นอยู่ในเครื่องนี้เท่านั้น</p>
+    <div class="grid lf-set">
+      <div class="f s6"><span>ลายเซ็น (รูป PNG / JPG พื้นขาวหรือโปร่งใส)</span>
+        <div class="lf-sigbox">${s.sig ? `<img src="${esc(s.sig)}" alt="ลายเซ็นที่ใช้" class="lf-sigimg"><button type="button" class="btn sm ghost" data-act="lfCopySigDel">เอาออก</button>` : '<span class="hint">ยังไม่มี — จะพิมพ์เส้น “ลงชื่อ ……” ให้เซ็นด้วยปากกา</span>'}
+        <label class="btn sm outline lf-add">${icon('upload', { size: 15 })}<span>${s.sig ? 'เปลี่ยนรูป' : 'เลือกรูปลายเซ็น'}</span><input type="file" accept="image/png,image/jpeg,image/webp" class="vh" data-onchange="lfCopySig"></label></div></div>
+      <label class="f s6"><span>ชื่อผู้รับรองสำเนา (ในวงเล็บ ใต้ลายเซ็น)</span><input type="text" value="${esc(s.signer || '')}" data-onchange="lfCopyOpt" data-k="signer" autocomplete="off" placeholder="เว้นว่างได้"></label>
+      <label class="f s6"><span>รับรอง</span><select data-onchange="lfCopyOpt" data-k="every"><option value="true" ${s.every !== false ? 'selected' : ''}>ทุกหน้า</option><option value="false" ${s.every === false ? 'selected' : ''}>หน้าแรกหน้าเดียว</option></select></label>
+      <label class="f s6"><span>ขนาดไฟล์ / ความคมชัด</span><select data-onchange="lfCopyOpt" data-k="preset">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${(s.preset || 'balanced') === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></label>
+    </div>
+    ${n ? `<ol class="lf-files">${cp.files.map((f, i) => `<li class="lf-file"><span class="lf-fn">${esc(f.name)}</span><span class="lf-fs">${fmtBytes(f.size)}</span><span class="lf-fa"><button type="button" class="btn sm icon ghost" data-act="lfCopyDel" data-i="${i}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`).join('')}</ol>` : ''}
+    <div class="lf-acts toolbar"><label class="btn sm outline lf-add">${icon('plus', { size: 15 })}<span>เลือกไฟล์ที่จะทำสำเนา</span><input type="file" multiple accept="application/pdf,image/*,.pdf" class="vh" data-onchange="lfCopyPick"></label>
+      <button type="button" class="btn primary" data-act="lfCopyRun"${st.busy || !n ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>${n ? `ทำสำเนา ${T(n)} ไฟล์ แล้วดาวน์โหลด` : 'ทำสำเนา แล้วดาวน์โหลด'}</span></button></div></div>`;
+}
+actions.lfCopyPick = (el) => { cp.files.push(...el.files); el.value = ''; rerender(); };
+actions.lfCopyDel = (el) => { cp.files.splice(+el.dataset.i, 1); rerender(); };
+actions.lfCopyOpt = (el) => { const s = cpSet(), k = el.dataset.k; s[k] = k === 'every' ? el.value === 'true' : el.value.trim(); cpSave(); };
+actions.lfCopySigDel = () => { delete cpSet().sig; cpSave(); rerender(); };
+/** รูปลายเซ็น: ย่อให้กว้าง/สูงไม่เกิน 900 พิกเซล เก็บเป็น PNG (data URL) ในเครื่อง */
+actions.lfCopySig = async (el) => {
+  const f = el.files[0]; el.value = ''; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f), k = Math.min(1, 900 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close?.();
+    cpSet().sig = cv.toDataURL('image/png'); cpSave(); st.err = '';
+  } catch { st.err = 'เปิดรูปลายเซ็นไม่ได้ — ใช้ไฟล์ PNG หรือ JPG'; }
+  rerender();
+};
+actions.lfCopyRun = async () => {
+  if (st.busy || !cp.files.length) return;
+  const s = cpSet(), list = [...cp.files];
+  st.cancel = false; st.err = ''; setBusy('กำลังทำสำเนา…'); rerender();
+  try {
+    let sig = null;
+    if (s.sig) { sig = new Image(); sig.src = s.sig; await sig.decode(); }
+    let pages = 0, padded = 0;
+    for (let i = 0; i < list.length; i++) {
+      const res = await certifyCopyToPdf([list[i]], { signer: s.signer || '', sig, every: s.every !== false, preset: s.preset || 'balanced', onProgress: (m) => setBusy(`ทำสำเนา ${T(i + 1)}/${T(list.length)} · ${m}`), cancelled: () => st.cancel });
+      saveBlob(res.blob, `${safeFileBase(list[i].name.replace(/\.[^.]+$/, ''), 120)} (สำเนาถูกต้อง).pdf`);
+      pages += res.pages; padded += res.padded;
+    }
+    cp.files = [];
+    setBusy(''); hooks.toast?.(`ทำสำเนาแล้ว ${T(list.length)} ไฟล์ · ${T(pages)} หน้า${padded ? ` — ${T(padded)} หน้าไม่มีที่ว่าง จึงเพิ่มแถบเหนือหน้า` : ''}`, { type: 'success', duration: 6000 });
+  } catch (e) { st.err = e?.message || 'ทำสำเนาไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
+
 function targetOptions(sel) {
   const ev = evidenceRows(S.c).map((r) => [`w:${r.id}`, `${evidenceNumber(rowPrefix(prefix(), r), r.no)} ${r.name}`]);
   const at = attachParents(S.c).map(([pid, l]) => [`a:${pid}`, `แนบท้าย${l}`]);
@@ -183,6 +242,7 @@ export function tabFiles() {
   ${evidenceHtml(all)}
   ${attachHtml(all)}
   ${courtHtml()}
+  ${copyHtml()}
   <div class="panel lf-run"><div class="toolbar lf-run-acts">
     <button type="button" class="btn primary" data-act="lfStampAll"${st.busy || !todo ? ' disabled' : ''}>${icon('check', { size: 16 })}<span>${todo ? `ประทับทั้งหมด (${T(todo)})` : 'ประทับครบแล้ว'}</span></button>
     <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="ev"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: ไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>รวมพยานหมาย ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>

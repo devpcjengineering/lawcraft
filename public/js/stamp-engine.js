@@ -153,6 +153,117 @@ export async function stampToPdf(files, o = {}) {
   } finally { canvas.width = canvas.height = 0; }
 }
 
+// ---------- ทำสำเนาเอกสาร: “สำเนาถูกต้อง” + ลายเซ็น ด้านบนของหน้า โดยไม่ทับเนื้อหา ----------
+/** ก้อนรับรองสำเนา (หน่วยพิกเซล): สำเนาถูกต้อง / ลายเซ็น (รูป) หรือเส้นลงชื่อ / (ชื่อ) — จัดกึ่งกลางในก้อน */
+function copyBlockLayout(mctx, fam, o, scale) {
+  const fs = 16 * scale, fsN = 14 * scale, font = `700 ${fs}px ${fam}`, fontN = `700 ${fsN}px ${fam}`;
+  const label = o.label || 'สำเนาถูกต้อง', name = (o.signer || '').trim();
+  const nameText = name ? `( ${name} )` : (o.sig ? '' : '( ...................................... )');
+  mctx.font = font; const wLabel = mctx.measureText(label).width;
+  mctx.font = fontN; const wName = nameText ? mctx.measureText(nameText).width : 0;
+  let sw = 0, sh = 0;
+  if (o.sig) { sh = 40 * scale; sw = o.sig.width * (sh / o.sig.height); const maxW = 150 * scale; if (sw > maxW) { sh *= maxW / sw; sw = maxW; } }
+  else { sh = 26 * scale; mctx.font = fontN; sw = mctx.measureText('ลงชื่อ ......................................').width; }
+  const lh = fs * 1.2, lhN = fsN * 1.25, pad = 3 * scale;
+  const w = Math.max(wLabel, wName, sw) + 2 * pad, h = lh + sh + (nameText ? lhN : 0) + 2 * pad;
+  return { label, nameText, font, fontN, fs, fsN, lh, lhN, sw, sh, w, h, pad };
+}
+function drawCopyBlock(ctx, B, o, x, y) {
+  ctx.save(); ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const cx = x + B.w / 2; let ty = y + B.pad;
+  ctx.font = B.font; ctx.fillText(B.label, cx, ty); ty += B.lh;
+  if (o.sig) { ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(o.sig, cx - B.sw / 2, ty, B.sw, B.sh); ctx.globalCompositeOperation = 'source-over'; } // multiply: พื้นขาวของรูปลายเซ็นกลืนไปกับกระดาษ
+  else { ctx.font = B.fontN; ctx.textBaseline = 'alphabetic'; ctx.fillText('ลงชื่อ ......................................', cx, ty + B.sh - 2); ctx.textBaseline = 'top'; }
+  ty += B.sh;
+  if (B.nameText) { ctx.font = B.fontN; ctx.fillText(B.nameText, cx, ty); }
+  ctx.restore();
+}
+/**
+ * หาที่ว่างด้านบนของหน้า (ภายใน frac ของความสูง) ที่วางก้อนกว้าง bw สูง bh ได้โดยไม่ทับเนื้อหา — ไล่จากบนลงล่าง แต่ละระดับลอง ขวา → กลาง → ซ้าย
+ * คืน {x, y} หรือ null (ไม่มีที่ว่าง → ผู้เรียกเพิ่มแถบว่างเหนือหน้า)
+ */
+export function findBlankSpot(ctx, W, H, bw, bh, scale, frac = 0.3) {
+  bw = Math.ceil(bw); bh = Math.ceil(bh); // ดัชนีตารางสะสมต้องเป็นจำนวนเต็ม
+  const regionH = Math.min(H, Math.ceil(H * frac + bh)), mX = Math.round(28 * scale), mY = Math.round(10 * scale), gap = Math.round(4 * scale);
+  if (bw + 2 * mX > W || bh + mY > regionH) return null;
+  const d = ctx.getImageData(0, 0, W, regionH).data, I = new Int32Array((W + 1) * (regionH + 1));
+  for (let y = 0; y < regionH; y++) {
+    let row = 0;
+    for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i] + d[i + 1] + d[i + 2] < 600) row++; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; }
+  }
+  const dark = (x0, y0, x1, y1) => { x0 = clamp(x0, 0, W); x1 = clamp(x1, 0, W); y0 = clamp(y0, 0, regionH); y1 = clamp(y1, 0, regionH); return I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]; };
+  const allow = Math.max(6, Math.round(bw * bh * 0.0002)); // ยอมจุดรบกวนของสแกนเล็กน้อย
+  const xs = [W - mX - bw, (W - bw) / 2, mX].map(Math.round), step = Math.max(2, Math.round(5 * scale));
+  for (let y = mY; y + bh + gap <= regionH; y += step) for (const x of xs) if (dark(x - gap, y - gap, x + bw + gap, y + bh + gap) <= allow) return { x, y };
+  return null;
+}
+/**
+ * ทำสำเนา: ไฟล์ (PDF/รูป) → PDF เดียว ทุกหน้า (หรือหน้าแรก) มี “สำเนาถูกต้อง” + ลายเซ็นด้านบน ในที่ว่างของหน้า ; ไม่มีที่ว่าง = เพิ่มแถบว่างเหนือหน้านั้น
+ * o: { label, signer, sig: ImageBitmap|HTMLImageElement|null, every, preset, gray, onProgress(msg), cancelled() } → { blob, pages, size, padded }
+ */
+export async function certifyCopyToPdf(files, o = {}) {
+  const out = []; let padded = 0;
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const mctx = document.createElement('canvas').getContext('2d');
+  const { dpi, q } = PRESETS[o.preset] || PRESETS.balanced;
+  const every = o.every !== false, say = o.onProgress || (() => {});
+  try {
+    const fam = await loadFont();
+    const pdfjs = files.some(isPdf) ? await loadPdfJs() : null;
+    const emit = async (draw, wPt, hPt) => {
+      const mark = every || out.length === 0, base = dpi / 72;
+      const paint = async (stripPt) => {
+        const totalH = hPt + stripPt, scale = Math.min(base, Math.sqrt(MAX_PX / (wPt * totalH)));
+        const W = Math.max(1, Math.round(wPt * scale)), H = Math.max(1, Math.round(totalH * scale)), top = Math.round(stripPt * scale);
+        canvas.width = W; canvas.height = H; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+        await draw(scale, top, W, H - top);
+        return { W, H, scale };
+      };
+      let g = await paint(0);
+      if (mark) {
+        let B = copyBlockLayout(mctx, fam, o, g.scale), at = findBlankSpot(ctx, g.W, g.H, B.w, B.h, g.scale);
+        if (!at) { // ไม่มีที่ว่างพอ → เพิ่มแถบว่างเหนือหน้า แล้ววางในแถบ (ชิดขวา)
+          g = await paint((B.h / g.scale) + 16); B = copyBlockLayout(mctx, fam, o, g.scale); padded++;
+          at = { x: Math.round(g.W - 28 * g.scale - B.w), y: Math.round(8 * g.scale) };
+        }
+        if (o.gray) toGray(ctx, g.W, g.H);
+        drawCopyBlock(ctx, B, o, at.x, at.y);
+      } else if (o.gray) toGray(ctx, g.W, g.H);
+      return { w: wPt, h: g.H / g.scale, jpeg: await jpegOf(canvas, q), iw: g.W, ih: g.H };
+    };
+    for (let fi = 0; fi < files.length; fi++) {
+      const f = files[fi], tag = files.length > 1 ? `ไฟล์ ${fi + 1}/${files.length} · ` : '';
+      if (isPdf(f)) {
+        let doc;
+        try { doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise; }
+        catch (e) { throw new Error(e?.name === 'PasswordException' ? `“${f.name}” ใส่รหัสผ่านไว้ — ถอดรหัสก่อนแล้วเลือกใหม่` : `เปิด “${f.name}” ไม่ได้ (ไฟล์เสียหรือไม่ใช่ PDF)`); }
+        try {
+          for (let p = 1; p <= doc.numPages; p++) {
+            if (o.cancelled?.()) throw new Error('ยกเลิกแล้ว');
+            say(`${tag}หน้า ${p}/${doc.numPages}`);
+            const page = await doc.getPage(p), v1 = page.getViewport({ scale: 1 });
+            out.push(await emit(async (scale, top) => { await page.render({ canvasContext: ctx, viewport: page.getViewport({ scale }), transform: [1, 0, 0, 1, 0, top] }).promise; }, v1.width, v1.height));
+            page.cleanup(); await tick();
+          }
+        } finally { doc.destroy?.(); }
+      } else {
+        say(`${tag}รูปภาพ`);
+        let bmp;
+        try { bmp = await createImageBitmap(f); } catch { throw new Error(`เปิด “${f.name}” ไม่ได้ — ไม่ใช่ไฟล์ PDF หรือรูปที่รองรับ`); }
+        const land = bmp.width > bmp.height, wPt = land ? A4[1] : A4[0], hPt = land ? A4[0] : A4[1];
+        out.push(await emit(async (scale, top, W, availH) => {
+          const k = Math.min(W / bmp.width, availH / bmp.height), dw = bmp.width * k, dh = bmp.height * k;
+          ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bmp, (W - dw) / 2, top + (availH - dh) / 2, dw, dh);
+        }, wPt, hPt));
+        bmp.close?.(); await tick();
+      }
+    }
+    const pdf = buildPdfFromJpegs(out, { title: o.label || 'สำเนาถูกต้อง' });
+    const blob = new Blob([pdf], { type: 'application/pdf' });
+    return { blob, pages: out.length, size: blob.size, padded };
+  } finally { canvas.width = canvas.height = 0; }
+}
+
 /** จำนวนหน้าของไฟล์ (PDF = จำนวนหน้า · รูป = 1) */
 export async function pageCount(file) {
   if (!isPdf(file)) return 1;

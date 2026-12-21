@@ -1006,6 +1006,39 @@ function witnessSummonsPanel() {
   </div>`;
 }
 
+// ---------- ชุดต้นฉบับ + สำเนา: ป้ายการใช้ของแต่ละชุด (พิมพ์มุมซ้ายบนของเอกสาร) ----------
+export const COPY_USE_CHOICES = ['ยื่นศาล', 'สำเนาให้อีกฝ่าย', 'รับกลับ'];
+const copyCount = (c) => Math.max(0, Math.min(20, parseInt(String(c?.copies || '').replace(/[^\d]/g, ''), 10) || 0));
+/** ป้ายการใช้ [ต้นฉบับ, สำเนาชุดที่ 1, …] — ค่าที่ผู้ใช้เลือก/กรอก (options.copyUse) ; ยังไม่เลือก = ต้นฉบับ “ยื่นศาล” · สำเนา “สำเนาให้อีกฝ่าย” · สำเนาชุดสุดท้าย (เมื่อมีตั้งแต่ ๒ ชุด) “รับกลับ” ; '-' = ไม่พิมพ์ */
+export function copyUses(c, n = copyCount(c)) {
+  const saved = Array.isArray(c?.options?.copyUse) ? c.options.copyUse : [];
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const v = saved[i];
+    if (v === '-') return '';
+    if (v === '…') return ''; // เลือก “กรอกเอง” แต่ยังไม่พิมพ์ข้อความ
+    if (typeof v === 'string' && v.trim()) return v.trim();
+    return i === 0 ? COPY_USE_CHOICES[0] : (n >= 2 && i === n ? COPY_USE_CHOICES[2] : COPY_USE_CHOICES[1]);
+  });
+}
+function copyUseRows(c) {
+  const n = copyCount(c); if (!n) return '';
+  const use = copyUses(c, n), saved = Array.isArray(c.options?.copyUse) ? c.options.copyUse : [];
+  const row = (i) => {
+    const raw = typeof saved[i] === 'string' ? saved[i] : '', v = raw === '…' ? '…' : use[i], none = raw === '-', custom = !!raw && !none && !COPY_USE_CHOICES.includes(raw);
+    const sel = none ? '-' : custom ? '*' : v;
+    return `<div class="dl-use-row"><span class="dl-use-l">${i === 0 ? 'ต้นฉบับ' : `สำเนาชุดที่ ${toThaiDigits(String(i))}`}</span>
+      <select data-onchange="copyUseSet" data-i="${i}" aria-label="การใช้ของ${i === 0 ? 'ต้นฉบับ' : `สำเนาชุดที่ ${i}`}">${COPY_USE_CHOICES.map((x) => `<option value="${esc(x)}" ${sel === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="*" ${sel === '*' ? 'selected' : ''}>กรอกเอง…</option><option value="-" ${sel === '-' ? 'selected' : ''}>ไม่พิมพ์</option></select>
+      ${custom ? `<input type="text" value="${esc(v === '…' ? '' : v)}" placeholder="พิมพ์ข้อความที่จะขึ้นในเอกสาร" data-onchange="copyUseText" data-i="${i}" autocomplete="off" aria-label="ข้อความกรอกเอง">` : ''}</div>`;
+  };
+  return `<div class="dl-use" role="group" aria-label="การใช้ของแต่ละชุด"><p class="hint">แต่ละชุดใช้ทำอะไร — ข้อความนี้พิมพ์ใต้ชื่อเอกสารของชุดนั้น เหนือคำว่า “สำเนาถูกต้อง” · ต้นฉบับ (ฉบับยื่นศาล) และชุดที่เลือก “ยื่นศาล” ไม่พิมพ์คำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ</p>${Array.from({ length: n }, (_, i) => row(i + 1)).join('')}</div>`;
+}
+const setCopyUse = (i, v) => {
+  const o = (S.c.options ||= {}), n = copyCount(S.c), arr = Array.from({ length: n + 1 }, (_, k) => (Array.isArray(o.copyUse) ? o.copyUse[k] : '') || '');
+  arr[i] = v; o.copyUse = arr; hooks.changed();
+};
+actions.copyUseSet = (el) => { setCopyUse(+el.dataset.i, el.value === '*' ? '…' : el.value); rerender(); };
+actions.copyUseText = (el) => { setCopyUse(+el.dataset.i, el.value.trim() || '…'); };
+
 /** กล่อง “คำร้องขอให้ศาลออกหมายเรียกพยาน”: สร้างอัตโนมัติจากพยานที่ขอให้ศาลออกหมาย (บุคคล/เอกสาร/วัตถุ) พร้อมวิธีส่ง */
 function witnessRequestPanel() {
   const c = S.c, on = c.docs.witnessRequest !== false;
@@ -2019,6 +2052,10 @@ function tabExport() {
     <div class="dl-main"><div class="btn-group"><button class="btn primary" data-act="printAll">${ix('print')}<span>ดู PDF ทั้งชุด</span></button>
       <button class="btn outline" data-act="dlWordAll">${ix('fileText')}<span>Word ทั้งชุด</span></button>
       <button class="btn outline" data-act="goTab" data-tab="files">${ix('folder')}<span>zip ทั้งคดี</span></button></div>
+      <div class="dl-copies"><label class="dl-copies-n"><span>สำเนา</span><input type="number" min="0" max="20" inputmode="numeric" data-bind="copies" data-rerender="1" value="${esc(String(c.copies ?? ''))}" aria-label="จำนวนสำเนา (ชุด)"><span>ชุด</span></label>
+        <button class="btn outline" data-act="printCopies">${ix('print')}<span>สร้าง PDF ต้นฉบับ + สำเนา</span></button></div>
+      ${copyUseRows(c)}
+      <p class="hint">PDF ต้นฉบับ + สำเนา: แต่ละฉบับตามด้วยสำเนาตามจำนวนที่ระบุ ต้นฉบับไม่มีข้อความเพิ่ม · สำเนามี “สำเนาถูกต้อง” ใต้ชื่อเอกสาร (หน้าถัดไปอยู่มุมซ้ายบน) เว้นที่ไว้ให้เซ็น · หมายนัด/หมายเรียกไม่มีสำเนา · คำขอท้ายฟ้องต่อท้ายคำฟ้องเสมอ (ทั้งต้นฉบับและสำเนา) · จำนวนนี้คือ “สำเนาคำฟ้องที่ยื่นมาด้วย” ในคำขอท้ายฟ้อง</p>
       <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
     <div class="dl-sub">แยกทีละฉบับ ตามลำดับในชุด</div>
     <p class="hint dl-order-hint">กดลูกศรเพื่อเลื่อนลำดับก่อนหลัง — ลำดับนี้ใช้กับเลขหน้าชุด ไฟล์รวม และหมายเลขในรายการ</p>

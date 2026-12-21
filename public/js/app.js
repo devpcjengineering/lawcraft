@@ -1,6 +1,6 @@
 // หลังบ้าน: ระบบร่างคำฟ้อง — เมนูซ้ายเลือกเอกสาร ฟอร์มกลาง ตัวอย่างเอกสารขวา, บันทึกอัตโนมัติ, ออกเอกสาร
 import { S, esc, actions, hooks, getPath, setPath } from './store.js';
-import { NAV, TABS, postFilingState } from './tabs.js';
+import { NAV, TABS, postFilingState, copyUses, COPY_USE_CHOICES } from './tabs.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
 import { buildDocuments, movedDocItemOrder, alwaysDuplexDoc } from '/shared/docs.js';
@@ -893,10 +893,32 @@ async function guardExport() {
 /** iPhone/iPad (รวม iPad ที่รายงานตัวเป็น Mac): การพิมพ์หน้าเว็บของ Safari ปิดขอบกระดาษ/ข้อความท้ายหน้าไม่ได้ */
 const printsAsPdf = (nav = navigator) => /iPad|iPhone|iPod/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
 
-async function viewDocs(docs, title) {
+async function viewDocs(docs, title, copyFlags = null) {
   await documentFontsReady();
+  // copyFlags (ชุดต้นฉบับ + สำเนา): ฉบับที่เป็นสำเนา พิมพ์ “สำเนาถูกต้อง” มุมซ้ายบนทุกแผ่น และทุกฉบับเริ่มแผ่นใหม่เสมอ (เติมแผ่นเปล่าท้ายฉบับหน้าคี่)
+  // copyFlags[i] = { copy: เป็นสำเนา, use: ป้ายการใช้ (ยื่นศาล / สำเนาให้อีกฝ่าย / รับกลับ / กรอกเอง) } หรือ null = ไม่พิมพ์อะไร
+  // แผ่นแรกของฉบับที่มีหัวแบบฟอร์ม + บล็อกศาล: ป้ายอยู่ใต้ชื่อเอกสาร (เช่น ใต้ “คำฟ้อง”) เรียง ป้ายการใช้ → สำเนาถูกต้อง → ลายเซ็น/เส้นลงชื่อ ; แผ่นอื่น (และฉบับที่ไม่มีที่ว่างใต้ชื่อ เช่น คำขอท้ายฟ้อง) = มุมซ้ายบน
+  const markCopy = (h, f) => {
+    const copy = !!f?.copy, use = String(f?.use || '').trim();
+    if (!copy && !use) return h;
+    const tpl = document.createElement('template'); tpl.innerHTML = h;
+    [...tpl.content.querySelectorAll('section.sheet:not(.blank)')].forEach((sec, i) => {
+      const el = document.createElement('div'), tl = i === 0 && sec.querySelector('.court') ? sec.querySelector('.top-l') : null;
+      if (tl) {
+        el.className = 'cpy-mark in-top';
+        el.innerHTML = `<div class="cpy-mark-in">${use ? `<span>${esc(use)}</span>` : ''}${copy ? '<b>สำเนาถูกต้อง</b>' : ''}</div>`; // ใต้ “สำเนาถูกต้อง” เว้นว่างไว้ให้เซ็นด้วยปากกา (ไม่พิมพ์ “ลงชื่อ ……”)
+        tl.appendChild(el);
+      } else {
+        el.className = 'cpy-mark';
+        el.innerHTML = copy ? `สำเนาถูกต้อง${use ? `<span>${esc(use)}</span>` : ''}` : esc(use);
+        sec.insertBefore(el, sec.firstChild);
+      }
+    });
+    return tpl.innerHTML;
+  };
+  const sheetsOf = (doc) => joinSheets(docs.map((d, i) => markCopy(paginateHtml(docHtml(d, S.data.layout), doc ? { doc } : {}), copyFlags?.[i])), copyFlags ? true : S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
   // พิมพ์หลายฉบับ: เอกสารหน้าคี่เติมแผ่นเปล่าปิดท้าย (ยกเว้นฉบับสุดท้าย) ให้พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่ — ปิดได้ที่ตัวเลือกในหน้าออกเอกสาร
-  const html = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
+  const html = sheetsOf();
   const win = window.open('', '_blank');
   if (!win) return alertBox('โปรดอนุญาต Pop-up ของเบราว์เซอร์ แล้วกดอีกครั้งเพื่อเปิดเอกสารในแท็บใหม่', { title: 'เปิดเอกสารไม่ได้', tone: 'warn' });
   // iPhone/iPad: Safari สั่งพิมพ์หน้าเว็บแล้วใส่ขอบกระดาษกับข้อความท้ายหน้า (ที่อยู่เว็บ วันที่ เลขหน้า) เองเสมอ — @page margin:0 ไม่มีผล
@@ -906,7 +928,7 @@ async function viewDocs(docs, title) {
     win.document.close();
     try {
       const { buildPdf } = await import('./pdf-export.js');
-      const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
+      const repaginate = (doc) => sheetsOf(doc);
       const blob = await buildPdf(html, { title, repaginate, onProgress: (done, total) => { try { win.document.getElementById('m').textContent = `กำลังสร้าง PDF… ${done}/${total} แผ่น`; } catch { /* แท็บถูกปิด */ } } });
       win.location.replace(URL.createObjectURL(blob));
       return;
@@ -923,7 +945,7 @@ async function viewDocs(docs, title) {
   setTimeout(() => {
     if (!win || win.closed) return;
     // หน้าต่างพิมพ์ตัดบรรทัดไม่ตรงกับที่วัด → แบ่งหน้าใหม่โดยวัดในหน้าต่างนี้เอง (กันบรรทัดทับกัน/หาย)
-    try { if (sheetsDrift(win.document.body)) win.document.body.innerHTML = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc: win.document })), S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc)); } catch (e) { console.warn('viewDocs: แบ่งหน้าใหม่ไม่สำเร็จ', e); }
+    try { if (sheetsDrift(win.document.body)) win.document.body.innerHTML = sheetsOf(win.document); } catch (e) { console.warn('viewDocs: แบ่งหน้าใหม่ไม่สำเร็จ', e); }
     win.focus(); win.print();
   }, 500);
 }
@@ -933,6 +955,30 @@ share.bind({
   guard: guardExport,
   flush: async () => { clearTimeout(saveTimer); if (savePending && S.c) await doSave(); },
 });
+/**
+ * ชุดต้นฉบับ + สำเนา (PDF เดียว): แต่ละฉบับ = ต้นฉบับ ตามด้วยสำเนาตามจำนวนที่ระบุ (c.copies)
+ *  - หมายนัด/หมายเรียก (summons, witnessSummons-*) ไม่มีสำเนา — ออกฉบับเดียว
+ *  - คำขอท้ายฟ้อง + เอกสารแนบท้ายคำฟ้อง ไม่ทำสำเนาแยก — ต่อท้ายคำฟ้องเสมอ ทั้งต้นฉบับและสำเนาทุกชุด
+ */
+const NO_COPY_DOC = (d) => d.id === 'summons' || /^witnessSummons-/.test(d.id);
+const COMPLAINT_TAIL = (d) => d.id === 'prayer' || d.id === 'attachment';
+actions.printCopies = async () => {
+  if (!(await guardExport())) return;
+  const n = Math.max(0, Math.min(20, parseInt(String(S.c.copies || '').replace(/[^\d]/g, ''), 10) || 0));
+  if (!n) return alertBox('ระบุจำนวนสำเนาก่อน (ช่อง “สำเนา … ชุด”)', { title: 'ยังไม่ระบุจำนวนสำเนา', tone: 'warn' });
+  const all = currentDocs(), hasComplaint = all.some((d) => d.id === 'complaint'), tail = hasComplaint ? all.filter(COMPLAINT_TAIL) : [];
+  const docs = [], flags = [];
+  const push = (d, f) => { docs.push(d); flags.push(f); };
+  const use = copyUses(S.c, n); // [ต้นฉบับ, สำเนาชุดที่ 1, …]
+  for (const d of all) {
+    if (hasComplaint && COMPLAINT_TAIL(d)) continue; // ไปกับคำฟ้อง
+    const unit = d.id === 'complaint' ? [d, ...tail] : [d];
+    if (NO_COPY_DOC(d)) { unit.forEach((x) => push(x, null)); continue; }
+    unit.forEach((x) => push(x, null)); // ต้นฉบับ = ฉบับยื่นศาล: ไม่มีคำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ
+    for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, use[i] === COPY_USE_CHOICES[0] ? null : { copy: true, use: use[i] })); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน
+  }
+  viewDocs(docs, `ชุดเอกสาร ต้นฉบับ + สำเนา ${n} ชุด`, flags);
+};
 actions.printAll = async () => { if (await guardExport()) viewDocs(currentDocs(), 'ชุดเอกสารทั้งหมด'); };
 actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id === el.dataset.id); if (d.length && await guardExport()) viewDocs(d, d[0].title); };
 /** ดาวน์โหลด Word (.docx) — ทีละฉบับ หรือทั้งชุดในไฟล์เดียว */
