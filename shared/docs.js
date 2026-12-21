@@ -542,7 +542,7 @@ function prayerDoc(c, idx) {
     );
   }
   if (prayers.length) {
-    prayers.forEach((x, i) => blocks.push(p([t(`${i + 1}. `), ...resolveRuns(x.text, c, idx)], { indent: 3, justify: true, hang: 0.9 })));
+    prayers.forEach((x, i) => blocks.push(p([t(`${i + 1}. `), ...resolveRuns(x.text, c, idx)], { indent: 3, justify: true, hang: 0.9, hangNum: true })));
   } else {
     for (let i = 1; i <= 4; i++) blocks.push(p([t(`${i}. `), dots(60)], { indent: 3 }));
   }

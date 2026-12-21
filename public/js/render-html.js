@@ -127,7 +127,10 @@ function blockHtml(b, doc, L) {
       const tail = b.tailFill ? '<span class="tail-dots" aria-hidden="true"><span></span></span>' : '';
       const body = b.fillEdge
         ? `${ind}<span class="edge-run">${runsHtml(b.runs, { fillEdge: true })}</span>${tail}`
-        : `${ind}${runsHtml(b.runs)}${tail}`;
+        : b.hang && b.hangNum && b.runs?.length > 1
+          // เลขข้ออยู่ในช่องกว้างเท่าระยะแขวน → ข้อความบรรทัดแรกเริ่มตรงกับบรรทัดที่ขึ้นใหม่พอดี
+          ? `<span class="hang-n" style="display:inline-block;width:${b.hang}cm;text-indent:0">${runsHtml([b.runs[0]])}</span>${runsHtml(b.runs.slice(1))}${tail}`
+          : `${ind}${runsHtml(b.runs)}${tail}`;
       return `<p class="${cls.join(' ')}" style="${st.join(';')}">${body}</p>`;
     }
     case 'center':
