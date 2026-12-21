@@ -68,7 +68,8 @@ function caseNoPair(label, kind, ph) {
 const trackSt = () => { if (!S.ui.track || S.ui.track.id !== S.c.id) S.ui.track = { id: S.c.id, busy: false, err: '', data: null }; return S.ui.track; };
 function courtTrackPanel() {
   const c = S.c, t = trackSt(), ready = !!(String(c.court || '').trim() && String(c.caseNoBlack || '').trim());
-  const today = new Date().toISOString().slice(0, 10), d = t.data;
+  const today = new Date().toISOString().slice(0, 10), d = t.data || (c.courtTrack?.hearings ? c.courtTrack : null); // ผลที่ค้นไว้ล่าสุดบันทึกอยู่ในคดี (c.courtTrack)
+  const savedAt = d?.at ? new Date(d.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '';
   const next = d?.hearings?.find((h) => h.iso && h.iso >= today);
   const row = (h, i) => {
     const cur = h.iso && h.iso === c.hearing?.date && (!c.hearing?.time || !h.time || c.hearing.time === h.time);
@@ -82,8 +83,8 @@ function courtTrackPanel() {
     <p class="hint panel-note">ดึงรายการนัดจากระบบติดตามสำนวนคดีของศาลยุติธรรม (cios.coj.go.th) ด้วย <b>ศาล + เลขคดีดำ + ปี</b> ของสำนวนนี้ — ส่งออกไปเฉพาะสามค่านี้ ไม่ส่งข้อมูลอื่นของคดี${ready ? '' : ' · <b>กรอกศาลและเลขคดีดำก่อน</b>จึงค้นหาได้'}</p>
     ${t.err ? `<p class="lf-missing" role="alert">${esc(t.err)}</p>` : ''}
     ${!d ? '' : !d.found ? `<p class="hint">ไม่พบคดี ${esc(d.caseNo)} ที่${esc(d.court)} ในระบบศาล — ตรวจอักษรย่อ เลขคดี ปี และศาลอีกครั้ง</p>`
-    : `${info ? `<p class="hint ct-info">${info}</p>` : ''}${d.hearings.length ? `<ul class="rows ct-rows">${d.hearings.map(row).join('')}</ul>` : '<p class="hint">ระบบศาลยังไม่มีรายการนัดของคดีนี้</p>'}
-      <p class="hint">กด “ใช้เป็นวันนัด” เพื่อใส่วันและเวลาลงช่องวันนัดของสำนวน (ใช้ในหมายเรียกพยานและคำร้อง) · ข้อมูลมาจากระบบศาล ณ เวลาที่ค้นหา ควรตรวจกับรายงานกระบวนพิจารณาอีกครั้ง</p>`}</div>`;
+    : `${savedAt ? `<p class="hint ct-info"><span class="pill ok">บันทึกไว้ในคดีแล้ว</span> ค้นล่าสุดเมื่อ ${esc(savedAt)} · ${d.hearings.length} นัด</p>` : ''}${info ? `<p class="hint ct-info">${info}</p>` : ''}${d.hearings.length ? `<ul class="rows ct-rows">${d.hearings.map(row).join('')}</ul>` : '<p class="hint">ระบบศาลยังไม่มีรายการนัดของคดีนี้</p>'}
+      <p class="hint">ใช้เป็นวันนัด เพื่อใส่วันและเวลา“ใช้เป็นวันนัด” เพื่อใส่วันและเวลาลงช่องวันนัดของสำนวน (ใช้ในหมายเรียกพยานและคำร้อง) · ข้อมูลมาจากระบบศาล ณ เวลาที่ค้นหา ควรตรวจกับรายงานกระบวนพิจารณาอีกครั้ง</p>`}</div>`;
 }
 actions.courtTrack = async () => {
   const t = trackSt(), c = S.c;
@@ -100,11 +101,12 @@ actions.courtTrack = async () => {
     if (S.c?.id !== t.id) return;
     if (!res.ok) { t.err = data.error || 'ค้นหาวันนัดไม่สำเร็จ'; return; }
     t.data = data;
+    if (data.found) { S.c.courtTrack = { ...data, at: new Date().toISOString() }; t.data = S.c.courtTrack; hooks.changed(); hooks.toast(`บันทึกรายการนัด ${data.hearings.length} นัดไว้ในคดีแล้ว`, { type: 'success' }); } // เก็บทุกนัดไว้กับคดี — เปิดครั้งหน้าเห็นได้เลยไม่ต้องค้นใหม่
   } catch { t.err = 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่'; }
   finally { t.busy = false; rerender(); }
 };
 actions.courtTrackUse = (el) => {
-  const h = trackSt().data?.hearings?.[+el.dataset.i];
+  const h = (trackSt().data || S.c.courtTrack)?.hearings?.[+el.dataset.i];
   if (!h?.iso) return;
   S.c.hearing = { ...(S.c.hearing || {}), date: h.iso, time: h.time || S.c.hearing?.time || '' };
   hooks.changed(); rerender();
@@ -404,7 +406,7 @@ function addressBookPanel() {
   const body = all.length
     ? `<div class="book-search"><input type="search" id="pb-q" data-oninput="setPbQ" value="${esc(S.ui.pbQ || '')}" placeholder="ค้นหาชื่อ / เลขบัตร / จังหวัด" aria-label="ค้นหาในสมุดรายชื่อ"></div>
       <div class="book-list">${list.map(row).join('') || '<div class="empty">ไม่พบรายการ</div>'}</div>`
-    : '<p class="hint book-none">ยังไม่มีรายการ — กด “จัดการสมุดรายชื่อ” เพื่อเพิ่มบุคคลได้เลย หรือกรอกในการ์ดคู่ความแล้วกด “บันทึกลงสมุดรายชื่อ”</p>';
+    : '<p class="hint book-none">ยังไม่มีรายการ — ใช้เป็นวันนัด เพื่อใส่วันและเวลา“จัดการสมุดรายชื่อ” เพื่อเพิ่มบุคคลได้เลย หรือกรอกในการ์ดคู่ความแล้วใช้เป็นวันนัด เพื่อใส่วันและเวลา“บันทึกลงสมุดรายชื่อ”</p>';
   return disclose('book', `<span class="book-ico" aria-hidden="true">${icon('bookmark', { size: 18 })}</span><b>สมุดรายชื่อ</b><span class="hint">${all.length} รายการ · เลือกเป็นโจทก์/จำเลยได้ทันที</span>`, body + `<div class="book-more"><button type="button" class="btn sm outline" data-act="openBook">${icon('users', { size: 15 })}จัดการสมุดรายชื่อ — เพิ่มบุคคล/ทนายโดยตรง</button></div>`, { cls: 'book', open: false });
 }
 
@@ -427,7 +429,7 @@ function tabParties() {
   const single = singleSided(c);
   const multi = !defSide && (pl.length > 1 || df.length > 1);
   const side = (title, list, role) => `<h3 class="sec-h">${esc(title)} <span class="cnt">${list.length} คน</span></h3>
-    ${list.length ? list.map((p) => partyCard(p, c.parties.indexOf(p))).join('') : emptyBox(`ยังไม่มี${esc(title)} — กด “เพิ่ม${esc(title)}”`, 'user')}`;
+    ${list.length ? list.map((p) => partyCard(p, c.parties.indexOf(p))).join('') : emptyBox(`ยังไม่มี${esc(title)} — ใช้เป็นวันนัด เพื่อใส่วันและเวลา“เพิ่ม${esc(title)}”`, 'user')}`;
   return `
   ${pageHead('คู่ความ', defSide ? `ฝั่ง${esc(B || 'จำเลย')}: ระบุชื่อ${esc(A)}แค่ชื่อพอ · ข้อมูล${esc(B || 'จำเลย')}กรอกละเอียด (ที่อยู่ เลขประจำตัว ฯลฯ)` : `ระบุ${esc(A)}${single ? '' : `และ${esc(B)}`} ระบบนำไปเติมทุกแบบฟอร์มให้`)}
   ${partyPresetPanel(c)}
@@ -711,7 +713,7 @@ function tabCharges() {
       <label class="f s6"><span>บทมาตรา (ข้อความเต็ม)</span><input type="text" id="cust-sec" placeholder="เช่น พ.ร.บ.… พ.ศ.… มาตรา …"></label>
       <div class="f s12"><div><button class="btn outline" data-act="addCustomCharge">${icon('plus', { size: 16 })}เพิ่ม</button></div></div>`)}</div>
   <h3 class="sec-h">ข้อหาที่เลือก <span class="cnt">(${S.c.charges.length})</span></h3>
-  ${S.c.charges.length ? S.c.charges.map(chargeCard).join('') : emptyBox('ยังไม่ได้เลือกข้อหา — เลือกจากรายการด้านบนแล้วกด “เพิ่มข้อหานี้”', 'gavel')}
+  ${S.c.charges.length ? S.c.charges.map(chargeCard).join('') : emptyBox('ยังไม่ได้เลือกข้อหา — เลือกจากรายการด้านบนแล้วใช้เป็นวันนัด เพื่อใส่วันและเวลา“เพิ่มข้อหานี้”', 'gavel')}
   <div class="panel spaced"><h3>ข้อความในคำฟ้อง</h3>
     ${field('ข้อหาหรือฐานความผิดที่จะแสดงในคำฟ้อง (เว้นว่าง = ใช้ชื่อข้อหาที่เลือก)', 'chargeText', { cls: 's12', type: 'textarea', rows: 3, ph: chargeNamesText(S.c, S.idx) || 'เช่น แจ้งข้อความอันเป็นเท็จแก่เจ้าพนักงาน เพื่อจะแกล้งให้ผู้อื่นต้องรับโทษ', hint: 'ตัวอย่างศาลมักเขียนข้อความเต็มของฐานความผิด ไม่ใช่ชื่อย่อ' })}
     ${S.c.charges.length ? `<p class="hint">บทมาตราที่จะปรากฏในคำขอท้ายฟ้อง: <b>${esc(chargeSectionsText(S.c, S.idx))}</b></p>` : ''}
@@ -797,7 +799,7 @@ const snippetById = (id) => (S.data.procedure.snippets || []).find((s) => s.id =
 // ===================== 5) ข้อเท็จจริง =====================
 const listOf = (key) => key.split('.').reduce((o, k) => o[k], S.c);
 
-function itemEditor(listKey, label, emptyMsg = 'ยังไม่มีรายการ — เลือกข้อหาเพื่อเติมร่างอัตโนมัติ หรือกด “เพิ่ม”') {
+function itemEditor(listKey, label, emptyMsg = 'ยังไม่มีรายการ — เลือกข้อหาเพื่อเติมร่างอัตโนมัติ หรือใช้เป็นวันนัด เพื่อใส่วันและเวลา“เพิ่ม”') {
   const list = listOf(listKey);
   if (!list.length) return emptyBox(emptyMsg, 'list');
   return list.map((f, i) => `<div class="fact">
@@ -1031,7 +1033,7 @@ function witnessExtraPanel() {
     : extra.length ? `<ul class="rows">${witnessRounds(c).map((g) => `<li><span class="st-ico ok" aria-hidden="true">${icon('check', { size: 15 })}</span>
         <span class="r-main">บัญชีพยานเพิ่มเติม ครั้งที่ ${esc(g.label || '……')} · อันดับที่ ${g.rows[0].no}${g.rows.length > 1 ? `–${g.rows[g.rows.length - 1].no}` : ''}<span class="r-note">บัญชีเดิมมี ${base.length} อันดับ · ${g.rows.length} รายการในครั้งนี้ ลำดับนับต่อเนื่องกัน</span></span>
         <span class="r-act"><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(g.id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></span></li>`).join('')}</ul>`
-    : `<p class="hint wit-off">ยังไม่มีพยานเพิ่มเติม — กด “เพิ่มพยานเพิ่มเติม” ด้านบน หรือเปิดสวิตช์ในรายการพยาน</p>`}
+    : `<p class="hint wit-off">ยังไม่มีพยานเพิ่มเติม — ใช้เป็นวันนัด เพื่อใส่วันและเวลา“เพิ่มพยานเพิ่มเติม” ด้านบน หรือเปิดสวิตช์ในรายการพยาน</p>`}
   </div>`;
 }
 
@@ -1877,7 +1879,7 @@ function tabExtras() {
       <label class="f s8"><span>แม่แบบ</span><select id="set-tpl"><option value="">เลือกแม่แบบสัญญา…</option>${sets.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
       <div class="f s4 f-end"><button class="btn outline" data-act="useSettlementTpl">ใช้แม่แบบนี้</button></div>
       ${field('เรื่อง', 'settlement.subject', { cls: 's12', ph: 'เช่น ผิดสัญญากู้ยืมเงิน' })}`)}
-    <section class="grp"><div class="grp-t">ข้อตกลง</div>${itemEditor('settlement.clauses', 'ข้อ', 'ยังไม่มีข้อตกลง — เลือกแม่แบบด้านบน หรือกด “เพิ่มข้อตกลง”')}
+    <section class="grp"><div class="grp-t">ข้อตกลง</div>${itemEditor('settlement.clauses', 'ข้อ', 'ยังไม่มีข้อตกลง — เลือกแม่แบบด้านบน หรือใช้เป็นวันนัด เพื่อใส่วันและเวลา“เพิ่มข้อตกลง”')}
       <div class="toolbar foot"><button class="btn outline" data-act="addItem" data-list="settlement.clauses">${icon('plus', { size: 16 })}เพิ่มข้อตกลง</button></div></section>`)}
   ${appealPanel(c)}`;
 }
@@ -2082,7 +2084,7 @@ function tabExport() {
     <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div></div>` : '';
   const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
   const packTypes = DOC_TYPES.filter((d) => (d.key !== 'summons' || c.type === 'criminal') && !(filed && POST_FILING_KEYS.includes(d.key)) && !(sideOf(c) === 'defendant' && DEF_NO.includes(d.key)));
-  return `${pageHead('ออกเอกสาร', 'ตรวจความครบถ้วน เลือกชุดเอกสาร แล้วกด “ดู PDF” เพื่อตรวจหน้าตาเอกสารก่อน จากนั้นบันทึกเป็น PDF')}
+  return `${pageHead('ออกเอกสาร', 'ตรวจความครบถ้วน เลือกชุดเอกสาร แล้วใช้เป็นวันนัด เพื่อใส่วันและเวลา“ดู PDF” เพื่อตรวจหน้าตาเอกสารก่อน จากนั้นบันทึกเป็น PDF')}
   <div class="status-bar ${tone}" role="status"><span class="sb-ico" aria-hidden="true">${tone === 'ok' ? ix('checkCircle') : ix('alertCircle')}</span>
     <div class="sb-txt"><div class="big">${errs.length ? `${errs.length} จุดต้องแก้ก่อนยื่น` : warns.length ? `พร้อมออกเอกสาร — มี ${warns.length} ข้อควรตรวจ` : 'พร้อมออกเอกสาร'}</div>
     <div class="hint">เอกสารขั้นต่ำครบ ${reqOk} จาก ${req.length} รายการ</div></div></div>
@@ -2108,7 +2110,7 @@ function tabExport() {
       ${copyUseRows(c)}
       <button class="btn outline dl-copies-go" data-act="printCopies">${ix('print')}<span>สร้าง PDF ต้นฉบับ + สำเนา</span></button>
       <p class="hint">PDF ต้นฉบับ + สำเนา: ออกเฉพาะเอกสารที่ติ๊กไว้หน้าชื่อในรายการจัดลำดับด้านล่าง · แต่ละฉบับตามด้วยสำเนาตามจำนวนที่ระบุ ต้นฉบับไม่มีข้อความเพิ่ม · สำเนามี “สำเนาถูกต้อง” ใต้ชื่อเอกสาร เฉพาะหน้าแรกของแต่ละฉบับ เว้นที่ไว้ให้เซ็น · หมายนัด/หมายเรียกไม่มีสำเนา · คำขอท้ายฟ้องต่อท้ายคำฟ้องเสมอ (ทั้งต้นฉบับและสำเนา) · จำนวนนี้คือ “สำเนาคำฟ้องที่ยื่นมาด้วย” ในคำขอท้ายฟ้อง</p></div>
-      <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
+      <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วใช้เป็นวันนัด เพื่อใส่วันและเวลา“พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
     <div class="dl-sub">แยกทีละฉบับ ตามลำดับในชุด</div>
     <p class="hint dl-order-hint">กดลูกศรเพื่อเลื่อนลำดับก่อนหลัง — ลำดับนี้ใช้กับเลขหน้าชุด ไฟล์รวม และหมายเลขในรายการ</p>
     <div id="doclist"></div>
@@ -2122,7 +2124,7 @@ function tabRef() {
   const kinds = [['items', 'ข้อหา / มูลคดี'], ['sections', 'มาตราวิธีพิจารณา'], ['precedents', 'ฎีกา'], ['snippets', 'ข้อความสำเร็จรูป']];
   const LIMIT = 80;
   let html = '', total = 0, empty = 'ไม่พบรายการ';
-  // การ์ดผลลัพธ์: ป้ายมาตรา + ชื่อ + (ป้ายสถานะ) / เนื้อหา (ย่อไว้ กด “ดูทั้งหมด”) / ข้อมูลประกอบ
+  // การ์ดผลลัพธ์: ป้ายมาตรา + ชื่อ + (ป้ายสถานะ) / เนื้อหา (ย่อไว้ ใช้เป็นวันนัด เพื่อใส่วันและเวลา“ดูทั้งหมด”) / ข้อมูลประกอบ
   const card = ({ tag, title, flag = '', text = '', meta = '', extra = '' }) => `<article class="ref-item"><div class="ref-h">${tag ? `<span class="ref-tag">${esc(tag)}</span>` : ''}<b class="ref-t">${esc(title)}</b>${flag}</div>${text ? `<p class="ref-text">${esc(text)}</p>` : ''}${meta ? `<div class="ref-meta">${esc(meta)}</div>` : ''}${extra}${text.length > 220 ? `<button type="button" class="link-btn ref-more" data-act="toggleRef" aria-expanded="false">ดูทั้งหมด</button>` : ''}</article>`;
   if (S.ui.refKind === 'items') {
     const all = S.data.items.filter((it) => !q || `${it.section} ${it.name} ${it.category || ''} ${it.text || ''}`.toLowerCase().includes(q)); total = all.length;
@@ -2229,7 +2231,7 @@ async function runOfficerLookup(obj, a, quiet) {
     obj.officerFee = r.fee; obj.officerCourt = r.court; obj.officerRemark = r.remark;
     hooks.toast(`พบอัตราค่านำหมาย ${r.fee.toLocaleString('th-TH')} บาท (${r.court || 'ศาลปลายทาง'})`);
     rerender(); hooks.changed();
-  } catch (e) { hooks.toast('โหลดตารางอัตราค่านำหมายไม่สำเร็จ (เชื่อมต่อไม่ได้) — กด “คำนวณจากที่อยู่” ใหม่อีกครั้ง หรือกรอกอัตราเอง', { type: 'error', id: 'fee-net' }); }
+  } catch (e) { hooks.toast('โหลดตารางอัตราค่านำหมายไม่สำเร็จ (เชื่อมต่อไม่ได้) — ใช้เป็นวันนัด เพื่อใส่วันและเวลา“คำนวณจากที่อยู่” ใหม่อีกครั้ง หรือกรอกอัตราเอง', { type: 'error', id: 'fee-net' }); }
 }
 /** ช่องค่านำหมายเจ้าพนักงาน: ปุ่มคำนวณจากที่อยู่ + ช่องกรอกแก้ได้ + ศาล/หมายเหตุที่พบ ; เมื่อวิธีส่งเป็นเจ้าพนักงานครั้งแรกและที่อยู่ครบ จะค้นให้อัตโนมัติหนึ่งครั้ง */
 function officerFeeHtml(obj, a, bind, act, attrs) {
@@ -2237,7 +2239,7 @@ function officerFeeHtml(obj, a, bind, act, attrs) {
   if (obj && f === null && !officerAutoTried.has(obj) && a?.province && a?.district && a?.sub) { officerAutoTried.add(obj); setTimeout(() => runOfficerLookup(obj, a, true), 0); }
   return `<div class="fee-off"><button type="button" class="btn sm outline" data-act="${act}" ${attrs}>คำนวณจากที่อยู่</button>
     <label class="fee-amt"><span>ค่านำหมาย (บาท)</span><input type="number" min="0" step="1" inputmode="numeric" data-bind="${bind}.officerFee" data-rerender="1" value="${f === null ? '' : f}" placeholder="กรอกเอง" aria-label="ค่านำหมายเจ้าพนักงาน (บาท)"></label>
-    <small class="hint">${f === null ? 'ยังไม่ทราบอัตราของศาลปลายทาง — กด “คำนวณจากที่อยู่” หรือกรอกเอง (ไม่นับรวมในยอดจนกว่าจะทราบ)' : `${court ? esc(court) + ' · ' : ''}อัตรา ${f.toLocaleString('th-TH')} บาท${rem ? ` · <span title="${esc(rem)}">${esc(rem.length > 110 ? rem.slice(0, 110) + '…' : rem)}</span>` : ''}`}</small></div>`;
+    <small class="hint">${f === null ? 'ยังไม่ทราบอัตราของศาลปลายทาง — ใช้เป็นวันนัด เพื่อใส่วันและเวลา“คำนวณจากที่อยู่” หรือกรอกเอง (ไม่นับรวมในยอดจนกว่าจะทราบ)' : `${court ? esc(court) + ' · ' : ''}อัตรา ${f.toLocaleString('th-TH')} บาท${rem ? ` · <span title="${esc(rem)}">${esc(rem.length > 110 ? rem.slice(0, 110) + '…' : rem)}</span>` : ''}`}</small></div>`;
 }
 actions.calcOfficerFee = (el) => { const p = S.c.parties[+el.dataset.i]; return runOfficerLookup(p, p?.address, false); };
 actions.calcWitnessFee = (el) => { const w = S.c.witnesses[+el.dataset.i]; return runOfficerLookup(w, w?.addr, false); };
@@ -2487,7 +2489,7 @@ actions.setLayoutVal = (el) => {
   hooks.layoutLive(); // เลื่อนตามทันทีโดยไม่ต้องเรนเดอร์เอกสารใหม่
 };
 actions.resetLayoutKey = (el) => { delete layoutTarget()[el.dataset.k]; S.ui.layoutDirty = true; rerender(); hooks.layoutLive(); };
-/** รีเซ็ตทีละกลุ่ม: ลบเฉพาะคีย์ของกลุ่มนั้นจากค่าที่ปรับไว้ (ยังไม่บันทึกจนกว่าจะกด “บันทึกการจัดหน้า”) */
+/** รีเซ็ตทีละกลุ่ม: ลบเฉพาะคีย์ของกลุ่มนั้นจากค่าที่ปรับไว้ (ยังไม่บันทึกจนกว่าจะใช้เป็นวันนัด เพื่อใส่วันและเวลา“บันทึกการจัดหน้า”) */
 actions.resetLayoutGroup = (el) => {
   const g = LAYOUT_GROUPS[+el.dataset.g];
   if (!g) return;
