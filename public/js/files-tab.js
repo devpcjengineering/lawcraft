@@ -245,10 +245,12 @@ export function tabFiles() {
   ${copyHtml()}
   <div class="panel lf-run"><div class="toolbar lf-run-acts">
     <button type="button" class="btn primary" data-act="lfStampAll"${st.busy || !todo ? ' disabled' : ''}>${icon('check', { size: 16 })}<span>${todo ? `ประทับทั้งหมด (${T(todo)})` : 'ประทับครบแล้ว'}</span></button>
-    <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="ev"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: ไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>รวมพยานหมาย ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>
-    <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="all"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: บัญชีพยาน ต่อด้วยไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>${sideOf(S.c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} + พยานหมาย ${esc(prefix())} ทั้งหมด (PDF เดียว)</span></button>
-    <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ดาวน์โหลดทั้งหมด (zip)</span></button>
     ${st.busy ? '<button type="button" class="btn ghost" data-act="lfCancel">หยุด</button>' : ''}</div>
+    <div class="lf-run-cap">ดาวน์โหลด</div>
+    <div class="lf-run-grid">
+    <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="ev"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: ไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>พยานหมาย ${esc(prefix())} ทั้งหมด (PDF)</span></button>
+    <button type="button" class="btn outline" data-act="lfWitBundle" data-mode="all"${st.busy ? ' disabled' : ''} title="PDF ไฟล์เดียว: บัญชีพยาน ต่อด้วยไฟล์พยานเอกสาร/วัตถุที่ประทับแล้วทุกหมายเลข">${icon('download', { size: 16 })}<span>${sideOf(S.c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'} + พยานหมาย ${esc(prefix())} (PDF)</span></button>
+    <button type="button" class="btn outline" data-act="lfZip"${st.busy ? ' disabled' : ''}>${icon('download', { size: 16 })}<span>ทั้งคดี (zip)</span></button></div>
     <label class="chk lf-evblank"><input type="checkbox" data-onchange="lfEvBlank" ${evBlank() ? 'checked' : ''}><span>PDF รวม: ใส่แผ่นเปล่าหน้าหลังให้ไฟล์พยานหมาย ${esc(prefix())} ที่มีจำนวนหน้าคี่ (พิมพ์หน้า-หลังแล้วหมายเลขถัดไปขึ้นแผ่นใหม่) — บัญชีพยานใส่ให้เสมอ</span></label>
     <p class="hint lf-msg" role="status" aria-live="polite">${esc(st.busy)}</p>
     ${(() => { const miss = evidenceRows(S.c).filter((r) => !slotFiles(`w:${r.id}`).length); return miss.length ? `<p class="lf-missing">ยังไม่มีไฟล์: ${miss.map((r) => esc(evidenceNumber(rowPrefix(prefix(), r), r.no))).join(', ')} — zip จะลงรายการไว้ในสารบัญ</p>` : ''; })()}

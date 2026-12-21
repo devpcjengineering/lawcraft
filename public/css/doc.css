@@ -242,11 +242,11 @@
 /* ---------- แผ่น A4 ที่แบ่งหน้าแล้ว (js/paginate.js) ---------- */
 .page.sheet { padding: 0; height: 297mm; min-height: 0; overflow: hidden; position: relative; }
 /* ชุดสำเนา: “สำเนาถูกต้อง” มุมซ้ายบนของทุกแผ่น (เหนือเนื้อหา ในขอบกระดาษ) */
-.page.sheet > .cpy-mark { position: absolute; top: 4mm; left: 10mm; z-index: 5; font-family: 'THSarabunIT9', sans-serif; font-size: 16pt; font-weight: 700; line-height: 1.05; color: #000; white-space: nowrap; text-decoration: none; border: 0; }
+.page.sheet > .cpy-mark { position: absolute; top: 4mm; left: 10mm; z-index: 5; font-family: 'THSarabunIT9', sans-serif; font-size: 16pt; font-weight: 700; line-height: 1.05; color: #000; white-space: nowrap; text-decoration: none; border: 0; text-align: center; }
 .page.sheet > .cpy-mark > span { display: block; font-weight: 400; font-size: 14pt; }
 /* แผ่นแรก: ใต้ชื่อเอกสารในคอลัมน์ซ้ายของหัวแบบฟอร์ม — สูง 0 จึงไม่ดันแถวหัว/บล็อกศาล */
 .page .top-l > .cpy-mark.in-top { height: 0; overflow: visible; align-self: flex-start; }
-.page .cpy-mark-in { padding-top: 1.5mm; font-family: 'THSarabunIT9', sans-serif; font-size: 14pt; line-height: 1.05; color: #000; white-space: nowrap; }
+.page .cpy-mark-in { display: inline-block; text-align: center; padding-top: 1.5mm; font-family: 'THSarabunIT9', sans-serif; font-size: 14pt; line-height: 1.05; color: #000; white-space: nowrap; }
 .page .cpy-mark-in > span, .page .cpy-mark-in > b, .page .cpy-mark-in > i { display: block; }
 .page .cpy-mark-in > b { font-size: 16pt; }
 .page .cpy-mark-in > i { font-style: normal; margin-top: 5mm; }

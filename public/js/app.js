@@ -902,7 +902,7 @@ async function viewDocs(docs, title, copyFlags = null) {
     const copy = !!f?.copy, use = String(f?.use || '').trim();
     if (!copy && !use) return h;
     const tpl = document.createElement('template'); tpl.innerHTML = h;
-    [...tpl.content.querySelectorAll('section.sheet:not(.blank)')].forEach((sec, i) => {
+    [...tpl.content.querySelectorAll('section.sheet:not(.blank)')].slice(0, 1).forEach((sec, i) => { // เฉพาะหน้าแรกของเอกสารแต่ละฉบับ
       const el = document.createElement('div'), tl = i === 0 && sec.querySelector('.court') ? sec.querySelector('.top-l') : null;
       if (tl) {
         el.className = 'cpy-mark in-top';

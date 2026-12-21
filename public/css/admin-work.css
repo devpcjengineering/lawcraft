@@ -386,6 +386,13 @@ details.prec { margin-top: 20px; background: var(--surface-2); border-radius: 12
 .wit-panel .rows .r-act .btn { min-width: 128px; justify-content: center; }
 /* เลือกชั้นที่ใช้คำร้องขอหมายเรียกพยาน (ไต่สวนมูลฟ้อง / พิจารณา) — อยู่ระหว่างหัวกล่องกับคำอธิบาย */
 .wit-panel > .wit-stage { margin: 6px 0 10px; }
+/* แผงดาวน์โหลด: ปุ่มหลัก 3 ปุ่มกว้างเท่ากัน · กล่อง “ต้นฉบับ + สำเนา” แยกเป็นกลุ่ม ตั้งค่าก่อนแล้วปุ่มสร้างอยู่ล่างสุดเต็มความกว้าง */
+.dl-main > .btn-group, .lf-run-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.dl-main > .btn-group > .btn, .lf-run-grid > .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+.dl-copybox { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--surface, #fff); box-shadow: inset 0 0 0 1px var(--hair-2, rgba(0, 0, 0, .08)); }
+.dl-cap, .lf-run-cap { font-weight: 700; font-size: .95em; }
+.dl-copybox > .dl-copies-go { width: 100%; justify-content: center; margin-top: 6px; }
+.lf-run-cap { margin: 16px 0 8px; color: var(--muted-2, #5f6674); font-weight: 600; }
 .dl-copies { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 6px; }
 .dl-copies-n { display: inline-flex; align-items: center; gap: 8px; }
 .dl-copies-n input { width: 72px; text-align: center; }
