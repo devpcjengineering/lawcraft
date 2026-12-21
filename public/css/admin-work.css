@@ -751,4 +751,7 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .motion-sig-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .motion-sig-col > .f { margin: 0; }
 .role-no-row { flex-wrap: wrap; }
+/* ใบมอบอำนาจ › ผู้มอบอำนาจ: แถวลำดับ + คำอธิบาย กินเต็มความกว้างกล่อง (ไม่ถูกบีบเป็นคอลัมน์แคบของกริด) */
+.proxy-no { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; }
+.proxy-no > .hint { display: block; }
 .mandate-no { margin-top: 6px; }

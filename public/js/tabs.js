@@ -491,7 +491,7 @@ function tabCounsel() {
     </div>` : ''}
   </div>
   ${disclose('proxy', `<span class="sum-main"><span class="sum-title">ใบมอบอำนาจ (ถ้าใช้)</span><span class="sum-meta">ผู้มอบอำนาจ = ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก</span></span>`, `
-    ${roleTakesNo(roleWord(c, sideOf(c))) ? group('ผู้มอบอำนาจ', `<div class="role-no-row"><span>ลำดับ (โจทก์ที่ / จำเลยที่)</span>${roleNoField('proxy.grantorNo', c.proxy?.grantorNo, roleWord(c, sideOf(c)), roleWord(c, sideOf(c)))}</div><small class="hint">ไม่บังคับ — เช่น ใส่ 2 เมื่อ${esc(roleWord(c, sideOf(c)))}ที่ ๒ เป็นผู้มอบอำนาจ (ว่าง = ${esc(roleWord(c, sideOf(c)))}คนแรก)</small>`) : ''}
+    ${roleTakesNo(roleWord(c, sideOf(c))) ? group('ผู้มอบอำนาจ', `<div class="s12 proxy-no"><div class="role-no-row"><span>ลำดับ (โจทก์ที่ / จำเลยที่)</span>${roleNoField('proxy.grantorNo', c.proxy?.grantorNo, roleWord(c, sideOf(c)), roleWord(c, sideOf(c)))}</div><small class="hint">ไม่บังคับ — เช่น ใส่ 2 เมื่อ${esc(roleWord(c, sideOf(c)))}ที่ ๒ เป็นผู้มอบอำนาจ (ว่าง = ${esc(roleWord(c, sideOf(c)))}คนแรก)</small></div>`) : ''}
     ${group('ผู้รับมอบอำนาจ', `
       ${proxyPicker()}
       ${field('คำนำหน้า', 'proxy.holder.prefix', { cls: 's3', list: 'dl-prefix' })}

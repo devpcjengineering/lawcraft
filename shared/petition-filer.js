@@ -216,6 +216,7 @@ export function filerStatusLabel(filer) {
   if (!filer) return '';
   if (filer.role === 'อื่น ๆ') return String(filer.roleOther || '').trim();
   const role = String(filer.role || '').trim();
+  if (role === 'ทนายจำเลย' || role === 'ทนายโจทก์') return role.replace('ทนาย', 'ทนายความ'); // ในเอกสารพิมพ์คำเต็ม “ทนายความจำเลย / ทนายความโจทก์” (ค่าที่เก็บในตัวเลือกยังเป็นคำสั้น)
   return roleTakesNo(role) ? withRoleNo(role, filer.roleNo) : role; // “จำเลยที่ ๓” เมื่อกรอกลำดับไว้
 }
 
