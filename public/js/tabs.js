@@ -22,7 +22,7 @@ import { FILER_ROLES, isLegalRep, emptyFilerAddress, FILER_PERSON_KIND, FILER_LI
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
-import { panelHtml as sharePanel } from './share.js';
+import { panelHtml as sharePanel, pickBarHtml } from './share.js';
 import { LAYOUT_GROUPS, resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/service-fee.js';
 import feeAppConfig from './config.js';
@@ -183,10 +183,14 @@ function civilKindField() {
 function amendDateFields() {
   return amendmentsOf(S.c).map((a) => {
     const mi = S.c.motions.indexOf(amendMotionOf(S.c, a));
-    return mi < 0 ? '' : dateFields(`motions.${mi}.date`, `วันที่แก้ไขเพิ่มเติมฟ้อง ครั้งที่ ${String(a.round || '').trim() || '…'}`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'พิมพ์บนคำร้องขอแก้ไขเพิ่มเติมฟ้องและคำฟ้องฉบับแก้ไขครั้งนี้ · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' });
+    return mi < 0 ? '' : dateFields(`motions.${mi}.date`, `วันที่แก้ไขเพิ่มเติมฟ้อง ครั้งที่ ${String(a.round || '').trim() || '…'}`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'พิมพ์บนคำร้องขอแก้ไขเพิ่มเติมฟ้องและคำฟ้องฉบับแก้ไขครั้งนี้' });
   }).join('');
 }
-const motionDatesNote = () => `<div class="f s12"><p class="hint">วันที่ของคำร้อง คำแถลง คำขอ กรอกแยกในแต่ละฉบับ</p><div class="toolbar tight"><button type="button" class="btn sm outline" data-act="goTab" data-tab="motions">${icon('calendar', { size: 15 })}<span>กรอกวันที่ในหน้าคำร้อง</span></button></div></div>`;
+const motionDatesNote = () => `<div class="f s12"><p class="hint">วันที่ของเอกสารอื่นกรอกในหน้าของเอกสารนั้น (บัญชีพยาน หมายเรียก หมายนัด ใบมอบอำนาจ คำให้การ อุทธรณ์) · คำร้อง คำแถลง คำขอ กรอกแยกในแต่ละฉบับ</p><div class="toolbar tight"><button type="button" class="btn sm outline" data-act="goTab" data-tab="motions">${icon('calendar', { size: 15 })}<span>กรอกวันที่ในหน้าคำร้อง</span></button></div></div>`;
+/** ช่อง “วันที่ยื่น…” ของเอกสารฉบับหนึ่ง — อยู่ในหน้าของเอกสารนั้นเอง (ไม่มีช่องวันที่ยื่นเอกสารรวมในหน้าข้อมูลคดีแล้ว) ; ว่าง = วันที่ตั้งต้นของคดี */
+export function docDateField(key, label, cls = 's12') {
+  return dateFields(`docDates.${key}`, label, { cls, fallback: 'date', hint: 'พิมพ์บนหัวเอกสารฉบับนี้' });
+}
 /** วันที่แยกของเอกสารแต่ละฉบับ (c.docDates) — ไม่แก้ = ใช้วันที่ยื่นเอกสาร ; เปิดไว้เองเมื่อมีฉบับที่ตั้งวันที่แยกแล้ว */
 function docDateFields() {
   const c = S.c, def = sideOf(c) === 'defendant', crim = c.type === 'criminal';
@@ -216,8 +220,6 @@ function tabCaseDefendant() {
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
       ${field('วันที่รับฟ้อง', 'receivedDate', { cls: 's6', type: 'date', hint: 'วันที่จำเลยได้รับฟ้อง/หมายเรียก — ใช้ประกอบการนับกำหนดยื่นคำให้การ' })}
-      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน คำให้การ อุทธรณ์ หมายเรียก และเอกสารอื่น · ตั้งวันที่แยกรายฉบับได้ด้านล่าง' })}
-      ${docDateFields()}
       ${amendDateFields()}${motionDatesNote()}`)}
     ${group('เลขคดี (เว้นว่างได้)', `
       ${caseNoPair('คดีหมายเลขดำที่', 'Black', 'เช่น อ.123')}
@@ -249,9 +251,7 @@ function tabCase() {
       <small class="hint">${crim ? 'ฟ้องตาม ป.วิ.อ. มาตรา 28(2) — ศาลต้องไต่สวนมูลฟ้องก่อนประทับฟ้อง (ม.162)' : 'ฟ้องตาม ป.วิ.พ. — ระบุทุนทรัพย์เพื่อคำนวณค่าขึ้นศาล'}</small></div>${civilKindField()}`)}
     ${group('ศาลและวันที่', `
       ${field('ศาล (พิมพ์ค้นหาหรือเลือกจากรายการ)', 'court', { cls: 's12', list: 'dl-court', required: true, ph: 'เช่น ศาลจังหวัดเชียงราย' })}
-      ${dateFields('date', 'วันที่ยื่นเอกสาร', { cls: 's12', hint: 'พิมพ์บนบัญชีพยาน หมายนัด หมายเรียก และเอกสารอื่นที่ไม่ใช่คำฟ้องหรือคำร้อง · ตั้งวันที่แยกรายฉบับได้ด้านล่าง' })}
-      ${docDateFields()}
-      ${dateFields('fileDate', 'วันที่ยื่นฟ้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำฟ้อง เอกสารแนบท้ายคำฟ้อง และคำร้องส่งหมายที่ยื่นพร้อมฟ้อง · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}
+      ${dateFields('fileDate', 'วันที่ยื่นฟ้อง', { cls: 's12', fallback: 'date', hint: 'พิมพ์บนคำฟ้อง เอกสารแนบท้ายคำฟ้อง และคำร้องส่งหมายที่ยื่นพร้อมฟ้อง' })}
       ${amendDateFields()}${motionDatesNote()}`)}
     <datalist id="dl-court">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
   ${filed ? '' : postFilingCard()}
@@ -543,6 +543,7 @@ function tabCounsel() {
   </div>
   ${disclose('proxy', `<span class="sum-main"><span class="sum-title">ใบมอบอำนาจ (ถ้าใช้)</span><span class="sum-meta">ผู้มอบอำนาจ = ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก</span></span>`, `
     ${roleTakesNo(roleWord(c, sideOf(c))) ? group('ผู้มอบอำนาจ', `<div class="s12 proxy-no"><div class="role-no-row"><span>ลำดับ (โจทก์ที่ / จำเลยที่)</span>${roleNoField('proxy.grantorNo', c.proxy?.grantorNo, roleWord(c, sideOf(c)), roleWord(c, sideOf(c)))}</div><small class="hint">ไม่บังคับ — เช่น ใส่ 2 เมื่อ${esc(roleWord(c, sideOf(c)))}ที่ ๒ เป็นผู้มอบอำนาจ (ว่าง = ${esc(roleWord(c, sideOf(c)))}คนแรก)</small></div>`) : ''}
+    ${group('วันที่', docDateField('proxy', 'วันที่ทำใบมอบอำนาจ'))}
     ${group('ผู้รับมอบอำนาจ', `
       ${proxyPicker()}
       ${field('คำนำหน้า', 'proxy.holder.prefix', { cls: 's3', list: 'dl-prefix' })}
@@ -1032,6 +1033,7 @@ function witnessExtraPanel() {
   return `<div class="panel wit-panel">
     <h3>${icon('file', { size: 18 })}<span class="h-t">บัญชีพยาน (เพิ่มเติม): ${on ? extra.length : 0} รายการ</span><span class="grow"></span>${check('สร้างบัญชีพยานเพิ่มเติมอัตโนมัติ', 'docs.witnessExtra', { sw: true, rerender: true })}</h3>
     <p class="hint">${hint}</p>
+    ${on && extra.length ? `<div class="grid">${docDateField('witnessExtra', 'วันที่ยื่นบัญชีพยาน (เพิ่มเติม)')}</div>` : ''}
     ${on ? `<div class="grid">${field('ครั้งที่ (บัญชีพยาน (เพิ่มเติม) ครั้งที่ …)', 'witnessExtraRound', { cls: 's6', rerender: true, ph: 'เว้นว่าง = จุดไข่ปลาให้เขียนเติม', hint: 'ครั้งที่ของพยานเพิ่มเติมที่ไม่ได้ระบุครั้งที่เอง (ครั้งเริ่มต้น) · ครั้งอื่นระบุในรายการพยานแต่ละราย' })}</div>` : ''}
     ${!on ? `<p class="hint wit-off">ปิดอยู่ — ไม่สร้างบัญชีพยานเพิ่มเติมในชุดเอกสาร</p>`
     : extra.length ? `<ul class="rows">${witnessRounds(c).map((g) => `<li><span class="st-ico ok" aria-hidden="true">${icon('check', { size: 15 })}</span>
@@ -1055,6 +1057,7 @@ function witnessSummonsPanel() {
   return `<div class="panel wit-panel">
     <h3>${icon('send', { size: 18 })}<span class="h-t">ระบบสร้างหมายเรียกให้อัตโนมัติ: ${on ? plan.length : 0} ฉบับ</span><span class="grow"></span>${check('สร้างหมายเรียกพยานอัตโนมัติ', 'docs.witnessSummons', { sw: true, rerender: true })}</h3>
     <p class="hint">ระบบสร้างให้ฉบับละพยาน (พยานบุคคล = แบบ ๑๖ · เอกสาร/วัตถุ = ${civil ? 'แบบ ๑๘' : 'แบบ ๑๗'} ผู้ครอบครองรายเดียวกันรวมเป็นฉบับเดียว) ดึงศาล คู่ความ ทนายความ และวัน-เวลานัดมาเติมเอง · ถ้า${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}นำพยานมาเอง พิมพ์ “นำ” ในหมายเหตุของรายนั้น (หรือปิดสวิตช์ “ขอให้ศาลออกหมายเรียก”) — ระบบอ้างอิงหมายเหตุเป็นหลัก สวิตช์กับหมายเหตุจะตรงกันให้เอง</p>
+    ${on && plan.length ? `<div class="grid">${docDateField('witnessSummons', 'วันที่ในหมายเรียกพยาน')}</div>` : ''}
     ${on && plan.length && c.counsel?.enabled ? `<div class="wit-opt">${check('ไม่ใส่ชื่อทนายความในหมายเรียกพยาน (เว้นช่อง “โดย … ทนายความ …” ว่างไว้)', 'options.wsumNoCounsel', { sw: true })}</div>` : ''}
     ${!on ? `<p class="hint wit-off">ปิดอยู่ — ไม่สร้างหมายเรียกพยานในชุดเอกสาร</p>`
     : plan.length ? `${plan.some((g) => g.kind !== 'person') ? `<div class="grid">${dateFields('docDates.witnessSummonsDue', 'วันที่ให้ส่งหลักฐาน (“ก่อนวันที่ …” ในหมายเรียกพยานเอกสาร/วัตถุ)', { cls: 's12', hint: 'ไม่กรอก = ใช้วันนัดพิจารณาของคดี · ถ้าคดียังไม่มีวันนัด ช่องในหมายจะเว้นว่างให้เขียนเติม' })}</div>` : ''}<ul class="rows">${plan.map(row).join('')}</ul>` : `<p class="hint wit-off">ยังไม่มีพยานที่ต้องออกหมายเรียก — เพิ่มพยานบุคคล เอกสาร หรือวัตถุด้านล่าง (ต้องระบุชื่อ/รายการก่อน)</p>`}
@@ -1204,6 +1207,7 @@ function tabWitness() {
   <datalist id="dl-wwho">${witnessWhoOptions(S.c).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
   <datalist id="dl-wnote"><option value="นำ"><option value="หมายเรียก"><option value="เด็กอายุไม่เกิน 18 ปี"></datalist>
   <datalist id="dl-court-w">${courtOptions().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+  <div class="panel compact doc-date-box"><div class="grid">${docDateField('witness', sideOf(S.c) === 'defendant' ? 'วันที่ยื่นบัญชีพยานจำเลย' : 'วันที่ยื่นบัญชีพยาน')}</div></div>
   <div class="panel compact">${check(sideOf(S.c) === 'defendant' ? 'จำเลยอ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อจำเลยเป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)' : 'โจทก์อ้างตนเองเป็นพยาน (ค่าเริ่มต้น — ใส่ชื่อโจทก์เป็นลำดับแรกในบัญชีพยานให้อัตโนมัติ)', 'options.selfWitness', { rerender: true, sw: true })}</div>
   ${witnessSubmitterPanel()}
   ${witFilesLink()}
@@ -1276,7 +1280,7 @@ function motionSummary(x, i) {
   x = fillAmendMotion(S.c, x, S.idx);
   const dd = motionDateOf(S.c, x);
   const when = dd.d ? longDate(dd) : (dd.m && dd.y ? `${THAI_MONTHS[toNum(dd.m) - 1] || ''} ${dd.y}` : '');
-  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>`;
+  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>${x.filed ? `<span class="pill ok sum-filed">${icon('check', { size: 13 })} ยื่นแล้ว${x.filedDate ? ` ${esc(thDateLong(x.filedDate))}` : ''}</span>` : ''}`;
 }
 
 
@@ -1786,8 +1790,9 @@ function tabMotions() {
   ${m.length > 1 ? `<div class="motion-sort"><p class="hint">${m.length} ฉบับ · ออกเอกสารตามลำดับนี้</p><button type="button" class="btn sm outline" data-act="sortMotions">${icon('calendar', { size: 15 })}<span>เรียงตามวันที่</span></button></div>` : ''}
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
       <span class="sum-act"><button class="btn sm outline" data-act="dupMotion" data-i="${i}" aria-label="ทำสำเนาคำร้องฉบับที่ ${i + 1}">${icon('copy', { size: 15 })}ทำสำเนา</button><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
-    <div class="grid">${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
-    ${dateFields(`motions.${i}.date`, x.amendId ? 'วันที่แก้ไขเพิ่มเติมฟ้อง' : `วันที่${x.kind || 'คำร้อง'}ฉบับนี้`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'แต่ละฉบับลงวันที่ต่างกันได้ · ไม่แก้ = ใช้วันที่ยื่นเอกสาร' })}
+    <div class="grid"><div class="s12 motion-filed">${check(`ยื่น${esc(x.kind || 'คำร้อง')}ฉบับนี้แล้ว`, `motions.${i}.filed`, { sw: true, rerender: true })}${x.filed ? field('วันที่ยื่น', `motions.${i}.filedDate`, { type: 'date', rerender: true }) : ''}<small class="hint">ยื่นแล้ว = ไม่รวมในรายการและไฟล์รวมของหน้าออกเอกสารอีก (ยังเปิดดู/แก้ฉบับนี้ได้ที่นี่)</small></div>
+    ${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
+    ${dateFields(`motions.${i}.date`, x.amendId ? 'วันที่แก้ไขเพิ่มเติมฟ้อง' : `วันที่${x.kind || 'คำร้อง'}ฉบับนี้`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'แต่ละฉบับลงวันที่ต่างกันได้' })}
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: x.amendId ? fillAmendMotion(S.c, { ...x, title: '' }, S.idx).title : 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
     ${filerFieldsHtml(`mo-${i}`, {
       filerPrefix: x.filerPrefix, filerFirst: x.filerFirst, filerLast: x.filerLast, filerName: x.filerName,
@@ -1844,7 +1849,7 @@ function motionClosingFields(i, x) {
     </div>
   </div>`;
 }
-actions.motionAttach = (el) => { S.ui.lfParent = `motion:${el.dataset.id}`; actions.goTab({ dataset: { tab: 'files' } }); setTimeout(() => document.getElementById('lf-attach')?.scrollIntoView({ block: 'start' }), 400); };
+actions.motionAttach = (el) => { S.ui.lfParent = `motion:${el.dataset.id}`; actions.goTab({ dataset: { tab: 'files' } }); setTimeout(() => (document.getElementById(`lf-a-motion:${el.dataset.id}`) || document.getElementById('lf-attach'))?.scrollIntoView({ block: 'center' }), 400); };
 actions.toggleMotionClosing = (el) => {
   const i = Number(el.dataset.i);
   const m = (S.c.motions || [])[i];
@@ -1879,13 +1884,15 @@ function tabExtras() {
       <label class="f s6"><span>จำเลยผู้ให้การ</span><select data-bind="answer.defendantId" data-rerender="1">${dfs.map((d) => `<option value="${esc(d.id)}" ${c.answer.defendantId === d.id ? 'selected' : ''}>${esc(partyLabel(c, d))}: ${esc(partyName(d))}</option>`).join('')}</select></label>
       <label class="f s6"><span>แม่แบบ</span><select id="ans-tpl"><option value="">เลือกแม่แบบคำให้การ…</option>${ans.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
       <div class="f s12"><div><button class="btn outline" data-act="useAnswerTpl">ใช้แม่แบบนี้ (แทนที่ข้อความ)</button></div></div>`)}
+    ${group('วันที่', docDateField('answer', 'วันที่ยื่นคำให้การ'))}
     ${group('ข้อความ', field('ข้อความคำให้การ (แยกข้อด้วยบรรทัดว่าง)', 'answer.text', { cls: 's12', type: 'textarea', rows: 9 }))}
     ${group('ผู้เรียงและเขียนหรือพิมพ์', select('', 'answer.typistRole', TYPIST_ROLE_CHOICES, { value: c.answer.typistRole || '', rerender: true, hint: typistRoleHint(c.answer), aria: 'ผู้เรียงและเขียนหรือพิมพ์', cls: 's12' }))}${roleNoUnder('answer.typistRoleNo', c.answer.typistRoleNo, c.answer.typistRole)}`)}
   ${docPanel(c, 'settlement', 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)', nCl ? `มีข้อตกลง ${nCl} ข้ออยู่แล้ว แต่ยังไม่ออกในชุด` : 'ยังไม่ได้ใช้', `
     ${group('แม่แบบ', `
       <label class="f s8"><span>แม่แบบ</span><select id="set-tpl"><option value="">เลือกแม่แบบสัญญา…</option>${sets.map((x) => `<option value="${esc(x.id)}">${esc(x.title)}</option>`).join('')}</select></label>
       <div class="f s4 f-end"><button class="btn outline" data-act="useSettlementTpl">ใช้แม่แบบนี้</button></div>
-      ${field('เรื่อง', 'settlement.subject', { cls: 's12', ph: 'เช่น ผิดสัญญากู้ยืมเงิน' })}`)}
+      ${field('เรื่อง', 'settlement.subject', { cls: 's12', ph: 'เช่น ผิดสัญญากู้ยืมเงิน' })}
+      ${docDateField('settlement', 'วันที่ทำสัญญา')}`)}
     <section class="grp"><div class="grp-t">ข้อตกลง</div>${itemEditor('settlement.clauses', 'ข้อ', 'ยังไม่มีข้อตกลง — เลือกแม่แบบด้านบน หรือกด “เพิ่มข้อตกลง”')}
       <div class="toolbar foot"><button class="btn outline" data-act="addItem" data-list="settlement.clauses">${icon('plus', { size: 16 })}เพิ่มข้อตกลง</button></div></section>`)}
   ${appealPanel(c)}`;
@@ -1919,6 +1926,7 @@ function appealPanel(c) {
       ${field('ที่ได้อ่านเมื่อวันที่', 'appeal.readDate', { cls: 's3', type: 'date', rerender: true, hint: 'ใช้นับกำหนดยื่นหนึ่งเดือน' })}
       ${field('ยื่นต่อศาล (ถ้าต้องการระบุในประโยคนำ)', 'appeal.toCourt', { cls: 's6', ph: 'เช่น ศาลอุทธรณ์ภาค 3' })}
       ${field('จำนวนสำเนาอุทธรณ์ (ท้ายอุทธรณ์)', 'appeal.copies', { cls: 's3', inputmode: 'numeric' })}
+      ${docDateField('appeal', 'วันที่ยื่นอุทธรณ์')}
       ${c.counsel?.enabled ? '' : field('ผู้เรียงและเขียนหรือพิมพ์ (ว่าง = ผู้อุทธรณ์คนแรก)', 'author', { cls: 's6', ph: 'เช่น นายสมชาย ใจดี', hint: 'ช่องเดียว คนเดียวกัน — ใช้ร่วมกับคำร้อง/คำฟ้อง/คำให้การ' })}`)}
     ${c.counsel?.enabled ? `<p class="hint panel-note">ผู้เรียงและเขียนหรือพิมพ์ท้ายอุทธรณ์ = ทนายความ (${esc([c.counsel.prefix, c.counsel.first].filter(Boolean).join('') + (c.counsel.last ? ' ' + c.counsel.last : ''))}) — แก้ที่หน้า “ผู้เรียงพิมพ์ / ทนายความ”</p>` : ''}
     ${filers.length > 1 ? group('ผู้อุทธรณ์ (ไม่เลือก = ทุกคน)', filers.map((d) => `<div class="f s4"><label class="chk"><input type="checkbox" data-act="toggleAppellant" data-id="${esc(d.id)}" ${ids.includes(d.id) ? 'checked' : ''}><span>${esc(partyLabel(c, d))}: ${esc(partyName(d))}</span></label></div>`).join('')) : ''}
@@ -2086,7 +2094,7 @@ function tabExport() {
     <ul class="rows">
       ${postRow('หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', nSum ? `${nSum} ฉบับ — สร้างอัตโนมัติจากรายการพยาน` : 'ยังไม่มีพยานที่ต้องออกหมายเรียก', nSum, 'witness', nSum ? 'ดู/แก้พยาน' : 'เพิ่มพยาน')}
       ${postRow('บัญชีพยาน (เพิ่มเติม) ครั้งที่ …',nExtra ? `${nExtra} รายการ · อันดับต่อจากบัญชีเดิม` : 'ยังไม่มีพยานเพิ่มเติม', nExtra, 'witness', nExtra ? 'ดู/แก้พยาน' : 'เพิ่มพยาน')}
-      ${postRow('คำร้อง / คำแถลง / คำขอ', nMot ? `${nMot} ฉบับ` : 'ยังไม่มีคำร้องหรือคำแถลง', nMot, 'motions', nMot ? 'ดู/แก้' : 'เพิ่มคำร้อง')}
+      ${postRow('คำร้อง / คำแถลง / คำขอ', nMot ? `${nMot} ฉบับ${c.motions.some((m) => m.filed) ? ` · ยื่นแล้ว ${c.motions.filter((m) => m.filed).length} ฉบับ (ไม่อยู่ในชุดรวม)` : ''}` : 'ยังไม่มีคำร้องหรือคำแถลง', nMot, 'motions', nMot ? 'ดู/แก้' : 'เพิ่มคำร้อง')}
     </ul>
     <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div></div>` : '';
   const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
@@ -2118,7 +2126,7 @@ function tabExport() {
       <button class="btn outline dl-copies-go" data-act="printCopies">${ix('print')}<span>สร้าง PDF ต้นฉบับ + สำเนา</span></button>
       <p class="hint">PDF ต้นฉบับ + สำเนา: ออกเฉพาะเอกสารที่ติ๊กไว้หน้าชื่อในรายการจัดลำดับด้านล่าง · แต่ละฉบับตามด้วยสำเนาตามจำนวนที่ระบุ ต้นฉบับไม่มีข้อความเพิ่ม · สำเนามี “สำเนาถูกต้อง” ใต้ชื่อเอกสาร เฉพาะหน้าแรกของแต่ละฉบับ เว้นที่ไว้ให้เซ็น · หมายนัด/หมายเรียกไม่มีสำเนา · คำขอท้ายฟ้องต่อท้ายคำฟ้องเสมอ (ทั้งต้นฉบับและสำเนา) · จำนวนนี้คือ “สำเนาคำฟ้องที่ยื่นมาด้วย” ในคำขอท้ายฟ้อง</p></div>
       <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
-    <div class="dl-sub">แยกทีละฉบับ ตามลำดับในชุด</div>
+    ${pickBarHtml()}
     <p class="hint dl-order-hint">กดลูกศรเพื่อเลื่อนลำดับก่อนหลัง — ลำดับนี้ใช้กับเลขหน้าชุด ไฟล์รวม และหมายเลขในรายการ</p>
     <div id="doclist"></div>
     <p class="dl-json"><button type="button" class="btn sm ghost" data-act="dlJson">${ix('download')}<span>สำรองข้อมูลคดี (.json)</span></button></p></div>
@@ -2314,6 +2322,7 @@ function tabSummons() {
     ${group('', `
     ${field('วันนัดไต่สวนมูลฟ้อง', 'hearing.date', { type: 'date', cls: 's6' })}
     ${field('เวลา (น.)', 'hearing.time', { cls: 's6', ph: '09.00' })}
+    ${docDateField('summons', 'วันที่ในหมายนัด')}
     ${writMarkFields('hearing')}`)}
     <p class="hint">การขอให้ศาลออกหมายนัดไต่สวนมูลฟ้อง/หมายเรียก เลือกได้ที่หน้า “คำขอท้ายฟ้อง”</p>
     <div class="panel-foot">${check('ออกร่างหมายนัดนี้ในชุดเอกสาร', 'docs.summons', { sw: true })}</div></div>`;

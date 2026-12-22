@@ -12,7 +12,7 @@ import { evidenceRows, rowPrefix, rowWord, evidenceNumber, matchFiles, evidenceF
 import { buildDocuments } from '/shared/docs.js';
 import { buildZip } from '/shared/zip.js';
 import * as store from './file-store.js';
-import { stampToPdf, certifyCopyToPdf, measureStamp, PRESETS, loadFont, A4 } from './stamp-engine.js';
+import { stampToPdf, certifyCopyToPdf, measureStamp, PRESETS, loadFont, loadPdfJs, A4 } from './stamp-engine.js';
 
 const LIMITS = [['0', 'ไม่ตรวจ'], ['1', '1 MB'], ['10', '10 MB'], ['30', '30 MB']];
 const DEF_OPTS = { every: true, preset: 'balanced', gray: false, pos: 'auto', certify: true, signer: '', limitMb: '0' };
@@ -51,22 +51,25 @@ function jobs() {
     const name = (st.meta?.stampName?.[r.id] || '').trim() || r.name;
     const split = st.meta?.split?.[r.id] && fl.length > 1;
     const parts = split ? fl.map((f, i) => [[f], i + 1]) : [[fl, 0]];
-    for (const [files, sub] of parts) out.push({ key: `w:${r.id}${sub ? '#' + sub : ''}`, group: 'evidence', row: r, files, text: stampLine(evidenceNumber(rowPrefix(prefix(), r), r.no, sub), name, rowWord(r)), certify: null, dir: ZIP_DIRS.evidence, base: evidenceFileBase(rowPrefix(prefix(), r), r.no, sub, rowWord(r)) });
+    // ตรามุมขวาบน: “ชื่อพยาน …” · “หมาย ล.” เหนือกรอบเลขไทยตัวใหญ่ (layoutEv ใน stamp-engine)
+    const evOf = (sub) => { const n = evidenceNumber(rowPrefix(prefix(), r), r.no, sub), m = /^(.*?)([๐-๙0-9][๐-๙0-9/]*)$/.exec(n); return { name, mark: m ? m[1] : n, num: m ? m[2] : '' }; };
+    for (const [files, sub] of parts) out.push({ key: `w:${r.id}${sub ? '#' + sub : ''}`, group: 'evidence', row: r, files, ev: evOf(sub), text: stampLine(evidenceNumber(rowPrefix(prefix(), r), r.no, sub), name, rowWord(r)), certify: null, dir: ZIP_DIRS.evidence, base: evidenceFileBase(rowPrefix(prefix(), r), r.no, sub, rowWord(r)) });
   }
   for (const [pid, label, kind] of attachParents(c)) {
     slotFiles(`a:${pid}`).forEach((f, i) => {
       const head = kind ? `เอกสารแนบท้าย${kind}หมายเลข ${T(i + 1)}` : `เอกสารแนบท้าย${label} หมายเลข ${T(i + 1)}`; // คำร้อง: “เอกสารแนบท้ายคำร้องหมายเลข ๑”
-      out.push({ key: `a:${pid}#${f.id}`, group: 'attach', files: [f], text: head, certify: o.certify ? (o.signer || '').trim() : null, dir: `${ZIP_DIRS.attach}/${safeFileBase(label, 80)}`, base: safeFileBase(`${padNo(i + 1)}_${head}`) });
+      // แนบท้ายคำร้อง/คำแถลง/คำขอ: ตราด้านบน + “สำเนาถูกต้อง” มุมขวา (ไม่มี “ลงชื่อ …” และ (ชื่อ) — เว้นที่ให้เซ็น) · แนบท้ายคำฟ้องตามตัวเลือกในตั้งค่า
+      out.push({ key: `a:${pid}#${f.id}`, group: 'attach', pid, files: [f], text: head, certify: kind ? '' : o.certify ? (o.signer || '').trim() : null, certifyPlain: !!kind, dir: `${ZIP_DIRS.attach}/${safeFileBase(label, 80)}`, base: safeFileBase(`${padNo(i + 1)}_${head}`) });
     });
   }
   return out;
 }
-const sigOf = (j) => { const o = opts(); return JSON.stringify([j.text, j.certify, j.files.map((f) => `${f.id}:${f.size}`), o.every, o.preset, o.gray, o.pos]); };
+const sigOf = (j) => { const o = opts(); return JSON.stringify([j.text, j.ev || null, j.certify, !!j.certifyPlain, j.files.map((f) => `${f.id}:${f.size}`), o.every, o.preset, o.gray, o.pos]); };
 const stateOf = (j) => { const s = st.stamped.get(j.key); return !s ? 'todo' : s.sig === sigOf(j) ? 'done' : 'stale'; };
 
 async function runJob(j, say) {
   const o = opts();
-  const res = await stampToPdf(j.files.map((f) => new File([f.blob], f.name, { type: f.type })), { text: j.text, certify: j.certify, every: o.every, preset: o.preset, gray: o.gray, pos: o.pos, onProgress: say, cancelled: () => st.cancel });
+  const res = await stampToPdf(j.files.map((f) => new File([f.blob], f.name, { type: f.type })), { text: j.text, ev: j.ev || null, certify: j.certify, certifyPlain: !!j.certifyPlain, every: o.every, preset: o.preset, gray: o.gray, pos: o.pos, onProgress: say, cancelled: () => st.cancel });
   const rec = { key: `${S.c.id}|${j.key}`, caseId: S.c.id, sig: sigOf(j), blob: res.blob, pages: res.pages, size: res.size, small: res.small };
   await store.putStamped(rec);
   st.stamped.set(j.key, rec);
@@ -102,6 +105,7 @@ function evidenceRowHtml(r, all) {
     const states = js.map(stateOf), s = !fl.length ? '' : states.every((x) => x === 'done') ? 'done' : states.some((x) => x === 'stale') ? 'stale' : 'todo';
     const big = js.some((j) => st.stamped.get(j.key) && tooBig(st.stamped.get(j.key).size));
     const fit = st.fit.get(r.id);
+    const pv = fl.length ? `<button type="button" class="btn sm outline" data-act="lfPreview" data-row="${esc(r.id)}"${st.busy ? ' disabled' : ''}>${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button>` : '';
     const dl = s === 'done' ? `<button type="button" class="btn sm outline" data-act="lfDl" data-key="${esc(js[0].key)}">${icon('download', { size: 15 })}<span>ดาวน์โหลด${js.length > 1 ? ` (${T(js.length)} ไฟล์)` : ''}</span></button>`
       : fl.length ? `<button type="button" class="btn sm primary" data-act="lfStampOne" data-row="${esc(r.id)}"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}<span>${s === 'stale' ? 'ประทับใหม่' : 'ประทับ'}</span></button>` : '';
     const showMore = fl.length > 1 || !!st.meta?.stampName?.[r.id] || !!fit?.small;
@@ -112,24 +116,32 @@ function evidenceRowHtml(r, all) {
       <div class="lf-head"><span class="lf-no">${esc(evidenceNumber(rowPrefix(prefix(), r), r.no))}</span><span class="lf-name">${esc(r.name || 'ไม่มีชื่อ')}</span>${s ? pill(s) : '<span class="pill warn">ยังไม่มีไฟล์</span>'}${big ? '<span class="pill err">ไฟล์ใหญ่เกิน</span>' : ''}</div>
       <p class="lf-warn" data-fit="${esc(r.id)}"${fit?.small ? '' : ' hidden'}>${fit?.small ? fitMsg(fit.fs) : ''}</p>
       ${fl.length ? `<ol class="lf-files">${fl.map((f, i) => fileChip(f, fl, i)).join('')}</ol>` : ''}
-      <div class="lf-acts">${addBtn(`w:${r.id}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${dl}</div>${more}</li>`;
+      <div class="lf-acts">${addBtn(`w:${r.id}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${pv}${dl}</div>${more}</li>`;
   }
 }
 
+/** เอกสารที่ระบบสร้างของ “ตัวแม่” ของเอกสารแนบท้าย: คำร้องฉบับนั้น / คำฟ้อง + คำขอท้ายฟ้อง / คำให้การ */
+function parentDocs(pid, docs = buildDocuments(S.c, S.data)) {
+  if (pid !== 'complaint') return docs.filter((d) => d.id === `motion-${pid.slice(7)}`);
+  return sideOf(S.c) === 'defendant' ? docs.filter((d) => d.id === 'answer') : docs.filter((d) => d.id === 'complaint' || d.id === 'prayer');
+}
 function attachHtml(all) {
-  const parents = attachParents(S.c);
-  const used = parents.filter(([pid]) => slotFiles(`a:${pid}`).length);
-  const groups = used.map(([pid, label]) => {
-    const fl = slotFiles(`a:${pid}`);
-    return `<li class="lf-row" data-drop-slot="a:${esc(pid)}"><div class="lf-head"><span class="lf-name">แนบท้าย${esc(label)}</span><span class="pill">${T(fl.length)} ฉบับ</span></div>
-      <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa">${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : `<button type="button" class="btn sm icon ghost" data-act="lfStampOne" data-key="${esc(j.key)}" aria-label="ประทับ ${esc(f.name)}" title="ประทับไฟล์นี้"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}</button>`}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>
-      <div class="lf-acts">${addBtn(`a:${pid}`)}</div></li>`;
+  const docs = buildDocuments(S.c, S.data);
+  // ทุกคำร้องแสดงเป็นแถวของตัวเอง (มีไฟล์หรือยังไม่มี) — กดแนบไฟล์ที่แถวนั้นได้เลย ไม่ต้องเลือกจากรายการ ; คำฟ้อง/คำให้การแสดงเมื่อมีในชุดเอกสารหรือมีไฟล์แล้ว
+  const parents = attachParents(S.c).filter(([pid]) => slotFiles(`a:${pid}`).length || parentDocs(pid, docs).length);
+  if (!parents.length) return `<div class="panel lf-panel"><h3 id="lf-attach">เอกสารแนบท้ายคำฟ้อง / คำร้อง</h3><p class="hint">ยังไม่มีคำร้องในคดีนี้ — เพิ่มคำร้องที่หน้า <a href="#" data-act="goTab" data-tab="motions">คำร้อง / คำแถลง</a> ก่อน</p></div>`;
+  const groups = parents.map(([pid, label, kind]) => {
+    const fl = slotFiles(`a:${pid}`), word = kind || (sideOf(S.c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง');
+    const bundle = fl.length && parentDocs(pid, docs).length ? `<button type="button" class="btn sm primary" data-act="lfAttBundle" data-pid="${esc(pid)}"${st.busy ? ' disabled' : ''}>${icon('download', { size: 15 })}<span>PDF ${esc(word)} + เอกสารแนบท้าย</span></button>` : '';
+    return `<li class="lf-row lf-att${S.ui.lfParent === pid ? ' lf-focus' : ''}${fl.length ? '' : ' lf-none'}" id="lf-a-${esc(pid)}" data-drop-slot="a:${esc(pid)}"><div class="lf-head"><span class="lf-name">${esc(label)}</span>${fl.length ? `<span class="pill">แนบ ${T(fl.length)} ฉบับ</span>` : '<span class="pill">ยังไม่มีเอกสารแนบท้าย</span>'}</div>
+      ${fl.length ? '' : `<p class="hint lf-att-ex">ตราด้านบน: “เอกสารแนบท้าย${esc(word)}หมายเลข ๑” …</p>`}
+      ${fl.length ? `
+      <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa"><button type="button" class="btn sm icon ghost" data-act="lfPreview" data-key="${esc(j.key)}" aria-label="ดูตัวอย่างตรา ${esc(f.name)}" title="ดูตัวอย่างตรา"${st.busy ? ' disabled' : ''}>${icon('eye', { size: 15 })}</button>${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : `<button type="button" class="btn sm icon ghost" data-act="lfStampOne" data-key="${esc(j.key)}" aria-label="ประทับ ${esc(f.name)}" title="ประทับไฟล์นี้"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}</button>`}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>` : ''}
+      <div class="lf-acts">${addBtn(`a:${pid}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${bundle}</div></li>`;
   }).join('');
   return `<div class="panel lf-panel"><h3 id="lf-attach">เอกสารแนบท้ายคำฟ้อง / คำร้อง</h3>
-    <p class="hint panel-note">หัวกระดาษ “เอกสารแนบท้าย… หมายเลข …” เรียงเลขตามลำดับไฟล์ · คำร้อง/คำแถลง/คำขอ ประทับ “เอกสารแนบท้ายคำร้องหมายเลข …” ที่ด้านบน${opts().certify ? ' · หน้าแรกมี “สำเนาถูกต้อง” และช่องลงชื่อ' : ''}</p>
-    ${groups ? `<ol class="lf-list">${groups}</ol>` : ''}
-    <div class="lf-attach-add"><label class="f"><span>แนบท้าย</span><select id="lf-parent" aria-label="เลือกเอกสารที่จะแนบท้าย">${parents.map(([pid, l]) => `<option value="${esc(pid)}"${S.ui.lfParent === pid ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label class="btn outline lf-add">${icon('plus', { size: 16 })}<span>เลือกไฟล์</span><input type="file" multiple accept="application/pdf,image/*,.pdf,.heic,.heif" class="vh" data-onchange="lfAddAttach"></label></div></div>`;
+    <p class="hint panel-note">กด “แนบไฟล์” ที่คำร้องฉบับนั้น (หรือลากไฟล์มาวางที่แถว) ระบบประทับ “เอกสารแนบท้ายคำร้องหมายเลข …” ที่ด้านบน เรียงเลขตามลำดับไฟล์ · แนบท้ายคำร้องมีเฉพาะตราด้านบน ไม่มี “สำเนาถูกต้อง” และช่องลงชื่อ${opts().certify ? ' · แนบท้ายคำฟ้องมี “สำเนาถูกต้อง” ที่หน้าแรก (ปิดได้ในตั้งค่าการประทับ)' : ''} · ปุ่ม “PDF คำร้อง + เอกสารแนบท้าย” รวมคำร้องกับเอกสารแนบท้ายทุกฉบับเป็นไฟล์เดียว</p>
+    <ol class="lf-list">${groups}</ol></div>`;
 }
 
 function courtHtml() {
@@ -343,7 +355,42 @@ actions.lfStampAll = async () => {
 };
 
 /** ประทับทีละรายการ: data-row = พยานเอกสารเลขนั้น (ทุกไฟล์/เลขย่อย) · data-key = ไฟล์เดียว (เอกสารแนบท้าย) */
-actions.lfStampOne = async (el) => {
+/** ดูตัวอย่างตราก่อนดาวน์โหลด: ยังไม่ประทับ = ประทับให้ก่อน (ในเครื่อง) แล้วแสดงหน้าแรกที่ประทับแล้วในหน้าต่างบนหน้านี้ — มีปุ่มดาวน์โหลด/เปิด PDF เต็ม */
+actions.lfPreview = async (el) => {
+  if (st.busy) return;
+  const row = el?.dataset?.row, key = el?.dataset?.key;
+  const list = jobs().filter((j) => (row ? j.row?.id === row : j.key === key));
+  if (!list.length) return;
+  const todo = list.filter((j) => stateOf(j) !== 'done');
+  if (todo.length) {
+    st.cancel = false; st.err = ''; setBusy('กำลังประทับเพื่อดูตัวอย่าง…'); rerender();
+    try { await stampPending(todo); } catch (e) { st.err = e?.message || 'ประทับไม่สำเร็จ'; } finally { st.busy = ''; rerender(); }
+  }
+  const j = list[0], rec = st.stamped.get(j.key);
+  if (!rec) return;
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(await rec.blob.arrayBuffer()) }).promise;
+  const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
+  const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+  await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+  const url = URL.createObjectURL(rec.blob);
+  const box = document.createElement('div');
+  box.className = 'lf-pv'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'ตัวอย่างตรา');
+  box.innerHTML = `<div class="lf-pv-card"><div class="lf-pv-head"><b>ตัวอย่างตรา · ${esc(j.base || '')}</b><span class="grow"></span><span class="hint">หน้าแรก จาก ${T(doc.numPages)} หน้า</span></div>
+    <div class="lf-pv-img"></div>
+    <div class="lf-pv-foot"><a class="btn outline" href="${url}" target="_blank" rel="noopener">${icon('eye', { size: 15 })}<span>เปิด PDF เต็ม</span></a><button type="button" class="btn primary" data-pv="dl">${icon('download', { size: 15 })}<span>ดาวน์โหลด</span></button><button type="button" class="btn outline" data-pv="close">ปิด</button></div></div>`;
+  box.querySelector('.lf-pv-img').appendChild(cv);
+  const close = () => { box.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pv]');
+    if (e.target === box || b?.dataset.pv === 'close') close();
+    else if (b?.dataset.pv === 'dl') { for (const x of list) { const s = st.stamped.get(x.key); if (s) saveBlob(s.blob, `${x.base}.pdf`); } close(); }
+  });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(box);
+  box.querySelector('[data-pv="dl"]').focus();
+};actions.lfStampOne = async (el) => {
   if (st.busy) return;
   const row = el?.dataset?.row, key = el?.dataset?.key;
   const list = jobs().filter((j) => (row ? j.row?.id === row : j.key === key) && stateOf(j) !== 'done');
@@ -351,6 +398,40 @@ actions.lfStampOne = async (el) => {
   st.cancel = false; st.err = ''; setBusy('เริ่มประทับ…'); rerender();
   try { await stampPending(list); hooks.toast?.(`ประทับแล้ว ${T(list.length)} ไฟล์`, { type: 'success' }); }
   catch (e) { st.err = e?.message || 'ประทับไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
+
+/** PDF เดียว: คำร้อง (หรือคำฟ้อง + คำขอท้ายฟ้อง / คำให้การ) ต่อด้วยเอกสารแนบท้ายทุกฉบับตามลำดับหมายเลข — ประทับที่ยังไม่ได้ทำก่อน */
+actions.lfAttBundle = async (el) => {
+  if (st.busy) return;
+  const pid = el?.dataset?.pid, par = attachParents(S.c).find(([p]) => p === pid);
+  if (!par) return;
+  st.cancel = false; st.err = ''; setBusy('กำลังเตรียม…'); rerender();
+  try {
+    const docs = parentDocs(pid);
+    if (!docs.length) throw new Error('ไม่พบเอกสารนี้ในชุดเอกสาร — ตรวจว่าเปิดสร้างเอกสารฉบับนี้อยู่');
+    const att = () => jobs().filter((j) => j.group === 'attach' && j.pid === pid);
+    const pend = att().filter((j) => stateOf(j) !== 'done');
+    if (pend.length) await stampPending(pend);
+    const g = await generatedPdfs(docs);
+    setBusy('กำลังรวมไฟล์…');
+    const { PDFDocument } = await loadPdfLib();
+    const out = await PDFDocument.create();
+    const parts = docs.map((d) => g.byId.get(d.id)).filter(Boolean);
+    const nMain = parts.length;
+    for (const j of att()) { const s = st.stamped.get(j.key); if (s) parts.push(new Uint8Array(await s.blob.arrayBuffer())); }
+    for (let i = 0; i < parts.length; i++) {
+      const src = await PDFDocument.load(parts[i], { ignoreEncryption: true });
+      const pages = await out.copyPages(src, src.getPageIndices());
+      pages.forEach((p) => out.addPage(p));
+      // พิมพ์หน้า-หลัง: ตัวคำร้อง/คำฟ้องที่มีหน้าเลขคี่ เติมแผ่นเปล่าให้เอกสารแนบท้ายเริ่มแผ่นใหม่ (เอกสารแนบท้ายต่อกันตามปกติ)
+      if (i < nMain && pages.length % 2 === 1 && i < parts.length - 1) { const last = pages[pages.length - 1].getSize(); out.addPage([last.width, last.height]); }
+    }
+    const bytes = await out.save();
+    const word = par[2] || (sideOf(S.c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง');
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${safeFileBase(`${zipRoot(S.c).replace(/ ชุดเอกสารคดี$/, '')} ${par[1]} พร้อมเอกสารแนบท้าย`, 140)}.pdf`);
+    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: ${word} + เอกสารแนบท้าย ${T(parts.length - nMain)} ฉบับ · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}`, { type: 'success', duration: 6000 });
+  } catch (e) { st.err = e?.message || 'รวม PDF ไม่สำเร็จ'; }
   finally { st.busy = ''; rerender(); }
 };
 

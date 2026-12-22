@@ -69,6 +69,17 @@ function ensureCss() {
   const l = document.createElement('link'); l.id = 'share-css'; l.rel = 'stylesheet'; l.href = '/css/share-panel.css'; document.head.appendChild(l);
 }
 
+/** แถบเลือกฉบับที่จะรวมเป็นไฟล์เดียว — อยู่เหนือรายการจัดลำดับในหน้าออกเอกสาร (ช่องติ๊กอยู่ในแถวของรายการ) */
+export function pickBarHtml() {
+  if (!S.c || !ctx) return '';
+  const s = st(), dis = s.busy ? ' disabled' : '';
+  const all = ctx.docs(), skip = s.skip || new Set(), nPick = all.filter((d) => !skip.has(d.id)).length;
+  const pick = `<div class="dl-sub pick-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (<span id="share-pick-n">${nPick}/${all.length}</span> ฉบับ)</div>
+    ${all.length ? `<div class="btn-group pick-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
+    <p class="hint">ติ๊กหน้าชื่อเอกสารในรายการด้านล่าง เฉพาะฉบับที่ต้องการ — ใช้กับ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์ (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
+  return pick;
+}
+
 /** แผงในหน้าออกเอกสาร (ว่างเมื่อไม่ใช่ Supabase) */
 export function panelHtml() {
   if (!available()) return '';
@@ -78,7 +89,7 @@ export function panelHtml() {
   const pdf = s.pdf;
   const status = pdf
     ? `<span class="st-ico ok" aria-hidden="true">${icon('check')}</span><span class="r-main">ไฟล์ล่าสุดบน Supabase: ${pdf.pages ? pdf.pages + ' แผ่น · ' : ''}${esc(fmtSize(pdf.sizeBytes || 0))}<span class="r-note">อัปโหลดเมื่อ ${esc(fmtTime(pdf.updatedAt))}${pdf.by ? ' โดย ' + esc(pdf.by) : ''} · อัปโหลดใหม่จะทับไฟล์นี้</span></span>`
-    : `<span class="st-ico todo" aria-hidden="true">${icon('circle')}</span><span class="r-main">ยังไม่เคยอัปโหลด PDF ของคดีนี้<span class="r-note">ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านบน แล้วกด “สร้าง PDF แล้วอัปโหลด” — ได้ไฟล์เดียวรวมเฉพาะฉบับที่เลือก</span></span>`;
+    : `<span class="st-ico todo" aria-hidden="true">${icon('circle')}</span><span class="r-main">ยังไม่เคยอัปโหลด PDF ของคดีนี้<span class="r-note">ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับ แล้วกด “สร้าง PDF แล้วอัปโหลด” — ได้ไฟล์เดียวรวมเฉพาะฉบับที่เลือก</span></span>`;
   const shareBox = !pdf ? '' : pdf.shareUrl
     ? `<div class="share-link"><input type="text" readonly value="${esc(pdf.shareUrl)}" aria-label="ลิงก์ดู PDF" onfocus="this.select()"></div>
       <div class="btn-group share-btns share-grid"><button class="btn primary" data-act="shareCopy"${dis}>${icon('copy', { size: 15 })}<span>คัดลอกลิงก์</span></button>
@@ -98,14 +109,9 @@ export function panelHtml() {
       <div class="btn-group share-btns share-grid"><button class="btn outline share-full" data-act="shareCopyCase">${icon('copy', { size: 15 })}<span>คัดลอกลิงก์เปิดคดี</span></button></div>
       <p class="hint">เชิญแล้วระบบส่งอีเมลแจ้งให้อัตโนมัติ (ผู้ส่ง alert@law-craft.co) · ผู้ที่ถูกเชิญเข้าสู่ระบบด้วย Google ด้วยอีเมลนี้ แล้วเปิดลิงก์คดี (หรือเลือกคดีนี้จากรายการ) จะเห็นและแก้คดีนี้ได้ · ลบคดี/เชิญคนอื่นไม่ได้ · ถ้ามีคนแก้พร้อมกัน ระบบจะเตือนก่อนเขียนทับ</p>`
     : '<p class="hint">เฉพาะเจ้าของคดีหรือผู้ดูแลระบบเท่านั้นที่เชิญหรือถอนผู้ร่วมแก้ไขได้</p>';
-  const all = ctx.docs(), skip = s.skip || new Set(), nPick = all.filter((d) => !skip.has(d.id)).length;
-  const pick = `<div class="dl-sub share-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (<span id="share-pick-n">${nPick}/${all.length}</span> ฉบับ)</div>
-    ${all.length ? `<div class="btn-group share-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
-    <p class="hint">ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านบน เฉพาะคำร้อง/เอกสารที่ต้องการ — ไฟล์ PDF ที่อัปโหลดและลิงก์ดูจะมีเฉพาะฉบับที่เลือก (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
   return `<div class="panel share-panel"><h3>PDF ชุดเอกสาร &amp; แชร์</h3>
     <p class="hint panel-note">สร้าง PDF รวมทั้งชุด (หน้าตาตรงกับตัวอย่าง) แล้วอัปโหลดขึ้น Supabase ทับไฟล์เดิมของคดีนี้ จากนั้นแชร์ลิงก์ดู หรือเชิญคนอื่นเข้ามาช่วยแก้คดี</p>
     ${s.err ? `<div class="share-err" role="alert">${icon('alertCircle', { size: 16 })}<span>${esc(s.err)}</span></div>` : ''}
-    ${pick}
     <ul class="rows"><li>${s.loading && !s.loaded ? `<span class="r-main">กำลังโหลด…</span>` : status}
       <span class="r-act"></span></li></ul>
     <div class="btn-group share-btns share-grid"><button class="btn primary share-full${b ? ' is-busy' : ''}" data-act="shareUpload"${dis}${b ? ' aria-busy="true"' : ''}>${b ? '<span class="share-spin" aria-hidden="true"></span>' : icon('upload', { size: 16 })}<span>${b ? 'กำลังสร้าง…' : pdf ? 'สร้าง PDF แล้วอัปโหลดทับไฟล์เดิม' : 'สร้าง PDF แล้วอัปโหลด'}</span></button>

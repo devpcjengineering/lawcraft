@@ -46,7 +46,42 @@ export async function measureStamp(text, wPt = A4[0], hPt = wPt > 700 ? A4[0] : 
   mctx.font = L.font;
   return { lines: L.lines, fs: L.fs, small: L.small, boxW: L.w, textW: mctx.measureText(L.lines[0]).width, maxBox: wPt - 24, padX: L.padX };
 }
+/**
+ * ตราพยานเอกสาร/วัตถุ: “ชื่อพยาน …” กึ่งกลางหน้า · มุมขวาบน “หมาย ล.” เหนือกรอบสี่เหลี่ยมที่มีเลขไทยตัวใหญ่ (๗ / ๗/๒)
+ * ev = { name, mark: 'ล.' | 'วล.' | 'จ.', num: '๗' } — ชื่อยาวเกินที่ว่าง = ลดขนาดเฉพาะชื่อ
+ */
+export function layoutEv(mctx, fam, ev, wPt, scale, hPt = wPt * 1.414) {
+  const fs = clamp(18 * (Math.min(wPt, hPt) / A4[0]), 14, 30) * scale, side = 24 * scale, right = 28 * scale;
+  const font = (px, b = 400) => `${b} ${px}px ${fam}`;
+  const meas = (t, f) => { mctx.font = f; return mctx.measureText(t).width; };
+  mctx.font = font(fs);
+  const m = mctx.measureText('กิ้ฟญ'), asc = m.fontBoundingBoxAscent ?? fs * 0.95, desc = m.fontBoundingBoxDescent ?? fs * 0.3, lh = asc + desc;
+  const markT = `หมาย ${ev.mark || ''}`.trim(), markW = meas(markT, font(fs));
+  const num = String(ev.num || ''), box = Math.max(2.8 * fs, markW * 0.9);
+  let nfs = 2.1 * fs; const nW = (px) => meas(num, font(px, 700));
+  while (nfs > fs && nW(nfs) > box - 0.3 * fs) nfs *= 0.95;
+  const colW = Math.max(markW, box), colX = wPt * scale - right - colW; // คอลัมน์ “หมาย” + กรอบ ชิดขวา
+  const nameT = `ชื่อพยาน ${ev.name || ''}`.trim(), gap = 2 * fs, mid = wPt * scale / 2, avail = 2 * Math.max(side, colX - gap - mid); // ชื่อพยาน = กึ่งกลางหน้ากระดาษ ไม่ล้ำคอลัมน์หมาย
+  let nmfs = fs; const nmW = (px) => meas(nameT, font(px));
+  if (nmW(nmfs) > avail) { nmfs = fs * avail / nmW(fs); for (let i = 0; i < 40 && nmW(nmfs) > avail; i++) nmfs *= 0.98; }
+  const nameW = nmW(nmfs), padY = 0.2 * fs, h = padY + lh + 0.25 * fs + box + padY;
+  const x0 = mid - nameW / 2 - 0.3 * fs;
+  return { kind: 'ev', fs, asc, lh, padY, box, nfs, nmfs, markT, num, nameT, mid, colX, colW, nameW, x0: Math.max(0, x0), w: wPt * scale - right - Math.max(0, x0) + 0.3 * fs, h, margin: 8 * scale, small: nmfs < STAMP_SMALL_PT * scale, font, fam };
+}
+function drawEv(ctx, L, wPx, topPx) {
+  const base = topPx + L.padY + L.asc, cx = L.colX + L.colW / 2;
+  ctx.save();
+  ctx.fillStyle = '#fff'; ctx.fillRect(L.x0, topPx, L.w, L.h);
+  ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
+  ctx.font = L.font(L.nmfs); ctx.textAlign = 'center'; ctx.fillText(L.nameT, L.mid, base);
+  ctx.font = L.font(L.fs); ctx.textAlign = 'center'; ctx.fillText(L.markT, cx, base);
+  const by = topPx + L.padY + L.lh + 0.25 * L.fs, bx = cx - L.box / 2;
+  ctx.lineWidth = Math.max(1, L.fs / 14); ctx.strokeStyle = '#000'; ctx.strokeRect(bx, by, L.box, L.box);
+  ctx.font = L.font(L.nfs, 700); ctx.textBaseline = 'middle'; ctx.fillText(L.num, cx, by + L.box / 2 + L.nfs * 0.05);
+  ctx.restore();
+}
 function drawStamp(ctx, L, wPx, topPx) {
+  if (L.kind === 'ev') return drawEv(ctx, L, wPx, topPx);
   const x = (wPx - L.w) / 2, y = topPx;
   ctx.save();
   ctx.fillStyle = '#fff'; ctx.fillRect(x, y, L.w, L.h);
@@ -56,7 +91,9 @@ function drawStamp(ctx, L, wPx, topPx) {
   ctx.restore();
 }
 /** “สำเนาถูกต้อง / ลงชื่อ … / (ชื่อ)” มุมขวา ใต้ตรา (หน้าแรกเท่านั้น) */
-function certifyLayout(mctx, fam, signer, scale) {
+function certifyLayout(mctx, fam, signer, scale, plain = false) {
+  // plain: “สำเนาถูกต้อง” อย่างเดียว (แนบท้ายคำร้อง) — ใต้คำเว้นที่ว่างให้เซ็นด้วยปากกา ไม่พิมพ์ “ลงชื่อ …” และ (ชื่อ)
+  if (plain) { const fs = 16 * scale, font = `700 ${fs}px ${fam}`; mctx.font = font; return { lines: ['สำเนาถูกต้อง'], font, fs, w: mctx.measureText('สำเนาถูกต้อง').width, lh: fs * 1.25, h: fs * 1.25 + fs * 2.4 }; }
   const fs = 15 * scale, font = `400 ${fs}px ${fam}`;
   const lines = ['สำเนาถูกต้อง', 'ลงชื่อ ......................................', signer ? `( ${signer} )` : '( ...................................... )'];
   mctx.font = font;
@@ -95,7 +132,8 @@ export async function stampToPdf(files, o = {}) {
       const emit = async (renderInto, wPt, hPt) => {
         const first = out.length === 0, willStamp = every || first, cert = first && o.certify != null;
         const base = dpi / 72;
-        const probe = layoutStamp(mctx, fam, o.text, wPt, base, hPt), pc = cert ? certifyLayout(mctx, fam, o.certify, base) : null;
+        const lay = (sc) => (o.ev ? layoutEv(mctx, fam, o.ev, wPt, sc, hPt) : layoutStamp(mctx, fam, o.text, wPt, sc, hPt));
+        const probe = lay(base), pc = cert ? certifyLayout(mctx, fam, o.certify, base, !!o.certifyPlain) : null;
         const stripFull = (probe.h + 2 * probe.margin + (pc ? pc.h : 0)) / base;
         const paint = async (withStrip) => {
           const stripPt = withStrip ? stripFull : 0, totalH = renderInto.forceStrip ? hPt : hPt + stripPt;
@@ -107,18 +145,18 @@ export async function stampToPdf(files, o = {}) {
           return { W, H, top, stripPt, scale };
         };
         let g = await paint(willStamp && (renderInto.forceStrip || pos === 'strip' || cert));
-        let L = layoutStamp(mctx, fam, o.text, wPt, g.scale, hPt);
+        let L = lay(g.scale);
         if (willStamp && !g.stripPt && pos === 'auto') { // ตรงตราจะทับเนื้อหา (สแกนชิดขอบบน) = เพิ่มแถบว่างเหนือหน้าแทน
-          const x0 = Math.max(0, Math.floor((g.W - L.w) / 2)), y0 = Math.floor(L.margin), px = ctx.getImageData(x0, y0, Math.min(Math.ceil(L.w), g.W - x0), Math.min(Math.ceil(L.h), g.H - y0)).data;
+          const x0 = Math.max(0, Math.floor(L.kind === 'ev' ? L.x0 : (g.W - L.w) / 2)), y0 = Math.floor(L.margin), px = ctx.getImageData(x0, y0, Math.min(Math.ceil(L.w), g.W - x0), Math.min(Math.ceil(L.h), g.H - y0)).data;
           let dark = 0; for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] < 480) dark++;
-          if (dark > 20) { g = await paint(true); L = layoutStamp(mctx, fam, o.text, wPt, g.scale, hPt); padded++; }
+          if (dark > 20) { g = await paint(true); L = lay(g.scale); padded++; }
         }
         if (willStamp && L.small) small = true;
         if (o.gray) toGray(ctx, g.W, g.H);
         if (willStamp) {
           const y = g.stripPt ? Math.round(L.margin) : Math.round(L.margin);
           drawStamp(ctx, L, g.W, y);
-          if (cert) drawCertify(ctx, certifyLayout(mctx, fam, o.certify, g.scale), g.W, y + L.h + L.margin, g.scale);
+          if (cert) drawCertify(ctx, certifyLayout(mctx, fam, o.certify, g.scale, !!o.certifyPlain), g.W, y + L.h + L.margin, g.scale);
         }
         return { w: wPt, h: g.H / g.scale, jpeg: await jpegOf(canvas, q), iw: g.W, ih: g.H };
       };

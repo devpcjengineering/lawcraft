@@ -633,6 +633,9 @@ function schedulePreview(now) {
 }
 
 function currentDocs() { return buildDocuments(S.c, S.data); }
+// ชุดรวม (รายการจัดลำดับ · PDF ทั้งชุด · ต้นฉบับ + สำเนา · PDF แชร์): ไม่รวมคำร้อง/คำแถลงที่ติ๊กว่ายื่นแล้ว (m.filed) — ยังเปิดดู/พิมพ์รายฉบับได้จากหน้าคำร้อง
+const filedMotionIds = () => new Set((S.c?.motions || []).filter((m) => m.filed).map((m) => `motion-${m.id}`));
+function packDocs() { const f = filedMotionIds(); return currentDocs().filter((d) => !f.has(d.id)); }
 
 // หน้า “ขนาดตัวหนังสือ & การจัดหน้า”: เลือกแบบใดต้องเห็นเอกสารแบบนั้นทันที แม้ยังไม่ได้เปิดใช้ในชุด (เช่น ใบแต่งทนาย)
 const LAYOUT_DOCKEY = { complaint: 'complaint', prayer: 'prayer', attachment: 'attachment', service: 'service', motion: 'motions', witness: 'witness', witnessExtra: 'witnessExtra', summons: 'summons', witnessSummons: 'witnessSummons', witnessRequest: 'witnessRequest', attorney: 'attorney', proxy: 'proxy', mandate: 'mandate', answer: 'answer', settlement: 'settlement', appeal: 'appeal' };
@@ -791,7 +794,7 @@ documentFontsReady().then(() => { if (S.c && S.ui.pvOn) schedulePreview(true); }
 function renderDocList() {
   const box = $('#doclist');
   if (!box) return;
-  const all = currentDocs();
+  const all = packDocs();
   const n = all.length;
   const pickOn = !!S.c; // ติ๊กเลือกฉบับที่จะรวมเป็น PDF ต้นฉบับ + สำเนา และ PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
   box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
@@ -813,7 +816,7 @@ function applyDocItemOrder(ids) {
 }
 
 actions.docItemMove = (el) => {
-  const ids = movedDocItemOrder(currentDocs(), el.dataset.id, el.dataset.dir);
+  const ids = movedDocItemOrder(packDocs(), el.dataset.id, el.dataset.dir);
   if (ids) applyDocItemOrder(ids);
 };
 
@@ -857,7 +860,7 @@ function bindDocListDrag(box) {
     e.preventDefault();
     box.querySelectorAll('.docrow').forEach((r) => r.classList.remove('drop-before', 'drop-after', 'is-dragging'));
     if (!row || !dragId || row.dataset.id === dragId) return;
-    const ids = currentDocs().map((d) => d.id);
+    const ids = packDocs().map((d) => d.id);
     const from = ids.indexOf(dragId);
     let to = ids.indexOf(row.dataset.id);
     if (from < 0 || to < 0) return;
@@ -951,7 +954,7 @@ async function viewDocs(docs, title, copyFlags = null) {
 }
 share.bind({
   backend: () => backend,
-  docs: currentDocs,
+  docs: packDocs,
   guard: guardExport,
   flush: async () => { clearTimeout(saveTimer); if (savePending && S.c) await doSave(); },
 });
@@ -967,7 +970,7 @@ actions.printCopies = async () => {
   const n = Math.max(0, Math.min(20, parseInt(String(S.c.copies || '').replace(/[^\d]/g, ''), 10) || 0));
   if (!n) return alertBox('ระบุจำนวนสำเนาก่อน (ช่อง “สำเนา … ชุด”)', { title: 'ยังไม่ระบุจำนวนสำเนา', tone: 'warn' });
   // เฉพาะฉบับที่ติ๊กไว้ในรายการจัดลำดับ (ชุดเดียวกับไฟล์ PDF แชร์) — คำขอท้ายฟ้อง/เอกสารแนบท้ายไปกับคำฟ้องเสมอเมื่อเลือกคำฟ้อง แม้ไม่ได้ติ๊กแยก
-  const every = currentDocs(), all = every.filter((d) => share.isPicked(d.id));
+  const every = packDocs(), all = every.filter((d) => share.isPicked(d.id));
   if (!all.length) return alertBox('ยังไม่ได้เลือกเอกสาร — ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านล่างก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
   const hasComplaint = all.some((d) => d.id === 'complaint'), tail = hasComplaint ? every.filter(COMPLAINT_TAIL) : [];
   const docs = [], flags = [];
@@ -979,11 +982,11 @@ actions.printCopies = async () => {
     // คำขอท้ายฟ้องที่เลือกมาโดยไม่มีคำฟ้อง: ออกฉบับเดียว ไม่ทำสำเนา
     if (NO_COPY_DOC(d) || COMPLAINT_TAIL(d)) { unit.forEach((x) => push(x, null)); continue; }
     unit.forEach((x) => push(x, null)); // ต้นฉบับ = ฉบับยื่นศาล: ไม่มีคำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ
-    for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, use[i] === COPY_USE_CHOICES[0] ? null : { copy: true, use: use[i] })); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน
+    for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, use[i] === COPY_USE_CHOICES[0] || COMPLAINT_TAIL(x) ? null : { copy: true, use: use[i] })); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน · คำขอท้ายฟ้อง/แนบท้ายที่ไปกับคำฟ้อง = ไม่พิมพ์ (มีเฉพาะหน้าคำฟ้อง)
   }
   viewDocs(docs, `ชุดเอกสาร ต้นฉบับ + สำเนา ${n} ชุด`, flags);
 };
-actions.printAll = async () => { if (await guardExport()) viewDocs(currentDocs(), 'ชุดเอกสารทั้งหมด'); };
+actions.printAll = async () => { if (await guardExport()) viewDocs(packDocs(), 'ชุดเอกสารทั้งหมด'); };
 actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id === el.dataset.id); if (d.length && await guardExport()) viewDocs(d, d[0].title); };
 /** ดาวน์โหลด Word (.docx) — ทีละฉบับ หรือทั้งชุดในไฟล์เดียว */
 async function dlWord(docId, btn) {
