@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { publicItems } from '../public/portfolio/model.js';
 import { mergeIndex } from '../public/articles/merge.js';
-import { renderPortfolioList, renderArticleCards, renderArticlePager, articlesPagePath, ARTICLES_PAGE_SIZE, portfolioPath, esc } from '../shared/post-seo.js';
+import { renderPortfolioList, renderArticleCards, renderArticlePager, articlesPagePath, ARTICLES_PAGE_SIZE, portfolioPath, esc, cleanCut } from '../shared/post-seo.js';
 import { packArticles } from '../server/articles-pack.js';
 
 const region = (html, name, inner) => {
@@ -90,12 +90,15 @@ export function buildArticlePages({ dist, site, articles, pages }) {
       .replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${url}">`)
       .replace(/<link rel="next" href="[^"]*">\r?\n?/, '');
     const suffix = ` — หน้า ${n}`;
+    // คำอธิบายหน้า N: ถอด entity → ตัดที่ขอบวลี ≤155 ไม่ต่อท้าย … → escape กลับ (เหมือนกันทั้ง description/og/twitter)
+    const unesc = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const pdesc = (t) => esc(cleanCut(`หน้า ${n} · ${unesc(t)}`, 155));
     h = h.replace(/<title>([^<]*)<\/title>/, (m, t) => `<title>${t}${suffix}</title>`)
       .replace(/(<meta property="og:title" content=")([^"]*)(")/, (m, a, t, b) => `${a}${t}${suffix}${b}`)
       .replace(/(<meta name="twitter:title" content=")([^"]*)(")/, (m, a, t, b) => `${a}${t}${suffix}${b}`)
-      .replace(/(<meta name="description" content=")([^"]*)(")/, (m, a, t, b) => `${a}หน้า ${n} · ${t}${b}`.replace(/(.{150}).*(")$/, '$1…$2'))
-      .replace(/(<meta property="og:description" content=")([^"]*)(")/, (m, a, t, b) => `${a}หน้า ${n} · ${t}${b}`)
-      .replace(/(<meta name="twitter:description" content=")([^"]*)(")/, (m, a, t, b) => `${a}หน้า ${n} · ${t}${b}`);
+      .replace(/(<meta name="description" content=")([^"]*)(")/, (m, a, t, b) => `${a}${pdesc(t)}${b}`)
+      .replace(/(<meta property="og:description" content=")([^"]*)(")/, (m, a, t, b) => `${a}${pdesc(t)}${b}`)
+      .replace(/(<meta name="twitter:description" content=")([^"]*)(")/, (m, a, t, b) => `${a}${pdesc(t)}${b}`);
     h = h.replace(new RegExp(`"url":"${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/articles/"`), `"url":"${url}"`);
     const links = [n > 2 ? articlesPagePath(n - 1) : articlesPagePath(1), n < pages ? articlesPagePath(n + 1) : ''];
     h = h.replace('</head>', () => `<link rel="prev" href="${site}${links[0]}">${links[1] ? `\n<link rel="next" href="${site}${links[1]}">` : ''}\n</head>`);

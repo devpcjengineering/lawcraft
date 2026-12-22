@@ -8,6 +8,25 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export const plain = (html) => one(String(html).replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
 
+const THAI_SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+/** ตัดข้อความให้ไม่เกิน max ตัวอักษรตามขอบเขตคำภาษาไทย โดยไม่ต่อท้าย … */
+export function cleanCut(s, max) {
+  let t = one(s).replace(/\s*…+\s*/g, ' ').replace(/\.{3,}/g, '').replace(/[\s,;:(/\-—–·]+$/, '').trim();
+  if (t.length <= max) return t;
+  let out = '';
+  if (THAI_SEG) {
+    for (const { segment } of THAI_SEG.segment(t)) {
+      if (out.length + segment.length > max) break;
+      out += segment;
+    }
+  } else {
+    const cut = t.slice(0, max);
+    const sp = cut.lastIndexOf(' ');
+    out = sp > max * 0.5 ? cut.slice(0, sp) : cut;
+  }
+  out = out.replace(/[\s,;:(/\-—–·]+$/, '').trim();
+  return out || t.slice(0, max).replace(/[\s,;:(/\-—–·]+$/, '').trim();
+}
 /** ตัดข้อความให้ไม่เกิน max ตัวอักษร (ตัดที่ช่องว่างถ้าทำได้) ต่อท้าย … */
 export function trunc(s, max) {
   const t = one(s);
@@ -16,10 +35,10 @@ export function trunc(s, max) {
   const sp = cut.lastIndexOf(' ');
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:(/\-—–]+$/, '') + '…';
 }
-/** เลือกข้อความรูปแบบแรกที่ยาวไม่เกิน max ถ้าไม่มีเลยให้ตัดรูปแบบสุดท้าย */
+/** เลือกข้อความรูปแบบแรกที่ยาวไม่เกิน max ถ้าไม่มีเลยให้ตัดด้วย cleanCut */
 export function fit(max, ...variants) {
-  const v = variants.map(one).filter(Boolean);
-  return v.find((x) => x.length <= max) || trunc(v[v.length - 1] || '', max);
+  const v = variants.map((x) => one(x).replace(/\s*…+\s*/g, ' ').replace(/\.{3,}/g, '').trim()).filter(Boolean);
+  return v.find((x) => x.length <= max) || cleanCut(v[v.length - 1] || '', max);
 }
 
 // ---- อ่านค่าจาก public/site/footer.js และ config.js เพื่อไม่ให้ท้ายเว็บสถิตเพี้ยนจากตัวจริง ----
@@ -110,15 +129,28 @@ export function makeTemplate({ site, chrome }) {
     const head = [...thead.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
     if (!head.length) return t;
     const attr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    return t.replace(/<tbody[\s\S]*?<\/tbody>/g, (b) => b.replace(/<tr[^>]*>[\s\S]*?<\/tr>/g, (tr) => {
-      let i = 0;
-      return tr.replace(/<(td|th)([^>]*)>/g, (m, tag, attrs) => {
-        const span = +(/colspan="?(\d+)/.exec(attrs)?.[1] || 1);
-        const lab = head[i] || '';
-        i += span;
-        return `<${tag}${attrs} data-label="${attr(lab)}">`;
+    return t.replace(/<tbody[\s\S]*?<\/tbody>/g, (b) => {
+      const spanLeft = [];
+      return b.replace(/<tr[^>]*>[\s\S]*?<\/tr>/g, (tr) => {
+        let i = 0;
+        const row = tr.replace(/<(td|th)([^>]*)>/g, (m, tag, attrs) => {
+          while (spanLeft[i] > 0) { spanLeft[i]--; i++; }
+          const colspan = +(/colspan="?(\d+)/i.exec(attrs)?.[1] || 1);
+          const rowspan = +(/rowspan="?(\d+)/i.exec(attrs)?.[1] || 1);
+          const lab = head[i] || '';
+          if (rowspan > 1) {
+            for (let c = 0; c < colspan; c++) spanLeft[i + c] = rowspan - 1;
+          }
+          i += colspan;
+          return `<${tag}${attrs} data-label="${attr(lab)}">`;
+        });
+        while (i < spanLeft.length) {
+          if (spanLeft[i] > 0) spanLeft[i]--;
+          i++;
+        }
+        return row;
       });
-    }));
+    });
   });
 
   const layout = (page) => {

@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { linkLawsInText, issueOf, statuteItems, applyHtml } from './_px-context.js';
 import ANALYSIS_IDS from './_analysis-ids.js';
+import { AUTHOR, authorLd } from '../shared/post-seo.js';
 import { getPool, precedentSlug, precedentPath as precedentPathOf, docIdFromSlug, isDbDown, STALE_IF_ERROR as SIE } from './_aiven.js';
 
 const SITE = (process.env.SITE_URL || 'https://www.law-craft.co').replace(/\/$/, '');
@@ -20,7 +21,19 @@ export const isThin = (it) => String(it?.headnote ?? '').trim().length + String(
 /** ให้ Google ทำดัชนีเฉพาะฎีกาที่มีบทสรุป/วิเคราะห์ที่เขียนเอง — ที่เหลือเป็นตัวบทย่อของศาลล้วน (ซ้ำกับเว็บศาล) จึง noindex,follow ; ดูจากรายการตอน build ไม่ขึ้นกับว่าโหลดบทวิเคราะห์สำเร็จหรือไม่ */
 export const isIndexable = (it, ids = ANALYSIS_IDS) => ids.has(String(it?.source_doc_id ?? ''));
 const noindex = (html) => html.replace('content="index,follow"', 'content="noindex,follow"');
-const trunc = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
+const PREC_SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+const trunc = (s, n) => {
+  const t = String(s ?? '').replace(/\s+/g, ' ').replace(/\s*…+\s*/g, ' ').replace(/\.{3,}/g, '').replace(/[\s,;:(/\-—–·]+$/, '').trim();
+  if (t.length <= n) return t;
+  let out = '';
+  if (PREC_SEG) {
+    for (const { segment } of PREC_SEG.segment(t)) {
+      if (out.length + segment.length > n) break;
+      out += segment;
+    }
+  } else out = t.slice(0, n);
+  return out.replace(/[\s,;:(/\-—–·]+$/, '').trim() || t.slice(0, n).trim();
+};
 
 /** แทนค่าในแม่แบบ: ข้อความล้วนที่ escape ตามบริบท (JSON-LD ใช้ JSON escape), main = HTML สำเร็จรูป
  *  v.mid = [[ชื่อ, พาธ], …] ระดับกลางของ breadcrumb (ต่อจาก "ฎีกา" ก่อนหน้าสุดท้าย) — ทั้งที่เห็นบนหน้าและใน BreadcrumbList JSON-LD (หน้าแรก › ฎีกา › … › หน้านี้) */
@@ -70,8 +83,9 @@ export function analysisHtml(it, an, items, idx) {
   const faq = (Array.isArray(an.faq) ? an.faq : []).filter((f) => f && f.q && f.a);
   const no = `ฎีกาที่ ${it.case_no}/${it.year}`;
   const url = `${SITE}${precedentPathOf(it.case_no, it.year, it.source_doc_id)}`;
+  const ldAuthor = authorLd(SITE); // ผู้เขียนเดียวกับบทความ (shared/post-seo.js AUTHOR) — ตรงกับบรรทัด "วิเคราะห์โดย" ด้านล่าง
   const ld = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'Article', headline: `บทวิเคราะห์${no}`, description: String(an.summary || ''), inLanguage: 'th', dateModified: an.dateModified, datePublished: an.dateModified, mainEntityOfPage: url, author: { '@type': 'Organization', name: 'LawCraft by PKT', url: SITE }, publisher: { '@type': 'Organization', name: 'LawCraft by PKT', url: SITE } },
+    { '@type': 'Article', headline: `บทวิเคราะห์${no}`, description: trunc(String(an.summary || ''), 155), inLanguage: 'th-TH', ...(an.dateModified ? { dateModified: an.dateModified, datePublished: an.dateModified } : {}), mainEntityOfPage: url, author: ldAuthor, publisher: { '@type': 'Organization', name: 'LawCraft by PKT', url: SITE } },
     ...(faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: String(f.q), acceptedAnswer: { '@type': 'Answer', text: String(f.a) } })) }] : []),
   ] };
   return `<section class="px-principles px-analysis" aria-labelledby="px-an">
@@ -84,7 +98,7 @@ export function analysisHtml(it, an, items, idx) {
     ${Array.isArray(an.application) && an.application.length ? `<h3>นำไปใช้กับกรณีแบบไหน และข้อควรระวัง</h3>${ul(an.application)}` : ''}
     ${laws.length ? `<h3>มาตราที่เกี่ยวข้อง</h3><ul>${laws.map((x) => `<li><a href="${esc(x.law[0])}">${esc(x.short)} ${esc(x.label)}</a> — ${esc(x.law[1])}</li>`).join('')}</ul>` : ''}
     ${faq.length ? `<h3>คำถามที่พบบ่อย</h3><dl class="px-faq">${faq.map((f) => `<dt>${esc(f.q)}</dt><dd>${linkLawsInText(String(f.a), idx, esc)}</dd>`).join('')}</dl>` : ''}
-    <p class="fine">บทวิเคราะห์นี้เป็นคำอธิบายทั่วไปจากคำพิพากษาย่อที่ศาลเผยแพร่ ไม่ใช่คำแนะนำทางกฎหมายสำหรับเรื่องของคุณ ข้อเท็จจริงต่างกันผลอาจต่างกัน ควรอ่านคำพิพากษาด้านล่างและปรึกษาทนายความ${an.dateModified ? ` · ปรับปรุงล่าสุด ${esc(thDate(an.dateModified))}` : ''}</p>
+    <p class="fine">วิเคราะห์โดย <a href="${AUTHOR.path}">${esc(AUTHOR.display)}</a> ${esc(AUTHOR.jobTitle)} · บทวิเคราะห์นี้เป็นคำอธิบายทั่วไปจากคำพิพากษาย่อที่ศาลเผยแพร่ ไม่ใช่คำแนะนำทางกฎหมายสำหรับเรื่องของคุณ ข้อเท็จจริงต่างกันผลอาจต่างกัน ควรอ่านคำพิพากษาด้านล่างและปรึกษาทนายความ${an.dateModified ? ` · ปรับปรุงล่าสุด ${esc(thDate(an.dateModified))}` : ''}</p>
     <script type="application/ld+json">${ldSafe(ld)}<\/script>
   </section>`;
 }

@@ -7,4 +7,6 @@
 export const PRECEDENTS_IN_SITEMAP = false;
 
 /** พาธของหน้าข้อมูลกฎหมายสถิต (seo-urls.json) ที่ส่งใน sitemap ได้ */
-export const inSitemap = (p) => !/^\/(laws|procedure|precedents)\/[^/]/.test(String(p));
+// เขตอำนาจรายอำเภอ/เขต (/jurisdiction/<จังหวัด>/<อำเภอ>/ ~930 หน้า) สร้างจากแม่แบบเดียวกันและเนื้อหาซ้อนกับหน้าจังหวัด — ไม่ส่งใน sitemap (ยัง index ได้และลิงก์จากหน้าจังหวัดตามเดิม)
+//   ส่งเฉพาะหน้าหลัก /jurisdiction/ · รายจังหวัด /jurisdiction/<จังหวัด>/ · รายศาล /jurisdiction/court/<ศาล>/
+export const inSitemap = (p) => !/^\/(laws|procedure|precedents)\/[^/]/.test(String(p)) && !/^\/jurisdiction\/(?!court\/)[^/]+\/[^/]+/.test(String(p));

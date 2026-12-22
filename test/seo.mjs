@@ -63,7 +63,10 @@ for (const p of seoDisk) {
   const canon = (html.match(/<link rel="canonical" href="([^"]*)"/) || [])[1];
   if (canon !== SITE + p) bad(`${p}: canonical ไม่ตรง (${canon})`);
   if (!/<html lang="th">/.test(html)) bad(`${p}: ไม่มี lang="th"`);
-  if (!/<meta name="robots" content="index, ?follow[^"]*">/.test(html)) bad(`${p}: ไม่มี robots index,follow`);
+  // ยกเว้นเดียว: หน้ามาตราที่มีแค่ตัวบทคัดลอก (ไม่มีองค์ประกอบที่เขียนเอง) = noindex,follow ตั้งใจ (build-seo-pages.js STATUTE_ONLY_ROBOTS)
+  const statuteOnly = /^\/laws\/[^/]+-[^/]+\/$/.test(p) && /<meta name="robots" content="noindex,follow">/.test(html);
+  if (statuteOnly) { counts.statuteOnly = (counts.statuteOnly || 0) + 1; if (/<h2>องค์ประกอบ/.test(html)) bad(`${p}: มีองค์ประกอบที่เขียนเองแต่ตั้ง noindex`); }
+  else if (!/<meta name="robots" content="index, ?follow[^"]*">/.test(html)) bad(`${p}: ไม่มี robots index,follow`);
   for (const k of ['og:title', 'og:description', 'og:url', 'twitter:card']) if (!html.includes(`"${k}"`)) bad(`${p}: ไม่มี ${k}`);
   let types = [];
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
@@ -246,6 +249,7 @@ for (const [from, html] of linkSources) {
   for (const sample of ['/laws/', '/jurisdiction/bangkok/', '/jurisdiction/court/provincial-court-mae-sariang/', '/procedure/', '/precedents/']) if (!ok.includes(`<loc>${SITE}${sample}</loc>`)) bad(`sitemap ไม่มี ${sample}`);
   // หน้าย่อยข้อกฎหมาย/ขั้นตอน/ฎีกาไม่ส่งใน sitemap (shared/sitemap-policy.js) — เหลือเฉพาะหน้าหลักของกลุ่ม
   if (/<loc>[^<]*\/(laws|procedure|precedents)\/[^/<]/.test(ok)) bad('sitemap ต้องไม่มีหน้าย่อยของ /laws/ /procedure/ /precedents/');
+  if (/<loc>[^<]*\/jurisdiction\/(?!court\/)[^/<]+\/[^/<]+/.test(ok)) bad('sitemap ต้องไม่มีหน้าเขตอำนาจรายอำเภอ/เขต (/jurisdiction/<จังหวัด>/<อำเภอ>/)');
   const smUrls = urls.filter((u) => inSitemap(u.path));
   const locs = (ok.match(/<loc>/g) || []).length;
   const pageMods = [...ok.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)].map((m) => m[1]);
@@ -269,6 +273,8 @@ for (const [from, html] of linkSources) {
   console.log(`sitemap: ${locs} URL (ปกติ) · ${(fb.match(/<loc>/g) || []).length} URL (ดึงข้อมูลไม่ได้)`);
 }
 
-console.log(`seo: ตรวจ ${seoDisk.length} หน้า — ${SECTIONS.map((s) => `${s} ${counts[s]}`).join(' · ')} · ลิงก์ภายในที่ตรวจ ${nLinks} (ไม่ซ้ำ ${seen.size})`);
+// noindex ต้องเป็นส่วนน้อยของหน้ามาตรา — กันพลาดตั้ง noindex ทั้งหมด (หน้ามาตราที่มีเนื้อหาเขียนเองต้องยัง index ได้ไม่น้อยกว่า 150 หน้า)
+if (counts.laws - (counts.statuteOnly || 0) < 150) bad(`หน้า /laws/ ที่ index ได้เหลือ ${counts.laws - (counts.statuteOnly || 0)} หน้า — น้อยผิดปกติ`);
+console.log(`seo: ตรวจ ${seoDisk.length} หน้า (มาตราที่มีแค่ตัวบท noindex ${counts.statuteOnly || 0}) —${SECTIONS.map((s) => `${s} ${counts[s]}`).join(' · ')} · ลิงก์ภายในที่ตรวจ ${nLinks} (ไม่ซ้ำ ${seen.size})`);
 if (fails) { console.error(`seo: ไม่ผ่าน ${fails} รายการ`); process.exit(1); }
 console.log('seo: ผ่านทั้งหมด');

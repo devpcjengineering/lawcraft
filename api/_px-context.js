@@ -132,7 +132,8 @@ export function renderContext(it, idx, es) {
 }
 
 
-/** ประเด็นหลักของหัวข้อ H1 — จากบทบัญญัติที่ระเบียนอ้าง หรือประโยคแรกของย่อสั้น (ตัดให้สั้น) ไม่แต่งข้อความใหม่ */
+const PX_SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+/** ประเด็นหลักของหัวข้อ H1 — จากบทบัญญัติที่ระเบียนอ้าง หรือประโยคแรกของย่อสั้น (ตัดที่ขอบเขตคำภาษาไทยโดยไม่ต่อท้าย …) ไม่แต่งข้อความใหม่ */
 export function issueOf(it, max = 48) {
   const fromLaws = [];
   for (const l of (it.laws || [])) {
@@ -144,11 +145,18 @@ export function issueOf(it, max = 48) {
     }
   }
   if (fromLaws.length) return fromLaws.slice(0, 3).join(', ');
-  const t = String(it.headnote || '').replace(/\s+/g, ' ').trim();
+  const t = String(it.headnote || '').replace(/\s+/g, ' ').replace(/\s*…+\s*/g, ' ').replace(/\.{3,}/g, '').trim();
   if (!t) return '';
   const sent = t.split(/[。.]\s/)[0] || t;
-  const cut = sent.length > max ? sent.slice(0, max - 1).trimEnd() + '…' : sent;
-  return cut;
+  if (sent.length <= max) return sent;
+  let out = '';
+  if (PX_SEG) {
+    for (const { segment } of PX_SEG.segment(sent)) {
+      if (out.length + segment.length > max) break;
+      out += segment;
+    }
+  } else out = sent.slice(0, max);
+  return out.replace(/[\s,;:(/\-—–·]+$/, '').trim() || sent.slice(0, max).trim();
 }
 
 /** ใส่ลิงก์ไปหน้า /laws/ หรือ /procedure/ ให้ข้อความ "ชื่อกฎหมาย มาตรา <เลข>" เฉพาะมาตราที่มีหน้าในดัชนี — ไม่เดาจากเลขลอย */

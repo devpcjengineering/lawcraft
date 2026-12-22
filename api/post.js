@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mergeIndex, pickArticle, needsResolve, reuseStaticRefs, resolveRefs } from '../public/articles/merge.js';
 import { publicItems } from '../public/portfolio/model.js';
-import { articleSeo, portfolioSeo, renderArticleMain, renderPortfolioMain, articleLd, portfolioLd, articlePath, portfolioPath, esc, trunc, SLUG_RE } from '../shared/post-seo.js';
+import { articleSeo, portfolioSeo, renderArticleMain, renderPortfolioMain, articleLd, portfolioLd, articlePath, portfolioPath, esc, cleanCut, SLUG_RE } from '../shared/post-seo.js';
 
 const SB_URL = process.env.SUPABASE_URL || 'https://rertcaxuqeuytleaqqft.supabase.co';
 const SB_ANON = process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlcnRjYXh1cWV1eXRsZWFxcWZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTk2NjgsImV4cCI6MjEwNjY5NTY2OH0.CtIOkb9shagUgYXb2X5CkiZkRto-JZJpQz4xpcUpgbM';
@@ -107,7 +107,7 @@ export function buildArticle({ slug, sa, sIdx, live, law }) {
     a.category ? `<meta property="article:section" content="${esc(a.category)}">` : '',
     ...(Array.isArray(a.tags) ? a.tags : []).slice(0, 10).map((t) => `<meta property="article:tag" content="${esc(t)}">`),
   ].filter(Boolean).join('\n');
-  return { status: 200, seo, item: a, fill: { slug, title: seo.title, desc: seo.description, crumb: trunc(a.title, 60), image: seo.image, robots: seo.noindex ? 'noindex,follow' : 'index,follow', mod: seo.dateModified, meta, main: renderArticleMain(a, { list, noCrumb: true }), ld: articleLd(a, SITE) } };
+  return { status: 200, seo, item: a, fill: { slug, title: seo.title, desc: seo.description, crumb: cleanCut(a.title, 60), image: seo.image, robots: seo.noindex ? 'noindex,follow' : 'index,follow', mod: seo.dateModified, meta, main: renderArticleMain(a, { list, noCrumb: true }), ld: articleLd(a, SITE) } };
 }
 /** ผลงาน: live = content-portfolio */
 export function buildPortfolio({ slug, live }) {
@@ -121,7 +121,7 @@ export function buildPortfolio({ slug, live }) {
     it.category ? `<meta property="article:section" content="${esc(it.category)}">` : '',
     ...it.tags.slice(0, 10).map((t) => `<meta property="article:tag" content="${esc(t)}">`),
   ].filter(Boolean).join('\n');
-  return { status: 200, seo, item: it, fill: { slug, title: seo.title, desc: seo.description, crumb: trunc(it.title, 60), image: seo.image, robots: seo.noindex ? 'noindex,follow' : 'index,follow', mod: seo.dateModified, meta, main: renderPortfolioMain(it, { list, noCrumb: true }), ld: portfolioLd(it, SITE) } };
+  return { status: 200, seo, item: it, fill: { slug, title: seo.title, desc: seo.description, crumb: cleanCut(it.title, 60), image: seo.image, robots: seo.noindex ? 'noindex,follow' : 'index,follow', mod: seo.dateModified, meta, main: renderPortfolioMain(it, { list, noCrumb: true }), ld: portfolioLd(it, SITE) } };
 }
 
 // ---------- ตอบ HTTP ----------

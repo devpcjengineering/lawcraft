@@ -29,11 +29,27 @@ export function trunc(s, max) {
   const sp = cut.lastIndexOf(' ');
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:(/\-—–·]+$/, '') + '…';
 }
-/** เลือกรูปแบบแรกที่ยาวไม่เกิน max (ไม่มีเลย = ตัดรูปแบบสุดท้าย) */
+const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+const TAIL = /[\s,;:(/\-—–·]+$/;
+/** ตัดข้อความให้ไม่เกิน max ตัวอักษรโดยไม่ต่อท้าย … — ตัดที่ช่องว่าง (ขอบวลีภาษาไทย) ถ้าได้ความยาว ≥ 60% ไม่เช่นนั้นตัดที่ขอบคำ (ใช้กับ title/description/JSON-LD) */
+export function cleanCut(s, max) {
+  const t = one(s).replace(/\s*…+\s*/g, ' ').replace(/\.{3,}/g, '').replace(TAIL, '').trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max + 1);
+  const sp = head.lastIndexOf(' ');
+  if (sp >= max * 0.6) return t.slice(0, sp).replace(TAIL, '').trim();
+  let out = '';
+  if (SEG) { for (const { segment } of SEG.segment(t)) { if (out.length + segment.length > max) break; out += segment; } } else out = t.slice(0, max);
+  return out.replace(TAIL, '').trim() || t.slice(0, max).trim();
+}
+/** เลือกรูปแบบแรกที่ยาวไม่เกิน max (ไม่มีเลย = ตัดรูปแบบสุดท้ายด้วย cleanCut) */
 export function fit(max, ...variants) {
   const v = variants.map(one).filter(Boolean);
-  return v.find((x) => x.length <= max) || trunc(v[v.length - 1] || '', max);
+  return v.find((x) => x.length <= max) || cleanCut(v[v.length - 1] || '', max);
 }
+/** ผู้เขียน/ผู้ตรวจเนื้อหา (E-E-A-T) — ใช้ทั้งบรรทัดผู้เขียนบนหน้าและ author ใน JSON-LD ให้ตรงกัน */
+export const AUTHOR = { name: 'เพ็ช ไพศาณ', display: 'ทนายเพ็ช ไพศาณ', jobTitle: 'ทนายความ', path: '/contact/' };
+export const authorLd = (site = SITE) => ({ '@type': 'Person', name: AUTHOR.name, alternateName: AUTHOR.display, jobTitle: AUTHOR.jobTitle, url: absUrl(site, AUTHOR.path), worksFor: { '@type': 'Organization', name: BRAND, url: `${(site || SITE).replace(/\/$/, '')}/` } });
 export const absUrl = (site, u) => (isHttp(u) ? u : (site || SITE).replace(/\/$/, '') + (String(u || '').startsWith('/') ? u : '/' + u));
 
 export const articlePath = (slug) => `/articles/${encodeURIComponent(slug)}/`;
@@ -53,8 +69,8 @@ const isoDay = (s) => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? String(s).sl
 export function articleSeo(a, site = SITE) {
   const seo = a?.seo && typeof a.seo === 'object' ? a.seo : {};
   const name = one(a?.title) || 'บทความ';
-  const title = one(seo.title) || fit(TITLE_MAX, `${name} | ${BRAND}`, name, trunc(name, TITLE_MAX));
-  const description = one(seo.description) || trunc(a?.summary || a?.subtitle || `${name} — ${BRAND}`, DESC_MAX);
+  const title = one(seo.title) || fit(TITLE_MAX, `${name} | ${BRAND}`, name, cleanCut(name, TITLE_MAX));
+  const description = one(seo.description) || cleanCut(a?.summary || a?.subtitle || `${name} — ${BRAND}`, DESC_MAX);
   const image = isHttp(a?.image) ? a.image : absUrl(site, isHttp(a?.image) || String(a?.image || '').startsWith('/') ? a.image : DEFAULT_OG);
   const dateModified = isoDay(a?.updated) || isoDay(a?.date) || '';
   const datePublished = isoDay(a?.date) || dateModified;
@@ -64,8 +80,8 @@ export function articleSeo(a, site = SITE) {
 export function portfolioSeo(it, site = SITE) {
   const seo = it?.seo && typeof it.seo === 'object' ? it.seo : {};
   const name = one(it?.title) || 'ผลงาน';
-  const title = one(seo.title) || fit(TITLE_MAX, `${name} | ผลงาน ${BRAND}`, `${name} | ${BRAND}`, name, trunc(name, TITLE_MAX));
-  const description = one(seo.description) || trunc(it?.summary || it?.outcome || `${name} — ผลงานที่ผ่านมาของ ${BRAND}`, DESC_MAX);
+  const title = one(seo.title) || fit(TITLE_MAX, `${name} | ผลงาน ${BRAND}`, `${name} | ${BRAND}`, name, cleanCut(name, TITLE_MAX));
+  const description = one(seo.description) || cleanCut(it?.summary || it?.outcome || `${name} — ผลงานที่ผ่านมาของ ${BRAND}`, DESC_MAX);
   const first = arr(it?.images).find(isHttp);
   const image = first || absUrl(site, DEFAULT_OG);
   const dateModified = isoDay(it?.updatedAt) || isoDay(it?.createdAt) || '';
@@ -125,9 +141,9 @@ const orgLd = (site) => ({ '@type': 'Organization', name: BRAND, url: `${site}/`
 export function articleLd(a, site = SITE) {
   const s = articleSeo(a, site);
   const nodes = [{
-    '@type': 'Article', '@id': `${s.url}#article`, headline: trunc(a.title, 110), description: s.description, image: [s.image], inLanguage: 'th-TH',
+    '@type': 'Article', '@id': `${s.url}#article`, headline: cleanCut(a.title, 110), description: s.description, image: [s.image], inLanguage: 'th-TH',
     ...(s.datePublished ? { datePublished: s.datePublished } : {}), ...(s.dateModified ? { dateModified: s.dateModified } : {}),
-    author: orgLd(site), publisher: orgLd(site), mainEntityOfPage: { '@id': `${s.url}#webpage` }, isPartOf: { '@id': `${s.url}#webpage` },
+    author: authorLd(site), publisher: orgLd(site), mainEntityOfPage: { '@id': `${s.url}#webpage` }, isPartOf: { '@id': `${s.url}#webpage` },
     ...(one(a.category) ? { articleSection: one(a.category) } : {}), ...(arr(a.tags).length ? { keywords: arr(a.tags).map(one).filter(Boolean).join(', ') } : {}),
   }];
   const faq = arr(a.faq).filter((f) => one(f?.q) && one(f?.a));
@@ -137,7 +153,7 @@ export function articleLd(a, site = SITE) {
 export function portfolioLd(it, site = SITE) {
   const s = portfolioSeo(it, site);
   return [{
-    '@type': 'Article', '@id': `${s.url}#article`, headline: trunc(it.title, 110), description: s.description, image: [s.image], inLanguage: 'th-TH',
+    '@type': 'Article', '@id': `${s.url}#article`, headline: cleanCut(it.title, 110), description: s.description, image: [s.image], inLanguage: 'th-TH',
     ...(s.datePublished ? { datePublished: s.datePublished } : {}), ...(s.dateModified ? { dateModified: s.dateModified } : {}),
     author: orgLd(site), publisher: orgLd(site), mainEntityOfPage: { '@id': `${s.url}#webpage` }, isPartOf: { '@id': `${s.url}#webpage` },
     ...(one(it.category) ? { articleSection: one(it.category), about: one(it.category) } : {}), ...(arr(it.tags).length ? { keywords: arr(it.tags).map(one).filter(Boolean).join(', ') } : {}),
@@ -284,7 +300,7 @@ export function renderArticleMain(a, opts = {}) {
       <span class="ar-cat">${esc(a.category)}</span>
       <h1>${esc(a.title)}</h1>
       ${one(a.subtitle) ? `<p class="ar-sub">${esc(a.subtitle)}</p>` : ''}
-      <p class="ar-meta">อ่านประมาณ ${esc(a.readMinutes || 1)} นาที${a.updated ? ` · ปรับปรุงล่าสุด ${esc(thDate(a.updated))}` : ''}</p>
+      <p class="ar-meta">โดย <a href="${AUTHOR.path}">${esc(AUTHOR.display)}</a> ${esc(AUTHOR.jobTitle)} · อ่านประมาณ ${esc(a.readMinutes || 1)} นาที${a.updated ? ` · ปรับปรุงล่าสุด ${esc(thDate(a.updated))}` : ''}</p>
       ${one(a.reviewStatus) ? `<p class="ar-review">${rvHtml(a.reviewStatus, true)}</p>` : ''}
     </header>
     ${cover}

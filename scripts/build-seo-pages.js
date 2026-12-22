@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadData, loadArticles } from '../server/load-data.js';
-import { esc, one, plain, trunc, fit, loadChrome, makeTemplate } from './seo-template.js';
+import { esc, one, plain, trunc, cleanCut, fit, loadChrome, makeTemplate } from './seo-template.js';
 import { JURISDICTION_RULES as RULES } from '../public/site/jurisdiction-rules.js';
 import { applyProcedureEdits } from '../shared/procedure-merge.js';
 import { buildPxIndex } from './px-index.js';
@@ -19,6 +19,9 @@ const DCODES = JSON.parse(fs.readFileSync(new URL('../data/district-codes.json',
 const BRAND = ' | LawCraft by PKT';
 const MIN_MAIN_TEXT = 300; // หน้าที่ข้อความหลักสั้นกว่านี้ถือว่าบาง → ไม่เผยแพร่
 const MIN_DATA = { item: 120, proc: 90 }; // ข้อความจากข้อมูลจริงขั้นต่ำ (ไม่นับข้อความแม่แบบ)
+const BULK_CAUTION_MIN = 20; // caution เดียวกันตั้งแต่กี่มาตรา = หมายเหตุชุด (ไม่ใช่ข้อควรระวังเฉพาะมาตรา)
+// หน้ามาตราที่มีแค่ตัวบทคัดลอก (ซ้ำกับเว็บทางการ ไม่มีองค์ประกอบ/คำอธิบายที่เขียนเอง) — ให้อ่านและส่งลิงก์ต่อได้ แต่ไม่ขอให้ Google เก็บ (แก้ "Crawled - currently not indexed" ทั้งเว็บ)
+const STATUTE_ONLY_ROBOTS = 'noindex,follow';
 // กล่องท้ายหน้า (แทนคำเตือน "ข้อมูลเพื่อการศึกษา") — ติดต่อทนายเพ็ชโดยตรง
 const LAWYER_TEL = '0962963999', LAWYER_TEL_TEXT = '096-296-3999';
 const CONTACT_TEXT = 'มีคำถามเกี่ยวกับเรื่องของคุณ ปรึกษาทนายความได้โดยตรง โทร';
@@ -244,7 +247,7 @@ export async function buildSeoPages({ root, dist, site }) {
 
   // ---------- ตัวช่วยประกอบหน้า ----------
   const badgeV = (v) => (v === false ? '<span class="badge pending">ยังไม่ผ่านการตรวจกับแหล่งทางการ</span>' : '<span class="badge ok">✓ ตรวจกับแหล่งอ้างอิงแล้ว</span>');
-  const srcHtml = (s) => (!s ? '' : isHttp(s) ? `<a href="${esc(s)}" target="_blank" rel="noopener nofollow">${esc(host(s))}</a>` : esc(trunc(s, 400)));
+  const srcHtml = (s) => (!s ? '' : isHttp(s) ? `<a href="${esc(s)}" target="_blank" rel="noopener nofollow">${esc(host(s))}</a>` : esc(cleanCut(s, 400)));
   const noteEdu = `<div class="note contact"><p><b>ปรึกษาทนายเพ็ช</b> — ${esc(CONTACT_TEXT)} <a href="tel:${LAWYER_TEL}">${LAWYER_TEL_TEXT}</a></p></div>`;
   const ctaBox = (title, text, buttons) => `<aside class="sp-cta" aria-label="${esc(title)}"><div><h2>${esc(title)}</h2><p>${esc(text)}</p></div><div class="btns">${buttons}</div></aside>`;
   const btn = (href, label, cls = 'light') => `<a class="btn-pill ${cls} sm" href="${href}">${esc(label)}</a>`;
@@ -262,20 +265,34 @@ export async function buildSeoPages({ root, dist, site }) {
 
     // ---------------- ข้อกฎหมาย: หน้าข้อหา/มาตรา ----------------
     const itemPath = (it) => `/laws/${it.slug}/`;
+    // ข้อความ caution ที่ซ้ำกันตั้งแต่ BULK_CAUTION_MIN มาตราขึ้นไป = หมายเหตุที่มาของตัวบทแบบชุด (เช่น "ตัวบทจากสำเนา law.go.th … ยังไม่ตรวจเทียบ…")
+    // ไม่แสดงเป็นหัวข้อ "ข้อควรระวัง" ซ้ำทุกหน้า — รวมเข้ากล่องหมายเหตุกล่องเดียว (เฉพาะส่วนที่มาของตัวบท ไม่เอาบันทึกภายใน เช่น "ยังไม่มีองค์ประกอบ… กรอกเอง")
+    const cautionFreq = new Map();
+    for (const x of items) { const c = one(x.caution); if (c) cautionFreq.set(c, (cautionFreq.get(c) || 0) + 1); }
+    const isBulkCaution = (c) => (cautionFreq.get(one(c)) || 0) >= BULK_CAUTION_MIN;
+    const sourceNoteOf = (c) => one(String(c).split(/\s+ยังไม่/)[0]).replace(/[\s,;:(—–-]+$/, '');
     for (const it of items) {
       const crim = it.kind !== 'civil';
       const short = lawShort(it.lawId), lname = lawClean(it.lawId);
       const pathI = itemPath(it);
-      const nameNoPre = it.name;
+      const nameNoPre = cleanCut(it.name, 240);
+      const bulkCaution = isBulkCaution(it.caution);
+      const statuteOnly = bulkCaution && !(it.elements || []).length;
       const h1 = crim ? `${/^(ความผิด|ฐาน)/.test(nameNoPre) ? '' : 'ความผิดฐาน'}${nameNoPre} มาตรา ${it.section} ${lname}` : `${nameNoPre} มาตรา ${it.section} ${lname}`;
+      const secShort = `ม.${it.section} ${short}`;
+      const maxTitleName = Math.max(12, 60 - secShort.length - 1);
       const title = fit(60,
         `${nameNoPre} มาตรา ${it.section} ${short} ${crim ? 'โทษ อายุความ' : 'อายุความ'}${BRAND}`,
         `${nameNoPre} มาตรา ${it.section} ${short} ${crim ? 'โทษ อายุความ' : 'อายุความ'}`,
-        `${nameNoPre} มาตรา ${it.section} ${short}`, `${trunc(nameNoPre, 40)} ม.${it.section} ${short}`);
+        `${nameNoPre} มาตรา ${it.section} ${short}`,
+        `${nameNoPre} ${secShort}`,
+        `${cleanCut(nameNoPre, maxTitleName)} ${secShort}`);
       const descParts = [`มาตรา ${it.section} ${short} ${nameNoPre}:`];
-      if (crim && it.penalty) descParts.push(`ระวางโทษ ${it.penalty}.`); else if (it.text) descParts.push(`${one(it.text)}`);
+      if (crim && it.penalty) descParts.push(`ระวางโทษ ${one(it.penalty)}`); else if (it.text) descParts.push(one(it.text));
       if (it.limitation) descParts.push(`อายุความ ${one(it.limitation)}`);
-      const description = trunc(descParts.join(' '), 155);
+      const descShort = `มาตรา ${it.section} ${short} ${nameNoPre}${crim && it.penalty ? ` โทษ ${one(it.penalty)}` : it.limitation ? ` อายุความ ${one(it.limitation)}` : ' สรุปหลักกฎหมายและอายุความ'}`;
+      let description = fit(155, descParts.join(' '), descShort, `มาตรา ${it.section} ${lname} ${nameNoPre}`);
+      if (description.length < 50) description = cleanCut(`${description} สรุปตัวบท องค์ประกอบ และอายุความ (${lname})`, 155);
 
       const rel = [];
       for (const r of it.relatedSections || []) {
@@ -300,7 +317,6 @@ export async function buildSeoPages({ root, dist, site }) {
           ? 'เป็นความผิดต่อส่วนตัว ผู้เสียหายต้องร้องทุกข์หรือฟ้องภายใน 3 เดือนนับแต่รู้เรื่องความผิดและรู้ตัวผู้กระทำผิด (ป.อ. มาตรา 96)'
           : 'ตามข้อมูลของเว็บไซต์ ไม่จัดเป็นความผิดต่อส่วนตัว จึงไม่ติดกำหนดร้องทุกข์ 3 เดือนตามป.อ. มาตรา 96';
         if (typeof it.compoundable === 'boolean') privTxt += it.compoundable ? ' และเป็นความผิดที่ยอมความได้' : ' และไม่จัดเป็นความผิดที่ยอมความได้';
-        privTxt += ' (ตรวจกับตัวบทฉบับปัจจุบันก่อนดำเนินการ)';
         faq.push([`${nameNoPre} เป็นความผิดต่อส่วนตัวและยอมความได้หรือไม่?`, privTxt]);
       }
 
@@ -316,11 +332,13 @@ export async function buildSeoPages({ root, dist, site }) {
     ${it.interest ? `<h3>ดอกเบี้ย</h3><p>${esc(it.interest)}</p>` : ''}
     ${it.courtFeeNote ? `<h3>ค่าขึ้นศาล</h3><p>${esc(it.courtFeeNote)}</p>` : ''}` : '';
 
+      const leadParts = [it.text && (statuteOnly ? 'ตัวบท' : 'ตัวบทหรือสรุปสาระ'), it.elements?.length && 'องค์ประกอบ', crim && it.penalty && 'ระวางโทษ', it.limitation && 'อายุความ', privTxt && 'ความผิดต่อส่วนตัว/การยอมความ'].filter(Boolean);
+      if (leadParts.length > 1) leadParts.splice(-1, 1, 'และ' + leadParts[leadParts.length - 1]);
       const main = `
-    <p class="sp-eyebrow">${kindTag(it.kind)} <span>${esc(lname)}</span> ${badgeV(it.verified)}</p>
+    <p class="sp-eyebrow">${kindTag(it.kind)} <span>${esc(lname)}</span></p>
     <h1>${esc(h1)}</h1>
-    <p class="sp-lead">มาตรา ${esc(it.section)} ${esc(lname)} ว่าด้วย${esc(nameNoPre)}${it.category ? ` อยู่ในหมวด “${esc(it.category)}”` : ''} — สรุปตัวบท องค์ประกอบ ${crim ? 'ระวางโทษ ' : ''}อายุความ${crim ? ' และข้อควรรู้เรื่องความผิดต่อส่วนตัว/การยอมความ' : ''}</p>
-    ${it.verified === false ? '<div class="note warn"><p><b>ยังไม่ผ่านการตรวจกับแหล่งทางการ</b> — ข้อมูลของมาตรานี้ยังไม่ได้ตรวจเทียบกับตัวบทฉบับทางการ โปรดตรวจสอบเลขมาตรา ตัวบท และอัตราโทษก่อนนำไปใช้</p></div>' : ''}
+    <p class="sp-lead">มาตรา ${esc(it.section)} ${esc(lname)} ว่าด้วย${esc(nameNoPre)}${it.category ? ` อยู่ในหมวด “${esc(it.category)}”` : ''}${leadParts.length ? ` — ${esc(leadParts.join(' '))}` : ''}</p>
+    ${it.verified === false || bulkCaution ? `<div class="note warn"><p><b>${it.verified === false ? 'ยังไม่ผ่านการตรวจกับแหล่งทางการ' : 'หมายเหตุที่มาของตัวบท'}</b> — ${bulkCaution ? `${esc(sourceNoteOf(it.caution))} ` : 'ข้อมูลของมาตรานี้ยังไม่ได้ตรวจเทียบกับตัวบทฉบับทางการ '}โปรดตรวจสอบเลขมาตรา ตัวบท ${crim ? 'อัตราโทษ ' : ''}และอายุความกับฉบับปัจจุบันก่อนนำไปใช้ (ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))})</p></div>` : ''}
     ${factsHtml}
     ${it.text ? `<h2>ตัวบทหรือสรุปสาระของมาตรา ${esc(it.section)}</h2><p class="sp-hl">${esc(it.text)}</p>` : ''}
     ${it.elements?.length ? `<h2>${crim ? 'องค์ประกอบความผิด' : 'องค์ประกอบของมูลคดี'}</h2><ol>${it.elements.map((e) => `<li>${esc(e)}</li>`).join('')}</ol>` : ''}
@@ -328,21 +346,21 @@ export async function buildSeoPages({ root, dist, site }) {
     ${it.limitation ? `<h2>อายุความ</h2><p>${esc(it.limitation)}</p>` : ''}
     ${privTxt ? `<h2>ความผิดต่อส่วนตัวและการยอมความ</h2><p>${esc(privTxt)}</p>` : ''}
     ${civilExtra}
-    ${it.caution ? `<h2>ข้อควรระวัง</h2><div class="note warn"><p>${esc(it.caution)}</p></div>` : ''}
+    ${it.caution && !bulkCaution ? `<h2>ข้อควรระวัง</h2><div class="note warn"><p>${esc(it.caution)}</p></div>` : ''}
     ${rel.length ? `<h2>มาตราที่เกี่ยวข้อง</h2><ul>${rel.join('')}</ul>` : ''}
     ${artL.length ? `<h2>บทความที่เกี่ยวข้อง</h2><ul>${artL.map((a) => `<li><a href="/articles/${esc(a.slug)}/">${esc(a.title)}</a></li>`).join('')}</ul>` : ''}
     <h2>แหล่งอ้างอิงและสถานะการตรวจ</h2>
-    <p class="sp-src">${badgeV(it.verified)}${it.source ? ` · แหล่งอ้างอิง: ${srcHtml(it.source)}` : ''}</p>
+    <p class="sp-src">${it.verified !== false ? `${badgeV(it.verified)}${it.source ? ' · ' : ''}` : ''}${it.source ? `แหล่งอ้างอิง: ${srcHtml(it.source)} · ` : ''}ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))}</p>
     ${faq.length ? `<h2>คำถามที่พบบ่อย</h2>${qaHtml(faq)}` : ''}
     ${ctaBox('ร่างคำฟ้องข้อหานี้', `เลือกข้อหา “${nameNoPre}” แล้วให้ระบบเติมตัวบท ระวางโทษ และร่างข้อเท็จจริงให้ตามแบบพิมพ์ศาลยุติธรรม (ต้องเข้าสู่ระบบ)`, `${btn(`/workspace/new/${crim ? 'criminal' : 'civil'}?charge=${encodeURIComponent(it.id)}`, 'ร่างคำฟ้องข้อหานี้')}${btn('/#library', 'ค้นหามาตราอื่น', 'ghost')}`)}
-    ${prev || next ? `<nav class="sp-prevnext" aria-label="มาตราก่อนหน้าและถัดไป">${prev && has(itemPath(prev)) ? `<a href="${itemPath(prev)}"><small>‹ มาตราก่อนหน้า</small>มาตรา ${esc(prev.section)} ${esc(trunc(prev.name, 50))}</a>` : ''}${next && has(itemPath(next)) ? `<a href="${itemPath(next)}"><small>มาตราถัดไป ›</small>มาตรา ${esc(next.section)} ${esc(trunc(next.name, 50))}</a>` : ''}</nav>` : ''}
-    ${sameCat.length ? `<h2>ข้อหาใกล้เคียงในหมวดเดียวกัน</h2><ul class="sp-links">${sameCat.map((x) => `<li><a href="${itemPath(x)}"><b>ม.${esc(x.section)}</b><span>${esc(trunc(x.name, 70))}</span></a></li>`).join('')}</ul>` : ''}
+    ${prev || next ? `<nav class="sp-prevnext" aria-label="มาตราก่อนหน้าและถัดไป">${prev && has(itemPath(prev)) ? `<a href="${itemPath(prev)}"><small>‹ มาตราก่อนหน้า</small>มาตรา ${esc(prev.section)} ${esc(cleanCut(prev.name, 50))}</a>` : ''}${next && has(itemPath(next)) ? `<a href="${itemPath(next)}"><small>มาตราถัดไป ›</small>มาตรา ${esc(next.section)} ${esc(cleanCut(next.name, 50))}</a>` : ''}</nav>` : ''}
+    ${sameCat.length ? `<h2>ข้อหาใกล้เคียงในหมวดเดียวกัน</h2><ul class="sp-links">${sameCat.map((x) => `<li><a href="${itemPath(x)}"><b>ม.${esc(x.section)}</b><span>${esc(cleanCut(x.name, 70))}</span></a></li>`).join('')}</ul>` : ''}
     ${noteEdu}`;
       const crumbs = [['ข้อกฎหมาย', '/laws/']];
       if (has(lawPath)) crumbs.push([short, lawPath]);
-      crumbs.push([`มาตรา ${it.section} ${trunc(nameNoPre, 30)}`, pathI]);
+      crumbs.push([`มาตรา ${it.section} ${cleanCut(nameNoPre, 30)}`, pathI]);
       const dataLen = [it.text, (it.elements || []).join(' '), it.penalty, it.limitation, it.caution, it.interest, it.courtFeeNote, (it.prerequisites || []).join(' '), (it.evidenceChecklist || []).join(' ')].map((x) => one(x).length).reduce((a, b) => a + b, 0);
-      add({ type: 'item', path: pathI, title, description, crumbs, nav: 'laws', main, faq, dataLen, lastmod: DATA_DATE, priority: artFreq.has(it.id) ? '0.7' : '0.6' });
+      add({ type: 'item', path: pathI, title, description, crumbs, nav: 'laws', main, faq, dataLen, ...(statuteOnly ? { robots: STATUTE_ONLY_ROBOTS } : {}), lastmod: DATA_DATE, priority: artFreq.has(it.id) ? '0.7' : '0.6' });
     }
 
     // ---------------- ข้อกฎหมาย: หน้ากฎหมายแต่ละฉบับ ----------------
@@ -357,16 +375,18 @@ export async function buildSeoPages({ root, dist, site }) {
       const crimLaw = crimN > 0;
       const tables = cats.map((g) => `<h2>${esc(g.c)}</h2>
     <div class="tw"><table><thead><tr><th scope="col">มาตรา</th><th scope="col">${crimLaw ? 'ฐานความผิด / มูลคดี' : 'มูลคดี'}</th><th scope="col">${crimLaw ? 'ระวางโทษ / ประเภทคำขอ' : 'ประเภทคำขอ'}</th><th scope="col">สถานะ</th></tr></thead><tbody>
-${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td>${A(itemPath(it), esc(it.name))}</td><td>${esc(trunc(it.kind === 'civil' ? (it.claimType || it.limitation || '') : (it.penalty || ''), 120)) || '—'}</td><td>${it.verified === false ? '<span class="badge pending">ยังไม่ตรวจกับแหล่งทางการ</span>' : '<span class="badge ok">✓ ตรวจแล้ว</span>'}${it.privateOffence ? ' <span class="badge">ความผิดต่อส่วนตัว</span>' : ''}</td></tr>`).join('\n')}
+${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td>${A(itemPath(it), esc(cleanCut(it.name, 160)))}</td><td>${esc(cleanCut(it.kind === 'civil' ? (it.claimType || it.limitation || '') : (it.penalty || ''), 120)) || '—'}</td><td>${it.verified === false ? '—' : '<span class="badge ok">✓ ตรวจแล้ว</span>'}${it.privateOffence ? ' <span class="badge">ความผิดต่อส่วนตัว</span>' : ''}</td></tr>`).join('\n')}
 </tbody></table></div>`).join('\n');
-      const title = fit(60, `${lawClean(lid)} มาตราและ${kindWord}${BRAND}`, `${lawClean(lid)} มาตรา${kindWord}`, `${lawClean(lid)} รายการมาตรา`, trunc(lawClean(lid), 58));
-      const description = trunc(`รวม ${arr.length} มาตรา/ฐานความผิดจาก${lawClean(lid)}: ตัวบท องค์ประกอบ ${crimLaw ? 'ระวางโทษ ' : ''}อายุความ และข้อควรระวัง พร้อมลิงก์ไปยังแต่ละมาตรา`, 155);
+      const title = fit(60, `${lawClean(lid)} มาตราและ${kindWord}${BRAND}`, `${lawClean(lid)} มาตรา${kindWord}`, `${lawClean(lid)} รายการมาตรา`, `${lawShort(lid)} มาตราและ${kindWord}`, lawClean(lid));
+      const description = fit(155,
+        `รวม ${arr.length} มาตรา/ฐานความผิดจาก${lawClean(lid)}: ตัวบท องค์ประกอบ ${crimLaw ? 'ระวางโทษ ' : ''}อายุความ และข้อควรระวัง`,
+        `รวม ${arr.length} มาตราจาก${lawClean(lid)} ตัวบท องค์ประกอบ ${crimLaw ? 'ระวางโทษ ' : ''}และอายุความ`,
+        `รวม ${arr.length} มาตรา ${lawShort(lid)} พร้อมตัวบท องค์ประกอบ และอายุความ`);
       const main = `
-    <p class="sp-eyebrow">${crimLaw ? kindTag('criminal') : ''}${arr.some((i) => i.kind === 'civil') ? kindTag('civil') : ''} <span>${esc(lawShort(lid))}</span></p>
+    <p class="sp-eyebrow">${crimLaw ? kindTag('criminal') : ''}${arr.some((i) => i.kind === 'civil') ? kindTag('civil') : ''} <span>${esc(lawShort(lid))}</span> · ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))}</p>
     <h1>${esc(lawClean(lid))}: ${kindWord}</h1>
     <p class="sp-lead">รวบรวม ${fmt(arr.length)} มาตรา/ฐานความผิดจาก${esc(lawClean(lid))} (${esc(lawShort(lid))}) ที่ระบบร่างคำฟ้องของเรามีข้อมูล แต่ละรายการมีตัวบทหรือสรุปสาระ องค์ประกอบ ${crimLaw ? 'ระวางโทษ ' : ''}อายุความ และข้อควรระวัง — ตรวจกับแหล่งอ้างอิงแล้ว ${fmt(verifiedN)} จาก ${fmt(arr.length)} รายการ</p>
-    ${verifiedN < arr.length ? `<div class="note warn"><p><b>มี ${fmt(arr.length - verifiedN)} รายการที่ยังไม่ผ่านการตรวจกับแหล่งทางการ</b> ระบุสถานะไว้ในตารางด้านล่างและในหน้าของแต่ละมาตรา</p></div>` : ''}
-    ${law.note ? `<div class="note"><p><b>หมายเหตุเกี่ยวกับข้อมูลของกฎหมายฉบับนี้</b> — ${esc(law.note)}</p></div>` : ''}
+    ${verifiedN < arr.length || law.note ? `<div class="note${verifiedN < arr.length ? ' warn' : ''}"><p><b>หมายเหตุ</b> — ${verifiedN < arr.length ? `มี ${fmt(arr.length - verifiedN)} รายการที่ยังไม่ผ่านการตรวจกับแหล่งทางการ (ช่องสถานะในตารางเป็น “—”) โปรดตรวจสอบเลขมาตรา${crimLaw ? 'และอัตราโทษ' : ''}กับตัวบทฉบับทางการก่อนนำไปใช้` : ''}${verifiedN < arr.length && law.note ? ' · ' : ''}${law.note ? esc(law.note) : ''}</p></div>` : ''}
     ${tables}
     ${ctaBox('ใช้ข้อหาเหล่านี้ร่างคำฟ้อง', 'เลือกข้อหาจากรายการ แล้วให้ระบบเติมตัวบทและร่างข้อเท็จจริงตามแบบพิมพ์ศาลยุติธรรม', `${btn('/workspace/', 'เข้าสู่ระบบร่างคำฟ้อง')}${btn('/laws/', 'ดูกฎหมายฉบับอื่น', 'ghost')}`)}
     ${noteEdu}`;
@@ -381,7 +401,7 @@ ${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td
       const lawBlock = (lid) => {
         const arr = itemsByLaw.get(lid), lp = `/laws/${lawSlug.get(lid)}/`;
         return `<h3 id="law-${esc(lawSlug.get(lid))}">${A(lp, esc(lawClean(lid)))} <small class="fine">(${esc(lawShort(lid))} · ${fmt(arr.length)} มาตรา)</small></h3>
-    <ul class="sp-links">${arr.map((it) => `<li>${A(itemPath(it), `<b>ม.${esc(it.section)}</b><span>${esc(trunc(it.name, 80))}</span>`)}</li>`).join('')}</ul>`;
+    <ul class="sp-links">${arr.map((it) => `<li>${A(itemPath(it), `<b>ม.${esc(it.section)}</b><span>${esc(cleanCut(it.name, 80))}</span>`)}</li>`).join('')}</ul>`;
       };
       const nVerified = items.filter((i) => i.verified !== false).length;
       const faq = [
@@ -389,12 +409,12 @@ ${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td
         ['ความผิดต่อส่วนตัวต่างจากความผิดอาญาทั่วไปอย่างไร?', 'ความผิดต่อส่วนตัว เช่น หมิ่นประมาทและฉ้อโกงทั่วไป ผู้เสียหายต้องร้องทุกข์หรือฟ้องภายใน 3 เดือนนับแต่รู้เรื่องความผิดและรู้ตัวผู้กระทำผิด (ป.อ. มาตรา 96) ในหน้าของแต่ละมาตราเรามีระบุว่าข้อหานั้นเป็นความผิดต่อส่วนตัวหรือไม่'],
       ];
       const main = `
-    <p class="sp-eyebrow">ฐานข้อมูลกฎหมาย</p>
+    <p class="sp-eyebrow">ฐานข้อมูลกฎหมาย · ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))}</p>
     <h1>ข้อกฎหมายไทย: มาตรา ระวางโทษ อายุความ</h1>
     <p class="sp-lead">รวม ${fmt(items.length)} มาตราและมูลคดีจาก ${fmt(lawIds.length)} ฉบับ ทั้งคดีอาญา (ประมวลกฎหมายอาญาและกฎหมายพิเศษ) และคดีแพ่ง (ประมวลกฎหมายแพ่งและพาณิชย์และกฎหมายเฉพาะ) แต่ละมาตรามีตัวบทหรือสรุปสาระ องค์ประกอบ ระวางโทษ อายุความ และสถานะการตรวจกับแหล่งอ้างอิง</p>
     <p class="sp-bar"><a class="link-arrow" href="/#library">ค้นหามาตราแบบโต้ตอบ</a><a class="link-arrow" href="/jurisdiction/">ตรวจเขตอำนาจศาล</a><a class="link-arrow" href="/procedure/">ขั้นตอนฟ้องคดี</a></p>
     ${noteEdu}
-    ${popular.length ? `<h2>ข้อหาที่ค้นหาบ่อย</h2><ul class="sp-links">${popular.map((it) => `<li>${A(itemPath(it), `<b>ม.${esc(it.section)}</b><span>${esc(trunc(it.name, 70))} <small class="fine">${esc(lawShort(it.lawId))}</small></span>`)}</li>`).join('')}</ul>` : ''}
+    ${popular.length ? `<h2>ข้อหาที่ค้นหาบ่อย</h2><ul class="sp-links">${popular.map((it) => `<li>${A(itemPath(it), `<b>ม.${esc(it.section)}</b><span>${esc(cleanCut(it.name, 70))} <small class="fine">${esc(lawShort(it.lawId))}</small></span>`)}</li>`).join('')}</ul>` : ''}
     <h2>กฎหมายอาญา</h2>
     <p>ความผิดตามประมวลกฎหมายอาญาและกฎหมายพิเศษ ${fmt(crimLaws.reduce((n, l) => n + itemsByLaw.get(l).length, 0))} มาตรา — เลือกฉบับเพื่อดูตารางสรุป หรือเลือกมาตราจากรายการ</p>
     ${crimLaws.map(lawBlock).join('\n')}
@@ -406,7 +426,7 @@ ${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td
     ${ctaBox('ต้องการร่างคำฟ้อง?', 'เลือกข้อหาจากรายการ ที่เหลือระบบเติมให้ตามแบบพิมพ์ศาลยุติธรรม', `${btn('/workspace/', 'เข้าสู่ระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษา', 'ghost')}`)}`;
       add({
         type: 'hub', path: '/laws/', title: fit(60, `ข้อกฎหมายไทย มาตรา ระวางโทษ อายุความ${BRAND}`, 'ข้อกฎหมายไทย มาตรา ระวางโทษ อายุความ'),
-        description: trunc(`ค้นข้อกฎหมายไทย ${fmt(items.length)} มาตรา ทั้งคดีอาญาและคดีแพ่ง: ตัวบท องค์ประกอบ ระวางโทษ อายุความ ความผิดต่อส่วนตัว พร้อมสถานะการตรวจแหล่งอ้างอิง`, 155),
+        description: cleanCut(`ค้นข้อกฎหมายไทย ${fmt(items.length)} มาตรา ทั้งคดีอาญาและคดีแพ่ง: ตัวบท องค์ประกอบ ระวางโทษ อายุความ ความผิดต่อส่วนตัว`, 155),
         crumbs: [['ข้อกฎหมาย', '/laws/']], nav: 'laws', main, faq, lastmod: DATA_DATE, priority: '0.9'
       });
     }
@@ -420,21 +440,21 @@ ${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td
       const arr = procByLaw.get(s.law) || [];
       const pos = arr.indexOf(s), prev = arr[pos - 1], next = arr[pos + 1];
       const itemTwin = itemById.get(s.id) && itemById.get(s.id).section === s.section ? itemById.get(s.id) : null;
-      const title = fit(60, `มาตรา ${s.section} ${short} ${s.title}${BRAND}`, `มาตรา ${s.section} ${short} ${s.title}`, `ม.${s.section} ${short} ${trunc(s.title, 40)}`);
-      const description = trunc(`มาตรา ${s.section} ${short} ${s.title}: ${one(s.summary)}`, 155);
+      const title = fit(60, `มาตรา ${s.section} ${short} ${s.title}${BRAND}`, `มาตรา ${s.section} ${short} ${s.title}`, `ม.${s.section} ${short} ${s.title}`);
+      const description = cleanCut(`มาตรา ${s.section} ${short} ${s.title}: ${one(s.summary)}`, 155);
       const used = (s.usedIn || []).map((d) => DOC_LABEL[d]).filter(Boolean);
       const main = `
-    <p class="sp-eyebrow"><span class="tag">วิธีพิจารณาความ</span> <span>${esc(lname)}</span> ${badgeV(s.verified)}</p>
+    <p class="sp-eyebrow"><span class="tag">วิธีพิจารณาความ</span> <span>${esc(lname)}</span></p>
     <h1>${esc(s.title)} (มาตรา ${esc(s.section)} ${esc(lname)})</h1>
     <p class="sp-lead">สาระสำคัญของมาตรา ${esc(s.section)} ${esc(short)} ที่ใช้ประกอบการฟ้องคดีและการเตรียมเอกสารยื่นศาล</p>
-    ${s.verified === false ? '<div class="note warn"><p><b>ยังไม่ผ่านการตรวจกับแหล่งทางการ</b> — โปรดตรวจเลขมาตราและสาระกับตัวบทฉบับปัจจุบันก่อนใช้</p></div>' : ''}
+    ${s.verified === false ? `<div class="note warn"><p><b>ยังไม่ผ่านการตรวจกับแหล่งทางการ</b> — โปรดตรวจเลขมาตราและสาระกับตัวบทฉบับปัจจุบันก่อนใช้ (ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))})</p></div>` : ''}
     <h2>สาระสำคัญ</h2><p class="sp-hl">${esc(s.summary)}</p>
     ${s.caution ? `<h2>ข้อควรระวัง</h2><div class="note warn"><p>${esc(s.caution)}</p></div>` : ''}
     ${used.length ? `<h2>มักใช้อ้างในเอกสาร</h2><ul>${used.map((u) => `<li>${esc(u)}</li>`).join('')}</ul>` : ''}
     ${itemTwin && has(itemPath(itemTwin)) ? `<p>ดูรายละเอียดฐานความผิด/มูลคดีของมาตรานี้: <a href="${itemPath(itemTwin)}">${esc(itemTwin.name)} มาตรา ${esc(itemTwin.section)}</a></p>` : ''}
     <h2>แหล่งอ้างอิงและสถานะการตรวจ</h2>
-    <p class="sp-src">${badgeV(s.verified)}${s.source ? ` · แหล่งอ้างอิง: ${srcHtml(s.source)}` : ''}</p>
-    ${prev || next ? `<nav class="sp-prevnext" aria-label="มาตราก่อนหน้าและถัดไป">${prev && has(procPath(prev)) ? `<a href="${procPath(prev)}"><small>‹ ก่อนหน้า</small>มาตรา ${esc(prev.section)} ${esc(trunc(prev.title, 50))}</a>` : ''}${next && has(procPath(next)) ? `<a href="${procPath(next)}"><small>ถัดไป ›</small>มาตรา ${esc(next.section)} ${esc(trunc(next.title, 50))}</a>` : ''}</nav>` : ''}
+    <p class="sp-src">${s.verified !== false ? `${badgeV(s.verified)}${s.source ? ' · ' : ''}` : ''}${s.source ? `แหล่งอ้างอิง: ${srcHtml(s.source)} · ` : ''}ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))}</p>
+    ${prev || next ? `<nav class="sp-prevnext" aria-label="มาตราก่อนหน้าและถัดไป">${prev && has(procPath(prev)) ? `<a href="${procPath(prev)}"><small>‹ ก่อนหน้า</small>มาตรา ${esc(prev.section)} ${esc(cleanCut(prev.title, 50))}</a>` : ''}${next && has(procPath(next)) ? `<a href="${procPath(next)}"><small>ถัดไป ›</small>มาตรา ${esc(next.section)} ${esc(cleanCut(next.title, 50))}</a>` : ''}</nav>` : ''}
     <p class="sp-bar"><a class="link-arrow" href="/procedure/">ขั้นตอนฟ้องคดีทั้งหมด</a><a class="link-arrow" href="/jurisdiction/">เขตอำนาจศาล</a></p>
     ${noteEdu}`;
       add({
@@ -447,27 +467,28 @@ ${g.list.map((it) => `<tr><th scope="row" class="num">${esc(it.section)}</th><td
       const steps = Array.isArray(path0) ? path0 : path0.steps || [];
       const fees = D.procedure.fees || {};
       const main = `
-    <p class="sp-eyebrow">วิธีพิจารณาความ</p>
+    <p class="sp-eyebrow">วิธีพิจารณาความ · ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))}</p>
     <h1>ขั้นตอนฟ้องคดี และวิธีพิจารณาความอาญา-แพ่ง</h1>
     <p class="sp-lead">ตั้งแต่ตรวจสิทธิฟ้อง เลือกศาลที่มีเขตอำนาจ ร่างคำฟ้อง ยื่นฟ้อง ไต่สวนมูลฟ้อง สืบพยาน จนถึงพิพากษา อุทธรณ์ และฎีกา — พร้อมสรุปมาตราวิธีพิจารณา ${fmt(procSections.length)} มาตราที่ใช้บ่อย</p>
     <p class="sp-bar"><a class="link-arrow" href="/#process">ดูขั้นตอนบนหน้าแรก</a><a class="link-arrow" href="/jurisdiction/">ตรวจเขตอำนาจศาล</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a></p>
+    ${(steps.some((st) => st.verified === false) || fees.items?.some((f) => f.verified === false)) ? `<div class="note warn"><p><b>หมายเหตุการตรวจสอบ</b> — รายการที่ติดป้าย “รอตรวจ” ยังไม่ได้เทียบกับตัวบทหรือประกาศฉบับล่าสุด โปรดตรวจสอบอัตราค่าธรรมเนียมและเลขมาตราก่อนยื่นฟ้อง</p></div>` : ''}
     ${steps.length ? `<h2 id="steps">${esc((path0.title || 'ขั้นตอนฟ้องคดีอาญาโดยราษฎร').replace(/^ขั้นตอน/, 'ขั้นตอน'))}</h2>
     ${path0.note ? `<p>${esc(path0.note)}${path0.checkedOn ? ` (ตรวจข้อมูลเมื่อ ${esc(thaiDate(path0.checkedOn))})` : ''}</p>` : ''}
-    <ol class="sp-steps">${steps.map((st) => `<li><h3>${esc(String(st.title).replace(/^\d+\.\s*/, ''))}</h3><p>${esc(st.detail || '')}</p>${st.ref ? `<p class="ref">${esc(st.ref)}</p>` : ''}${st.verified === false ? '<p><span class="badge pending">ยังไม่ผ่านการตรวจกับแหล่งทางการ</span></p>' : ''}</li>`).join('')}</ol>` : ''}
+    <ol class="sp-steps">${steps.map((st) => `<li><h3>${esc(String(st.title).replace(/^\d+\.\s*/, ''))}</h3><p>${esc(st.detail || '')}</p>${st.ref ? `<p class="ref">${esc(st.ref)}</p>` : ''}${st.verified === false ? '<p><span class="badge pending">รอตรวจ</span></p>' : ''}</li>`).join('')}</ol>` : ''}
     ${noteEdu}
     ${fees.items?.length ? `<h2 id="fees">ค่าธรรมเนียมศาลและอากรที่เกี่ยวข้อง</h2>${fees.note ? `<p>${esc(fees.note)}${fees.checkedOn ? ` (ตรวจข้อมูลเมื่อ ${esc(thaiDate(fees.checkedOn))})` : ''}</p>` : ''}
     <div class="tw"><table><thead><tr><th scope="col">รายการ</th><th scope="col">รายละเอียด</th><th scope="col">อ้างอิง</th></tr></thead><tbody>
-${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === false ? '<span class="s"><span class="badge pending">ยังไม่ผ่านการตรวจ</span></span>' : ''}</th><td>${esc(f.detail)}${f.caution ? `<span class="s">${esc(f.caution)}</span>` : ''}</td><td>${esc(f.ref || '')}</td></tr>`).join('\n')}
+${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === false ? '<span class="s"><span class="badge pending">รอตรวจ</span></span>' : ''}</th><td>${esc(f.detail)}${f.caution ? `<span class="s">${esc(f.caution)}</span>` : ''}</td><td>${esc(f.ref || '')}</td></tr>`).join('\n')}
 </tbody></table></div>` : ''}
     <h2 id="sections">มาตราวิธีพิจารณาที่ใช้บ่อย</h2>
     ${[...procByLaw.entries()].map(([lid, arr]) => {
         const pl = procLaws.find((l) => l.id === lid) || lawById.get(lid) || {}; return `<h3>${esc(cleanLaw(pl.name || lid))} <small class="fine">(${esc(pl.short || lid)} · ${fmt(arr.length)} มาตรา)</small></h3>
-    <ul class="sp-links">${arr.map((s) => `<li>${A(procPath(s), `<b>ม.${esc(s.section)}</b><span>${esc(trunc(s.title, 80))}</span>`)}</li>`).join('')}</ul>`;
+    <ul class="sp-links">${arr.map((s) => `<li>${A(procPath(s), `<b>ม.${esc(s.section)}</b><span>${esc(cleanCut(s.title, 80))}</span>`)}</li>`).join('')}</ul>`;
       }).join('\n')}
     ${ctaBox('ร่างคำฟ้องตามขั้นตอน', 'ให้ระบบช่วยเตรียมคำฟ้อง คำขอท้ายฟ้อง บัญชีพยาน และใบแต่งทนายความตามแบบพิมพ์ศาลยุติธรรม', `${btn('/workspace/', 'เข้าสู่ระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษา', 'ghost')}`)}`;
       add({
         type: 'hub', path: '/procedure/', title: fit(60, `ขั้นตอนฟ้องคดี วิธีพิจารณาความอาญา แพ่ง${BRAND}`, 'ขั้นตอนฟ้องคดี วิธีพิจารณาความอาญา แพ่ง'),
-        description: trunc(`ขั้นตอนฟ้องคดีอาญาโดยราษฎรตั้งแต่ยื่นฟ้อง ไต่สวนมูลฟ้อง สืบพยาน ถึงอุทธรณ์ฎีกา พร้อมค่าธรรมเนียมศาล และสรุป ${procSections.length} มาตรา ป.วิ.อ. ป.วิ.พ.`, 155),
+        description: cleanCut(`ขั้นตอนฟ้องคดีอาญาโดยราษฎรตั้งแต่ยื่นฟ้อง ไต่สวนมูลฟ้อง สืบพยาน ถึงอุทธรณ์ฎีกา พร้อมค่าธรรมเนียมศาล และสรุป ${procSections.length} มาตรา ป.วิ.อ. ป.วิ.พ.`, 155),
         crumbs: [['ขั้นตอนฟ้องคดี', '/procedure/']], nav: 'procedure', main, lastmod: DATA_DATE, priority: '0.9'
       });
     }
@@ -476,7 +497,7 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
     // ฮับนี้เป็นหน้าสถิต + ช่องค้นหา/รายการ (public/site/precedent-search.js เรียก /api/precedents); แต่ละฎีกามีหน้าของตัวเอง /precedents/<เลข>-<ปี>-<docId>/ (api/precedent.js, แม่แบบ dist/_px/precedent.html)
     {
       const main = `
-    <p class="sp-eyebrow">ฎีกา</p>
+    <p class="sp-eyebrow">ฎีกา · ปรับปรุงข้อมูล ${esc(thaiDate(DATA_DATE))}</p>
     <h1>ค้นหาและอ่านคำพิพากษาศาลฎีกา</h1>
     <p class="sp-lead">คลังคำพิพากษาศาลฎีกาจากศูนย์เทคโนโลยีสารสนเทศและการสื่อสารในศาลฎีกา ค้นด้วยคำสำคัญ เลขฎีกา ปี ประเภทคดี หรือกฎหมายที่อ้าง และเปิดอ่านหน้าของแต่ละฎีกาได้ทุกคน ไม่ต้องสมัครสมาชิก</p>
     <p class="sp-bar"><a class="link-arrow" href="/precedents/year/">เรียกดูฎีกาตามปี</a><a class="link-arrow" href="/laws/">ข้อกฎหมายและมาตรา</a><a class="link-arrow" href="/articles/">บทความ</a></p>
@@ -505,14 +526,15 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
     ${noteEdu}`;
       add({
         type: 'hub', path: '/precedents/', title: fit(60, `ฎีกา ค้นหาและอ่านคำพิพากษาศาลฎีกา${BRAND}`, 'ฎีกา ค้นหาคำพิพากษาศาลฎีกา'),
-        description: trunc('ค้นหาและอ่านคำพิพากษาศาลฎีกา (คำพิพากษาย่อที่ศาลเผยแพร่) ด้วยคำสำคัญ เลขฎีกา ปี ประเภทคดี หรือกฎหมายที่อ้าง พร้อมหน้าของแต่ละฎีกา อ่านได้ทุกคน', 155),
+        description: cleanCut('ค้นหาและอ่านคำพิพากษาศาลฎีกา (คำพิพากษาย่อที่ศาลเผยแพร่) ด้วยคำสำคัญ เลขฎีกา ปี ประเภทคดี หรือกฎหมายที่อ้าง พร้อมหน้าของแต่ละฎีกา อ่านได้ทุกคน', 155),
         crumbs: [['ฎีกา', '/precedents/']], nav: 'precedents', main, lastmod: DATA_DATE, priority: '0.8'
       });
     }
     // ---------------- เขตอำนาจศาล ----------------
     const provPath = (p) => `/jurisdiction/${p.slug}/`;
     const asOf = thaiDate(D.jurisdiction?.asOf);
-    const asOfWarn = `ข้อมูลรายอำเภอ/เขตมาจากระบบสืบค้นเขตอำนาจศาลของสำนักงานศาลยุติธรรม${asOf ? ` ยืนยันข้อมูลอัปเดตล่าสุด ${asOf}` : ''} โปรดตรวจสอบกับศาลหรือสำนักงานศาลยุติธรรมก่อนยื่นฟ้องทุกครั้ง`;
+    const jurUpdated = thaiDate(JUR_DATE);
+    const asOfWarn = `ข้อมูลรายอำเภอ/เขตอ้างอิงจากระบบสืบค้นเขตอำนาจศาลของสำนักงานศาลยุติธรรม${asOf ? ` (${asOf})` : ''}${jurUpdated && jurUpdated !== asOf ? ` · ปรับปรุงข้อมูลล่าสุด ${jurUpdated}` : ''} โปรดตรวจสอบกับศาลหรือสำนักงานศาลยุติธรรมก่อนยื่นฟ้องทุกครั้ง`;
     const listCourts = (cs, p, scopeNeed) => {
       const sel = cs.filter((c) => (c.cat === 'main' && (c.scope === 'both' || c.scope === scopeNeed || !c.scope)) || c.cat === 'mag');
       return sel.map((c) => {
@@ -539,7 +561,6 @@ ${fees.items.map((f) => `<tr><th scope="row">${esc(f.title)}${f.verified === fal
         [`ฟ้องคดีอาญาที่เกิดเหตุใน${p.where} ต้องฟ้องที่ศาลใด?`, `${RULES.criminal[0][1]} (${RULES.criminal[0][2]}) สำหรับ${p.where} ตามข้อมูลของสำนักงานศาลยุติธรรม ศาลที่มีเขตอำนาจได้แก่ ${crimList || 'ดูตารางด้านบน'} ${RULES.criminal[1][1]}`],
         [`ฟ้องคดีแพ่งที่จำเลยอยู่ใน${p.where} ต้องฟ้องที่ศาลใด?`, `${RULES.civil[0][1]} (${RULES.civil[0][2]}) สำหรับ${p.where} ศาลที่มีเขตอำนาจได้แก่ ${civList || 'ดูตารางด้านบน'} ${RULES.civil[2][1]}`],
         [`${p.where}มีศาลอะไรบ้าง?`, `ตามข้อมูลที่เว็บไซต์มี ${p.where}มีศาลชั้นต้น ${mainN.length} แห่ง${magN.length ? ` ศาลแขวง ${magN.length} แห่ง` : ''}${juvN.length ? ` ศาลเยาวชนและครอบครัว ${juvN.length} แห่ง` : ''}${specN.length ? ` ศาลชำนัญพิเศษ ${specN.length} แห่ง` : ''}: ${[...mainN, ...magN, ...juvN, ...specN].map((c) => c.name).join(', ')}`],
-        ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
       ];
       const nbr = provs.filter((x) => x !== p && p.region && x.region === p.region);
       const hasMag = p.rows.some((r) => r.mag.length), hasJuv = p.rows.some((r) => r.juv.length); // ซ่อนคอลัมน์ที่ว่างทั้งจังหวัด
@@ -570,7 +591,7 @@ ${p.dirList.map((c) => `<tr><th scope="row">${courtA(c.name)}</th><td>${esc(CAT_
     ${ctaBox('ร่างคำฟ้องถึงศาลที่ถูกต้อง', `เตรียมคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม หรือส่งเรื่องให้เจ้าหน้าที่ตรวจสอบเบื้องต้นก่อนเลือกศาลที่${p.where}`, `${btn('/#drafting', 'ดูระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษา', 'ghost')}`)}
     ${noteEdu}`;
       const title = fit(60, `เขตอำนาจศาล${p.where} ศาลที่รับฟ้องคดีแพ่ง อาญา${BRAND}`, `เขตอำนาจศาล${p.where} ศาลที่รับฟ้องคดีแพ่ง อาญา`, `เขตอำนาจศาล${p.where} ฟ้องที่ศาลไหน`);
-      const description = trunc(`ฟ้องคดีใน${p.where}ต้องฟ้องศาลไหน: ศาลชั้นต้น ศาลแขวง ศาลเยาวชนฯ ที่มีเขตอำนาจ ${fmt(p.nDist)} ${p.W.d} พร้อมเบอร์โทรศัพท์ศาลและวิธีเลือกศาล`, 155);
+      const description = fit(155, `ฟ้องคดีใน${p.where}ต้องฟ้องศาลไหน: ศาลชั้นต้น ศาลแขวง ศาลเยาวชนฯ ที่มีเขตอำนาจ ${fmt(p.nDist)} ${p.W.d} พร้อมเบอร์โทรศัพท์ศาลและวิธีเลือกศาล`, `ฟ้องคดีใน${p.where}ต้องฟ้องศาลไหน: ดูศาลชั้นต้น ศาลแขวง ศาลเยาวชนฯ ${fmt(p.nDist)} ${p.W.d} พร้อมเบอร์โทรศัพท์ศาล`);
       add({ type: 'prov', path: provPath(p), title, description, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], [p.name, provPath(p)]], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, scripts: ['/site/jurisdiction-page.js'], lastmod: JUR_DATE, priority: '0.6' });
 
       // ---------------- หน้าอำเภอ/เขต: /jurisdiction/<จังหวัด>/<รหัสอำเภอ>/ (HTML สถิตล้วน ไม่มี JS) ----------------
@@ -604,7 +625,6 @@ ${courtRows(courts).map((c) => `<tr><th scope="row">${courtA(c.name)}</th><td>${
           [`ฟ้องคดีแพ่งที่จำเลยอยู่ใน${dWhere} ต้องฟ้องที่ศาลใด?`, split
             ? `${dWhere}แบ่งเขตอำนาจศาลตาม${p.W.s} ${g.parts.map((x) => `${partTitle(x)}: ${firstNames(x.courts, 'civil').join(', ') || '—'}`).join('; ')} ${RULES.civil[0][1]} (${RULES.civil[0][2]}) ${RULES.civil[2][1]}`
             : `${RULES.civil[0][1]} (${RULES.civil[0][2]}) สำหรับ${dWhere} ศาลที่มีเขตอำนาจได้แก่ ${civAll.join(', ') || 'ดูตารางด้านบน'} ${RULES.civil[2][1]}`],
-          ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
         ];
         const subTbl = g.subs.length && !g.subs.every((x) => !x.name)
           ? `<h2>${p.W.s}ใน${esc(dName)}</h2><p>ศาลมีเขตอำนาจกำหนดที่ระดับ${p.W.d}${split ? ` ยกเว้น${p.W.d}นี้ที่แบ่งตาม${p.W.s}ตามตารางข้างต้น` : ` ไม่ได้แบ่งตาม${p.W.s}`} รหัสไปรษณีย์ด้านล่างใช้อ้างอิงที่อยู่เท่านั้น</p>
@@ -629,7 +649,9 @@ ${g.subs.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td class="num">${es
     ${ctaBox('ร่างคำฟ้องถึงศาลที่ถูกต้อง', `เตรียมคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม หรือส่งเรื่องให้เจ้าหน้าที่ตรวจสอบเบื้องต้นก่อนเลือกศาลที่${dWhere}`, `${btn('/#drafting', 'ดูระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษา', 'ghost')}`)}
     ${noteEdu}`;
         const dTitle = fit(60, `ศาลที่รับฟ้อง${dWhere} เขตอำนาจศาล${BRAND}`, `ศาลที่รับฟ้อง${dWhere} เขตอำนาจศาล`, `เขตอำนาจศาล${dWhere}`);
-        const dDesc = trunc(`ฟ้องคดีใน${dWhere}ต้องฟ้องศาลไหน: ${split ? `เขตอำนาจแบ่งตาม${p.W.s} ดูศาลชั้นต้น ศาลแขวง` : [...new Set([...crimAll, ...civAll])].slice(0, 3).join(', ')} พร้อมเบอร์โทรศัพท์ศาลและ${p.W.s}ในพื้นที่`, 155);
+        const dDesc = fit(155,
+          `ฟ้องคดีใน${dWhere}ต้องฟ้องศาลไหน: ${split ? `เขตอำนาจแบ่งตาม${p.W.s} ดูศาลชั้นต้น ศาลแขวง` : [...new Set([...crimAll, ...civAll])].slice(0, 3).join(', ')} พร้อมเบอร์โทรศัพท์ศาลและ${p.W.s}ในพื้นที่`,
+          `ฟ้องคดีใน${dWhere}ต้องฟ้องศาลไหน: ดูศาลที่มีเขตอำนาจ เบอร์โทรศัพท์ศาล และรายชื่อ${p.W.s}ในพื้นที่`);
         add({ type: 'dist', path: distPath(p, g), title: dTitle, description: dDesc, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], [p.name, provPath(p)], [dName, distPath(p, g)]], nav: 'jurisdiction', main: dmain, faq, robots: JUR_ROBOTS, lastmod: JUR_DATE, priority: '0.5' });
       }
     }
@@ -657,7 +679,7 @@ ${g.subs.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td class="num">${es
       const scopeTxt = e.scope === 'criminal' ? ' รับเฉพาะคดีอาญา' : e.scope === 'civil' ? ' รับเฉพาะคดีแพ่ง' : '';
       const cases = {
         main: `${e.name}เป็นศาลชั้นต้น${scopeTxt || ' รับฟ้องทั้งคดีแพ่งและคดีอาญา'} ที่ไม่อยู่ในอำนาจของศาลแขวงหรือศาลชำนัญพิเศษ`,
-        mag: `${e.name}เป็นศาลแขวง ตามข้อมูลของเว็บไซต์รับคดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท และคดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ ควรตรวจเกณฑ์ปัจจุบันก่อนยื่นฟ้อง`,
+        mag: `${e.name}เป็นศาลแขวง รับคดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท และคดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ`,
         juv: `${e.name}รับคดีที่จำเลยเป็นเด็กหรือเยาวชน และคดีครอบครัว ตามกฎหมายจัดตั้งศาลเยาวชนและครอบครัว`,
         spec: `${e.name}เป็นศาลชำนัญพิเศษ รับเฉพาะคดีประเภทที่กฎหมายจัดตั้งศาลกำหนด ไม่ใช่ศาลสำหรับคดีแพ่งหรือคดีอาญาทั่วไป`,
         appeal: `${e.name}พิจารณาอุทธรณ์คำพิพากษาหรือคำสั่งของศาลชั้นต้นในเขต ไม่ใช่ศาลที่ยื่นฟ้องคดีครั้งแรก`,
@@ -672,7 +694,6 @@ ${g.subs.map((x) => `<tr><th scope="row">${esc(x.name)}</th><td class="num">${es
         [`${e.name}มีเขตอำนาจครอบคลุม${unit}ใดบ้าง?`, `ตามข้อมูลของสำนักงานศาลยุติธรรม ${e.name}มีเขตอำนาจครอบคลุม ${areas.map(areaTxt).join('; ')}`],
         [`${e.name}รับคดีประเภทใด?`, cases],
         ...(e.phone ? [[`เบอร์โทรศัพท์${e.name}คือเบอร์อะไร?`, `${e.name} โทรศัพท์ ${e.phone} ควรโทรสอบถามเวลาทำการและเอกสารที่ต้องใช้ก่อนเดินทางไปศาล`]] : []),
-        ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
       ];
       const h1 = `เขตอำนาจ${e.name} ครอบคลุม${unit}ใดบ้าง`;
       const main = `
@@ -697,8 +718,10 @@ ${rows.join('\n')}
     ${qaHtml(faq)}
     ${ctaBox('ร่างคำฟ้องถึงศาลที่ถูกต้อง', `เตรียมคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรม หรือส่งเรื่องให้เจ้าหน้าที่ตรวจสอบเบื้องต้นก่อนยื่นต่อ${e.name}`, `${btn('/#drafting', 'ดูระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษา', 'ghost')}`)}
     ${noteEdu}`;
-      const title = fit(60, `${h1}${BRAND}`, h1, `เขตอำนาจ${e.name}`, `เขตอำนาจ${trunc(e.name, 50)}`);
-      const description = trunc(`${e.name} มีเขตอำนาจครอบคลุม ${summary}${e.phone ? ` โทร ${e.phone}` : ''} พร้อมประเภทคดีที่รับและศาลอื่นในพื้นที่เดียวกัน`, 155);
+      const title = fit(60, `${h1}${BRAND}`, h1, `เขตอำนาจ${e.name}`);
+      const description = fit(155,
+        `${e.name} มีเขตอำนาจครอบคลุม ${summary}${e.phone ? ` โทร ${e.phone}` : ''} พร้อมประเภทคดีที่รับและศาลอื่นในพื้นที่เดียวกัน`,
+        `${e.name} มีเขตอำนาจครอบคลุม${multi ? ` ${fmt(areas.length)} จังหวัด` : one1.whole ? `ทุก${W.d}ใน${one1.p.where} (${fmt(nDists)} ${W.d})` : ` ${fmt(nDists)} ${W.d}ใน${one1.p.where}`}${e.phone ? ` โทร ${e.phone}` : ''} พร้อมประเภทคดีที่รับ`);
       add({ type: 'court', path: courtPath(e), title, description, crumbs: [['เขตอำนาจศาล', '/jurisdiction/'], ...(multi ? [] : [[one1.p.name, provPath(one1.p)]]), [e.name, courtPath(e)]], nav: 'jurisdiction', main, faq, robots: JUR_ROBOTS, lastmod: JUR_DATE, priority: '0.6' });
     }
     {
@@ -726,7 +749,7 @@ ${rows.join('\n')}
         const diff = p.rows.find((r) => sig(r) !== sig(first));
         for (const r of [first, diff].filter(Boolean)) sampleRows.push([p, r]);
       }
-      const exTbl = `<div class="tw"><table><caption>ตัวอย่างศาลที่มีเขตอำนาจ แยกตามอำเภอ/เขต (ข้อมูลยืนยันอัปเดตล่าสุด ${esc(asOf)})</caption><thead><tr><th scope="col">จังหวัด</th><th scope="col">อำเภอ/เขต</th><th scope="col">ศาลชั้นต้น</th><th scope="col">ศาลแขวง</th></tr></thead><tbody>
+      const exTbl = `<div class="tw"><table><caption>ตัวอย่างศาลที่มีเขตอำนาจ แยกตามอำเภอ/เขต (${jurUpdated ? `ปรับปรุง ${esc(jurUpdated)}` : esc(asOf)})</caption><thead><tr><th scope="col">จังหวัด</th><th scope="col">อำเภอ/เขต</th><th scope="col">ศาลชั้นต้น</th><th scope="col">ศาลแขวง</th></tr></thead><tbody>
 ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}</th><td>${p.W.d}${esc(r.name)}</td><td>${esc(names(r.main, 3)) || '—'}</td><td>${esc(names(r.mag, 2)) || '—'}</td></tr>`).join('\n')}
 </tbody></table></div>`;
 
@@ -739,10 +762,9 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
         ['สถานีตำรวจที่แจ้งความอยู่คนละเขตกับศาล ต้องฟ้องที่ศาลเดียวกับสถานีตำรวจหรือไม่?', `ไม่จำเป็นต้องเป็นเขตเดียวกัน เขตอำนาจสอบสวนของพนักงานสอบสวน (ที่เกิดเหตุ ที่อยู่ผู้ต้องหา หรือที่จับ) เป็นเรื่องการสอบสวน ไม่ใช่เขตอำนาจศาลที่รับฟ้อง เขตอำนาจศาลที่รับฟ้องดูตาม ป.วิ.อ. มาตรา 22 ไม่ใช่มาตรา 18`],
         ['ราษฎรฟ้องคดีอาญาเองต้องผ่านขั้นตอนอะไร?', `ผู้เสียหายมีอำนาจฟ้องคดีอาญาต่อศาลได้เอง (ป.วิ.อ. มาตรา 28(2)) โดยเลือกศาลตามหลักเดียวกับข้างต้น เมื่อราษฎรเป็นโจทก์ ศาลต้องไต่สวนมูลฟ้องก่อนว่าคดีมีมูลหรือไม่ แล้วจึงประทับฟ้อง (ป.วิ.อ. มาตรา 162) ถ้าศาลเห็นว่าฟ้องโดยไม่สุจริตหรือบิดเบือนข้อเท็จจริง อาจยกฟ้องและห้ามฟ้องเรื่องเดียวกันอีก (ป.วิ.อ. มาตรา 161/1)`],
         ['จะรู้ได้อย่างไรว่าศาลแต่ละแห่งมีเขตอำนาจครอบคลุมอำเภอใดบ้าง?', `เขตอำนาจของศาลชั้นต้นกำหนดเป็นรายอำเภอ/เขต บางจังหวัดมีศาลจังหวัดมากกว่าหนึ่งแห่งและแบ่งอำเภอกัน ดูได้สองทาง คือเลือกจังหวัดและอำเภอ/เขตในเครื่องมือค้นหาด้านบน หรือเลือกชื่อศาลในหัวข้อค้นหาเขตอำนาจตามชื่อศาล ซึ่งแสดงอำเภอ/เขตทั้งหมดที่ศาลนั้นรับผิดชอบพร้อมเบอร์โทรศัพท์`],
-        ['ศาลแขวงรับคดีแบบไหน?', `คดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท และคดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ อยู่ในอำนาจศาลแขวง (ตามข้อมูลในรายชื่อศาลของเว็บไซต์ ซึ่งส่วนของคดีอาญายังไม่ได้ยืนยันกับตัวบท ควรตรวจเกณฑ์ปัจจุบันก่อนยื่นฟ้อง)`],
+        ['ศาลแขวงรับคดีแบบไหน?', `คดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท และคดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ อยู่ในอำนาจศาลแขวง ทั้งนี้ควรตรวจสอบเกณฑ์ตามพระธรรมนูญศาลยุติธรรมฉบับล่าสุดก่อนยื่นฟ้อง`],
         ['คดีแพ่งที่เกี่ยวเนื่องกับคดีอาญา ฟ้องที่ศาลไหน?', `ฟ้องคดีแพ่งที่เกี่ยวเนื่องกับคดีอาญาต่อศาลที่พิจารณาคดีอาญา หรือต่อศาลที่มีอำนาจชำระคดีแพ่งก็ได้ (ป.วิ.อ. มาตรา 40) และการฟ้องคดีอาญาไม่ตัดสิทธิผู้เสียหายที่จะฟ้องคดีแพ่งอีก (ป.วิ.อ. มาตรา 45)`],
-        ['ฟ้องผิดศาลจะเป็นอย่างไร?', `กฎหมายห้ามเสนอคำฟ้องต่อศาลที่ไม่มีอำนาจ (ป.วิ.พ. มาตรา 2) ข้อมูลของเว็บไซต์ยังไม่ได้สรุปผลของการฟ้องผิดศาลไว้ละเอียด จึงควรตรวจเขตอำนาจให้แน่ใจก่อนยื่น หากไม่แน่ใจให้สอบถามศาลหรือทนายความ ในคดีอาญา เมื่อมีศาลหลายศาลที่มีอำนาจ โจทก์หรือจำเลยร้องขอให้โอนคดีไปศาลที่ความผิดเกิดในเขตได้ ศาลมีดุลพินิจ (ป.วิ.อ. มาตรา 23)`],
-        ['ข้อมูลเขตอำนาจศาลนี้เชื่อถือได้แค่ไหน?', asOfWarn],
+        ['ฟ้องผิดศาลจะเป็นอย่างไร?', `กฎหมายห้ามเสนอคำฟ้องต่อศาลที่ไม่มีอำนาจ (ป.วิ.พ. มาตรา 2) ผลของการยื่นผิดศาลขึ้นอยู่กับประเภทคดีและคำสั่งของศาล จึงควรตรวจเขตอำนาจให้แน่ใจก่อนยื่น หากไม่แน่ใจให้สอบถามศาลหรือทนายความ ในคดีอาญา เมื่อมีศาลหลายศาลที่มีอำนาจ โจทก์หรือจำเลยร้องขอให้โอนคดีไปศาลที่ความผิดเกิดในเขตได้ ศาลมีดุลพินิจ (ป.วิ.อ. มาตรา 23)`],
       ];
       // ค้นหาตามชื่อศาล: ลิงก์ไปหน้าเขตอำนาจรายศาลทุกหน้าที่เผยแพร่ แยกตามประเภทศาล
       const courtList = [...courtIdx.values()].filter((c) => c.slug && has(courtPath(c)));
@@ -767,7 +789,7 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <h2 id="search" class="sp-tool-h">ค้นหาเขตอำนาจศาลตามอำเภอ/เขต</h2>
     <div class="jt-mount" data-jurisdiction-tool><p class="jt-nojs">เลือก<a href="#provinces">จังหวัดจากทั้ง ${fmt(provs.length)} จังหวัด</a>ด้านล่าง เพื่อดูตารางศาลแยกตามอำเภอ/เขตและอ่านหลักเลือกศาลของแต่ละจังหวัด</p></div>
     <p class="sp-toc"><a href="#picker">ตัวช่วยเลือกศาล</a>${multiRows.length ? '<a href="#multi-court">จังหวัดที่มีหลายศาล</a>' : ''}${splitRows.length ? '<a href="#split">อำเภอที่แบ่งตามตำบล</a>' : ''}<a href="#civil">ฟ้องคดีแพ่ง</a><a href="#criminal">ฟ้องคดีอาญา</a><a href="#magistrate">ศาลแขวง/ศาลจังหวัด</a><a href="#wrong-court">ฟ้องผิดศาล</a><a href="#examples">ตัวอย่างรายจังหวัด</a><a href="#provinces">ทั้ง ${fmt(provs.length)} จังหวัด</a>${courtList.length ? '<a href="#courts">ค้นหาตามชื่อศาล</a>' : ''}<a href="#faq">คำถามที่พบบ่อย</a></p>
-    <div class="note warn"><p>${esc(asOfWarn)}</p></div>
+    <div class="note warn"><p><b>หมายเหตุความถูกต้องของข้อมูล</b> — ${esc(asOfWarn)} รวมถึงเกณฑ์ทุนทรัพย์และอัตราโทษของศาลแขวง (ข้อมูลเพื่อประกอบความเข้าใจเบื้องต้น ไม่ใช่คำแนะนำทางกฎหมายเฉพาะคดี)</p></div>
 
     <h2 id="civil">ฟ้องคดีแพ่งที่ศาลไหน</h2>
     <p>คดีแพ่งคือข้อพิพาทเกี่ยวกับสิทธิหรือหน้าที่ตามกฎหมายแพ่ง ผู้ที่มีข้อโต้แย้งดังกล่าวเสนอคดีต่อศาลที่มีเขตอำนาจได้ (${ref('pvpe-55', 'ป.วิ.พ. มาตรา 55')}) และห้ามเสนอคำฟ้องต่อศาลใด เว้นแต่ศาลนั้นมีอำนาจพิจารณาพิพากษาตามกฎหมายพระธรรมนูญศาลยุติธรรม และคดีอยู่ในเขตศาลนั้น (${ref('pvpe-2', 'ป.วิ.พ. มาตรา 2')}) ก่อนยื่นคำฟ้องจึงต้องเลือกศาลให้ถูกทั้งพื้นที่และประเภทศาล</p>
@@ -780,7 +802,7 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <p>ตัวอย่าง: ทำสัญญากันที่นนทบุรี แต่จำเลยมีภูมิลำเนาอยู่ที่เชียงใหม่ ตามหลักข้างต้นฟ้องได้ที่ศาลซึ่งมีเขตอำนาจเหนือภูมิลำเนาจำเลยที่เชียงใหม่ หรือศาลซึ่งมีเขตอำนาจเหนือที่มูลคดีเกิดที่นนทบุรี ใช้เครื่องมือด้านบนเลือกอำเภอ/เขตของแต่ละที่เพื่อดูว่าศาลใดมีเขตอำนาจ</p>
     <h3>ศาลแขวง ศาลจังหวัด ศาลแพ่ง และศาลชำนัญพิเศษ แยกตามทุนทรัพย์และประเภทคดี</h3>
     <ul>
-      <li><b>ศาลแขวง</b> — คดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท (ตามข้อมูลศาลแขวงในรายชื่อศาลของเว็บไซต์ ควรตรวจเกณฑ์ปัจจุบันก่อนยื่น)</li>
+      <li><b>ศาลแขวง</b> — คดีแพ่งที่มีทุนทรัพย์ไม่เกิน 300,000 บาท</li>
       <li><b>ศาลจังหวัด / ศาลแพ่ง</b> — คดีที่ไม่อยู่ในอำนาจศาลแขวงหรือศาลชำนัญพิเศษ ยื่นที่ศาลชั้นต้นทั่วไป คือศาลจังหวัดในต่างจังหวัด${bkkCivil.length ? ` และในกรุงเทพมหานครคือ ${esc(bkkCivil.join(', '))}` : ''}</li>
       <li><b>ศาลชำนัญพิเศษ</b> — ตามรายชื่อศาลที่เว็บไซต์รวบรวม ได้แก่ ${esc(specTypes.join(', '))} ซึ่งรับเฉพาะคดีประเภทนั้น ขอบเขตอำนาจของแต่ละศาลเป็นไปตามกฎหมายเฉพาะ ตรวจสอบก่อนยื่น</li>
     </ul>
@@ -800,17 +822,17 @@ ${sampleRows.map(([p, r]) => `<tr><th scope="row">${A(provPath(p), esc(p.name))}
     <p>ผู้เสียหายฟ้องคดีอาญาเองได้ โดยเลือกศาลตามหลักเดียวกับข้างต้น แต่เมื่อราษฎรเป็นโจทก์ ศาลต้องไต่สวนมูลฟ้องก่อนว่าคดีมีมูลหรือไม่ แล้วจึงประทับฟ้อง (${ref('pvor-162', 'ป.วิ.อ. มาตรา 162')}) ถ้าศาลเห็นว่าโจทก์ฟ้องโดยไม่สุจริต ศาลยกฟ้องและห้ามฟ้องเรื่องเดียวกันอีก (${ref('pvor-161-1', 'ป.วิ.อ. มาตรา 161/1')}) ส่วนอาญาไม่ต้องเสียค่าขึ้นศาล แต่ส่วนแพ่งที่ติดมากับฟ้องอาญาเรียกค่าธรรมเนียมเหมือนคดีแพ่ง และขอยกเว้นได้ตามเงื่อนไข (${ref('pvor-252', 'ป.วิ.อ. มาตรา 252')} และ ${ref('pvor-254', '254')}) ดูขั้นตอนทั้งหมดที่ <a href="/procedure/">ขั้นตอนฟ้องคดี</a></p>
     <h3>ศาลที่รับคดีอาญาตามประเภทคดีและตัวจำเลย</h3>
     <ul>
-      <li><b>ศาลแขวง</b> — คดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ (ข้อมูลส่วนนี้ยังไม่ได้ยืนยันกับตัวบท ตรวจก่อนใช้)</li>
+      <li><b>ศาลแขวง</b> — คดีอาญาที่มีอัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ</li>
       <li><b>ศาลจังหวัด / ศาลอาญา</b> — คดีที่เกินเกณฑ์ศาลแขวง ยื่นที่ศาลจังหวัดในต่างจังหวัด และศาลอาญาในกรุงเทพมหานคร</li>
-      <li><b>ศาลเยาวชนและครอบครัว</b> — ใช้เมื่อจำเลยเป็นเด็กหรือเยาวชน (ต่ำกว่า 18 ปีขณะกระทำผิด) ข้อมูลส่วนนี้ยังไม่ได้ตรวจเลขมาตรากับตัวบท</li>
+      <li><b>ศาลเยาวชนและครอบครัว</b> — ใช้เมื่อจำเลยเป็นเด็กหรือเยาวชน (ต่ำกว่า 18 ปีขณะกระทำผิด)</li>
       <li><b>ศาลอาญาคดีทุจริตและประพฤติมิชอบ</b> — โดยทั่วไปรับฟ้องโดยพนักงานอัยการหรือ ป.ป.ช. ไม่ใช่ช่องทางสำหรับราษฎรฟ้องเอง</li>
     </ul>
 
     <h2 id="magistrate">ศาลแขวง กับ ศาลจังหวัด ต่างกันอย่างไร</h2>
-    <div class="tw"><table><caption>เปรียบเทียบตามข้อมูลของเว็บไซต์ (ตรวจเกณฑ์ปัจจุบันก่อนยื่นฟ้อง)</caption><thead><tr><th scope="col">หัวข้อ</th><th scope="col">ศาลแขวง</th><th scope="col">ศาลจังหวัด / ศาลแพ่ง / ศาลอาญา</th></tr></thead><tbody>
+    <div class="tw"><table><caption>เปรียบเทียบเขตอำนาจศาลแขวงกับศาลจังหวัด/ศาลแพ่ง/ศาลอาญา</caption><thead><tr><th scope="col">หัวข้อ</th><th scope="col">ศาลแขวง</th><th scope="col">ศาลจังหวัด / ศาลแพ่ง / ศาลอาญา</th></tr></thead><tbody>
 <tr><th scope="row">คดีแพ่ง</th><td>ทุนทรัพย์ไม่เกิน 300,000 บาท</td><td>คดีที่เกินเกณฑ์ศาลแขวง</td></tr>
 <tr><th scope="row">คดีอาญา</th><td>อัตราโทษจำคุกไม่เกิน 3 ปี หรือปรับไม่เกิน 60,000 บาท หรือทั้งจำทั้งปรับ</td><td>คดีที่มีอัตราโทษสูงกว่าเกณฑ์ศาลแขวง</td></tr>
-<tr><th scope="row">วิธีฟ้อง</th><td>คดีอาญา ผู้เสียหายหรืออัยการฟ้องด้วยวาจาหรือเป็นหนังสือก็ได้ (${ref('szk-19', 'พ.ร.บ.ศาลแขวงฯ มาตรา 19')} — ยังไม่ได้ยืนยันกับตัวบท)</td><td>คดีแพ่งฟ้องเป็นหนังสือ (${ref('pvpe-172', 'ป.วิ.พ. มาตรา 172')}) คดีอาญาต้องมีรายการตาม ${ref('pvor-158', 'ป.วิ.อ. มาตรา 158')}</td></tr>
+<tr><th scope="row">วิธีฟ้อง</th><td>คดีอาญา ผู้เสียหายหรืออัยการฟ้องด้วยวาจาหรือเป็นหนังสือก็ได้ (${ref('szk-19', 'พ.ร.บ.ศาลแขวงฯ มาตรา 19')})</td><td>คดีแพ่งฟ้องเป็นหนังสือ (${ref('pvpe-172', 'ป.วิ.พ. มาตรา 172')}) คดีอาญาต้องมีรายการตาม ${ref('pvor-158', 'ป.วิ.อ. มาตรา 158')}</td></tr>
 <tr><th scope="row">ตัวอย่างในกรุงเทพมหานคร</th><td>${esc(magNames.join(', ')) || '—'}</td><td>${esc([...bkkCivil, ...bkkCrim].join(', ')) || '—'}</td></tr>
 </tbody></table></div>
     <p>ศาลเยาวชนและครอบครัวและศาลชำนัญพิเศษ (แรงงาน ภาษีอากร ล้มละลาย ทรัพย์สินทางปัญญาและการค้าระหว่างประเทศ ฯลฯ) เป็นศาลอีกกลุ่มหนึ่งที่รับเฉพาะคดีตามกฎหมายจัดตั้ง เครื่องมือด้านบนแสดงศาลกลุ่มนี้ที่เกี่ยวข้องกับพื้นที่ที่เลือกไว้ด้วย</p>
@@ -853,7 +875,6 @@ ${splitRows.join('\n')}
       ${arts.map((a) => `<li><a href="/articles/${esc(a.slug)}/">${esc(a.title)}</a></li>`).join('\n      ')}
     </ul>
     ${ctaBox('เลือกศาลแล้ว ร่างคำฟ้องต่อได้เลย', 'เตรียมคำฟ้องและเอกสารยื่นศาลตามแบบพิมพ์ศาลยุติธรรมในระบบร่างคำฟ้อง หรือส่งเรื่องให้เจ้าหน้าที่ตรวจสอบเบื้องต้นก่อน การส่งข้อความไม่ใช่การว่าจ้างทนายความ', `${btn('/workspace/', 'เข้าสู่ระบบร่างคำฟ้อง')}${btn('/contact/', 'ติดต่อปรึกษากฎหมาย', 'ghost')}`)}
-    <div class="note warn"><p><b>ข้อมูลรายอำเภอ/เขตยืนยันอัปเดตล่าสุด ${esc(asOf)}</b> — โปรดตรวจสอบกับศาลหรือสำนักงานศาลยุติธรรมก่อนยื่นฟ้องทุกครั้ง</p></div>
     ${noteEdu}`;
       const hubTitle = `เขตอำนาจศาล: ฟ้องคดีแพ่ง คดีอาญา ศาลไหน? ค้นหา ${provs.length} จังหวัด`;
       const hubDesc = `ค้นหาเขตอำนาจศาล ฟ้องคดีแพ่ง คดีอาญาที่ศาลไหน ครบ ${provs.length} จังหวัด ${fmt(nDistAll)} อำเภอ/เขต พร้อมเบอร์โทรศัพท์ศาลชั้นต้น ศาลแขวง และหลักเลือกศาลที่รับฟ้อง ใช้ฟรี`;
