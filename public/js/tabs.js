@@ -67,17 +67,39 @@ function caseNoPair(label, kind, ph) {
 
 /** การ์ด “เลขคดี”: ศาลให้เลขเมื่อไรก็เติมได้ — ไม่บังคับและไม่มีผลต่อการออกเอกสาร (ไม่ใส่ = เว้นจุดไข่ปลาที่หัวเอกสาร) */
 // ---------- ค้นหาวันนัดพิจารณาจากระบบติดตามสำนวนคดีศาลยุติธรรม (POST /api/court-track → shared/court-track.js) ----------
+/** เวลาสิ้นสุดของนัด (ใช้ตัดสินว่า “เลยนัดแล้ว”): มีเวลา = วัน-เวลานั้น · ไม่มีเวลา = สิ้นวัน — เวลาท้องถิ่นของเครื่อง */
+const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function hearingAt(h) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(h?.iso || ''); if (!m) return null;
+  const t = /^(\d{1,2})[.:](\d{2})/.exec(String(h.time || '').trim());
+  return t ? new Date(+m[1], +m[2] - 1, +m[3], +t[1], +t[2]) : new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59);
+}
+/** นัดปัจจุบันจากรายการนัดของศาล: นัดแรกที่ยังไม่เลยวัน-เวลานัด (ถึงวันนัดแล้วแต่ยังไม่ถึงเวลา = นัดวันนี้) */
+export function currentTrackHearing(c, now = new Date()) {
+  return (c?.courtTrack?.hearings || []).filter((h) => hearingAt(h)).sort((a, b) => hearingAt(a) - hearingAt(b)).find((h) => hearingAt(h) >= now) || null;
+}
+/** ทุกนัดจากศาลเป็นวันนัดของคดี: ช่องวันนัดของสำนวน (c.hearing) = นัดปัจจุบันเสมอ เลยนัดแล้วเลื่อนไปนัดถัดไปให้เอง → true ถ้าเปลี่ยน */
+export function syncTrackHearing(c, now = new Date()) {
+  const h = currentTrackHearing(c, now);
+  if (!h) return false;
+  const time = h.time || '';
+  if (c.hearing?.date === h.iso && (c.hearing?.time || '') === time) return false;
+  c.hearing = { ...(c.hearing || {}), date: h.iso, time };
+  return true;
+}
 const trackSt = () => { if (!S.ui.track || S.ui.track.id !== S.c.id) S.ui.track = { id: S.c.id, busy: false, err: '', data: null }; return S.ui.track; };
 function courtTrackPanel() {
   const c = S.c, t = trackSt(), ready = !!(String(c.court || '').trim() && String(c.caseNoBlack || '').trim());
-  const today = new Date().toISOString().slice(0, 10), d = t.data || (c.courtTrack?.hearings ? c.courtTrack : null); // ผลที่ค้นไว้ล่าสุดบันทึกอยู่ในคดี (c.courtTrack)
+  const d = t.data || (c.courtTrack?.hearings ? c.courtTrack : null); // ผลที่ค้นไว้ล่าสุดบันทึกอยู่ในคดี (c.courtTrack)
+  if (syncTrackHearing(c)) setTimeout(() => hooks.changed(), 0); // เลยนัดระหว่างเปิดหน้าไว้ → เลื่อนไปนัดถัดไป
+  const now = new Date();
   const savedAt = d?.at ? new Date(d.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '';
-  const next = d?.hearings?.find((h) => h.iso && h.iso >= today);
-  const row = (h, i) => {
-    const cur = h.iso && h.iso === c.hearing?.date && (!c.hearing?.time || !h.time || c.hearing.time === h.time);
-    return `<li class="${h === next ? 'ct-next' : h.iso && h.iso < today ? 'ct-past' : ''}"><span class="r-main"><b>${esc(h.date)}</b>${h.time ? ` เวลา ${esc(h.time)} น.` : ''}${h === next ? ' <span class="pill ok">นัดถัดไป</span>' : ''}
+  const next = currentTrackHearing(c, now);
+  const row = (h) => {
+    const past = hearingAt(h) && hearingAt(h) < now, today = h === next && h.iso === isoToday();
+    return `<li class="${h === next ? 'ct-next' : past ? 'ct-past' : ''}"><span class="r-main"><b>${esc(h.date)}</b>${h.time ? ` เวลา ${esc(h.time)} น.` : ''}${h === next ? ` <span class="pill ok">${today ? 'นัดวันนี้' : 'นัดถัดไป'}</span>` : past ? ' <span class="pill">ผ่านแล้ว</span>' : ''}
       <small>${esc([h.what, h.room ? `ห้องพิจารณา ${h.room}` : '', h.note].filter(Boolean).join(' · ') || '-')}</small></span>
-      <span class="r-act">${cur ? '<span class="pill ok">ใช้เป็นวันนัดอยู่</span>' : h.iso ? `<button type="button" class="btn sm outline" data-act="courtTrackUse" data-i="${i}">ใช้เป็นวันนัด</button>` : ''}</span></li>`;
+      </li>`;
   };
   const info = d?.found ? Object.entries(d.fields || {}).filter(([, v]) => v).map(([k, v]) => `${esc(k)}: <b>${esc(v)}</b>`).join(' · ') : '';
   return `<div class="panel court-track" id="court-track">
@@ -86,7 +108,7 @@ function courtTrackPanel() {
     ${t.err ? `<p class="lf-missing" role="alert">${esc(t.err)}</p>` : ''}
     ${!d ? '' : !d.found ? `<p class="hint">ไม่พบคดี ${esc(d.caseNo)} ที่${esc(d.court)} ในระบบศาล — ตรวจอักษรย่อ เลขคดี ปี และศาลอีกครั้ง</p>`
     : `${savedAt ? `<p class="hint ct-info"><span class="pill ok">บันทึกไว้ในคดีแล้ว</span> ค้นล่าสุดเมื่อ ${esc(savedAt)} · ${d.hearings.length} นัด</p>` : ''}${info ? `<p class="hint ct-info">${info}</p>` : ''}${d.hearings.length ? `<ul class="rows ct-rows">${d.hearings.map(row).join('')}</ul>` : '<p class="hint">ระบบศาลยังไม่มีรายการนัดของคดีนี้</p>'}
-      <p class="hint">รายการนัดทั้งหมดบันทึกไว้กับคดีนี้ ค้นหาอีกครั้งเพื่ออัปเดต · กด “ใช้เป็นวันนัด” เพื่อใส่วันและเวลาลงช่องวันนัดของสำนวน (ใช้ในหมายเรียกพยานและคำร้อง) · ข้อมูลมาจากระบบศาล ณ เวลาที่ค้นหา ควรตรวจกับรายงานกระบวนพิจารณาอีกครั้ง</p>`}</div>`;
+      <p class="hint">รายการนัดทั้งหมดบันทึกไว้กับคดีนี้ ค้นหาอีกครั้งเพื่ออัปเดต · ทุกนัดเป็นวันนัดของคดี — ช่องวันนัดของสำนวน (ใช้ในหมายเรียกพยานและคำร้อง) เป็นนัดถัดไปเสมอ ถึงวันนัดก็เป็นนัดวันนี้ เลยวัน-เวลานัดแล้วเลื่อนไปนัดถัดไปให้เอง · ข้อมูลมาจากระบบศาล ณ เวลาที่ค้นหา ควรตรวจกับรายงานกระบวนพิจารณาอีกครั้ง</p>`}</div>`;
 }
 actions.courtTrack = async () => {
   const t = trackSt(), c = S.c;
@@ -103,16 +125,9 @@ actions.courtTrack = async () => {
     if (S.c?.id !== t.id) return;
     if (!res.ok) { t.err = data.error || 'ค้นหาวันนัดไม่สำเร็จ'; return; }
     t.data = data;
-    if (data.found) { S.c.courtTrack = { ...data, at: new Date().toISOString() }; t.data = S.c.courtTrack; hooks.changed(); hooks.toast(`บันทึกรายการนัด ${data.hearings.length} นัดไว้ในคดีแล้ว`, { type: 'success' }); } // เก็บทุกนัดไว้กับคดี — เปิดครั้งหน้าเห็นได้เลยไม่ต้องค้นใหม่
+    if (data.found) { S.c.courtTrack = { ...data, at: new Date().toISOString() }; t.data = S.c.courtTrack; syncTrackHearing(S.c); hooks.changed(); hooks.toast(`บันทึกรายการนัด ${data.hearings.length} นัดไว้ในคดีแล้ว`, { type: 'success' }); } // เก็บทุกนัดไว้กับคดี — เปิดครั้งหน้าเห็นได้เลยไม่ต้องค้นใหม่
   } catch { t.err = 'เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่'; }
   finally { t.busy = false; rerender(); }
-};
-actions.courtTrackUse = (el) => {
-  const h = (trackSt().data || S.c.courtTrack)?.hearings?.[+el.dataset.i];
-  if (!h?.iso) return;
-  S.c.hearing = { ...(S.c.hearing || {}), date: h.iso, time: h.time || S.c.hearing?.time || '' };
-  hooks.changed(); rerender();
-  hooks.toast(`ใส่วันนัด ${h.date}${h.time ? ` เวลา ${h.time} น.` : ''} ในสำนวนแล้ว`, { type: 'success' });
 };
 
 function postFilingCard() { return postFilingCardOnly() + courtTrackPanel(); }

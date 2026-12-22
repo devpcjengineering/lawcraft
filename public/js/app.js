@@ -1,6 +1,6 @@
 // หลังบ้าน: ระบบร่างคำฟ้อง — เมนูซ้ายเลือกเอกสาร ฟอร์มกลาง ตัวอย่างเอกสารขวา, บันทึกอัตโนมัติ, ออกเอกสาร
 import { S, esc, actions, hooks, getPath, setPath } from './store.js';
-import { NAV, TABS, postFilingState } from './tabs.js';
+import { NAV, TABS, postFilingState, syncTrackHearing } from './tabs.js';
 import { copyUses, copyFlag, markCopyHtml, copyCount } from './copy-mark.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
@@ -404,6 +404,7 @@ function openCase(c, tab = 'case') {
   S.c = normalizeCase(c);
   alerted.clear();
   applyServiceAuto(S.c, S.data);
+  if (syncTrackHearing(S.c)) setTimeout(() => { if (S.c?.id === c.id) hooks.changed(); }, 0); // วันนัดจากศาลที่เลยไปแล้ว → นัดถัดไป (บันทึกให้)
   const t = resolveTab(tab);
   if (t.adminOnly) hooks.toast(ADMIN_ONLY_MSG, { type: 'warn' });
   else if (t.blk) WIZ_NOTE(t.blk);
