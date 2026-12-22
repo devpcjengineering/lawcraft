@@ -387,7 +387,7 @@ function redact(s, key) {
   return out.replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]').replace(/sk-[A-Za-z0-9_-]{8,}/g, 'sk-[REDACTED]');
 }
 
-export async function typhoonChat(messages, { model = TYPHOON_MODEL, maxTokens = 4096, temperature = 0.15, timeoutMs = 180000 } = {}) {
+export async function typhoonChat(messages, { model = TYPHOON_MODEL, maxTokens = 4096, temperature = 0.15, topP = 0.95, repetitionPenalty = 1.05, timeoutMs = 180000 } = {}) {
   const key = (process.env.TYPHOON_API_KEY || '').trim();
   if (!key) {
     const err = new Error('ยังไม่ได้ตั้งค่า TYPHOON_API_KEY');
@@ -405,8 +405,8 @@ export async function typhoonChat(messages, { model = TYPHOON_MODEL, maxTokens =
         messages,
         temperature,
         max_tokens: Math.min(maxTokens, MAX_COMPLETION),
-        top_p: 0.95,
-        repetition_penalty: 1.05,
+        top_p: topP,
+        repetition_penalty: repetitionPenalty,
       }),
       signal: ctl.signal,
     });

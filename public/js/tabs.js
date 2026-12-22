@@ -864,9 +864,32 @@ function aiChargePayload() {
   return (S.c.charges || []).map((ch) => {
     const it = S.idx?.items?.get(ch.itemId);
     if (!it) return ch.customName || ch.customSection ? { law: '', section: ch.customSection || '', name: ch.customName || '', elements: [], template: [] } : null;
-    const law = S.idx.laws.get(it.lawId);
-    return { law: law?.name || law?.short || '', section: it.section, name: it.name, elements: it.elements || [], template: it.factTemplate || [], penalty: it.penalty || '' };
+    return chargeOfItem(it);
   }).filter(Boolean);
+}
+/** ข้อมูลมาตราจากฐานข้อมูลกฎหมายของระบบที่ส่งให้ AI: ตัวบท องค์ประกอบ โทษ อายุความ ข้อควรระวัง แนวบรรยาย */
+function chargeOfItem(it) {
+  const law = S.idx.laws.get(it.lawId);
+  return { itemId: it.id, law: law?.name || law?.short || '', section: it.section, name: it.name, text: it.text || '', elements: it.elements || [], template: it.factTemplate || [], penalty: it.penalty || '',
+    limitation: it.limitation || '', caution: it.caution || '', privateOffence: !!it.privateOffence, verified: !!it.verified, related: (it.relatedSections || []).map((r) => [r.ref, r.why].filter(Boolean).join(' — ')) };
+}
+/** ยังไม่เลือกข้อหา: ค้นมาตราอาญาในฐานข้อมูลที่ใกล้กับข้อเท็จจริงที่เล่า (นับคำ/พยางค์ไทยที่ตรงกับชื่อฐาน องค์ประกอบ และตัวบท) — ส่งให้ AI เลือกเฉพาะที่เข้าองค์ประกอบ */
+function aiCandidates(story, n = 10) {
+  const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+  const words = (s) => new Set((seg ? [...seg.segment(String(s || ''))].filter((x) => x.isWordLike).map((x) => x.segment) : String(s || '').split(/\s+/)).filter((w) => w.length > 1));
+  const STOP = new Set(['และ', 'ที่', 'ของ', 'ให้', 'ได้', 'ไป', 'มา', 'เป็น', 'ใน', 'กับ', 'แล้ว', 'โดย', 'จาก', 'ว่า', 'ไม่', 'มี', 'การ', 'ความ', 'ผู้', 'จำเลย', 'โจทก์', 'ซึ่ง', 'หรือ', 'นั้น', 'ดังกล่าว', 'ผู้ใด']);
+  const q = [...words(story)].filter((w) => !STOP.has(w));
+  if (!q.length) return [];
+  const df = new Map(), docs = [];
+  for (const it of S.idx.items.values()) {
+    if (it.kind && it.kind !== 'criminal') continue;
+    const name = words(it.name), body = words([it.category, ...(it.elements || []), it.text, ...(it.factTemplate || [])].join(' '));
+    docs.push({ it, name, body });
+    for (const w of new Set([...name, ...body])) df.set(w, (df.get(w) || 0) + 1);
+  }
+  const N = docs.length || 1, idf = (w) => Math.log(1 + N / (1 + (df.get(w) || 0)));
+  return docs.map((d) => ({ it: d.it, s: q.reduce((a, w) => a + (d.name.has(w) ? 3 * idf(w) : d.body.has(w) ? idf(w) : 0), 0) * (d.it.factTemplate?.length ? 1.15 : 1) }))
+    .filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, n).map((x) => chargeOfItem(x.it));
 }
 const aiList = (list) => `<ol class="ai-facts">${list.map((t) => `<li>${esc(t).replace(/\{\{([^}]+)\}\}/g, '<mark>[$1]</mark>')}</li>`).join('')}</ol>`;
 function aiComplaintPanel() {
@@ -882,9 +905,18 @@ function aiComplaintPanel() {
   const chs = aiChargePayload();
   const r = st.result;
   const issueList = r ? `<ul class="rows ai-check">${r.issues.map((x) => `<li><span class="st-ico ${x.ok ? 'ok' : 'todo'}" aria-hidden="true">${icon(x.ok ? 'check' : 'alertCircle', { size: 14 })}</span><span class="r-main">${esc(x.item)}<span class="r-note">${esc(x.detail)}</span></span></li>`).join('')}</ul>` : '';
+  const bl = (title, list, cls = '') => (list?.length ? `<div class="dl-sub">${title}</div><ul class="ai-bul ${cls}">${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  const have = new Set((S.c.charges || []).map((x) => x.itemId));
+  const statutes = r?.statutes?.length ? `<div class="dl-sub">ตัวบท (จากฐานข้อมูลกฎหมายของระบบ)${r.proposed ? ' — ข้อหาที่ AI เสนอ' : ''}</div><ul class="ai-law">${r.statutes.map((x) => `<li><b>${esc(x.law)} มาตรา ${esc(x.section)}</b> ${esc(x.name)}${r.proposed ? ` ${badge(x.type === 'alt' ? 'ข้อหาทางเลือก' : 'ข้อหาหลัก', x.type === 'alt' ? 'warn' : 'ok')}` : ''}${x.verified ? '' : ` ${badge('ยังไม่ตรวจกับฉบับปัจจุบัน', 'warn')}`}
+      ${x.why ? `<div class="hint">${esc(x.why)}</div>` : ''}${x.text ? `<div class="ai-law-t">${esc(x.text)}</div>` : ''}${x.penalty ? `<div class="hint">ระวางโทษ: ${esc(x.penalty)}</div>` : ''}
+      ${r.proposed && x.itemId && !have.has(x.itemId) ? `<button type="button" class="btn sm outline" data-act="addAiCharge" data-id="${esc(x.itemId)}">${icon('plus', { size: 14 })}เพิ่มเป็นข้อหาของคดี</button>` : r.proposed && have.has(x.itemId) ? badge('อยู่ในข้อหาของคดีแล้ว', 'ok') : ''}</li>`).join('')}</ul>${bl('มาตราที่ AI อ้างแต่ไม่มีในฐานข้อมูล', r.unknownCharges, 'warn')}` : '';
+  const elTable = r?.elements?.length ? `<div class="dl-sub">องค์ประกอบความผิด</div><div class="ai-el-wrap"><table class="ai-el"><thead><tr><th>องค์ประกอบ</th><th>ข้อเท็จจริงที่ตรง</th><th>ยังขาด/ต้องเติม</th></tr></thead><tbody>${r.elements.map((e) => `<tr class="${e.fact && !e.missing ? 'ok' : 'todo'}"><td>${e.section ? `<span class="hint">ม.${esc(e.section)}</span> ` : ''}${esc(e.element)}</td><td>${esc(e.fact || '—')}</td><td>${esc(e.missing || '')}</td></tr>`).join('')}</tbody></table></div>` : '';
   const result = r ? `<div class="ai-result">
-      <h4>ฉบับร่าง${civil ? '' : ` (${r.acts === 'multiple' ? 'หลายกรรมต่างกัน — ป.อ. ม.91' : 'กรรมเดียว'})`} ${badge(`${r.issues.filter((x) => x.ok).length}/${r.issues.length} ผ่าน`, r.issues.every((x) => x.ok) ? 'ok' : 'warn')}</h4>
+      ${bl('ข้อควรตรวจก่อนยื่น', r.checks)}${bl('คำเตือน', r.warnings, 'warn')}
+      ${statutes}${elTable}
+      <h4>คำบรรยายฟ้อง${civil ? '' : ` (${r.acts === 'multiple' ? 'หลายกรรมต่างกัน — ป.อ. ม.91' : 'กรรมเดียว'})`} ${badge(`${r.issues.filter((x) => x.ok).length}/${r.issues.length} ผ่าน`, r.issues.every((x) => x.ok) ? 'ok' : 'warn')}</h4>
       ${aiList(r.facts)}
+      ${bl('เอกสารท้ายฟ้องที่ควรเตรียม', r.documents)}
       ${r.prayers?.length ? `<div class="dl-sub">คำขอท้ายคำฟ้อง</div>${aiList(r.prayers)}` : ''}
       <div class="dl-sub">ผลตรวจฉบับร่าง</div>${issueList}
       ${r.missing?.length ? `<div class="dl-sub">ข้อเท็จจริงที่ควรเติม</div><ul class="hint">${r.missing.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -897,7 +929,7 @@ function aiComplaintPanel() {
     ${st.err ? `<div class="share-err" role="alert">${esc(st.err)}</div>` : ''}
     ${result}</div>`;
   return `<div class="panel ai-complaint"><h3>ให้ AI ร่างคำฟ้อง (Typhoon)</h3>
-    <p class="hint panel-note">เล่าเหตุการณ์ตามจริง ระบบส่งองค์ประกอบความผิดของ ${chs.length ? chs.map((x) => `ม.${esc(x.section)}`).join(' · ') : '(ยังไม่ได้เลือกข้อหา)'} ไปให้ร่างคำบรรยายที่ครบทุกองค์ประกอบ แล้วตรวจซ้ำให้ — ข้อมูลที่ไม่ได้เล่าจะเว้นเป็น [ช่อง] ให้เติม</p>
+    <p class="hint panel-note">เล่าเหตุการณ์ตามจริง ระบบส่งตัวบท องค์ประกอบ โทษ และอายุความจากฐานข้อมูลกฎหมายของระบบ ${chs.length ? `ของ ${chs.map((x) => `ม.${esc(x.section)}`).join(' · ')}` : '— ยังไม่เลือกข้อหา: ระบบค้นมาตราที่ใกล้กับเรื่องที่เล่าให้ AI เสนอข้อหาหลัก/ข้อหาทางเลือก'} ไปให้ร่างแบบสำนวนอัยการ พร้อมข้อควรตรวจก่อนยื่น ตารางองค์ประกอบ และเอกสารที่ควรเตรียม — ข้อมูลที่ไม่ได้เล่าจะเว้นเป็น [ช่อง] ให้เติม · ร่างนี้ต้องให้ทนายความตรวจก่อนยื่น</p>
     <div class="grid">
       <label class="f s12"><span>เล่าข้อเท็จจริง (ใคร ทำอะไร เมื่อไร ที่ไหน อย่างไร เสียหายเท่าไร)</span><textarea rows="6" data-aic="story" placeholder="เช่น จำเลยโพสต์ขายโทรศัพท์ iPhone ในเฟซบุ๊กกลุ่ม … โจทก์โอนเงิน 25,000 บาท เข้าบัญชี … แล้วจำเลยไม่ส่งของ บล็อกการติดต่อ" ${dis}>${esc(st.story)}</textarea></label>
       <label class="f s6"><span>วันเวลาเกิดเหตุ</span><select data-aic="mode" data-aic-rerender="1" ${dis}>${[['exact', 'ทราบวันที่'], ['month', 'ไม่ทราบวันที่ — ทราบเดือน/ปี'], ['range', 'เกิดต่อเนื่องหลายวัน (ระหว่างวันที่…ถึง…)'], ['unknown', 'ไม่ทราบวันเวลา']].map(([v, t]) => `<option value="${v}" ${st.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -906,7 +938,7 @@ function aiComplaintPanel() {
       ${inp('place', 'สถานที่เกิดเหตุ', { cls: 's12', ph: 'เช่น บ้านเลขที่ 119/1 ตำบลกุดป่อง อำเภอเมืองเลย จังหวัดเลย / ผ่านเฟซบุ๊ก' })}
     </div>
     <p class="hint ai-when">ขึ้นต้นคำบรรยาย: <b>${esc(w.lead)}</b> จำเลยได้บังอาจ…${w.dn.note ? `<br>${esc(w.dn.note)}` : ''}</p>
-    <div class="toolbar"><button type="button" class="btn primary" data-act="draftAiComplaint" ${dis || (!chs.length ? 'disabled' : '')}>${st.busy ? 'กำลังร่าง… (อาจใช้เวลา 1–2 นาที)' : `${icon('send', { size: 16 })}ให้ AI ร่างคำบรรยายฟ้อง`}</button></div>
+    <div class="toolbar"><button type="button" class="btn primary" data-act="draftAiComplaint" ${dis}>${st.busy ? 'กำลังร่าง… (อาจใช้เวลา 1–2 นาที)' : `${icon('send', { size: 16 })}ให้ AI ร่างคำบรรยายฟ้อง`}</button></div>
     ${st.err ? `<div class="share-err" role="alert">${esc(st.err)}</div>` : ''}
     ${result}</div>`;
 }
@@ -926,8 +958,9 @@ actions.draftAiComplaint = async () => {
   if (st.busy) return;
   const charges = aiChargePayload();
   const civil = S.c.type === 'civil';
-  if (!charges.length && !civil) return hooks.toast('เลือกข้อหา/มาตราก่อน');
   if (String(st.story || '').trim().length < 20) return hooks.toast('เล่าข้อเท็จจริงให้มากกว่านี้ — ใคร ทำอะไร เมื่อไร ที่ไหน อย่างไร');
+  const candidates = !charges.length && !civil ? aiCandidates(st.story) : [];
+  if (!charges.length && !civil && !candidates.length) return hooks.toast('ค้นมาตราที่เกี่ยวข้องไม่พบ — เลือกข้อหาก่อน หรือเล่าให้ละเอียดขึ้น');
   const token = await backend.accessToken?.();
   if (!token && backend.mode !== 'local') return hooks.toast('เข้าสู่ระบบก่อนจึงจะให้ Typhoon ร่างได้');
   st.busy = true; st.err = ''; st.result = null; rerender();
@@ -935,7 +968,7 @@ actions.draftAiComplaint = async () => {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     const when = { mode: st.mode, date: st.date, time: st.time, month: st.month, year: st.year, from: st.from, to: st.to, place: st.place };
-    const res = await fetch('/api/draft-petition', { method: 'POST', headers, body: JSON.stringify({ action: 'draft-complaint', case: slimCase(S.c), story: st.story, charges, acts: st.acts, when }) });
+    const res = await fetch('/api/draft-petition', { method: 'POST', headers, body: JSON.stringify({ action: 'draft-complaint', case: slimCase(S.c), story: st.story, charges, candidates, acts: st.acts, when }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { st.err = data.error || 'ร่างคำฟ้องไม่สำเร็จ'; hooks.toast(st.err); return; }
     st.result = data;
@@ -964,6 +997,14 @@ actions.useAiComplaint = () => {
   if (st.place && !S.c.vars['สถานที่เกิดเหตุ']) S.c.vars['สถานที่เกิดเหตุ'] = st.place;
   rerender(); hooks.changed();
   hooks.toast('ใส่คำบรรยายฟ้องแล้ว — ตรวจและแก้ถ้อยคำได้ในรายการข้อเท็จจริงด้านล่าง');
+};
+/** เพิ่มข้อหาที่ AI เสนอ (มาตราจากฐานข้อมูล) เข้าคดี — ไม่เติมข้อเท็จจริงจากแม่แบบ เพราะใช้คำบรรยายจาก AI แทน */
+actions.addAiCharge = (el) => {
+  const it = S.idx.items.get(el.dataset.id);
+  if (!it || S.c.charges.some((x) => x.itemId === it.id)) return;
+  S.c.charges.push({ itemId: it.id, related: [] });
+  rerender(); hooks.changed();
+  hooks.toast(`เพิ่มข้อหา มาตรา ${it.section} ${it.name} แล้ว`);
 };
 actions.clearAiComplaint = () => { const st = aiComplaintState(); st.result = null; st.err = ''; rerender(); };
 
@@ -1280,7 +1321,7 @@ function motionSummary(x, i) {
   x = fillAmendMotion(S.c, x, S.idx);
   const dd = motionDateOf(S.c, x);
   const when = dd.d ? longDate(dd) : (dd.m && dd.y ? `${THAI_MONTHS[toNum(dd.m) - 1] || ''} ${dd.y}` : '');
-  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>${x.filed ? `<span class="pill ok sum-filed">${icon('check', { size: 13 })} ยื่นแล้ว${motionFiledOn(x)?.d ? ` ${esc(longDate(motionFiledOn(x)))}` : ''}${String(x.courtOrder || '').trim() ? ' · มีคำสั่งศาล' : ''}</span>` : ''}`;
+  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>${x.filed ? `<span class="pill ok sum-filed">${icon('check', { size: 13 })} ยื่นแล้ว${String(x.courtOrder || '').trim() ? ' · มีคำสั่งศาล' : ''}</span>` : ''}`;
 }
 
 
@@ -1807,21 +1848,14 @@ function tabMotions() {
   { cls: 'item', open: !(x.title || x.text || x.amendId), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
 }
 
-/** วันที่ยื่นของคำร้องที่ยื่นแล้ว {d,m,y พ.ศ.} — ค่าเดิมแบบ ISO (filedDate) แปลงให้ */
-export function motionFiledOn(x) {
-  if (x?.filedOn && ['d', 'm', 'y'].some((k) => String(x.filedOn[k] ?? '').trim())) return x.filedOn;
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x?.filedDate || ''));
-  return m ? { d: String(+m[3]), m: String(+m[2]), y: String(+m[1] + 543) } : null;
-}
-/** กล่อง “ยื่นแล้ว” ในบัตรคำร้อง: สวิตช์ → วันที่ยื่น (วัน/เดือน/พ.ศ.) + คำสั่งศาล (วันที่สั่ง + ข้อความ) */
+/** กล่อง “ยื่นแล้ว” ในบัตรคำร้อง: สวิตช์ → คำสั่งศาล (วันที่สั่ง + ข้อความ) · วันที่ยื่น = วันที่ลงในคำร้องฉบับนั้น (ช่องวันที่ด้านล่าง) ไม่มีช่องแยก */
 function motionFiledBox(i, x) {
-  const word = esc(x.kind || 'คำร้อง');
-  if (x.filed && !x.filedOn && x.filedDate) x.filedOn = motionFiledOn(x);
+  const word = esc(x.kind || 'คำร้อง'), dd = motionDateOf(S.c, x);
+  const when = dd.d ? longDate(dd) : '';
   return `<div class="motion-filed">
-    <div class="mf-top"><label class="chk sw"><input type="checkbox" role="switch" data-onchange="toggleMotionFiled" data-i="${i}"${x.filed ? ' checked' : ''}><span>ยื่น${word}ฉบับนี้แล้ว</span></label>
-      <small class="hint">ยื่นแล้ว = ไม่รวมในรายการและไฟล์รวมของหน้าออกเอกสาร (ยังเปิดดู/แก้ฉบับนี้ได้ที่นี่)</small></div>
+    <div class="mf-top"><label class="chk sw"><input type="checkbox" role="switch" data-onchange="toggleMotionFiled" data-i="${i}"${x.filed ? ' checked' : ''}><span>ยื่น${word}ฉบับนี้แล้ว${x.filed && when ? ` — วันที่ ${esc(when)}` : ''}</span></label>
+      <small class="hint">${x.filed ? `วันที่ยื่น = วันที่ลงใน${word}ฉบับนี้ (แก้ที่ช่อง “วันที่${word}ฉบับนี้” ด้านล่าง) · ` : ''}ยื่นแล้ว = ไม่รวมในรายการและไฟล์รวมของหน้าออกเอกสาร (ยังเปิดดู/แก้ฉบับนี้ได้ที่นี่)</small></div>
     ${x.filed ? `<div class="grid mf-grid">
-      ${dateFields(`motions.${i}.filedOn`, 'วันที่ยื่น', { cls: 's6' })}
       ${dateFields(`motions.${i}.orderOn`, 'วันที่ศาลมีคำสั่ง', { cls: 's6' })}
       ${field('คำสั่งศาล', `motions.${i}.courtOrder`, { cls: 's12', type: 'textarea', rows: 3, ph: 'เช่น อนุญาต / รวม / สำเนาให้อีกฝ่าย / ให้นัดไต่สวน …' })}</div>` : ''}
   </div>`;
@@ -1830,7 +1864,6 @@ actions.toggleMotionFiled = (el) => {
   const m = (S.c.motions || [])[Number(el.dataset.i)];
   if (!m) return;
   m.filed = el.checked;
-  if (m.filed && !motionFiledOn(m)) m.filedOn = todayParts();
   rerender(); hooks.changed();
 };
 

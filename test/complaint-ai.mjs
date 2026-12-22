@@ -1,6 +1,6 @@
 // ทดสอบตัวช่วยร่างบรรยายฟ้อง: กลางวัน/กลางคืนจากพระอาทิตย์ขึ้น-ตก · วลีวันเวลา · อ่านผล JSON · ตรวจองค์ประกอบ/กรรมเดียว-หลายกรรม
 import assert from 'node:assert/strict';
-import { sunTimes, dayNightOf, whenPhrase, parseComplaintDraft, verifyComplaintDraft, cleanCharges, buildComplaintUser, parseCivilDraft, verifyCivilDraft, buildCivilUser } from '../shared/complaint-ai.js';
+import { sunTimes, dayNightOf, whenPhrase, parseComplaintDraft, verifyComplaintDraft, cleanCharges, buildComplaintUser, parseCivilDraft, verifyCivilDraft, buildCivilUser, MULTI_INTRO } from '../shared/complaint-ai.js';
 
 // พระอาทิตย์กรุงเทพฯ: ธันวาคม ขึ้นราว 06.30 ตกราว 17.50 ; มิถุนายน ขึ้นราว 05.50 ตกราว 18.45
 const dec = sunTimes('2026-12-10'), jun = sunTimes('2026-06-21');
@@ -61,6 +61,35 @@ assert.ok(u.includes('2) โดยทุจริต') && u.includes('เมื�
   assert.deepEqual(bad(verifyCivilDraft(parseCivilDraft(json({ facts: ['จำเลยกู้เงิน 200,000 บาท ดอกเบี้ย 15 ต่อปี {{วันที่ 99}}'] })), { story, charges: ch })), ['ตัวเลขตรงกับเรื่องเล่า'], 'จับตัวเลขที่ผู้ใช้ไม่ได้ให้');
   assert.deepEqual(bad(verifyCivilDraft(parseCivilDraft(json({ facts: ['จำเลยได้บังอาจไม่คืนเงิน'], prayers: [] })), { story, charges: ch })), ['มีคำขอบังคับ', 'ไม่มีถ้อยคำคดีอาญา']);
   assert.ok(buildCivilUser({ story }).includes('ยังไม่ได้เลือก'), 'ไม่เลือกมูลคดีก็ร่างได้');
+}
+
+// รูปแบบสำนวนอัยการ (counts + summary): หลายกรรม = ข้อเดียว “…กล่าวคือ” + 1.1 / 1.2 ขึ้นบรรทัดใหม่ · ตัดเลขที่โมเดลใส่เอง · ตารางองค์ประกอบ fact/missing
+{
+  const raw = JSON.stringify({
+    acts: 'multiple',
+    counts: ['1.1 เมื่อวันที่ 10 ธันวาคม 2569 เวลากลางวัน จำเลยได้บังอาจหลอกลวงโจทก์', 'เมื่อวันที่ 12 ธันวาคม 2569 เวลากลางวัน จำเลยได้บังอาจหลอกลวงโจทก์อีก'],
+    summary: 'การกระทำของจำเลยดังกล่าวเป็นความผิดตามประมวลกฎหมายอาญา มาตรา 341 หลายกรรมต่างกัน',
+    charges: [{ law: 'ประมวลกฎหมายอาญา', section: '341', name: 'ฉ้อโกง', type: 'main' }, { section: '343', type: 'alt' }],
+    elements: [{ section: '341', element: 'โดยทุจริต', fact: 'ประสงค์ได้เงินไปเป็นของตน', missing: '' }, { section: '341', element: 'หลอกลวง', fact: '', missing: 'ข้อความที่โพสต์' }],
+    checks: ['ร้องทุกข์ภายใน 3 เดือน'], documents: ['สลิปโอนเงิน'], warnings: ['ขอคืนเงินในคดีอาญาไม่ได้'],
+  });
+  const d = parseComplaintDraft(raw);
+  assert.equal(d.acts, 'multiple');
+  assert.equal(d.facts.length, 2);
+  assert.ok(d.facts[0].startsWith(MULTI_INTRO + '\n1.1 เมื่อวันที่ 10'), 'ข้อแรกขึ้นต้นด้วยหลายกรรม แล้ว 1.1');
+  assert.ok(d.facts[0].includes('\n1.2 เมื่อวันที่ 12'), 'กรรมที่สองเป็น 1.2 บรรทัดใหม่');
+  assert.ok(!d.facts[0].includes('1.1 1.1'), 'ไม่ซ้ำเลขที่โมเดลใส่เอง');
+  assert.equal(d.charges[1].type, 'alt');
+  assert.deepEqual(d.elements.map((e) => e.covered), [true, false]);
+  assert.deepEqual([d.checks, d.documents, d.warnings].map((x) => x.length), [1, 1, 1]);
+  const one = parseComplaintDraft(JSON.stringify({ acts: 'single', counts: ['เมื่อวันที่ 1 จำเลยได้บังอาจ'], summary: 'การกระทำของจำเลยเป็นกรรมเดียวเป็นความผิดต่อกฎหมายหลายบท' }));
+  assert.deepEqual(one.facts.length, 2, 'กรรมเดียว = ย่อหน้าการกระทำ + ข้อสรุป');
+  // ข้อความถึงโมเดล: ตัวบทจากฐานข้อมูล / ยังไม่เลือกข้อหา = ตัวบทที่ค้นได้
+  const ch = cleanCharges([{ law: 'ประมวลกฎหมายอาญา', section: '341', name: 'ฉ้อโกง', text: 'ผู้ใดโดยทุจริต หลอกลวงผู้อื่น', penalty: 'จำคุกไม่เกิน 3 ปี', privateOffence: true, verified: true }]);
+  const u1 = buildComplaintUser({ story: 'จำเลยหลอกขายของ', charges: ch });
+  assert.ok(u1.includes('<ตัวบท>') && u1.includes('ผู้ใดโดยทุจริต หลอกลวงผู้อื่น') && u1.includes('3 เดือน'));
+  const u2 = buildComplaintUser({ story: 'จำเลยหลอกขายของ', candidates: ch });
+  assert.ok(u2.includes('<ตัวบทที่ค้นได้>') && !u2.includes('<ตัวบท>\n'));
 }
 
 console.log('complaint-ai ok');

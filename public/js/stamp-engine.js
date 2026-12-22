@@ -50,6 +50,18 @@ export async function measureStamp(text, wPt = A4[0], hPt = wPt > 700 ? A4[0] : 
  * ตราพยานเอกสาร/วัตถุ: “ชื่อพยาน …” กึ่งกลางหน้า · มุมขวาบน “หมาย ล.” เหนือกรอบสี่เหลี่ยมที่มีเลขไทยตัวใหญ่ (๗ / ๗/๒)
  * ev = { name, mark: 'ล.' | 'วล.' | 'จ.', num: '๗' } — ชื่อยาวเกินที่ว่าง = ลดขนาดเฉพาะชื่อ
  */
+/** แบ่งชื่อพยานเป็นไม่เกิน 2 บรรทัด ภายในกว้าง avail: ขนาด fs → ย่อทีละ 5% ถึง 80% ของ fs → ยังเกินตัดท้ายบรรทัดที่สองด้วย “…” */
+export function wrapName(text, avail, fs, meas) {
+  const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(text)].map((s) => s.segment) : String(text).split(/(\s+)/);
+  const split = (px) => {
+    const out = ['']; for (const w of seg) { const cur = out[out.length - 1]; if (cur && meas(cur + w, px) > avail) out.push(w.trimStart()); else out[out.length - 1] = cur + w; }
+    return out.map((s) => s.trim()).filter(Boolean);
+  };
+  for (let px = fs; px >= fs * 0.8 - 0.01; px *= 0.95) { const l = split(px); if (l.length <= 2 && l.every((s) => meas(s, px) <= avail)) return { lines: l, px }; }
+  const px = fs * 0.8, l = split(px); let second = l.slice(1).join('');
+  while (second && meas(second + '…', px) > avail) second = [...second].slice(0, -1).join('');
+  return { lines: [l[0], second.trim() + '…'], px };
+}
 export function layoutEv(mctx, fam, ev, wPt, scale, hPt = wPt * 1.414) {
   const fs = clamp(18 * (Math.min(wPt, hPt) / A4[0]), 14, 30) * scale, side = 24 * scale, right = 28 * scale;
   const font = (px, b = 400) => `${b} ${px}px ${fam}`;
@@ -62,18 +74,19 @@ export function layoutEv(mctx, fam, ev, wPt, scale, hPt = wPt * 1.414) {
   while (nfs > fs && nW(nfs) > box - 0.3 * fs) nfs *= 0.95;
   const colW = Math.max(markW, box), colX = wPt * scale - right - colW; // คอลัมน์ “หมาย” + กรอบ ชิดขวา
   const nameT = `ชื่อพยาน ${ev.name || ''}`.trim(), gap = 2 * fs, mid = wPt * scale / 2, avail = 2 * Math.max(side, colX - gap - mid); // ชื่อพยาน = กึ่งกลางหน้ากระดาษ ไม่ล้ำคอลัมน์หมาย
-  let nmfs = fs; const nmW = (px) => meas(nameT, font(px));
-  if (nmW(nmfs) > avail) { nmfs = fs * avail / nmW(fs); for (let i = 0; i < 40 && nmW(nmfs) > avail; i++) nmfs *= 0.98; }
-  const nameW = nmW(nmfs), padY = 0.2 * fs, h = padY + lh + 0.25 * fs + box + padY;
+  // ชื่อยาว: ขึ้นบรรทัดที่สองได้ (ตัดตามคำ) · ย่อได้ไม่ต่ำกว่า 80% · ยังไม่พอ = ตัดท้ายด้วย “…” ไม่ให้ตัวหนังสือเล็กจนอ่านไม่ออก
+  const { lines: nameLines, px: nmfs } = wrapName(nameT, avail, fs, (t, px) => meas(t, font(px)));
+  const nameW = Math.max(...nameLines.map((t) => meas(t, font(nmfs)))), padY = 0.2 * fs, h = padY + lh + 0.25 * fs + box + padY;
   const x0 = mid - nameW / 2 - 0.3 * fs;
-  return { kind: 'ev', fs, asc, lh, padY, box, nfs, nmfs, markT, num, nameT, mid, colX, colW, nameW, x0: Math.max(0, x0), w: wPt * scale - right - Math.max(0, x0) + 0.3 * fs, h, margin: 8 * scale, small: nmfs < STAMP_SMALL_PT * scale, font, fam };
+  return { kind: 'ev', fs, asc, lh, padY, box, nfs, nmfs, markT, num, nameT, nameLines, mid, colX, colW, nameW, x0: Math.max(0, x0), w: wPt * scale - right - Math.max(0, x0) + 0.3 * fs, h, margin: 8 * scale, small: nmfs < STAMP_SMALL_PT * scale, font, fam };
 }
 function drawEv(ctx, L, wPx, topPx) {
   const base = topPx + L.padY + L.asc, cx = L.colX + L.colW / 2;
   ctx.save();
   ctx.fillStyle = '#fff'; ctx.fillRect(L.x0, topPx, L.w, L.h);
   ctx.fillStyle = '#000'; ctx.textBaseline = 'alphabetic';
-  ctx.font = L.font(L.nmfs); ctx.textAlign = 'center'; ctx.fillText(L.nameT, L.mid, base);
+  ctx.font = L.font(L.nmfs); ctx.textAlign = 'center';
+  (L.nameLines || [L.nameT]).forEach((t, i) => ctx.fillText(t, L.mid, base + i * L.nmfs * 1.3));
   ctx.font = L.font(L.fs); ctx.textAlign = 'center'; ctx.fillText(L.markT, cx, base);
   const by = topPx + L.padY + L.lh + 0.25 * L.fs, bx = cx - L.box / 2;
   ctx.lineWidth = Math.max(1, L.fs / 14); ctx.strokeStyle = '#000'; ctx.strokeRect(bx, by, L.box, L.box);

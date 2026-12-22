@@ -796,3 +796,17 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .lf-pv-foot { justify-content: flex-end; border-top: 1px solid var(--line, #e5e7eb); }
 .lf-pv-img { overflow: auto; background: #eef0f3; padding: 12px; flex: 1 1 auto; }
 .lf-pv-img canvas { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+
+/* ผลร่างคำฟ้อง AI: ข้อควรตรวจ · ตัวบท · ตารางองค์ประกอบ */
+.ai-bul { margin: 4px 0 8px; padding-left: 20px; }
+.ai-bul li { margin: 2px 0; }
+.ai-bul.warn li::marker { color: #b45309; }
+.ai-law { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 8px; }
+.ai-law > li { padding: 10px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; }
+.ai-law .ai-law-t { margin: 6px 0 4px; font-size: .92em; line-height: 1.6; color: var(--ink-2, #374151); }
+.ai-law .btn { margin-top: 6px; }
+.ai-el-wrap { overflow-x: auto; margin: 4px 0 10px; }
+.ai-el { width: 100%; border-collapse: collapse; font-size: .92em; }
+.ai-el th, .ai-el td { border: 1px solid var(--line, #e5e7eb); padding: 6px 8px; vertical-align: top; text-align: left; }
+.ai-el th { background: var(--surface-2, #f6f7f9); font-weight: 600; }
+.ai-el tr.todo td:last-child { color: #b45309; }
