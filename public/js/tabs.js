@@ -1280,7 +1280,7 @@ function motionSummary(x, i) {
   x = fillAmendMotion(S.c, x, S.idx);
   const dd = motionDateOf(S.c, x);
   const when = dd.d ? longDate(dd) : (dd.m && dd.y ? `${THAI_MONTHS[toNum(dd.m) - 1] || ''} ${dd.y}` : '');
-  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>${x.filed ? `<span class="pill ok sum-filed">${icon('check', { size: 13 })} ยื่นแล้ว${x.filedDate ? ` ${esc(thDateLong(x.filedDate))}` : ''}</span>` : ''}`;
+  return `<span class="sum-title">ฉบับที่ ${i + 1}</span><span class="sum-name">${(x.title || '').trim() ? esc(x.title) : '<em>ยังไม่ระบุเรื่อง</em>'}${when ? `<span class="sum-date"> · ${esc(when)}</span>` : ''}</span>${x.filed ? `<span class="pill ok sum-filed">${icon('check', { size: 13 })} ยื่นแล้ว${motionFiledOn(x)?.d ? ` ${esc(longDate(motionFiledOn(x)))}` : ''}${String(x.courtOrder || '').trim() ? ' · มีคำสั่งศาล' : ''}</span>` : ''}`;
 }
 
 
@@ -1790,7 +1790,7 @@ function tabMotions() {
   ${m.length > 1 ? `<div class="motion-sort"><p class="hint">${m.length} ฉบับ · ออกเอกสารตามลำดับนี้</p><button type="button" class="btn sm outline" data-act="sortMotions">${icon('calendar', { size: 15 })}<span>เรียงตามวันที่</span></button></div>` : ''}
   ${m.length ? m.map((x, i) => disclose(`m:${x.id || i}`, `<span class="sum-main">${motionSummary(x, i)}</span>
       <span class="sum-act"><button class="btn sm outline" data-act="dupMotion" data-i="${i}" aria-label="ทำสำเนาคำร้องฉบับที่ ${i + 1}">${icon('copy', { size: 15 })}ทำสำเนา</button><button class="btn sm danger" data-act="delMotion" data-i="${i}" aria-label="ลบคำร้องฉบับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`, `
-    <div class="grid"><div class="s12 motion-filed">${check(`ยื่น${esc(x.kind || 'คำร้อง')}ฉบับนี้แล้ว`, `motions.${i}.filed`, { sw: true, rerender: true })}${x.filed ? field('วันที่ยื่น', `motions.${i}.filedDate`, { type: 'date', rerender: true }) : ''}<small class="hint">ยื่นแล้ว = ไม่รวมในรายการและไฟล์รวมของหน้าออกเอกสารอีก (ยังเปิดดู/แก้ฉบับนี้ได้ที่นี่)</small></div>
+    <div class="grid">${motionFiledBox(i, x)}
     ${select('ประเภทเอกสาร (คำที่ไม่ใช้จะถูกขีดฆ่าที่หัวเอกสาร)', `motions.${i}.kind`, MOTION_KINDS_ALL, { cls: 's6', rerender: true, value: x.kind || 'คำร้อง' })}
     ${dateFields(`motions.${i}.date`, x.amendId ? 'วันที่แก้ไขเพิ่มเติมฟ้อง' : `วันที่${x.kind || 'คำร้อง'}ฉบับนี้`, { cls: 's12', fallback: ['motionDate', 'date'], hint: 'แต่ละฉบับลงวันที่ต่างกันได้' })}
     ${field('เรื่อง (แสดงใต้หัวเอกสาร)', `motions.${i}.title`, { cls: 's12', ph: x.amendId ? fillAmendMotion(S.c, { ...x, title: '' }, S.idx).title : 'เช่น ส่งหมายข้ามเขตและปิดหมาย' })}
@@ -1806,6 +1806,33 @@ function tabMotions() {
     <div class="snip-wrap">${snippetPicker(['motion'], 'snipMotion', 'แทรกข้อความสำเร็จรูปลงฉบับนี้').replace('data-act="snipMotion"', `data-act="snipMotion" data-i="${i}"`)}</div>`,
   { cls: 'item', open: !(x.title || x.text || x.amendId), attrs: `data-sum="motion" data-i="${i}"` })).join('') : emptyBox('ยังไม่มีคำร้อง — เลือกแม่แบบหรือเพิ่มคำร้องเปล่าด้านบน', 'file')}`;
 }
+
+/** วันที่ยื่นของคำร้องที่ยื่นแล้ว {d,m,y พ.ศ.} — ค่าเดิมแบบ ISO (filedDate) แปลงให้ */
+export function motionFiledOn(x) {
+  if (x?.filedOn && ['d', 'm', 'y'].some((k) => String(x.filedOn[k] ?? '').trim())) return x.filedOn;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x?.filedDate || ''));
+  return m ? { d: String(+m[3]), m: String(+m[2]), y: String(+m[1] + 543) } : null;
+}
+/** กล่อง “ยื่นแล้ว” ในบัตรคำร้อง: สวิตช์ → วันที่ยื่น (วัน/เดือน/พ.ศ.) + คำสั่งศาล (วันที่สั่ง + ข้อความ) */
+function motionFiledBox(i, x) {
+  const word = esc(x.kind || 'คำร้อง');
+  if (x.filed && !x.filedOn && x.filedDate) x.filedOn = motionFiledOn(x);
+  return `<div class="motion-filed">
+    <div class="mf-top"><label class="chk sw"><input type="checkbox" role="switch" data-onchange="toggleMotionFiled" data-i="${i}"${x.filed ? ' checked' : ''}><span>ยื่น${word}ฉบับนี้แล้ว</span></label>
+      <small class="hint">ยื่นแล้ว = ไม่รวมในรายการและไฟล์รวมของหน้าออกเอกสาร (ยังเปิดดู/แก้ฉบับนี้ได้ที่นี่)</small></div>
+    ${x.filed ? `<div class="grid mf-grid">
+      ${dateFields(`motions.${i}.filedOn`, 'วันที่ยื่น', { cls: 's6' })}
+      ${dateFields(`motions.${i}.orderOn`, 'วันที่ศาลมีคำสั่ง', { cls: 's6' })}
+      ${field('คำสั่งศาล', `motions.${i}.courtOrder`, { cls: 's12', type: 'textarea', rows: 3, ph: 'เช่น อนุญาต / รวม / สำเนาให้อีกฝ่าย / ให้นัดไต่สวน …' })}</div>` : ''}
+  </div>`;
+}
+actions.toggleMotionFiled = (el) => {
+  const m = (S.c.motions || [])[Number(el.dataset.i)];
+  if (!m) return;
+  m.filed = el.checked;
+  if (m.filed && !motionFiledOn(m)) m.filedOn = todayParts();
+  rerender(); hooks.changed();
+};
 
 function typistRoleHint(x) {
   const r = String(x?.typistRole || '').trim();

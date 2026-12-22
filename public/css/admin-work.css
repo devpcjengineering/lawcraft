@@ -782,9 +782,10 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .pick-sub { margin-top: 14px; }
 .pick-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
 /* คำร้องที่ยื่นแล้ว */
-.motion-filed { grid-column: span 12; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2, #f6f7f9); }
-.motion-filed .f { margin: 0; min-width: 180px; flex: 0 0 auto; }
-.motion-filed > .hint { flex: 1 1 100%; margin: 0; }
+.motion-filed { grid-column: span 12; padding: 12px 14px; border-radius: 12px; background: var(--surface-2, #f6f7f9); }
+.motion-filed .mf-top { display: flex; flex-direction: column; gap: 2px; }
+.motion-filed .mf-top .hint { margin: 0 0 0 2px; }
+.motion-filed .mf-grid { margin-top: 10px; }
 .sum-filed { margin-left: 6px; }
 .mot-filed-note { margin: 8px 0 0; }
 
