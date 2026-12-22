@@ -79,7 +79,9 @@ export default async function handler(req, res) {
     const note = String(body?.note || '').slice(0, 8000);
     const filerCheck = resolveDraftFiler(body?.filer, c);
     if (!filerCheck.ok) return res.status(400).json({ error: filerCheck.error });
-    const out = await draftPetition({ case: c, type, note, texts, filer: filerCheck.filer });
+    const o = body?.opening && typeof body.opening === 'object' ? body.opening : null;
+    const opening = o ? { charge: String(o.charge || '').slice(0, 600), hearing: o.hearing && typeof o.hearing === 'object' ? { what: String(o.hearing.what || '').slice(0, 120), date: String(o.hearing.date || '').slice(0, 60), time: String(o.hearing.time || '').slice(0, 20) } : null } : null;
+    const out = await draftPetition({ case: c, type, note, texts, filer: filerCheck.filer, opening });
     return res.status(200).json({
       title: out.title,
       kind: out.kind,

@@ -330,7 +330,7 @@ async function showHome() {
     <div class="cards">
       ${act('is-new', 'data-act="newCase" data-type="criminal"', ico2('gavel'), 'คดีอาญา', 'ฟ้องเอง (ป.วิ.อ. มาตรา 28(2)) หรือถูกฟ้องเป็นจำเลย — เลือกฝั่งในขั้นถัดไป', '', '/workspace/new/criminal')}
       ${act('is-new', 'data-act="newCase" data-type="civil"', ico2('scale'), 'คดีแพ่ง', 'ฟ้องเรียกหนี้/ค่าเสียหาย หรือถูกฟ้องเป็นจำเลย — เลือกฝั่งในขั้นถัดไป', '', '/workspace/new/civil')}
-      ${act('is-new', 'data-act="openLetters"', ico2('mail'), 'หนังสือบอกกล่าว (โนติส) · เอกสารกฎหมาย', 'ทวงหนี้ บอกกล่าวผู้ค้ำประกัน บังคับจำนอง ค่าเช่า เลิกสัญญา หมิ่นประมาท หนังสือเตือน/เลิกจ้าง รับสภาพหนี้ สัญญากู้ ประนีประนอม มอบอำนาจ', '', '/workspace/letters')}
+      ${act('is-new', 'data-act="openLetters"', ico2('mail'), 'หนังสือบอกกล่าว (โนติส) · เอกสารกฎหมาย', 'ทวงหนี้ บอกกล่าวผู้ค้ำประกัน บังคับจำนอง ค่าเช่า เลิกสัญญา หมิ่นประมาท หนังสือเตือน/เลิกจ้าง รับสภาพหนี้ สัญญากู้ ประนีประนอม มอบอำนาจ · ขอความเป็นธรรมชั้นตำรวจ/อัยการ ร้องทุกข์ ส่งพยานเพิ่ม ถอนคำร้องทุกข์', '', '/workspace/letters')}
       ${act('', 'data-act="openBook"', ico2('users'), 'สมุดรายชื่อ', 'เพิ่ม/แก้ไขบุคคล นิติบุคคล และทนายความไว้ล่วงหน้า แล้วกดเลือกเป็นโจทก์ จำเลย หรือทนายในคดีใดก็ได้', '', '/workspace/contacts')}
     </div></section>
     <section class="home-sec" data-admin-only aria-labelledby="hs-site"><h2 class="section-title" id="hs-site">จัดการเว็บไซต์ <span class="sec-note">เฉพาะผู้ดูแลระบบ</span></h2>
@@ -545,7 +545,7 @@ function renderSteps() {
       const cnt = t.count ? t.count() : 0;
       const lock = isLocked(t.key, S.c);
       return `<a class="nav-item ${S.tab === t.key ? 'on' : ''} ${lock ? 'locked' : ''}" href="${urls.caseTab(S.c.id, t.key)}" data-act="goTab" data-tab="${t.key}" ${S.tab === t.key ? 'aria-current="page"' : ''} ${lock ? 'aria-disabled="true" title="กรอกหน้าก่อนหน้าให้ครบก่อน"' : ''}>
-        <span class="nav-ico">${ico2(t.ico || 'file')}</span><span class="nav-label${[...t.label].length >= 12 ? ' long' : ''}" title="${esc(t.label)}">${esc(t.label)}</span>
+        <span class="nav-ico">${ico2(t.ico || 'file')}</span><span class="nav-label" title="${esc(t.label)}">${esc(t.label)}</span>
         ${cnt ? `<span class="nav-count">${cnt}</span>` : ''}
         ${t.key === 'export' && errors ? `<span class="badge">${errors}</span>` : ''}
         ${lock ? `<span class="lock" aria-hidden="true">${ico2('lock', { size: 14 })}</span>` : (st ? `<span class="dot ${st}" title="${STATUS_TXT[st]}" role="img" aria-label="${STATUS_TXT[st]}">${st === 'ok' ? ico2('check', { size: 11, stroke: 3 }) : ''}</span>` : '')}</a>`;

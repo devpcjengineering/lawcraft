@@ -30,7 +30,9 @@ export const SYSTEM_PROMPT = `คุณเป็นนิติกรที่�
 9. ห้ามคัดลอกข้อความกำชับในหมายเหตุ (เช่น ไม่รวม..., X, OnlyFans) ลงในตัวคำร้อง
 10. ห้ามใส่หัว คำร้อง / คดีหมายเลขดำ / ศาล / ระหว่าง / ข้าพเจ้า / ขอยื่นคำร้อง มีข้อความตามที่จะกล่าวต่อไปนี้ / ขอศาลได้โปรดอนุญาต (บรรทัดปิดท้ายเดี่ยว ๆ) / ควรมิควรแล้วแต่จะโปรด / ลงชื่อ / แหล่งที่มา
 11. ใช้เลขข้อไทย และคั่นแต่ละข้อด้วยบรรทัดว่าง
-12. ห้ามเขียนคำว่า ของ ตามด้วยชื่อผู้มอบอำนาจหรือจำเลย ต่อท้ายสถานะผู้ยื่น เพราะระบบไม่ใส่ส่วนนี้`;
+12. ห้ามเขียนคำว่า ของ ตามด้วยชื่อผู้มอบอำนาจหรือจำเลย ต่อท้ายสถานะผู้ยื่น เพราะระบบไม่ใส่ส่วนนี้
+13. ข้อ ๑. ต้องขึ้นต้นด้วย “ประโยคเปิด” ที่ให้มาแบบตัวต่อตัว (คดีนี้โจทก์ฟ้องจำเลยข้อหา … ศาลนัด … นั้น) ส่วนที่เป็น (……) ให้คงไว้ แล้วต่อด้วยความเป็นมาที่เกี่ยวกับคำร้องนี้
+14. ข้อถัดไปบรรยายรายละเอียดตามประเภทคำร้องให้ละเอียดที่สุดเท่าที่ข้อเท็จจริงในต้นทางมี: เหตุที่ต้องยื่น ข้อเท็จจริง วัน เวลา เอกสารที่อ้าง และเหตุผลที่ศาลควรอนุญาต แยกเป็นข้อ ๆ ข้อสุดท้ายเป็นคำขอให้ศาลมีคำสั่งตามคำร้อง`;
 
 export function estimateTokens(text) {
   return Math.max(1, Math.floor(String(text || '').length / CHARS_PER_TOKEN));
@@ -181,6 +183,17 @@ export function selectVerbatim(docs, query, pinnedNames = []) {
   return { ranked, verbatim, leftover, used };
 }
 
+/** ประโยคเปิดข้อ ๑ ของคำร้อง: “คดีนี้โจทก์ฟ้องจำเลยข้อหา … ศาลนัด … นั้น” — ข้อหาและนัดมาจากหน้าเว็บ (opening) ไม่มี = (……) */
+export function openingLine(c = {}, opening = {}) {
+  const civil = c.type === 'civil';
+  const charge = String(opening.charge || c.chargeText || c.civilCause || '').trim();
+  const h = opening.hearing || {};
+  const what = String(h.what || '').trim().replace(/^นัด/, '');
+  const date = String(h.date || '').trim(), time = String(h.time || '').trim().replace(/\s*น\.?$/, '');
+  const nad = date ? `ศาลนัด${what || 'พิจารณา'}ในวันที่ ${toThaiDigitsSafe(date)}${time ? ` เวลา ${toThaiDigitsSafe(time)} นาฬิกา` : ''} นั้น` : 'ศาลนัด (……) นั้น';
+  return `คดีนี้โจทก์ฟ้องจำเลย${civil ? 'เรื่อง' : 'ข้อหา'}${charge || ' (……)'} ${nad}`;
+}
+
 export function formatLockedHeader(header) {
   const rows = [
     ['คดีหมายเลขดำที่', header.black],
@@ -191,6 +204,16 @@ export function formatLockedHeader(header) {
     ['จำเลย', header.defendant],
   ];
   return 'ข้อเท็จจริงส่วนหัวที่ล็อกแล้ว (ระบบจะใส่ในแบบพิมพ์เอง):\n' + rows.map(([k, v]) => `- ${k} ${v || '(……)'}`).join('\n');
+}
+
+/** ข้อ ๑ ต้องขึ้นต้นด้วยประโยคเปิด — โมเดลไม่ใส่ก็เติมให้ (ไม่ซ้ำถ้ามี “คดีนี้” ต้นข้อ ๑ อยู่แล้ว) */
+export function ensureOpening(text, open) {
+  const t = String(text || '');
+  if (!open) return t;
+  const m = /^(\s*ข้อ\s*[๑1]\s*[.)]?\s*)/.exec(t);
+  const head = m ? t.slice(m[0].length) : t.trimStart();
+  if (/^คดีนี้/.test(head)) return t;
+  return m ? `${m[1]}${open} ${head}` : `ข้อ ๑. ${open}\n\n${t.trimStart()}`;
 }
 
 export function collapseWs(s) {
@@ -467,7 +490,7 @@ export async function extractFilerFromCase({ case: c, role = '', texts = [] } = 
   return { filer: parsed.filer };
 }
 
-export async function draftPetition({ case: c, type, note = '', texts = [], pin = [], filer: filerIn = null } = {}) {
+export async function draftPetition({ case: c, type, note = '', texts = [], pin = [], filer: filerIn = null, opening = null } = {}) {
   const filerCheck = resolveDraftFiler(filerIn, c);
   if (!filerCheck.ok) {
     const err = new Error(filerCheck.error);
@@ -479,8 +502,10 @@ export async function draftPetition({ case: c, type, note = '', texts = [], pin 
   const docs = caseDocuments(c, texts, filer);
   const query = [type, note].filter(Boolean).join('\n');
   const { verbatim, ranked } = selectVerbatim(docs, query, pin);
+  const open = openingLine(c, opening || {});
   const context = [
     formatLockedHeader(header),
+    `ประโยคเปิด (ขึ้นต้นข้อ ๑. ด้วยข้อความนี้แบบตัวต่อตัว):\n${open}`,
     formatFilerForPrompt(filer),
     note ? `หมายเหตุผู้ใช้ (ใช้เป็นขอบเขตรายการ ไม่ต้องคัดลอกข้อความกำชับลงในคำร้อง):\n${note}` : '',
     'เอกสารต้นทาง (คัดลอกชื่อและที่อยู่จากส่วนนี้แบบตัวต่อตัว):\n' + verbatim.map((d) => `### ${d.name}\n${d.text}`).join('\n\n'),
@@ -504,6 +529,7 @@ export async function draftPetition({ case: c, type, note = '', texts = [], pin 
     parsed = motionBodyFromDraft(raw);
     issues = localVerify(parsed.text, verbatim.length ? verbatim : docs, note, header);
   }
+  parsed.text = ensureOpening(parsed.text, open);
   const title = parsed.title || String(type || 'คำร้อง').replace(/^คำร้อง\s*[:\-–]?\s*/, '').slice(0, 160);
   return {
     title,

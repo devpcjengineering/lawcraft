@@ -166,13 +166,13 @@ function noticeDoc(L, tpl, recipient, i) {
       ? 'หากท่านเพิกเฉยไม่ปฏิบัติตามภายในกำหนดเวลาดังกล่าว ข้าพเจ้าได้รับมอบหมายจากลูกความให้ดำเนินคดีตามกฎหมายแก่ท่านต่อไปโดยไม่ต้องบอกกล่าวอีก ซึ่งท่านอาจต้องรับผิดชดใช้ค่าเสียหาย ดอกเบี้ย ค่าฤชาธรรมเนียม และค่าทนายความเพิ่มขึ้นอีก'
       : `หากท่านเพิกเฉยไม่ปฏิบัติตามภายในกำหนดเวลาดังกล่าว ${x.client}มีความจำเป็นต้องดำเนินคดีตามกฎหมายแก่ท่านต่อไปโดยไม่ต้องบอกกล่าวอีก ซึ่งท่านอาจต้องรับผิดชดใช้ค่าเสียหาย ดอกเบี้ย ค่าฤชาธรรมเนียม และค่าทนายความเพิ่มขึ้นอีก`], { indent: 1.5, justify: true }));
   }
-  blocks.push(P([tpl.group === 'labour' ? 'จึงแจ้งมาเพื่อทราบและถือปฏิบัติ' : tpl.id === 'reply' ? 'จึงเรียนมาเพื่อทราบ' : 'จึงเรียนมาเพื่อโปรดดำเนินการ'], { indent: 1.5, gap: true }));
+  blocks.push(P([tpl.closing || (tpl.group === 'labour' ? 'จึงแจ้งมาเพื่อทราบและถือปฏิบัติ' : tpl.id === 'reply' ? 'จึงเรียนมาเพื่อทราบ' : 'จึงเรียนมาเพื่อโปรดดำเนินการ')], { indent: 1.5, gap: true }));
   if (tpl.sign) {
     blocks.push({ t: 'sig', lines: signLines(L, tpl, x) });
   } else {
     blocks.push({ t: 'center', text: 'ขอแสดงความนับถือ', mid: true });
     const who = x.useLawyer ? lawyerName(x.lw) : (String(L.signer || '').trim() || x.senderName);
-    const label = x.useLawyer ? 'ทนายความผู้รับมอบอำนาจ' : (String(L.signerTitle || '').trim() || 'ผู้ส่ง');
+    const label = x.useLawyer ? 'ทนายความผู้รับมอบอำนาจ' : (String(L.signerTitle || '').trim() || tpl.signTitle || 'ผู้ส่ง');
     blocks.push({ t: 'sig', lines: [{ label, name: who ? `(${who})` : '' }] });
   }
   if (String(L.cc || '').trim()) blocks.push(P([T('สำเนาเรียน', { b: true }), '  ', L.cc.trim()], { small: true }));

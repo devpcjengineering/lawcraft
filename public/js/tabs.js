@@ -87,6 +87,13 @@ export function syncTrackHearing(c, now = new Date()) {
   c.hearing = { ...(c.hearing || {}), date: h.iso, time };
   return true;
 }
+/** ข้อมูลประโยคเปิดของคำร้องที่ AI ร่าง: ข้อหา (ตามหัวเอกสาร) + นัดปัจจุบัน (จากรายการนัดของศาล หรือช่องวันนัดของสำนวน) */
+function aiOpening() {
+  const c = S.c, th = currentTrackHearing(c);
+  const charge = String(c.chargeText || '').trim() || chargeNamesText(c, S.idx) || String(c.civilCause || '').trim();
+  const iso = th?.iso || c.hearing?.date || '';
+  return { charge, hearing: iso ? { what: th?.what || '', date: th?.date || isoToThaiLong(iso), time: th ? th.time || '' : c.hearing?.time || '' } : null };
+}
 const trackSt = () => { if (!S.ui.track || S.ui.track.id !== S.c.id) S.ui.track = { id: S.c.id, busy: false, err: '', data: null }; return S.ui.track; };
 function courtTrackPanel() {
   const c = S.c, t = trackSt(), ready = !!(String(c.court || '').trim() && String(c.caseNoBlack || '').trim());
@@ -1604,7 +1611,7 @@ actions.draftPetitionAi = async () => {
     const res = await fetch('/api/draft-petition', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ case: slimCase(S.c), type, note: String(aiSt.note || '').trim(), filer: filerCheck.filer }),
+      body: JSON.stringify({ case: slimCase(S.c), type, note: String(aiSt.note || '').trim(), filer: filerCheck.filer, opening: aiOpening() }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { aiSt.err = data.error || 'ร่างคำร้องไม่สำเร็จ'; hooks.toast(aiSt.err); return; }
@@ -2635,7 +2642,7 @@ export const NAV = [
     { key: 'ref', label: 'ตำรากฎหมาย', ico: 'book', render: tabRef },
   ] },
   { group: 'ตั้งค่า', items: [
-    { get key() { return SETTINGS_PAGES[S.tab] ? S.tab : 'layout'; }, label: 'แม่แบบ & การจัดหน้า', ico: 'sliders', get render() { return SETTINGS_PAGES[S.tab] || tabLayout; } },
+    { get key() { return SETTINGS_PAGES[S.tab] ? S.tab : 'layout'; }, label: 'แม่แบบ & จัดหน้า', ico: 'sliders', get render() { return SETTINGS_PAGES[S.tab] || tabLayout; } },
   ] },
 ];
 // รายการที่ไม่แสดงในเมนู แต่ลิงก์ภายในยังอ้าง key เหล่านี้ได้

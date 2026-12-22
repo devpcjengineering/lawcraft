@@ -4,8 +4,9 @@
 export const COPY_USE_CHOICES = ['ยื่นศาล', 'สำเนาให้คู่ความอีกฝ่าย', 'สำเนารับกลับ'];
 /** ค่าที่บันทึกไว้ด้วยถ้อยคำเดิม → ถ้อยคำปัจจุบัน */
 export const copyUseNorm = (v) => (v === 'สำเนาให้อีกฝ่าย' ? COPY_USE_CHOICES[1] : v === 'รับกลับ' ? COPY_USE_CHOICES[2] : v);
-/** จำนวนชุดทั้งหมด (รวมต้นฉบับ) ที่ผู้ใช้กรอก — options.copySets ; ยังไม่เคยกรอก = ใช้ค่าช่องสำเนาเดิม (c.copies) */
-export const copySets = (c) => { const v = c?.options?.copySets ?? c?.copies; return Math.max(0, Math.min(21, parseInt(String(v ?? '').replace(/[^\d]/g, ''), 10) || 0)); };
+/** จำนวนชุดทั้งหมด (รวมต้นฉบับ) ที่ผู้ใช้กรอก — options.copySets ; ยังไม่เคยกรอก = ๓ ชุด (ยื่นศาล · คู่ความ · รับกลับ) */
+export const DEFAULT_COPY_SETS = 3; // ยื่นศาล ๑ + สำเนา ๒ (คู่ความ · รับกลับ)
+export const copySets = (c) => { const raw = c?.options?.copySets, v = raw === undefined || raw === null || String(raw).trim() === '' ? DEFAULT_COPY_SETS : raw; return Math.max(0, Math.min(21, parseInt(String(v ?? '').replace(/[^\d]/g, ''), 10) || 0)); };
 /** จำนวนสำเนา (ไม่รวมต้นฉบับ) = ชุดทั้งหมด − ๑ — เช่น ๓ ชุด = ศาล · คู่ความ · รับกลับ */
 export const copyCount = (c) => Math.max(0, copySets(c) - 1);
 /** ป้ายการใช้ [ต้นฉบับ, สำเนาชุดที่ 1, …] — ค่าที่ผู้ใช้เลือก/กรอก (options.copyUse) ; ยังไม่เลือก = ต้นฉบับ “ยื่นศาล” · สำเนา “สำเนาให้อีกฝ่าย” · สำเนาชุดสุดท้าย (เมื่อมีตั้งแต่ ๒ ชุด) “รับกลับ” ; '-' = ไม่พิมพ์ */

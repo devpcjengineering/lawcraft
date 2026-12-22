@@ -233,6 +233,7 @@ app.get('/api/draft-petition', (req, res) => {
   if (!('health' in (req.query || {}))) return res.status(405).json({ error: 'POST เท่านั้น' });
   return res.status(200).json({ ok: true, configured: !!(process.env.TYPHOON_API_KEY || '').trim() });
 });
+const cleanOpening = (o) => (o && typeof o === 'object' ? { charge: String(o.charge || '').slice(0, 600), hearing: o.hearing && typeof o.hearing === 'object' ? { what: String(o.hearing.what || '').slice(0, 120), date: String(o.hearing.date || '').slice(0, 60), time: String(o.hearing.time || '').slice(0, 20) } : null } : null);
 app.post('/api/draft-petition', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -257,7 +258,7 @@ app.post('/api/draft-petition', async (req, res) => {
     if (!kind) return res.status(400).json({ error: 'กรอกประเภทหรือเรื่องคำร้องก่อน' });
     const filerCheck = resolveDraftFiler(filer, c);
     if (!filerCheck.ok) return res.status(400).json({ error: filerCheck.error });
-    const out = await draftPetition({ case: c, type: kind, note: String(note || '').slice(0, 8000), texts: extra, filer: filerCheck.filer });
+    const out = await draftPetition({ case: c, type: kind, note: String(note || '').slice(0, 8000), texts: extra, filer: filerCheck.filer, opening: cleanOpening(req.body?.opening) });
     return res.status(200).json({ title: out.title, kind: out.kind, text: out.text, checklist: out.checklist, header: out.header, filer: out.filer, sources: out.sources });
   } catch (e) {
     const code = e?.code || '';

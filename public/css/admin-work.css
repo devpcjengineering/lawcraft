@@ -812,7 +812,7 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .ai-el tr.todo td:last-child { color: #b45309; }
 
 /* เมนูซ้าย: ชื่อหน้าบรรทัดเดียว (ยาวเกินตัดด้วย … ชี้ดูชื่อเต็มได้) — จอมือถือยังขึ้นบรรทัดได้ */
-@media (min-width: 761px) { .steps .nav-item .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .steps .nav-item .nav-label.long { font-size: 13px; letter-spacing: -.1px; } }
+@media (min-width: 761px) { .steps .nav-item .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .steps .nav-item { gap: 8px; padding-left: 8px; padding-right: 8px; font-size: 14px; } }
 
 /* แฟ้มเอกสาร: ต้นฉบับ + สำเนา ของคำร้อง/คำฟ้อง + เอกสารแนบท้าย */
 .lf-cp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -823,3 +823,4 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .ws-filed { font-size: 14px; white-space: nowrap; }
 .docrow-st { flex: 0 0 72px; display: flex; justify-content: center; }
 .docrow-st .pill { white-space: nowrap; }
+@media (min-width: 761px) { .steps .nav-item .nav-count { padding: 0 5px; min-width: 0; font-size: 12px; } .steps .nav-item:has(.nav-count) { gap: 6px; } }
