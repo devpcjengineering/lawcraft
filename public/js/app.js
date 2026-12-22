@@ -1,7 +1,7 @@
 // หลังบ้าน: ระบบร่างคำฟ้อง — เมนูซ้ายเลือกเอกสาร ฟอร์มกลาง ตัวอย่างเอกสารขวา, บันทึกอัตโนมัติ, ออกเอกสาร
 import { S, esc, actions, hooks, getPath, setPath } from './store.js';
 import { NAV, TABS, postFilingState } from './tabs.js';
-import { copyUses, copyFlag, markCopyHtml } from './copy-mark.js';
+import { copyUses, copyFlag, markCopyHtml, copyCount } from './copy-mark.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
 import { buildDocuments, movedDocItemOrder, alwaysDuplexDoc } from '/shared/docs.js';
@@ -796,10 +796,11 @@ function renderDocList() {
   if (!box) return;
   const all = packDocs();
   const n = all.length;
+  const anyFiled = all.some((d) => share.filedOf(d.id)); // ป้าย “ยื่นแล้ว” อยู่คอลัมน์ของตัวเอง ตรงกันทุกแถว
   const pickOn = !!S.c; // ติ๊กเลือกฉบับที่จะรวมเป็น PDF ต้นฉบับ + สำเนา และ PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
   box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
       ${pickOn ? `<label class="docrow-pick" title="รวมฉบับนี้ในไฟล์ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${share.isPicked(d.id) ? ' checked' : ''} aria-label="รวมในไฟล์ PDF แชร์: ${esc(d.title)}"></label>` : `<span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>`}
-      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}${share.filedOf(d.id) ? ` <span class="pill ok docrow-filed">ยื่นแล้ว</span>` : ''}</span>
+      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>${anyFiled ? `<span class="docrow-st">${share.filedOf(d.id) ? `<span class="pill ok docrow-filed">ยื่นแล้ว</span>` : ''}</span>` : ''}
       <span class="docrow-move">
         <button type="button" class="btn sm icon outline docrow-grip" data-grip="1" tabindex="-1" aria-label="ลากเพื่อย้าย ${esc(d.title)}">${ico2('grip', { size: 16 })}</button>
         <button type="button" class="btn sm icon outline" data-act="docItemMove" data-id="${esc(d.id)}" data-dir="-1" aria-label="เลื่อน ${esc(d.title)} ขึ้น"${i === 0 ? ' disabled' : ''}>${ico2('arrowUp', { size: 16 })}</button>
@@ -949,8 +950,8 @@ const NO_COPY_DOC = (d) => d.id === 'summons' || /^witnessSummons-/.test(d.id);
 const COMPLAINT_TAIL = (d) => d.id === 'prayer' || d.id === 'attachment';
 actions.printCopies = async () => {
   if (!(await guardExport())) return;
-  const n = Math.max(0, Math.min(20, parseInt(String(S.c.copies || '').replace(/[^\d]/g, ''), 10) || 0));
-  if (!n) return alertBox('ระบุจำนวนสำเนาก่อน (ช่อง “สำเนา … ชุด”)', { title: 'ยังไม่ระบุจำนวนสำเนา', tone: 'warn' });
+  const n = copyCount(S.c); // ชุดทั้งหมด − ต้นฉบับ
+  if (!n) return alertBox('ระบุจำนวนชุดทั้งหมดก่อน (ช่อง “ทั้งหมด … ชุด” รวมต้นฉบับ — อย่างน้อย ๒ ชุด)', { title: 'ยังไม่ระบุจำนวนชุด', tone: 'warn' });
   // เฉพาะฉบับที่ติ๊กไว้ในรายการจัดลำดับ (ชุดเดียวกับไฟล์ PDF แชร์) — คำขอท้ายฟ้อง/เอกสารแนบท้ายไปกับคำฟ้องเสมอเมื่อเลือกคำฟ้อง แม้ไม่ได้ติ๊กแยก
   const every = packDocs(), all = every.filter((d) => share.isPicked(d.id));
   if (!all.length) return alertBox('ยังไม่ได้เลือกเอกสาร — ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับด้านล่างก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
@@ -966,7 +967,7 @@ actions.printCopies = async () => {
     unit.forEach((x) => push(x, null)); // ต้นฉบับ = ฉบับยื่นศาล: ไม่มีคำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ
     for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, COMPLAINT_TAIL(x) ? null : copyFlag(use, i))); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน · คำขอท้ายฟ้อง/แนบท้ายที่ไปกับคำฟ้อง = ไม่พิมพ์ (มีเฉพาะหน้าคำฟ้อง)
   }
-  viewDocs(docs, `ชุดเอกสาร ต้นฉบับ + สำเนา ${n} ชุด`, flags);
+  viewDocs(docs, `ชุดเอกสาร ${n + 1} ชุด (ต้นฉบับ + สำเนา ${n})`, flags);
 };
 actions.printAll = async () => { if (await guardExport()) viewDocs(packDocs(), 'ชุดเอกสารทั้งหมด'); };
 actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id === el.dataset.id); if (d.length && await guardExport()) viewDocs(d, d[0].title); };

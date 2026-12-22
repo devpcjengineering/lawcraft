@@ -821,3 +821,5 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .dl-use-fixed { font-size: 14px; color: var(--ink-2); padding: 6px 2px; }
 .wit-panel .r-act { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .ws-filed { font-size: 14px; white-space: nowrap; }
+.docrow-st { flex: 0 0 72px; display: flex; justify-content: center; }
+.docrow-st .pill { white-space: nowrap; }

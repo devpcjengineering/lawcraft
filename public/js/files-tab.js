@@ -12,7 +12,7 @@ import { evidenceRows, rowPrefix, rowWord, evidenceNumber, matchFiles, evidenceF
 import { buildDocuments } from '/shared/docs.js';
 import { buildZip } from '/shared/zip.js';
 import * as store from './file-store.js';
-import { copyCount, copyUses, copyFlag, markCopyHtml } from './copy-mark.js';
+import { copyCount, copySets, copyUses, copyFlag, markCopyHtml } from './copy-mark.js';
 import { stampToPdf, certifyCopyToPdf, measureStamp, PRESETS, loadFont, loadPdfJs, A4 } from './stamp-engine.js';
 
 const LIMITS = [['0', 'ไม่ตรวจ'], ['1', '1 MB'], ['10', '10 MB'], ['30', '30 MB']];
@@ -135,7 +135,7 @@ function attachHtml(all) {
     const fl = slotFiles(`a:${pid}`), word = kind || (sideOf(S.c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง');
     const bundle = fl.length && parentDocs(pid, docs).length ? `<button type="button" class="btn sm primary" data-act="lfAttBundle" data-pid="${esc(pid)}"${st.busy ? ' disabled' : ''}>${icon('download', { size: 15 })}<span>PDF ${esc(word)} + เอกสารแนบท้าย</span></button>` : '';
     const nCp = copyCount(S.c);
-    const copies = fl.length && parentDocs(pid, docs).length ? `<span class="lf-cp"><label class="lf-cp-n"><span>สำเนา</span><input type="number" min="0" max="20" inputmode="numeric" data-bind="copies" data-rerender="1" value="${esc(String(S.c.copies ?? ''))}" aria-label="จำนวนสำเนา (ชุด)"><span>ชุด</span></label><button type="button" class="btn sm outline" data-act="lfAttCopies" data-pid="${esc(pid)}"${st.busy ? ' disabled' : ''}>${icon('copy', { size: 15 })}<span>ต้นฉบับ + สำเนา${nCp ? ` ${T(nCp)} ชุด` : ''}</span></button></span>` : '';
+    const copies = fl.length && parentDocs(pid, docs).length ? `<span class="lf-cp"><label class="lf-cp-n"><span>ทั้งหมด</span><input type="number" min="0" max="21" inputmode="numeric" data-bind="options.copySets" data-rerender="1" value="${esc(String(copySets(S.c) || ''))}" aria-label="จำนวนชุดทั้งหมด รวมต้นฉบับ"><span>ชุด</span></label><button type="button" class="btn sm outline" data-act="lfAttCopies" data-pid="${esc(pid)}"${st.busy ? ' disabled' : ''}>${icon('copy', { size: 15 })}<span>ต้นฉบับ + สำเนา${nCp ? ` (รวม ${T(nCp + 1)} ชุด)` : ''}</span></button></span>` : '';
     return `<li class="lf-row lf-att${S.ui.lfParent === pid ? ' lf-focus' : ''}${fl.length ? '' : ' lf-none'}" id="lf-a-${esc(pid)}" data-drop-slot="a:${esc(pid)}"><div class="lf-head"><span class="lf-name">${esc(label)}</span>${fl.length ? `<span class="pill">แนบ ${T(fl.length)} ฉบับ</span>` : '<span class="pill">ยังไม่มีเอกสารแนบท้าย</span>'}</div>
       ${fl.length ? '' : `<p class="hint lf-att-ex">ตราด้านบน: “เอกสารแนบท้าย${esc(word)}หมายเลข ๑” …</p>`}
       ${fl.length ? `
@@ -448,7 +448,7 @@ actions.lfAttCopies = async (el) => {
   const pid = el?.dataset?.pid, par = attachParents(S.c).find(([p]) => p === pid);
   if (!par) return;
   const n = copyCount(S.c);
-  if (!n) { hooks.toast?.('ระบุจำนวนสำเนาก่อน (ช่อง “สำเนา … ชุด” ข้างปุ่ม)', { type: 'warn' }); return; }
+  if (!n) { hooks.toast?.('ระบุจำนวนชุดทั้งหมดก่อน (ช่อง “ทั้งหมด … ชุด” ข้างปุ่ม รวมต้นฉบับ — อย่างน้อย ๒ ชุด)', { type: 'warn' }); return; }
   st.cancel = false; st.err = ''; setBusy('กำลังเตรียม…'); rerender();
   try {
     const docs = parentDocs(pid);
@@ -486,8 +486,8 @@ actions.lfAttCopies = async (el) => {
     }
     const bytes = await out.save();
     const word = par[2] || (sideOf(S.c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง');
-    saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${safeFileBase(`${zipRoot(S.c).replace(/ ชุดเอกสารคดี$/, '')} ${par[1]} พร้อมเอกสารแนบท้าย ต้นฉบับ+สำเนา ${n} ชุด`, 150)}.pdf`);
-    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: ${word} + เอกสารแนบท้าย ${T(stamped.length)} ฉบับ · ต้นฉบับ + สำเนา ${T(n)} ชุด · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}`, { type: 'success', duration: 6000 });
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${safeFileBase(`${zipRoot(S.c).replace(/ ชุดเอกสารคดี$/, '')} ${par[1]} พร้อมเอกสารแนบท้าย ${n + 1} ชุด`, 150)}.pdf`);
+    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: ${word} + เอกสารแนบท้าย ${T(stamped.length)} ฉบับ · รวม ${T(n + 1)} ชุด (ต้นฉบับ + สำเนา ${T(n)}) · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}`, { type: 'success', duration: 6000 });
   } catch (e) { st.err = e?.message || 'รวม PDF ไม่สำเร็จ'; }
   finally { st.busy = ''; rerender(); }
 };

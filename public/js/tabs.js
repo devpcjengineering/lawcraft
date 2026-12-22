@@ -30,7 +30,7 @@ setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว�
 import { officerFeeOf, suggestDeliver, caseNoParts } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
-import { COPY_USE_CHOICES, copyUseNorm, copyCount, copyUses } from './copy-mark.js';
+import { COPY_USE_CHOICES, copyUseNorm, copyCount, copyUses, copySets } from './copy-mark.js';
 export { COPY_USE_CHOICES, copyUses };
 import { backend } from './api.js';
 import { whenPhrase } from '/shared/complaint-ai.js';
@@ -2175,10 +2175,10 @@ function tabExport() {
       <button class="btn outline" data-act="dlWordAll">${ix('fileText')}<span>Word ทั้งชุด</span></button>
       <button class="btn outline" data-act="goTab" data-tab="files">${ix('folder')}<span>zip ทั้งคดี</span></button></div>
       <div class="dl-copybox"><div class="dl-cap">ต้นฉบับ + สำเนา</div>
-      <div class="dl-copies"><label class="dl-copies-n"><span>สำเนา</span><input type="number" min="0" max="20" inputmode="numeric" data-bind="copies" data-rerender="1" value="${esc(String(c.copies ?? ''))}" aria-label="จำนวนสำเนา (ชุด)"><span>ชุด</span></label></div>
+      <div class="dl-copies"><label class="dl-copies-n"><span>ทั้งหมด</span><input type="number" min="0" max="21" inputmode="numeric" data-bind="options.copySets" data-rerender="1" value="${esc(String(copySets(S.c) || ''))}" aria-label="จำนวนชุดทั้งหมด รวมต้นฉบับ"><span>ชุด</span></label><span class="hint">รวมต้นฉบับ (ฉบับยื่นศาล)</span></div>
       ${copyUseRows(c)}
       <button class="btn outline dl-copies-go" data-act="printCopies">${ix('print')}<span>สร้าง PDF ต้นฉบับ + สำเนา</span></button>
-      <p class="hint">PDF ต้นฉบับ + สำเนา: ออกเฉพาะเอกสารที่ติ๊กไว้หน้าชื่อในรายการจัดลำดับด้านล่าง · แต่ละฉบับตามด้วยสำเนาตามจำนวนที่ระบุ ต้นฉบับไม่มีข้อความเพิ่ม · สำเนามี “สำเนาถูกต้อง” ใต้ชื่อเอกสาร เฉพาะหน้าแรกของแต่ละฉบับ เว้นที่ไว้ให้เซ็น · หมายนัด/หมายเรียกไม่มีสำเนา · คำขอท้ายฟ้องต่อท้ายคำฟ้องเสมอ (ทั้งต้นฉบับและสำเนา) · จำนวนนี้คือ “สำเนาคำฟ้องที่ยื่นมาด้วย” ในคำขอท้ายฟ้อง</p></div>
+      <p class="hint">PDF ต้นฉบับ + สำเนา: ออกเฉพาะเอกสารที่ติ๊กไว้หน้าชื่อในรายการจัดลำดับด้านล่าง · แต่ละฉบับออกตามจำนวนชุดที่ระบุ (ต้นฉบับ ๑ + สำเนา) ต้นฉบับไม่มีข้อความเพิ่ม · สำเนามี “สำเนาถูกต้อง” ใต้ชื่อเอกสาร เฉพาะหน้าแรกของแต่ละฉบับ เว้นที่ไว้ให้เซ็น · หมายนัด/หมายเรียกไม่มีสำเนา · คำขอท้ายฟ้องต่อท้ายคำฟ้องเสมอ (ทั้งต้นฉบับและสำเนา)</p></div>
       <p class="hint">เปิดดูเอกสารในหน้านี้ได้เลย ไม่ดาวน์โหลดลงเครื่อง — พอตรวจแล้วกด “พิมพ์ / บันทึกเป็น PDF” (ตั้งกระดาษ A4 และปิด “ส่วนหัวและท้ายกระดาษ”)</p></div>
     ${pickBarHtml()}
     <p class="hint dl-order-hint">กดลูกศรเพื่อเลื่อนลำดับก่อนหลัง — ลำดับนี้ใช้กับเลขหน้าชุด ไฟล์รวม และหมายเลขในรายการ</p>
