@@ -106,7 +106,7 @@ function drawStamp(ctx, L, wPx, topPx) {
 /** “สำเนาถูกต้อง / ลงชื่อ … / (ชื่อ)” มุมขวา ใต้ตรา (หน้าแรกเท่านั้น) */
 function certifyLayout(mctx, fam, signer, scale, plain = false) {
   // plain: “สำเนาถูกต้อง” อย่างเดียว (แนบท้ายคำร้อง) — ใต้คำเว้นที่ว่างให้เซ็นด้วยปากกา ไม่พิมพ์ “ลงชื่อ …” และ (ชื่อ)
-  if (plain) { const fs = 16 * scale, font = `700 ${fs}px ${fam}`; mctx.font = font; return { lines: ['สำเนาถูกต้อง'], font, fs, w: mctx.measureText('สำเนาถูกต้อง').width, lh: fs * 1.25, h: fs * 1.25 + fs * 2.4 }; }
+  if (plain) { const fs = 16 * scale, font = `700 ${fs}px ${fam}`; mctx.font = font; return { plain: true, lines: ['สำเนาถูกต้อง'], font, fs, w: mctx.measureText('สำเนาถูกต้อง').width, lh: fs * 1.25, h: fs * 1.25 + fs * 2.4 }; }
   const fs = 15 * scale, font = `400 ${fs}px ${fam}`;
   const lines = ['สำเนาถูกต้อง', 'ลงชื่อ ......................................', signer ? `( ${signer} )` : '( ...................................... )'];
   mctx.font = font;
@@ -115,7 +115,7 @@ function certifyLayout(mctx, fam, signer, scale, plain = false) {
 }
 function drawCertify(ctx, C, wPx, topPx, scale) {
   ctx.save(); ctx.fillStyle = '#000'; ctx.font = C.font; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  const cx = wPx - 28 * scale - C.w / 2;
+  const cx = wPx - (C.plain ? 80 : 28) * scale - C.w / 2; // แนบท้ายคำร้อง: สำเนาถูกต้อง เยื้องจากขอบขวาเข้ามา
   C.lines.forEach((t, i) => ctx.fillText(t, cx, topPx + i * C.lh));
   ctx.restore();
 }

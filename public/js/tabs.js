@@ -30,6 +30,8 @@ setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว�
 import { officerFeeOf, suggestDeliver, caseNoParts } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
+import { COPY_USE_CHOICES, copyUseNorm, copyCount, copyUses } from './copy-mark.js';
+export { COPY_USE_CHOICES, copyUses };
 import { backend } from './api.js';
 import { whenPhrase } from '/shared/complaint-ai.js';
 
@@ -1093,7 +1095,7 @@ function witnessSummonsPanel() {
     const lack = g.rows.some((r) => witLacksAddr(r.w));
     return `<li><span class="st-ico ${lack ? 'todo' : 'ok'}" aria-hidden="true">${lack ? icon('alert', { size: 15 }) : icon('check', { size: 15 })}</span>
       <span class="r-main">${esc(toThaiDigits(g.title))}<span class="r-note">${esc(formName(g))}${g.rows.length > 1 ? ` · รวม ${g.rows.length} รายการของผู้ครอบครองรายเดียวกัน` : ''}${lack ? ' · ยังไม่ระบุที่อยู่ (จะเว้นว่างให้เขียนเติม)' : ''}</span></span>
-      <span class="r-act"><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(g.id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></span></li>`;
+      <span class="r-act"><label class="chk sw ws-filed" title="ยื่นแล้ว = ในหน้าออกเอกสารยังเห็นและเปิดดูได้ แต่ไม่ติ๊กรวมไฟล์ให้เอง"><input type="checkbox" role="switch" data-onchange="toggleDocFiled" data-id="${esc(g.id)}"${c.filedDocs?.[g.id] ? ' checked' : ''}><span>ยื่นศาลแล้ว</span></label><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(g.id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></span></li>`;
   };
   return `<div class="panel wit-panel">
     <h3>${icon('send', { size: 18 })}<span class="h-t">ระบบสร้างหมายเรียกให้อัตโนมัติ: ${on ? plan.length : 0} ฉบับ</span><span class="grow"></span>${check('สร้างหมายเรียกพยานอัตโนมัติ', 'docs.witnessSummons', { sw: true, rerender: true })}</h3>
@@ -1106,32 +1108,17 @@ function witnessSummonsPanel() {
 }
 
 // ---------- ชุดต้นฉบับ + สำเนา: ป้ายการใช้ของแต่ละชุด (พิมพ์มุมซ้ายบนของเอกสาร) ----------
-export const COPY_USE_CHOICES = ['ยื่นศาล', 'สำเนาให้คู่ความอีกฝ่าย', 'สำเนารับกลับ'];
-/** ค่าที่บันทึกไว้ด้วยถ้อยคำเดิม → ถ้อยคำปัจจุบัน */
-const copyUseNorm = (v) => (v === 'สำเนาให้อีกฝ่าย' ? COPY_USE_CHOICES[1] : v === 'รับกลับ' ? COPY_USE_CHOICES[2] : v);
-const copyCount = (c) => Math.max(0, Math.min(20, parseInt(String(c?.copies || '').replace(/[^\d]/g, ''), 10) || 0));
-/** ป้ายการใช้ [ต้นฉบับ, สำเนาชุดที่ 1, …] — ค่าที่ผู้ใช้เลือก/กรอก (options.copyUse) ; ยังไม่เลือก = ต้นฉบับ “ยื่นศาล” · สำเนา “สำเนาให้อีกฝ่าย” · สำเนาชุดสุดท้าย (เมื่อมีตั้งแต่ ๒ ชุด) “รับกลับ” ; '-' = ไม่พิมพ์ */
-export function copyUses(c, n = copyCount(c)) {
-  const saved = Array.isArray(c?.options?.copyUse) ? c.options.copyUse : [];
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const v = copyUseNorm(saved[i]);
-    if (v === '-') return '';
-    if (v === '…') return ''; // เลือก “กรอกเอง” แต่ยังไม่พิมพ์ข้อความ
-    if (typeof v === 'string' && v.trim()) return v.trim();
-    return i === 0 ? COPY_USE_CHOICES[0] : (n >= 2 && i === n ? COPY_USE_CHOICES[2] : COPY_USE_CHOICES[1]);
-  });
-}
 function copyUseRows(c) {
   const n = copyCount(c); if (!n) return '';
   const use = copyUses(c, n), saved = Array.isArray(c.options?.copyUse) ? c.options.copyUse : [];
   const row = (i) => {
-    const raw = typeof saved[i] === 'string' ? copyUseNorm(saved[i]) : '', v = raw === '…' ? '…' : use[i], none = raw === '-', custom = !!raw && !none && !COPY_USE_CHOICES.includes(raw);
+    const raw0 = typeof saved[i] === 'string' ? copyUseNorm(saved[i]) : '', raw = raw0 === COPY_USE_CHOICES[0] ? '' : raw0, v = raw === '…' ? '…' : use[i], none = raw === '-', custom = !!raw && !none && !COPY_USE_CHOICES.includes(raw);
     const sel = none ? '-' : custom ? '*' : v;
     return `<div class="dl-use-row"><span class="dl-use-l">${i === 0 ? 'ต้นฉบับ' : `สำเนาชุดที่ ${toThaiDigits(String(i))}`}</span>
-      <select data-onchange="copyUseSet" data-i="${i}" aria-label="การใช้ของ${i === 0 ? 'ต้นฉบับ' : `สำเนาชุดที่ ${i}`}">${COPY_USE_CHOICES.map((x) => `<option value="${esc(x)}" ${sel === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="*" ${sel === '*' ? 'selected' : ''}>กรอกเอง…</option><option value="-" ${sel === '-' ? 'selected' : ''}>ไม่พิมพ์</option></select>
+      <select data-onchange="copyUseSet" data-i="${i}" aria-label="การใช้ของ${i === 0 ? 'ต้นฉบับ' : `สำเนาชุดที่ ${i}`}">${COPY_USE_CHOICES.slice(1).map((x) => `<option value="${esc(x)}" ${sel === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}<option value="*" ${sel === '*' ? 'selected' : ''}>กรอกเอง…</option><option value="-" ${sel === '-' ? 'selected' : ''}>ไม่พิมพ์</option></select>
       ${custom ? `<input type="text" value="${esc(v === '…' ? '' : v)}" placeholder="พิมพ์ข้อความที่จะขึ้นในเอกสาร" data-onchange="copyUseText" data-i="${i}" autocomplete="off" aria-label="ข้อความกรอกเอง">` : ''}</div>`;
   };
-  return `<div class="dl-use" role="group" aria-label="การใช้ของแต่ละชุด"><p class="hint">แต่ละชุดใช้ทำอะไร — ข้อความนี้พิมพ์ใต้ชื่อเอกสารของชุดนั้น เหนือคำว่า “สำเนาถูกต้อง” · ต้นฉบับ (ฉบับยื่นศาล) และชุดที่เลือก “ยื่นศาล” ไม่พิมพ์คำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ</p>${Array.from({ length: n }, (_, i) => row(i + 1)).join('')}</div>`;
+  return `<div class="dl-use" role="group" aria-label="การใช้ของแต่ละชุด"><p class="hint">แต่ละชุดใช้ทำอะไร — ข้อความนี้พิมพ์ใต้ชื่อเอกสารของชุดนั้น เหนือคำว่า “สำเนาถูกต้อง” · ต้นฉบับคือฉบับยื่นศาล (ไม่พิมพ์ข้อความเพิ่ม) · ได้ทั้งหมด ${toThaiDigits(String(n + 1))} ชุด = ต้นฉบับ ๑ + สำเนา ${toThaiDigits(String(n))}</p><div class="dl-use-row"><span class="dl-use-l">ต้นฉบับ</span><span class="dl-use-fixed">ยื่นศาล</span></div>${Array.from({ length: n }, (_, i) => row(i + 1)).join('')}</div>`;
 }
 const setCopyUse = (i, v) => {
   const o = (S.c.options ||= {}), n = copyCount(S.c), arr = Array.from({ length: n + 1 }, (_, k) => (Array.isArray(o.copyUse) ? o.copyUse[k] : '') || '');
@@ -1854,12 +1841,19 @@ function motionFiledBox(i, x) {
   const when = dd.d ? longDate(dd) : '';
   return `<div class="motion-filed">
     <div class="mf-top"><label class="chk sw"><input type="checkbox" role="switch" data-onchange="toggleMotionFiled" data-i="${i}"${x.filed ? ' checked' : ''}><span>ยื่น${word}ฉบับนี้แล้ว${x.filed && when ? ` — วันที่ ${esc(when)}` : ''}</span></label>
-      <small class="hint">${x.filed ? `วันที่ยื่น = วันที่ลงใน${word}ฉบับนี้ (แก้ที่ช่อง “วันที่${word}ฉบับนี้” ด้านล่าง) · ` : ''}ยื่นแล้ว = ไม่รวมในรายการและไฟล์รวมของหน้าออกเอกสาร (ยังเปิดดู/แก้ฉบับนี้ได้ที่นี่)</small></div>
+      <small class="hint">${x.filed ? `วันที่ยื่น = วันที่ลงใน${word}ฉบับนี้ (แก้ที่ช่อง “วันที่${word}ฉบับนี้” ด้านล่าง) · ` : ''}ยื่นแล้ว = ในหน้าออกเอกสารยังเห็นและเปิดดูได้ แต่ไม่ติ๊กรวมไฟล์ให้เอง (ติ๊กเองได้ ระบบจะเตือนว่ายื่นแล้ว)</small></div>
     ${x.filed ? `<div class="grid mf-grid">
       ${dateFields(`motions.${i}.orderOn`, 'วันที่ศาลมีคำสั่ง', { cls: 's6' })}
       ${field('คำสั่งศาล', `motions.${i}.courtOrder`, { cls: 's12', type: 'textarea', rows: 3, ph: 'เช่น อนุญาต / รวม / สำเนาให้อีกฝ่าย / ให้นัดไต่สวน …' })}</div>` : ''}
   </div>`;
 }
+/** หมายเรียกพยาน (และเอกสารอื่นที่ไม่มีบัตรของตัวเอง): ติ๊กว่ายื่นศาลแล้ว — c.filedDocs[docId] */
+actions.toggleDocFiled = (el) => {
+  const id = el.dataset.id; if (!id) return;
+  const f = (S.c.filedDocs ||= {});
+  if (el.checked) f[id] = true; else delete f[id];
+  rerender(); hooks.changed();
+};
 actions.toggleMotionFiled = (el) => {
   const m = (S.c.motions || [])[Number(el.dataset.i)];
   if (!m) return;
@@ -2154,7 +2148,7 @@ function tabExport() {
     <ul class="rows">
       ${postRow('หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', nSum ? `${nSum} ฉบับ — สร้างอัตโนมัติจากรายการพยาน` : 'ยังไม่มีพยานที่ต้องออกหมายเรียก', nSum, 'witness', nSum ? 'ดู/แก้พยาน' : 'เพิ่มพยาน')}
       ${postRow('บัญชีพยาน (เพิ่มเติม) ครั้งที่ …',nExtra ? `${nExtra} รายการ · อันดับต่อจากบัญชีเดิม` : 'ยังไม่มีพยานเพิ่มเติม', nExtra, 'witness', nExtra ? 'ดู/แก้พยาน' : 'เพิ่มพยาน')}
-      ${postRow('คำร้อง / คำแถลง / คำขอ', nMot ? `${nMot} ฉบับ${c.motions.some((m) => m.filed) ? ` · ยื่นแล้ว ${c.motions.filter((m) => m.filed).length} ฉบับ (ไม่อยู่ในชุดรวม)` : ''}` : 'ยังไม่มีคำร้องหรือคำแถลง', nMot, 'motions', nMot ? 'ดู/แก้' : 'เพิ่มคำร้อง')}
+      ${postRow('คำร้อง / คำแถลง / คำขอ', nMot ? `${nMot} ฉบับ${c.motions.some((m) => m.filed) ? ` · ยื่นแล้ว ${c.motions.filter((m) => m.filed).length} ฉบับ (ยังเปิดดูได้ ไม่ติ๊กรวมไฟล์ให้เอง)` : ''}` : 'ยังไม่มีคำร้องหรือคำแถลง', nMot, 'motions', nMot ? 'ดู/แก้' : 'เพิ่มคำร้อง')}
     </ul>
     <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div></div>` : '';
   const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
@@ -2617,8 +2611,8 @@ export const NAV = [
     { key: 'summons', label: 'หมายนัดไต่สวน', ico: 'calendar', render: tabSummons, doc: 'summons', only: 'criminal', status: () => (S.c.docs.summons === false ? 'off' : S.c.hearing.date ? 'ok' : 'todo') },
   ] },
   { group: 'เพิ่มเติม', items: [
-    { key: 'motions', label: 'คำร้อง / คำแถลง', ico: 'file', render: tabMotions, doc: 'motions', count: () => S.c.motions.length },
-    { key: 'extras', label: 'คำให้การ · สัญญา · อุทธรณ์', ico: 'pen', render: tabExtras, doc: 'answer', status: () => (S.c.docs.appeal && !(S.c.appeal?.text || '').trim() ? 'todo' : undefined) },
+    { key: 'motions', label: 'คำร้อง/คำแถลง', ico: 'file', render: tabMotions, doc: 'motions', count: () => S.c.motions.length },
+    { key: 'extras', label: 'คำให้การ/อุทธรณ์', ico: 'pen', render: tabExtras, doc: 'answer', status: () => (S.c.docs.appeal && !(S.c.appeal?.text || '').trim() ? 'todo' : undefined) },
   ] },
   { group: 'ออกเอกสาร', items: [
     { key: 'files', label: 'แฟ้มเอกสาร', ico: 'folder', render: tabFiles, status: () => { const f = filesSummary(); return !f || !f.rows ? undefined : f.missing.length ? 'todo' : 'ok'; } },

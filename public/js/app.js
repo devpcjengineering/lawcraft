@@ -1,6 +1,7 @@
 // หลังบ้าน: ระบบร่างคำฟ้อง — เมนูซ้ายเลือกเอกสาร ฟอร์มกลาง ตัวอย่างเอกสารขวา, บันทึกอัตโนมัติ, ออกเอกสาร
 import { S, esc, actions, hooks, getPath, setPath } from './store.js';
-import { NAV, TABS, postFilingState, copyUses, COPY_USE_CHOICES } from './tabs.js';
+import { NAV, TABS, postFilingState } from './tabs.js';
+import { copyUses, copyFlag, markCopyHtml } from './copy-mark.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
 import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
 import { buildDocuments, movedDocItemOrder, alwaysDuplexDoc } from '/shared/docs.js';
@@ -543,7 +544,7 @@ function renderSteps() {
       const cnt = t.count ? t.count() : 0;
       const lock = isLocked(t.key, S.c);
       return `<a class="nav-item ${S.tab === t.key ? 'on' : ''} ${lock ? 'locked' : ''}" href="${urls.caseTab(S.c.id, t.key)}" data-act="goTab" data-tab="${t.key}" ${S.tab === t.key ? 'aria-current="page"' : ''} ${lock ? 'aria-disabled="true" title="กรอกหน้าก่อนหน้าให้ครบก่อน"' : ''}>
-        <span class="nav-ico">${ico2(t.ico || 'file')}</span><span class="nav-label">${esc(t.label)}</span>
+        <span class="nav-ico">${ico2(t.ico || 'file')}</span><span class="nav-label${[...t.label].length >= 12 ? ' long' : ''}" title="${esc(t.label)}">${esc(t.label)}</span>
         ${cnt ? `<span class="nav-count">${cnt}</span>` : ''}
         ${t.key === 'export' && errors ? `<span class="badge">${errors}</span>` : ''}
         ${lock ? `<span class="lock" aria-hidden="true">${ico2('lock', { size: 14 })}</span>` : (st ? `<span class="dot ${st}" title="${STATUS_TXT[st]}" role="img" aria-label="${STATUS_TXT[st]}">${st === 'ok' ? ico2('check', { size: 11, stroke: 3 }) : ''}</span>` : '')}</a>`;
@@ -633,9 +634,8 @@ function schedulePreview(now) {
 }
 
 function currentDocs() { return buildDocuments(S.c, S.data); }
-// ชุดรวม (รายการจัดลำดับ · PDF ทั้งชุด · ต้นฉบับ + สำเนา · PDF แชร์): ไม่รวมคำร้อง/คำแถลงที่ติ๊กว่ายื่นแล้ว (m.filed) — ยังเปิดดู/พิมพ์รายฉบับได้จากหน้าคำร้อง
-const filedMotionIds = () => new Set((S.c?.motions || []).filter((m) => m.filed).map((m) => `motion-${m.id}`));
-function packDocs() { const f = filedMotionIds(); return currentDocs().filter((d) => !f.has(d.id)); }
+// คำร้อง/คำแถลงที่ติ๊กว่ายื่นแล้ว (m.filed): ยังแสดงในรายการและเปิดดูได้ — แค่ไม่ติ๊กรวมไฟล์ให้เอง (share.isPicked) และขึ้นป้าย “ยื่นแล้ว”
+function packDocs() { return currentDocs(); }
 
 // หน้า “ขนาดตัวหนังสือ & การจัดหน้า”: เลือกแบบใดต้องเห็นเอกสารแบบนั้นทันที แม้ยังไม่ได้เปิดใช้ในชุด (เช่น ใบแต่งทนาย)
 const LAYOUT_DOCKEY = { complaint: 'complaint', prayer: 'prayer', attachment: 'attachment', service: 'service', motion: 'motions', witness: 'witness', witnessExtra: 'witnessExtra', summons: 'summons', witnessSummons: 'witnessSummons', witnessRequest: 'witnessRequest', attorney: 'attorney', proxy: 'proxy', mandate: 'mandate', answer: 'answer', settlement: 'settlement', appeal: 'appeal' };
@@ -799,7 +799,7 @@ function renderDocList() {
   const pickOn = !!S.c; // ติ๊กเลือกฉบับที่จะรวมเป็น PDF ต้นฉบับ + สำเนา และ PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
   box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
       ${pickOn ? `<label class="docrow-pick" title="รวมฉบับนี้ในไฟล์ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${share.isPicked(d.id) ? ' checked' : ''} aria-label="รวมในไฟล์ PDF แชร์: ${esc(d.title)}"></label>` : `<span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>`}
-      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>
+      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}${share.filedOf(d.id) ? ` <span class="pill ok docrow-filed">ยื่นแล้ว</span>` : ''}</span>
       <span class="docrow-move">
         <button type="button" class="btn sm icon outline docrow-grip" data-grip="1" tabindex="-1" aria-label="ลากเพื่อย้าย ${esc(d.title)}">${ico2('grip', { size: 16 })}</button>
         <button type="button" class="btn sm icon outline" data-act="docItemMove" data-id="${esc(d.id)}" data-dir="-1" aria-label="เลื่อน ${esc(d.title)} ขึ้น"${i === 0 ? ' disabled' : ''}>${ico2('arrowUp', { size: 16 })}</button>
@@ -901,25 +901,7 @@ async function viewDocs(docs, title, copyFlags = null) {
   // copyFlags (ชุดต้นฉบับ + สำเนา): ฉบับที่เป็นสำเนา พิมพ์ “สำเนาถูกต้อง” มุมซ้ายบนทุกแผ่น และทุกฉบับเริ่มแผ่นใหม่เสมอ (เติมแผ่นเปล่าท้ายฉบับหน้าคี่)
   // copyFlags[i] = { copy: เป็นสำเนา, use: ป้ายการใช้ (ยื่นศาล / สำเนาให้อีกฝ่าย / รับกลับ / กรอกเอง) } หรือ null = ไม่พิมพ์อะไร
   // แผ่นแรกของฉบับที่มีหัวแบบฟอร์ม + บล็อกศาล: ป้ายอยู่ใต้ชื่อเอกสาร (เช่น ใต้ “คำฟ้อง”) เรียง ป้ายการใช้ → สำเนาถูกต้อง → ลายเซ็น/เส้นลงชื่อ ; แผ่นอื่น (และฉบับที่ไม่มีที่ว่างใต้ชื่อ เช่น คำขอท้ายฟ้อง) = มุมซ้ายบน
-  const markCopy = (h, f) => {
-    const copy = !!f?.copy, use = String(f?.use || '').trim();
-    if (!copy && !use) return h;
-    const tpl = document.createElement('template'); tpl.innerHTML = h;
-    [...tpl.content.querySelectorAll('section.sheet:not(.blank)')].slice(0, 1).forEach((sec, i) => { // เฉพาะหน้าแรกของเอกสารแต่ละฉบับ
-      const el = document.createElement('div'), tl = i === 0 && sec.querySelector('.court') ? sec.querySelector('.top-l') : null;
-      if (tl) {
-        el.className = 'cpy-mark in-top';
-        el.innerHTML = `<div class="cpy-mark-in">${use ? `<span>${esc(use)}</span>` : ''}${copy ? '<b>สำเนาถูกต้อง</b>' : ''}</div>`; // ใต้ “สำเนาถูกต้อง” เว้นว่างไว้ให้เซ็นด้วยปากกา (ไม่พิมพ์ “ลงชื่อ ……”)
-        tl.appendChild(el);
-      } else {
-        el.className = 'cpy-mark';
-        el.innerHTML = copy ? `สำเนาถูกต้อง${use ? `<span>${esc(use)}</span>` : ''}` : esc(use);
-        sec.insertBefore(el, sec.firstChild);
-      }
-    });
-    return tpl.innerHTML;
-  };
-  const sheetsOf = (doc) => joinSheets(docs.map((d, i) => markCopy(paginateHtml(docHtml(d, S.data.layout), doc ? { doc } : {}), copyFlags?.[i])), copyFlags ? true : S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
+  const sheetsOf = (doc) => joinSheets(docs.map((d, i) => markCopyHtml(paginateHtml(docHtml(d, S.data.layout), doc ? { doc } : {}), copyFlags?.[i])), copyFlags ? true : S.c?.options?.duplex !== false, docs.map(alwaysDuplexDoc));
   // พิมพ์หลายฉบับ: เอกสารหน้าคี่เติมแผ่นเปล่าปิดท้าย (ยกเว้นฉบับสุดท้าย) ให้พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่ — ปิดได้ที่ตัวเลือกในหน้าออกเอกสาร
   const html = sheetsOf();
   const win = window.open('', '_blank');
@@ -982,7 +964,7 @@ actions.printCopies = async () => {
     // คำขอท้ายฟ้องที่เลือกมาโดยไม่มีคำฟ้อง: ออกฉบับเดียว ไม่ทำสำเนา
     if (NO_COPY_DOC(d) || COMPLAINT_TAIL(d)) { unit.forEach((x) => push(x, null)); continue; }
     unit.forEach((x) => push(x, null)); // ต้นฉบับ = ฉบับยื่นศาล: ไม่มีคำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ
-    for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, use[i] === COPY_USE_CHOICES[0] || COMPLAINT_TAIL(x) ? null : { copy: true, use: use[i] })); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน · คำขอท้ายฟ้อง/แนบท้ายที่ไปกับคำฟ้อง = ไม่พิมพ์ (มีเฉพาะหน้าคำฟ้อง)
+    for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, COMPLAINT_TAIL(x) ? null : copyFlag(use, i))); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน · คำขอท้ายฟ้อง/แนบท้ายที่ไปกับคำฟ้อง = ไม่พิมพ์ (มีเฉพาะหน้าคำฟ้อง)
   }
   viewDocs(docs, `ชุดเอกสาร ต้นฉบับ + สำเนา ${n} ชุด`, flags);
 };

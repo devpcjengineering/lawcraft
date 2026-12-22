@@ -19,7 +19,19 @@ export function bind(c) { ctx = c; }
 
 export const available = () => !!ctx?.backend()?.canShare && !!S.c;
 /** ฉบับนี้ถูกติ๊กให้รวมในไฟล์ PDF แชร์หรือไม่ (ค่าเริ่มต้น = รวมทุกฉบับ) */
-export const isPicked = (id) => !(S.c && S.ui.share?.id === S.c.id && S.ui.share.skip?.has(id));
+/** เอกสารที่ติ๊กว่ายื่นศาลแล้ว → { kind } หรือ null : คำร้อง (motion-<id> · m.filed) · หมายเรียกพยาน ฯลฯ (c.filedDocs[id]) */
+export const filedOf = (id) => {
+  id = String(id);
+  if (id.startsWith('motion-')) return (S.c?.motions || []).find((m) => m.filed && `motion-${m.id}` === id) || null;
+  return S.c?.filedDocs?.[id] ? { kind: id.startsWith('witnessSummons-') ? 'หมายเรียกพยาน' : 'เอกสาร' } : null;
+};
+// ค่าเริ่มต้น = รวมทุกฉบับ ยกเว้นคำร้องที่ยื่นแล้ว (ติ๊กเองได้ — ระบบเตือนว่ายื่นแล้ว) · skip = ฉบับที่เอาออก · force = ฉบับยื่นแล้วที่ติ๊กเพิ่มเอง
+export const isPicked = (id) => {
+  const s = S.c && S.ui.share?.id === S.c.id ? S.ui.share : null;
+  if (s?.skip?.has(id)) return false;
+  if (s?.force?.has(id)) return true;
+  return !filedOf(id);
+};
 const blank = (id) => ({ id, loaded: false, loading: false, pdf: null, members: [], owner: false, me: '', busy: '', err: '' });
 const st = () => { if (!S.ui.share || S.ui.share.id !== S.c.id) S.ui.share = blank(S.c.id); return S.ui.share; };
 
@@ -73,7 +85,7 @@ function ensureCss() {
 export function pickBarHtml() {
   if (!S.c || !ctx) return '';
   const s = st(), dis = s.busy ? ' disabled' : '';
-  const all = ctx.docs(), skip = s.skip || new Set(), nPick = all.filter((d) => !skip.has(d.id)).length;
+  const all = ctx.docs(), nPick = all.filter((d) => isPicked(d.id)).length;
   const pick = `<div class="dl-sub pick-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (<span id="share-pick-n">${nPick}/${all.length}</span> ฉบับ)</div>
     ${all.length ? `<div class="btn-group pick-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
     <p class="hint">ติ๊กหน้าชื่อเอกสารในรายการด้านล่าง เฉพาะฉบับที่ต้องการ — ใช้กับ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์ (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
@@ -137,7 +149,7 @@ const guarded = async (title, fn) => {
 
 actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำเร็จ', async (s) => {
   if (!(await ctx.guard())) return;
-  const docs = ctx.docs().filter((d) => !s.skip?.has(d.id)); // เฉพาะฉบับที่ติ๊กไว้ในแผงนี้
+  const docs = ctx.docs().filter((d) => isPicked(d.id)); // เฉพาะฉบับที่ติ๊กไว้ในแผงนี้
   if (!docs.length) return alertBox('ยังไม่ได้เลือกเอกสารที่จะรวมเป็น PDF — ติ๊กหน้าชื่อเอกสารในรายการจัดลำดับก่อน', { title: 'ยังไม่มีเอกสาร', tone: 'warn' });
   const t0 = Date.now();
   setBusy('กำลังบันทึกคดี…');
@@ -163,22 +175,25 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
 
 /** อัปเดตช่องติ๊กและตัวนับในหน้าทันที โดยไม่วาดทั้งหน้าใหม่ (ไม่กระโดดตำแหน่งเลื่อน/ไม่เสียโฟกัส) — ตัวจัดการคลิกกลางเรียก preventDefault จึงตั้งค่า checked หลังเหตุการณ์จบ */
 function syncDocPick() {
-  const s = st(), skip = s.skip || new Set();
+  st();
   const boxes = [...document.querySelectorAll('input[data-act="shareDocToggle"]')]; // ช่องติ๊กอยู่ในแถวรายการจัดลำดับ (#doclist)
   setTimeout(() => {
     let n = 0;
-    for (const b of boxes) { const on = !skip.has(b.dataset.id); b.checked = on; if (on) n++; }
+    for (const b of boxes) { const on = isPicked(b.dataset.id); b.checked = on; if (on) n++; }
     const c = document.getElementById('share-pick-n'); if (c) c.textContent = `${n}/${boxes.length}`;
   }, 0);
 }
 actions.shareDocToggle = (el) => {
   const s = st(), id = el.dataset.id;
-  s.skip = new Set(s.skip || []);
-  if (s.skip.has(id)) s.skip.delete(id); else s.skip.add(id);
+  const was = isPicked(id);
+  s.skip = new Set(s.skip || []); s.force = new Set(s.force || []);
+  if (was) { s.skip.add(id); s.force.delete(id); } else { s.skip.delete(id); s.force.add(id); }
+  const m = !was && filedOf(id);
+  if (m) hooks.toast(`${(m.kind || 'คำร้อง').trim()}ฉบับนี้ยื่นแล้ว — ตรวจว่าต้องการรวมในไฟล์อีกครั้งจริงหรือไม่`, { type: 'warn' });
   syncDocPick();
 };
-actions.shareDocsAll = () => { st().skip = new Set(); syncDocPick(); };
-actions.shareDocsNone = () => { st().skip = new Set(ctx.docs().map((d) => d.id)); syncDocPick(); };
+actions.shareDocsAll = () => { const s = st(); s.skip = new Set(); s.force = new Set(); syncDocPick(); }; // ทั้งหมด = ทุกฉบับที่ยังไม่ยื่น
+actions.shareDocsNone = () => { const s = st(); s.skip = new Set(ctx.docs().map((d) => d.id)); s.force = new Set(); syncDocPick(); };
 
 actions.shareOpenPdf =() => guarded('เปิดไฟล์ไม่สำเร็จ', async () => {
   const w = window.open('', '_blank'); // เปิดหน้าต่างก่อน await เพื่อไม่ให้ถูกบล็อกป๊อปอัป

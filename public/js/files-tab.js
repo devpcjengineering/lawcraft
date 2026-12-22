@@ -12,6 +12,7 @@ import { evidenceRows, rowPrefix, rowWord, evidenceNumber, matchFiles, evidenceF
 import { buildDocuments } from '/shared/docs.js';
 import { buildZip } from '/shared/zip.js';
 import * as store from './file-store.js';
+import { copyCount, copyUses, copyFlag, markCopyHtml } from './copy-mark.js';
 import { stampToPdf, certifyCopyToPdf, measureStamp, PRESETS, loadFont, loadPdfJs, A4 } from './stamp-engine.js';
 
 const LIMITS = [['0', 'ไม่ตรวจ'], ['1', '1 MB'], ['10', '10 MB'], ['30', '30 MB']];
@@ -133,14 +134,16 @@ function attachHtml(all) {
   const groups = parents.map(([pid, label, kind]) => {
     const fl = slotFiles(`a:${pid}`), word = kind || (sideOf(S.c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง');
     const bundle = fl.length && parentDocs(pid, docs).length ? `<button type="button" class="btn sm primary" data-act="lfAttBundle" data-pid="${esc(pid)}"${st.busy ? ' disabled' : ''}>${icon('download', { size: 15 })}<span>PDF ${esc(word)} + เอกสารแนบท้าย</span></button>` : '';
+    const nCp = copyCount(S.c);
+    const copies = fl.length && parentDocs(pid, docs).length ? `<span class="lf-cp"><label class="lf-cp-n"><span>สำเนา</span><input type="number" min="0" max="20" inputmode="numeric" data-bind="copies" data-rerender="1" value="${esc(String(S.c.copies ?? ''))}" aria-label="จำนวนสำเนา (ชุด)"><span>ชุด</span></label><button type="button" class="btn sm outline" data-act="lfAttCopies" data-pid="${esc(pid)}"${st.busy ? ' disabled' : ''}>${icon('copy', { size: 15 })}<span>ต้นฉบับ + สำเนา${nCp ? ` ${T(nCp)} ชุด` : ''}</span></button></span>` : '';
     return `<li class="lf-row lf-att${S.ui.lfParent === pid ? ' lf-focus' : ''}${fl.length ? '' : ' lf-none'}" id="lf-a-${esc(pid)}" data-drop-slot="a:${esc(pid)}"><div class="lf-head"><span class="lf-name">${esc(label)}</span>${fl.length ? `<span class="pill">แนบ ${T(fl.length)} ฉบับ</span>` : '<span class="pill">ยังไม่มีเอกสารแนบท้าย</span>'}</div>
       ${fl.length ? '' : `<p class="hint lf-att-ex">ตราด้านบน: “เอกสารแนบท้าย${esc(word)}หมายเลข ๑” …</p>`}
       ${fl.length ? `
       <ol class="lf-files">${fl.map((f, i) => { const j = all.find((x) => x.key === `a:${pid}#${f.id}`); const s = stateOf(j); return `<li class="lf-file"><span class="lf-no sm">${T(i + 1)}</span><span class="lf-fn">${esc(f.name)}</span>${pill(s)}<span class="lf-fa"><button type="button" class="btn sm icon ghost" data-act="lfPreview" data-key="${esc(j.key)}" aria-label="ดูตัวอย่างตรา ${esc(f.name)}" title="ดูตัวอย่างตรา"${st.busy ? ' disabled' : ''}>${icon('eye', { size: 15 })}</button>${s === 'done' ? `<button type="button" class="btn sm icon ghost" data-act="lfDl" data-key="${esc(j.key)}" aria-label="ดาวน์โหลด ${esc(f.name)}">${icon('download', { size: 15 })}</button>` : `<button type="button" class="btn sm icon ghost" data-act="lfStampOne" data-key="${esc(j.key)}" aria-label="ประทับ ${esc(f.name)}" title="ประทับไฟล์นี้"${st.busy ? ' disabled' : ''}>${icon('check', { size: 15 })}</button>`}${fl.length > 1 ? `<button type="button" class="btn sm icon ghost" data-act="lfMove" data-id="${esc(f.id)}" data-dir="-1" aria-label="เลื่อนขึ้น"${i === 0 ? ' disabled' : ''}>${icon('arrowUp', { size: 15 })}</button>` : ''}<button type="button" class="btn sm icon ghost" data-act="lfDel" data-id="${esc(f.id)}" aria-label="เอา ${esc(f.name)} ออก">${icon('x', { size: 15 })}</button></span></li>`; }).join('')}</ol>` : ''}
-      <div class="lf-acts">${addBtn(`a:${pid}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${bundle}</div></li>`;
+      <div class="lf-acts">${addBtn(`a:${pid}`, fl.length ? 'เพิ่มไฟล์' : 'แนบไฟล์')}${bundle}${copies}</div></li>`;
   }).join('');
   return `<div class="panel lf-panel"><h3 id="lf-attach">เอกสารแนบท้ายคำฟ้อง / คำร้อง</h3>
-    <p class="hint panel-note">กด “แนบไฟล์” ที่คำร้องฉบับนั้น (หรือลากไฟล์มาวางที่แถว) ระบบประทับ “เอกสารแนบท้ายคำร้องหมายเลข …” ที่ด้านบน เรียงเลขตามลำดับไฟล์ · แนบท้ายคำร้องมีเฉพาะตราด้านบน ไม่มี “สำเนาถูกต้อง” และช่องลงชื่อ${opts().certify ? ' · แนบท้ายคำฟ้องมี “สำเนาถูกต้อง” ที่หน้าแรก (ปิดได้ในตั้งค่าการประทับ)' : ''} · ปุ่ม “PDF คำร้อง + เอกสารแนบท้าย” รวมคำร้องกับเอกสารแนบท้ายทุกฉบับเป็นไฟล์เดียว</p>
+    <p class="hint panel-note">กด “แนบไฟล์” ที่คำร้องฉบับนั้น (หรือลากไฟล์มาวางที่แถว) ระบบประทับ “เอกสารแนบท้ายคำร้องหมายเลข …” ที่ด้านบน เรียงเลขตามลำดับไฟล์ · แนบท้ายคำร้องมีเฉพาะตราด้านบน ไม่มี “สำเนาถูกต้อง” และช่องลงชื่อ${opts().certify ? ' · แนบท้ายคำฟ้องมี “สำเนาถูกต้อง” ที่หน้าแรก (ปิดได้ในตั้งค่าการประทับ)' : ''} · ปุ่ม “PDF คำร้อง + เอกสารแนบท้าย” รวมคำร้องกับเอกสารแนบท้ายทุกฉบับเป็นไฟล์เดียว · “ต้นฉบับ + สำเนา” = ต้นฉบับ (คำร้อง + เอกสารแนบท้าย) ตามด้วยสำเนาตามจำนวนชุด หน้าแรกของคำร้องฉบับสำเนามี “สำเนาถูกต้อง” และป้ายการใช้ (ตั้งที่หน้าออกเอกสาร) ทุกชุดเริ่มแผ่นใหม่</p>
     <ol class="lf-list">${groups}</ol></div>`;
 }
 
@@ -435,17 +438,72 @@ actions.lfAttBundle = async (el) => {
   finally { st.busy = ''; rerender(); }
 };
 
+/**
+ * ต้นฉบับ + สำเนา (PDF เดียว): [คำร้อง + เอกสารแนบท้ายทุกฉบับ] = ต้นฉบับ แล้วซ้ำเป็นสำเนาตามจำนวนชุด (c.copies)
+ * สำเนา: หน้าแรกของคำร้อง/คำฟ้องพิมพ์ป้ายการใช้ + “สำเนาถูกต้อง” (ชุดเดียวกับหน้าออกเอกสาร) · คำขอท้ายฟ้องไม่พิมพ์ · เอกสารแนบท้ายใช้ไฟล์ที่ประทับแล้ว
+ * ทุกชุด และเอกสารแนบท้ายชุดนั้น เริ่มแผ่นใหม่ (เติมแผ่นเปล่าหลังส่วนที่มีหน้าเลขคี่) ให้พิมพ์หน้า-หลังแล้วแยกชุดได้
+ */
+actions.lfAttCopies = async (el) => {
+  if (st.busy) return;
+  const pid = el?.dataset?.pid, par = attachParents(S.c).find(([p]) => p === pid);
+  if (!par) return;
+  const n = copyCount(S.c);
+  if (!n) { hooks.toast?.('ระบุจำนวนสำเนาก่อน (ช่อง “สำเนา … ชุด” ข้างปุ่ม)', { type: 'warn' }); return; }
+  st.cancel = false; st.err = ''; setBusy('กำลังเตรียม…'); rerender();
+  try {
+    const docs = parentDocs(pid);
+    if (!docs.length) throw new Error('ไม่พบเอกสารนี้ในชุดเอกสาร — ตรวจว่าเปิดสร้างเอกสารฉบับนี้อยู่');
+    const att = () => jobs().filter((j) => j.group === 'attach' && j.pid === pid);
+    const pend = att().filter((j) => stateOf(j) !== 'done');
+    if (pend.length) await stampPending(pend);
+    const use = copyUses(S.c, n);
+    // ชุดที่ต้องสร้าง: ต้นฉบับ (ไม่มีป้าย) + ป้ายของสำเนาแต่ละแบบ (ป้ายซ้ำกันสร้างครั้งเดียว) — เฉพาะฉบับแรก (คำร้อง/คำฟ้อง) ; คำขอท้ายฟ้องไม่พิมพ์
+    const variants = new Map(); // key → flag
+    for (let i = 1; i <= n; i++) { const f = copyFlag(use, i); if (f) variants.set(JSON.stringify(f), f); }
+    const gDocs = [...docs], gFlags = docs.map(() => null);
+    const vPdf = new Map();
+    for (const [k, f] of variants) {
+      const g = await generatedPdfs([docs[0]], [f]);
+      vPdf.set(k, g.byId.get(`${docs[0].id}#copy`));
+    }
+    const g = await generatedPdfs(gDocs, gFlags);
+    const stamped = [];
+    for (const j of att()) { const s = st.stamped.get(j.key); if (s) stamped.push(new Uint8Array(await s.blob.arrayBuffer())); }
+    setBusy('กำลังรวมไฟล์…');
+    const { PDFDocument } = await loadPdfLib();
+    const out = await PDFDocument.create();
+    const cache = new Map();
+    const loadSrc = async (bytes) => { if (!cache.has(bytes)) cache.set(bytes, await PDFDocument.load(bytes, { ignoreEncryption: true })); return cache.get(bytes); };
+    const addPart = async (bytes) => { const src = await loadSrc(bytes); const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach((p) => out.addPage(p)); return pages; };
+    const padOdd = () => { if (out.getPageCount() % 2 === 1) { const last = out.getPage(out.getPageCount() - 1).getSize(); out.addPage([last.width, last.height]); } };
+    for (let i = 0; i <= n; i++) {
+      const f = i === 0 ? null : copyFlag(use, i);
+      const main = docs.map((d, k) => (k === 0 && f ? vPdf.get(JSON.stringify(f)) : g.byId.get(d.id))).filter(Boolean);
+      for (const b of main) await addPart(b);
+      if (stamped.length) padOdd(); // เอกสารแนบท้ายเริ่มแผ่นใหม่
+      for (const b of stamped) await addPart(b);
+      if (i < n) padOdd(); // ชุดถัดไปเริ่มแผ่นใหม่
+    }
+    const bytes = await out.save();
+    const word = par[2] || (sideOf(S.c) === 'defendant' ? 'คำให้การ' : 'คำฟ้อง');
+    saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${safeFileBase(`${zipRoot(S.c).replace(/ ชุดเอกสารคดี$/, '')} ${par[1]} พร้อมเอกสารแนบท้าย ต้นฉบับ+สำเนา ${n} ชุด`, 150)}.pdf`);
+    setBusy(''); hooks.toast?.(`ดาวน์โหลด PDF แล้ว: ${word} + เอกสารแนบท้าย ${T(stamped.length)} ฉบับ · ต้นฉบับ + สำเนา ${T(n)} ชุด · ${T(out.getPageCount())} หน้า · ${fmtBytes(bytes.length)}`, { type: 'success', duration: 6000 });
+  } catch (e) { st.err = e?.message || 'รวม PDF ไม่สำเร็จ'; }
+  finally { st.busy = ''; rerender(); }
+};
+
 // ---------- zip ----------
 /** PDF เอกสารที่ระบบสร้าง แยกรายฉบับ: สร้างในเบราว์เซอร์ (js/pdf-export.js) จากแผ่นชุดเดียวกับหน้าตัวอย่าง ทีละฉบับ */
-async function generatedPdfs(docs) {
+async function generatedPdfs(docs, flags = null) {
   const [{ buildPdf }, { docHtml }, { paginateHtml }] = await Promise.all([import('./pdf-export.js'), import('./render-html.js'), import('./paginate.js')]);
   const out = new Map();
   for (let i = 0; i < docs.length; i++) {
     if (st.cancel) throw new Error('หยุดแล้ว');
     setBusy(`กำลังสร้าง PDF ${T(i + 1)}/${T(docs.length)}`);
     const src = docHtml(docs[i], S.data.layout);
-    const blob = await buildPdf(paginateHtml(src), { title: docs[i].title || S.c.title || 'เอกสาร', repaginate: (doc) => paginateHtml(src, { doc }) });
-    out.set(docs[i].id, new Uint8Array(await blob.arrayBuffer()));
+    const f = flags?.[i] || null, mk = (h) => (f ? markCopyHtml(h, f) : h);
+    const blob = await buildPdf(mk(paginateHtml(src)), { title: docs[i].title || S.c.title || 'เอกสาร', repaginate: (doc) => mk(paginateHtml(src, { doc })) });
+    out.set(f ? `${docs[i].id}#copy` : docs[i].id, new Uint8Array(await blob.arrayBuffer()));
   }
   return { byId: out };
 }
