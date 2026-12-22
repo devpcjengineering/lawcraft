@@ -330,7 +330,8 @@ async function showHome() {
     <div class="cards">
       ${act('is-new', 'data-act="newCase" data-type="criminal"', ico2('gavel'), 'คดีอาญา', 'ฟ้องเอง (ป.วิ.อ. มาตรา 28(2)) หรือถูกฟ้องเป็นจำเลย — เลือกฝั่งในขั้นถัดไป', '', '/workspace/new/criminal')}
       ${act('is-new', 'data-act="newCase" data-type="civil"', ico2('scale'), 'คดีแพ่ง', 'ฟ้องเรียกหนี้/ค่าเสียหาย หรือถูกฟ้องเป็นจำเลย — เลือกฝั่งในขั้นถัดไป', '', '/workspace/new/civil')}
-      ${act('is-new', 'data-act="openLetters"', ico2('mail'), 'หนังสือบอกกล่าว (โนติส) · เอกสารกฎหมาย', 'ทวงหนี้ บอกกล่าวผู้ค้ำประกัน บังคับจำนอง ค่าเช่า เลิกสัญญา หมิ่นประมาท หนังสือเตือน/เลิกจ้าง รับสภาพหนี้ สัญญากู้ ประนีประนอม มอบอำนาจ · ขอความเป็นธรรมชั้นตำรวจ/อัยการ ร้องทุกข์ ส่งพยานเพิ่ม ถอนคำร้องทุกข์', '', '/workspace/letters')}
+      ${act('is-new', 'data-act="openLetters"', ico2('mail'), 'หนังสือบอกกล่าว (โนติส) · เอกสารกฎหมาย', 'ทวงหนี้ บอกกล่าวผู้ค้ำประกัน บังคับจำนอง ค่าเช่า เลิกสัญญา หมิ่นประมาท หนังสือเตือน/เลิกจ้าง รับสภาพหนี้ สัญญากู้ ประนีประนอม มอบอำนาจ', '', '/workspace/letters')}
+      ${act('is-new', 'data-act="openJustice"', ico2('shield'), 'เอกสารคดีอาญา ชั้นตำรวจ / อัยการ', 'ขอความเป็นธรรมชั้นพนักงานสอบสวน · ชั้นพนักงานอัยการ · ร้องทุกข์ · ส่งพยานหลักฐานเพิ่ม · ขอคัดสำเนา · ขอเลื่อนนัด · ถอนคำร้องทุกข์ · ร้องเรียนผู้บังคับบัญชา', '', '/workspace/letters?group=justice')}
       ${act('', 'data-act="openBook"', ico2('users'), 'สมุดรายชื่อ', 'เพิ่ม/แก้ไขบุคคล นิติบุคคล และทนายความไว้ล่วงหน้า แล้วกดเลือกเป็นโจทก์ จำเลย หรือทนายในคดีใดก็ได้', '', '/workspace/contacts')}
     </div></section>
     <section class="home-sec" data-admin-only aria-labelledby="hs-site"><h2 class="section-title" id="hs-site">จัดการเว็บไซต์ <span class="sec-note">เฉพาะผู้ดูแลระบบ</span></h2>
@@ -447,6 +448,7 @@ function switchTab(tab) {
 actions.goHome = () => { go(urls.home()); };
 actions.openBook = () => { go(urls.contacts()); };
 actions.openLetters = () => { go(urls.letters()); };
+actions.openJustice = () => { go(urls.letterGroup('justice')); };
 actions.openSite = () => { go(urls.site()); };
 actions.openContent = () => { go(urls.content('articles')); };
 actions.openInbox = () => { go(urls.inbox()); };
@@ -1090,7 +1092,7 @@ function geoChanged(el) {
   }
 }
 
-const NAV_ACTS = new Set(['goHome', 'openBook', 'openLetters', 'letterNew', 'letterOpen', 'letterList', 'openSite', 'openContent', 'openInbox', 'newCase', 'openCase', 'goTab', 'goTabClose', 'wizGo', 'wizNext']);
+const NAV_ACTS = new Set(['goHome', 'openBook', 'openLetters', 'openJustice', 'letterNew', 'letterOpen', 'letterList', 'openSite', 'openContent', 'openInbox', 'newCase', 'openCase', 'goTab', 'goTabClose', 'wizGo', 'wizNext']);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -1191,7 +1193,7 @@ async function runRoute(r, seq) {
       view = 'book'; showBook(app); return;
     case 'letterNew':
       await leaveCurrent(); if (stale(seq)) return;
-      view = 'letters'; await showLetterNew(app, backend, r.tpl); return;
+      view = 'letters'; await showLetterNew(app, backend, r.tpl, r.group); return;
     case 'letter':
       if (view === 'letter' && S.c?.id === r.id) return;
       await leaveCurrent(); if (stale(seq)) return;

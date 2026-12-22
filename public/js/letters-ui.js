@@ -17,25 +17,28 @@ const $ = (s, r = document) => r.querySelector(s);
 let app, backend, timer = 0, pvTimer = 0, stateTxt = '', stateTone = '';
 
 // ---------- หน้าเลือกแบบ ----------
-export async function showLetterNew(root, be, presetTpl) {
+export async function showLetterNew(root, be, presetTpl, onlyGroup = '') {
   app = root; backend = be;
   S.bookMode = false; S.c = null;
   if (presetTpl && letterById(presetTpl)) return createLetter(presetTpl);
+  const grp = LETTER_GROUPS.find(([g]) => g === onlyGroup);
   let mine = [];
-  try { mine = (await backend.listCases()).filter((x) => x.type === 'letter'); } catch { /* ไม่มีรายการก็ได้ */ }
+  try { mine = (await backend.listCases()).filter((x) => x.type === 'letter' && (!grp || !x.tpl || letterById(x.tpl)?.group === grp[0])); } catch { /* ไม่มีรายการก็ได้ */ }
   app.innerHTML = `
-  <header class="topbar">${brandHtml('หนังสือบอกกล่าว')}<span class="grow"></span>
+  <header class="topbar">${brandHtml(grp ? 'เอกสารชั้นตำรวจ / อัยการ' : 'หนังสือบอกกล่าว')}<span class="grow"></span>
     ${tbBtn({ ico: 'folder', text: 'หน้าหลัก', act: 'goHome', href: '/workspace/' })}</header>
   <main class="home letters">
-    <section class="home-hero"><h1>หนังสือบอกกล่าว (โนติส) และเอกสารกฎหมาย</h1>
+    ${grp ? `<section class="home-hero"><h1>เอกสารคดีอาญา ชั้นพนักงานสอบสวน / พนักงานอัยการ</h1>
+    <p class="lead">หนังสือขอความเป็นธรรม ร้องทุกข์ ส่งพยานหลักฐานเพิ่ม ขอคัดสำเนา ขอเลื่อนนัด ถอนคำร้องทุกข์ และร้องเรียน — กรอกข้อมูลคดี ระบบร่างพร้อมข้อกฎหมาย แล้วพิมพ์หรือดาวน์โหลด Word ได้ทันที</p>
+    <p class="hint"><a href="${urls.letters()}" data-act="letterList">ดูหนังสือบอกกล่าวและเอกสารกฎหมายทุกแบบ</a></p></section>` : `<section class="home-hero"><h1>หนังสือบอกกล่าว (โนติส) และเอกสารกฎหมาย</h1>
     <p class="lead">เลือกแบบหนังสือ กรอกข้อมูล ระบบร่างตามข้อกฎหมายที่เกี่ยวข้อง เตือนกำหนดเวลาที่กฎหมายบังคับ (เช่น ค้ำประกัน 60 วัน · บังคับจำนองไม่น้อยกว่า 60 วัน · ค่าเช่าไม่น้อยกว่า 15 วัน) แล้วพิมพ์หรือดาวน์โหลด Word ได้ทันที</p>
-    <p class="hint">ทนายความออกหนังสือในนามลูกความได้ — เปิดสวิตช์ “ออกในนามทนายความ” ในหน้ากรอก</p></section>
+    <p class="hint">ทนายความออกหนังสือในนามลูกความได้ — เปิดสวิตช์ “ออกในนามทนายความ” ในหน้ากรอก</p></section>`}
     ${mine.length ? `<section class="home-sec" aria-labelledby="lt-mine"><h2 class="section-title" id="lt-mine">หนังสือที่บันทึกไว้ <span class="sec-count">${mine.length}</span></h2>
       <div class="cards">${mine.map((x) => `<div class="card case-item"><h3>${esc(x.title || 'หนังสือ')}</h3>
         <div class="meta"><span class="m-time">${icon('clock')}<span>แก้ไขล่าสุด ${x.updatedAt ? new Date(x.updatedAt).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</span></span></div>
         <div class="row"><a class="btn primary sm" href="${urls.letter(x.id)}" data-act="letterOpen" data-id="${esc(x.id)}">เปิด</a>
         <button class="btn sm danger" data-act="letterDel" data-id="${esc(x.id)}">ลบ</button></div></div>`).join('')}</div></section>` : ''}
-    ${LETTER_GROUPS.map(([g, name]) => `<section class="home-sec" aria-labelledby="lg-${g}"><h2 class="section-title" id="lg-${g}">${esc(name)}</h2>
+    ${(grp ? [grp] : LETTER_GROUPS).map(([g, name]) => `<section class="home-sec" aria-labelledby="lg-${g}"><h2 class="section-title" id="lg-${g}">${esc(name)}</h2>
       <div class="cards">${LETTERS.filter((t) => t.group === g).map((t) => `<a href="${urls.letters(t.id)}" class="card newcase act-card" data-act="letterNew" data-tpl="${esc(t.id)}"><span class="ac-ico">${icon(t.kind === 'deed' ? 'fileText' : 'mail')}</span><span class="ac-body"><span class="ac-t">${esc(t.title)}</span><span class="hint">${esc(t.basis[0])}</span></span><span class="ac-go" aria-hidden="true">${icon('arrowRight')}</span></a>`).join('')}</div></section>`).join('')}
   </main>`;
 }

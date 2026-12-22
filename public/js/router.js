@@ -32,6 +32,7 @@ export const urls = {
   caseTab: (id, tab = 'case') => `${BASE}/case/${encodeURIComponent(id)}/${tab}`,
   contacts: () => BASE + '/contacts',
   letters: (tpl = '') => BASE + '/letters' + (tpl ? '?tpl=' + encodeURIComponent(tpl) : ''),
+  letterGroup: (g) => BASE + '/letters?group=' + encodeURIComponent(g),
   letter: (id) => `${BASE}/letters/${encodeURIComponent(id)}`,
   inbox: () => BASE + '/inbox',
   site: () => BASE + '/site',
@@ -61,7 +62,7 @@ export function parseRoute(pathname = location.pathname, search = location.searc
     return r({ name: 'case', id: b, tab, canonical: urls.caseTab(b, tab) });
   }
   if (a === 'contacts' && !b) return r({ name: 'contacts', canonical: urls.contacts() });
-  if (a === 'letters' && !b) return r({ name: 'letterNew', tpl: q.get('tpl') || '', canonical: urls.letters() });
+  if (a === 'letters' && !b) return r({ name: 'letterNew', tpl: q.get('tpl') || '', group: q.get('group') || '', canonical: q.get('group') ? urls.letterGroup(q.get('group')) : urls.letters() });
   if (a === 'letters' && b && ID.test(b)) return r({ name: 'letter', id: b, canonical: urls.letter(b) });
   if (a === 'inbox' && !b) return r({ name: 'inbox', canonical: urls.inbox() });
   if (a === 'site' && !b) return r({ name: 'site', canonical: urls.site() });
