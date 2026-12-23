@@ -280,3 +280,9 @@
 .page .fitin.tight .sig-row, .page .fitin.tight .sig.compact .sig-row { margin-bottom: .5mm; }
 .page .fitin.tight .flip { margin: 1mm 0 2mm; }
 .page .fitin.tight .rule { margin: 2mm 0 1.5mm; }
+/* แถวเลขประจำตัวประชาชน (ใบมอบฉันทะ ใบแต่งทนาย): ช่องติดกันเป็นกลุ่ม คั่นด้วย - ตามแบบพิมพ์ศาล */
+.page .idrow .idboxes.sm { margin-left: 0; }
+.page .idrow .idboxes.sm .idb { width: 5.4mm; height: 5.6mm; font-size: .9em; border-width: 1.2px; }
+.page .idrow .idboxes.sm .idhy { width: 3mm; text-align: center; }
+/* ใบมอบฉันทะ: ระยะบรรทัดห่างตามแบบ ให้เขียนด้วยมือได้ */
+.page .slotrow.loose, .page .idrow.loose { margin-bottom: calc(.55em + var(--p-gap, 0mm)); }

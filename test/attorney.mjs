@@ -99,7 +99,7 @@ assert.match(String(court2.year), /^(2570|๒๕๗๐)$/);
 
 // HTML: กล่องเลขประจำตัว + หมายเหตุก่อนตัวแบ่งหน้า
 const html = docsHtml([d], {});
-assert.match(html, /class="idboxes"/);
+assert.match(html, /class="idboxes( sm)?"/);
 assert.match(html, /class="idb"/);
 const noteAt = html.indexOf('หมายเหตุ');
 const pbAt = html.indexOf('class="pb"');

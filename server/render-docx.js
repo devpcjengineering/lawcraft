@@ -104,7 +104,7 @@ function courtSkIndent(b) {
 
 
 /** แถวเลขประจำตัวประชาชน ๑๓ ช่องตามแบบ ⬜-⬜⬜⬜⬜-⬜⬜⬜⬜⬜-⬜⬜-⬜ */
-function idRowDocx(value) {
+function idRowDocx(value, loose = false) {
   const s = toArabicDigits(value || '').replace(/\D/g, '').slice(0, 13);
   const groups = [1, 4, 5, 2, 1];
   const boxW = mmToTwip(5.4 * FIT);
@@ -139,7 +139,7 @@ function idRowDocx(value) {
     borders: NOBORDERS,
     layout: TableLayoutType.FIXED,
     rows: [new TableRow({ children: kids, cantSplit: true })],
-  }), para([], { after: 60, opts: paraMark() })];
+  }), para([], { after: loose ? 160 : 60, opts: paraMark() })];
 }
 
 /** ช่องหนึ่งของแถว → run + แท็บ (ตำแหน่งแท็บนับจาก x0 มม.) : จุดนำถึงค่า ค่าอยู่กึ่งกลางช่อง แล้วจุดนำถึงท้ายช่อง */
@@ -422,9 +422,9 @@ function blockToDocx(b) {
       if (!(slots.length === 1 && slots[0].fit)) kids.push(txt('\t'));
       const opts = { tabStops: tabs };
       if (b.indent) opts.indent = { firstLine: indentTw };
-      return [para(kids, { opts, after: 60 + mmToTwip(L['body.gap']) })];
+      return [para(kids, { opts, after: (b.loose ? 160 : 60) + mmToTwip(L['body.gap']) })];
     }
-    case 'idrow': return idRowDocx(b.value);
+    case 'idrow': return idRowDocx(b.value, !!b.loose);
     // บรรทัดสูง 1pt ตายตัว: ถ้าส่วนหน้าเต็มแผ่นพอดี ย่อหน้าที่มีตัวแบ่งหน้านี้ต้องไม่ถูกดันไปแผ่นถัดไปจนเกิดแผ่นว่าง
     case 'pagebreak': return [new Paragraph({ children: [new PageBreak()], spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } })];
     default: return [];
@@ -484,8 +484,8 @@ function estimateBlockMm(b, k) {
     case 'leader': case 'amount': return lineMm + sp(60);
     case 'lines': return b.n * (lineMm + sp(200));
     case 'table': return (b.rows.length + 1) * Math.max(9.2, lineMm + 1) * k;
-    case 'formrow': case 'slotrow': return lineMm + sp((60)) + L['body.gap'] * k;
-    case 'idrow': return lineMm + 2 * k + sp(60);
+    case 'formrow': case 'slotrow': return lineMm + sp(b.loose ? 160 : 60) + L['body.gap'] * k;
+    case 'idrow': return lineMm + 2 * k + sp(b.loose ? 160 : 60);
     case 'pagebreak': return 0;
     default: return 0;
   }

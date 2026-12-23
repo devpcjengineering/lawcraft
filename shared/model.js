@@ -807,10 +807,11 @@ export function caseListInfo(c) {
 }
 /** ค่านำหมาย/ปิดหมาย: จำเลยหลายคน = บวกค่านำหมายของจำเลยแต่ละคน (ไม่ให้แก้ยอดรวมเอง) — unit = อัตราต่อจำเลย 1 คน */
 // วิธีส่งหมาย (service.deliver): ems = ไปรษณีย์ตอบรับด่วนพิเศษ คิดตายตัว 80 บาท/จำเลย 1 คน · officer = ส่งโดยเจ้าพนักงานตามอัตราของศาลปลายทาง (ไม่ระบุตัวเลข) · self = โจทก์/อัยการจัดการส่งเอง ไม่มีค่านำหมายในส่วนนี้
-export const SERVICE_DELIVER = { ems: 'ไปรษณีย์ตอบรับด่วนพิเศษ', officer: 'ส่งโดยเจ้าพนักงาน', self: 'โจทก์/อัยการจัดการส่งเอง' };
+export const SERVICE_DELIVER = { ems: 'ไปรษณีย์ตอบรับด่วนพิเศษ', officer: 'ส่งโดยเจ้าพนักงาน', self: 'โจทก์/อัยการจัดการส่งเอง', email: 'ไปรษณีย์อิเล็กทรอนิกส์' };
 export const EMS_FEE = 80;
-export const DELIVER_LABEL = { ems: 'ไปรษณีย์ตอบรับด่วนพิเศษ', officer: 'เจ้าพนักงานศาล', self: 'ส่งเอง' };
-const validDeliver = (v) => (v === 'officer' || v === 'self' ? v : v === 'ems' ? 'ems' : '');
+export const DELIVER_LABEL = { ems: 'ไปรษณีย์ตอบรับด่วนพิเศษ', officer: 'เจ้าพนักงานศาล', self: 'ส่งเอง', email: 'ไปรษณีย์อิเล็กทรอนิกส์' };
+// email = ส่งหมายเรียกและสำเนาคำฟ้องทางไปรษณีย์อิเล็กทรอนิกส์ (อีเมลของจำเลย party.email) ไม่มีค่านำหมาย
+const validDeliver = (v) => (v === 'officer' || v === 'self' || v === 'email' ? v : v === 'ems' ? 'ems' : '');
 /** วิธีส่งหมายของจำเลยแต่ละคน (party.deliver) — ไม่ได้เลือกเฉพาะคนให้ใช้ค่ารวมเดิม service.deliver (ไม่มี = ไปรษณีย์) ; ไปรษณีย์/ส่งเอง = ต้องมีผู้ลงชื่อรับ ปิดหมายไม่ได้ (ส่งเองต้องนำหางหมายคืนศาล) · เจ้าพนักงานศาล = ถ้าไม่มีผู้รับโดยชอบขอปิดหมายได้ */
 export const partyDeliver = (c, d) => validDeliver(d?.deliver) || validDeliver(c?.service?.deliver) || 'ems';
 /** ค่านำหมายเจ้าพนักงาน (อัตราศาลปลายทาง) ที่บันทึกไว้ในคู่ความ/พยาน (officerFee) — ตัวเลขจำกัดและไม่ติดลบ = ทราบอัตรา · ว่าง/ไม่ใช่ตัวเลข = null */
@@ -830,7 +831,7 @@ export function serviceFeeInfo(c) {
   const total = per.reduce((a, r) => a + r.fee, 0);
   const kinds = [...new Set(per.map((r) => r.method))];
   const offs = per.filter((r) => r.method === 'officer');
-  return { n, unit: EMS_FEE, total, multi: n > 1, deliver: kinds.length === 1 ? kinds[0] : 'mixed', per, nEms: per.filter((r) => r.method === 'ems').length, nOfficer: offs.length, officerTotal: offs.reduce((a, r) => a + r.fee, 0), emsTotal: per.filter((r) => r.method === 'ems').length * EMS_FEE, unknownOfficer: offs.some((r) => r.unknown) };
+  return { n, unit: EMS_FEE, total, multi: n > 1, deliver: kinds.length === 1 ? kinds[0] : 'mixed', per, nEmail: per.filter((r) => r.method === 'email').length, nEms: per.filter((r) => r.method === 'ems').length, nOfficer: offs.length, officerTotal: offs.reduce((a, r) => a + r.fee, 0), emsTotal: per.filter((r) => r.method === 'ems').length * EMS_FEE, unknownOfficer: offs.some((r) => r.unknown) };
 }
 /** วิธีส่งหมายที่แนะนำของจำเลย — ส่งข้ามเขต (service.mode มี 'cross') และจำเลยอยู่นอกเขตศาล (จาก serviceAdvice) = 'officer' (อัตราศาลปลายทาง) ไม่งั้น 'ems' ; ใช้แนะนำเท่านั้น ไม่เขียนทับค่าที่ผู้ใช้เลือก */
 export function suggestDeliver(c, d, adv) {

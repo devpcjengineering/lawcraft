@@ -14,7 +14,7 @@ export const STEPS = [
   { key: 'prayer', label: 'คำขอท้ายคำฟ้อง' },
   { key: 'service', label: 'คำร้องส่งหมาย', optional: true },
   { key: 'witness', label: 'บัญชีพยาน', optional: true },
-  { key: 'summons', label: 'หมายนัดไต่สวน', optional: true, only: 'criminal' },
+  { key: 'summons', label: 'หมายนัดไต่สวน', optional: true }, // คดีแพ่ง = หมายเรียกจำเลย (ดู applicable)
   { key: 'motions', label: 'คำร้อง / คำแถลง', optional: true },
   { key: 'extras', label: 'คำให้การ · สัญญา · อุทธรณ์', optional: true },
   { key: 'export', label: 'ออกเอกสาร' },
@@ -82,7 +82,8 @@ export function stepMissing(key, c) {
 
 /** ฝั่งจำเลยไม่มีคำฟ้อง/คำขอท้ายฟ้อง/คำร้องส่งหมาย/หมายนัดไต่สวน (เอกสารของโจทก์) */
 export const DEF_HIDDEN_STEPS = new Set(['complaint', 'prayer', 'service', 'summons']);
-const applicable = (c) => STEPS.filter((s) => (!s.only || s.only === (c.type === 'civil' ? 'civil' : 'criminal')) && !(sideOf(c) === 'defendant' && DEF_HIDDEN_STEPS.has(s.key)));
+const applicable = (c) => STEPS.filter((s) => (!s.only || s.only === (c.type === 'civil' ? 'civil' : 'criminal')) && !(sideOf(c) === 'defendant' && DEF_HIDDEN_STEPS.has(s.key)))
+  .map((s) => (s.key === 'summons' && c.type === 'civil' ? { ...s, label: 'หมายเรียกจำเลย' } : s));
 const keyOf = (k) => k;
 
 /**

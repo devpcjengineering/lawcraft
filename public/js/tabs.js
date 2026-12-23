@@ -27,7 +27,7 @@ import { LAYOUT_GROUPS, resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/service-fee.js';
 import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
-import { officerFeeOf, suggestDeliver, caseNoParts } from '/shared/model.js';
+import { officerFeeOf, suggestDeliver, caseNoParts, partyDeliver, DELIVER_LABEL } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
 import { COPY_USE_CHOICES, copyUseNorm, copyCount, copyUses, copySets } from './copy-mark.js';
@@ -220,7 +220,7 @@ function docDateFields() {
   const c = S.c, def = sideOf(c) === 'defendant', crim = c.type === 'criminal';
   const list = [
     ['witness', def ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'], ['witnessExtra', 'บัญชีพยานเพิ่มเติม'],
-    ...(!def && crim ? [['summons', 'หมายนัดไต่สวนมูลฟ้อง']] : []),
+    ...(!def ? [['summons', crim ? 'หมายนัดไต่สวนมูลฟ้อง' : 'หมายเรียกจำเลย']] : []),
     ['witnessSummons', 'หมายเรียกพยาน'],
     ...(def ? [['answer', 'คำให้การ'], ['appeal', 'อุทธรณ์']] : []),
     ...(!crim ? [['settlement', 'สัญญาประนีประนอมยอมความ']] : []),
@@ -2108,6 +2108,7 @@ const REQUIRED = () => {
   ];
   if (plaintiffs(c).length > 1 || defendants(c).length > 1) rows.splice(1, 0, { label: 'เอกสารแนบท้ายคำฟ้อง (รายละเอียดคู่ความหลายคน)', tab: 'parties', ok: c.docs.attachment !== false, note: 'สร้างอัตโนมัติเมื่อมีโจทก์/จำเลยมากกว่าหนึ่งคน' });
   if (c.type === 'criminal') rows.push({ label: 'หมายนัดไต่สวนมูลฟ้อง (ร่าง)', tab: 'summons', ok: c.docs.summons !== false, note: c.hearing.date ? '' : 'ยังไม่ระบุวันนัด' });
+  else rows.push({ label: 'หมายเรียกและสำเนาคำฟ้อง (ร่าง)', tab: 'summons', ok: c.docs.summons !== false, note: '' });
   return rows;
 };
 
@@ -2180,7 +2181,7 @@ function tabExport() {
     </ul>
     <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div></div>` : '';
   const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
-  const packTypes = DOC_TYPES.filter((d) => (d.key !== 'summons' || c.type === 'criminal') && !(filed && POST_FILING_KEYS.includes(d.key)) && !(sideOf(c) === 'defendant' && DEF_NO.includes(d.key)));
+  const packTypes = DOC_TYPES.filter((d) => !(filed && POST_FILING_KEYS.includes(d.key)) && !(sideOf(c) === 'defendant' && DEF_NO.includes(d.key)));
   return `${pageHead('ออกเอกสาร', 'ตรวจความครบถ้วน เลือกชุดเอกสาร แล้วกด “ดู PDF” เพื่อตรวจหน้าตาเอกสารก่อน จากนั้นบันทึกเป็น PDF')}
   <div class="status-bar ${tone}" role="status"><span class="sb-ico" aria-hidden="true">${tone === 'ok' ? ix('checkCircle') : ix('alertCircle')}</span>
     <div class="sb-txt"><div class="big">${errs.length ? `${errs.length} จุดต้องแก้ก่อนยื่น` : warns.length ? `พร้อมออกเอกสาร — มี ${warns.length} ข้อควรตรวจ` : 'พร้อมออกเอกสาร'}</div>
@@ -2346,17 +2347,17 @@ function feeBlock() {
   const fi = serviceFeeInfo(S.c), baht = (n) => n.toLocaleString('th-TH'), adv = serviceAdvice(S.c, S.data);
   // วิธีส่งหมายเลือกรายจำเลยได้ (party.deliver): ไปรษณีย์ตอบรับด่วนพิเศษ 80 บาท · เจ้าพนักงานศาล (อัตราศาลปลายทาง ขอปิดหมายได้ถ้าไม่มีผู้รับโดยชอบ) · ส่งเอง (นำหางหมายคืนศาล)
   // ไปรษณีย์/ส่งเอง ปิดหมายไม่ได้ — ต้องมีผู้ลงลายมือชื่อรับหมาย
-  const note = { ems: `อัตราค่านำหมาย ${baht(fi.unit)} บาท · ต้องมีผู้ลงลายมือชื่อรับหมาย (ปิดหมายไม่ได้)`, officer: 'อัตราของศาลปลายทาง (ค้นจากที่อยู่จำเลย) · ถ้าไม่มีผู้รับหมายโดยชอบ ขอให้ศาลสั่งปิดหมายได้', self: 'โจทก์รับหมายไปส่งเอง · ต้องมีผู้ลงลายมือชื่อรับ และนำหางหมายส่งคืนศาล (ปิดหมายไม่ได้ ไม่มีค่านำหมาย)' };
+  const note = { email: 'ส่งหมายเรียกและสำเนาคำฟ้องไปที่อีเมลของจำเลย (ป.วิ.พ. มาตรา 73 ทวิ) · ไม่มีค่านำหมาย · ส่งไม่ได้ค่อยขอวิธีอื่น', ems: `อัตราค่านำหมาย ${baht(fi.unit)} บาท · ต้องมีผู้ลงลายมือชื่อรับหมาย (ปิดหมายไม่ได้)`, officer: 'อัตราของศาลปลายทาง (ค้นจากที่อยู่จำเลย) · ถ้าไม่มีผู้รับหมายโดยชอบ ขอให้ศาลสั่งปิดหมายได้', self: 'โจทก์รับหมายไปส่งเอง · ต้องมีผู้ลงลายมือชื่อรับ และนำหางหมายส่งคืนศาล (ปิดหมายไม่ได้ ไม่มีค่านำหมาย)' };
   const rows = fi.per.filter((r) => r.party).map((r) => {
     const i = S.c.parties.indexOf(r.party);
     return `<li class="fee-row"><span class="fee-who">${esc(partyLabel(S.c, r.party))}${partyName(r.party) ? ` · ${esc(partyName(r.party))}` : ''}</span>
-      <select data-bind="parties.${i}.deliver" data-rerender="1" aria-label="วิธีส่งหมาย ${esc(partyLabel(S.c, r.party))}">${[['ems', 'ไปรษณีย์ตอบรับด่วนพิเศษ'], ['officer', 'เจ้าพนักงานศาล'], ['self', 'ส่งเอง']].map(([v, t]) => `<option value="${v}"${r.method === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
-      <small class="hint">${esc(note[r.method])}${r.method !== 'officer' && suggestDeliver(S.c, r.party, adv) === 'officer' ? ' · แนะนำ: ส่งข้ามเขต → เจ้าพนักงานศาลตามอัตราของศาลปลายทาง' : ''}</small>${r.method === 'officer' ? officerFeeHtml(r.party, r.party.address, `parties.${i}`, 'calcOfficerFee', `data-i="${i}"`) : ''}</li>`;
+      <select data-bind="parties.${i}.deliver" data-rerender="1" aria-label="วิธีส่งหมาย ${esc(partyLabel(S.c, r.party))}">${[['ems', 'ไปรษณีย์ตอบรับด่วนพิเศษ'], ['officer', 'เจ้าพนักงานศาล'], ['self', 'ส่งเอง'], ['email', 'ไปรษณีย์อิเล็กทรอนิกส์ (อีเมล)']].map(([v, t]) => `<option value="${v}"${r.method === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <small class="hint">${esc(note[r.method])}${r.method !== 'officer' && suggestDeliver(S.c, r.party, adv) === 'officer' ? ' · แนะนำ: ส่งข้ามเขต → เจ้าพนักงานศาลตามอัตราของศาลปลายทาง' : ''}</small>${r.method === 'officer' ? officerFeeHtml(r.party, r.party.address, `parties.${i}`, 'calcOfficerFee', `data-i="${i}"`) : ''}${r.method === 'email' ? `<label class="fee-amt fee-mail"><span>อีเมลของ${esc(partyLabel(S.c, r.party))}</span><input type="email" data-bind="parties.${i}.email" data-rerender="1" value="${esc(r.party.email || '')}" placeholder="name@example.com" autocomplete="off" aria-label="อีเมลที่ใช้ส่งหมาย"></label>` : ''}</li>`;
   }).join('');
   return `<div class="f s12 fee-sum"><span>วิธีส่งหมายและค่านำหมาย — เลือกแยกรายจำเลย</span>
     <ul class="fee-list">${rows}</ul>
     <div class="fee-total"><span>ค่านำหมายรวม</span><output aria-live="polite"><b>${baht(fi.total)}</b> บาท</output></div>
-    <p class="hint flush">ไปรษณีย์ ${fi.nEms} คน × ${baht(fi.unit)} = ${baht(fi.emsTotal)} บาท · เจ้าพนักงาน ${fi.nOfficer} คน = ${baht(fi.officerTotal)} บาท${fi.unknownOfficer ? ' (บางรายยังไม่ทราบอัตรา)' : ''} · ส่งเอง 0 บาท — ยอดรวมคำนวณและใส่ในคำร้องให้เอง</p></div>`;
+    <p class="hint flush">ไปรษณีย์ ${fi.nEms} คน × ${baht(fi.unit)} = ${baht(fi.emsTotal)} บาท · เจ้าพนักงาน ${fi.nOfficer} คน = ${baht(fi.officerTotal)} บาท${fi.unknownOfficer ? ' (บางรายยังไม่ทราบอัตรา)' : ''} · ส่งเอง${fi.nEmail ? ` / อีเมล ${fi.nEmail} คน` : ''} 0 บาท — ยอดรวมคำนวณและใส่ในคำร้องให้เอง</p></div>`;
 }
 
 // ===================== หน้า: คำร้องส่งหมายนอกเขต / ปิดหมาย =====================
@@ -2399,6 +2400,7 @@ actions.resetServiceText = async () => {
 function tabSummons() {
   const hg = S.c.hearing || (S.c.hearing = {});
   if (hg.writKind == null) hg.writKind = ''; if (hg.writServe == null) hg.writServe = '';
+  if (S.c.type === 'civil') return tabCivilSummons(hg);
   return `${pageHead('หมายนัดไต่สวนมูลฟ้อง (แบบ ๑๙ ตรี)', 'ศาลเป็นผู้ออกหมายนี้ — ระบบเตรียมร่างให้ ระบุวันนัดเมื่อศาลกำหนดแล้ว')}
   <div class="panel"><h3>วันนัด</h3>
     ${group('', `
@@ -2408,6 +2410,22 @@ function tabSummons() {
     ${writMarkFields('hearing')}`)}
     <p class="hint">การขอให้ศาลออกหมายนัดไต่สวนมูลฟ้อง/หมายเรียก เลือกได้ที่หน้า “คำขอท้ายฟ้อง”</p>
     <div class="panel-foot">${check('ออกร่างหมายนัดนี้ในชุดเอกสาร', 'docs.summons', { sw: true })}</div></div>`;
+}
+
+/** คดีแพ่ง: หมายเรียกและสำเนาคำฟ้อง (แบบ ๑๙) — วิธีส่งหมายเลือกรายจำเลยในหน้า “คำร้องส่งหมาย” */
+function tabCivilSummons() {
+  const c = S.c, df = defendants(c);
+  const rows = df.map((d) => { const m = partyDeliver(c, d), mail = String(d.email || '').trim(); return `<li>${esc(partyLabel(c, d))}${partyName(d) ? ` · ${esc(partyName(d))}` : ''} — ${esc(DELIVER_LABEL[m] || m)}${m === 'email' ? (mail ? ` (${esc(mail)})` : ' <b>ยังไม่มีอีเมล</b>') : ''}</li>`; }).join('');
+  return `${pageHead('หมายเรียกจำเลย — หมายเรียกและสำเนาคำฟ้อง (แบบ ๑๙)', 'ศาลเป็นผู้ออกหมายนี้ — ระบบเตรียมร่างให้ ฉบับละจำเลย ให้จำเลยยื่นคำให้การภายใน ๑๕ วัน')}
+  <div class="panel"><h3>หมายเรียก</h3>
+    ${group('', `
+    ${field('วันนัดพิจารณา (ถ้าศาลนัดแล้ว)', 'hearing.date', { type: 'date', cls: 's6' })}
+    ${field('เวลา (น.)', 'hearing.time', { cls: 's6', ph: '09.00' })}
+    ${docDateField('summons', 'วันที่ในหมายเรียก')}
+    ${writMarkFields('hearing')}`)}
+    <div class="f s12"><span>วิธีส่งหมาย</span><ul class="plain-list">${rows || '<li>ยังไม่มีจำเลย</li>'}</ul>
+      <div class="toolbar tight"><button type="button" class="btn sm outline" data-act="goTab" data-tab="service">${icon('send', { size: 15 })}<span>เลือกวิธีส่งหมาย (เช่น ไปรษณีย์อิเล็กทรอนิกส์)</span></button></div></div>
+    <div class="panel-foot">${check('ออกร่างหมายเรียกนี้ในชุดเอกสาร', 'docs.summons', { sw: true })}</div></div>`;
 }
 
 // ===================== หน้า: ข้อความในแบบฟอร์ม (แก้แม่แบบ) =====================
@@ -2636,7 +2654,7 @@ export const NAV = [
     { key: 'prayer', label: 'คำขอท้ายคำฟ้อง', ico: 'scale', render: tabPrayer, doc: 'prayer', status: () => (hasText(S.c.prayers) ? 'ok' : 'todo') },
     { key: 'service', label: 'คำร้องส่งหมาย', ico: 'send', render: tabService, doc: 'service', status: () => (serviceMode(S.c) === 'none' ? 'off' : 'ok') },
     { key: 'witness', label: 'บัญชีพยาน', ico: 'user', render: tabWitness, doc: 'witness', status: () => (personWit() ? 'ok' : 'todo') },
-    { key: 'summons', label: 'หมายนัดไต่สวน', ico: 'calendar', render: tabSummons, doc: 'summons', only: 'criminal', status: () => (S.c.docs.summons === false ? 'off' : S.c.hearing.date ? 'ok' : 'todo') },
+    { key: 'summons', get label() { return S.c?.type === 'civil' ? 'หมายเรียกจำเลย' : 'หมายนัดไต่สวน'; }, ico: 'calendar', render: tabSummons, doc: 'summons', status: () => (S.c.docs.summons === false ? 'off' : S.c.type === 'civil' || S.c.hearing.date ? 'ok' : 'todo') },
   ] },
   { group: 'เพิ่มเติม', items: [
     { key: 'motions', label: 'คำร้อง/คำแถลง', ico: 'file', render: tabMotions, doc: 'motions', count: () => S.c.motions.length },

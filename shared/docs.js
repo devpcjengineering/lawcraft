@@ -7,7 +7,7 @@ import {
 } from './thai.js';
 import {
   indexLaw, plaintiffs, defendants, partyLabel, partyName, groupName, cleanRoleNo, withRoleNo, roleTakesNo, roleWord, singleSided, chargeSectionsText, chargeNamesText,
-  resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf,
+  resolveRuns, runsToText, chargeItem, reservedValue, tailFacts, serviceFeeInfo, officerFeeOf, partyDeliver,
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice, ITEM_LINE_RE, textToItems,
 } from './model.js';
@@ -551,7 +551,7 @@ function prayerDoc(c, idx) {
   }
   blocks.push(p([...nRuns('prayer.copies', c.copies)], { indent: 1.5, justify: true }));
   blocks.push({ ...sigBlock(plaintiffSigs(c)), grp: 'sign' }); // กลุ่มเดียวกับช่องผู้เรียง → เส้นลงชื่อ 2 จุดเริ่มตรงกัน
-  if (civil) blocks.push({ t: 'flip' }); // คำขอท้ายคำฟ้องอาญาไม่พิมพ์ “(พลิก)”
+  // คำขอท้ายคำฟ้อง (แพ่ง/อาญา) ไม่พิมพ์ “(พลิก)” — ช่องผู้เรียงอยู่แผ่นเดียวกัน ไม่ได้พลิกไปด้านหลัง
   blocks.push(...authorLine(c, 'คำฟ้อง'));
   return { id: 'prayer', title: civil ? 'คำขอท้ายคำฟ้อง (แพ่ง)' : 'คำขอท้ายคำฟ้อง (อาญา)', blocks };
 }
@@ -1052,10 +1052,10 @@ const idDigits = (v) => toArabicDigits(v || '').replace(/\D/g, '').slice(0, 13);
 function mandateAddrBlocks(h = {}) {
   const a = h.address || {};
   return [
-    slotRow([['อยู่บ้านเลขที่', a.no, 18], ['หมู่ที่', a.moo, 8], ['ถนน', a.road, 34]]),
-    slotRow([['ตรอก/ซอย', a.soi, 28], ['ตำบล/แขวง', a.sub, 32]]),
-    slotRow([['อำเภอ/เขต', a.district, 22], ['จังหวัด', a.province, 22], ['รหัสไปรษณีย์', a.zip, 12]]),
-    slotRow([['โทรศัพท์', h.phone, 18], ['โทรสาร', h.fax, 16], ['ไปรษณีย์อิเล็กทรอนิกส์', h.email, 20]]),
+    slotRow([['อยู่บ้านเลขที่', a.no, 18], ['หมู่ที่', a.moo, 8], ['ถนน', a.road, 34]], { loose: true }),
+    slotRow([['ตรอก/ซอย', a.soi, 28], ['ตำบล/แขวง', a.sub, 32]], { loose: true }),
+    slotRow([['อำเภอ/เขต', a.district, 22], ['จังหวัด', a.province, 22], ['รหัสไปรษณีย์', a.zip, 12]], { loose: true }),
+    slotRow([['โทรศัพท์', h.phone, 18], ['โทรสาร', h.fax, 16], ['ไปรษณีย์อิเล็กทรอนิกส์', h.email, 20]], { loose: true }),
   ];
 }
 
@@ -1076,16 +1076,16 @@ function mandateDoc(c) {
       courtBlock({ ...c, date: {} }, undefined, m.date),
       betweenBlock(c),
       // ตามแบบ: ข้าพเจ้า …… / เลขประจำตัวประชาชน ⬜-⬜⬜⬜⬜-… / ขอมอบฉันทะให้ …… / เลขบัตร / ที่อยู่ ๔ บรรทัด
-      slotRow([['ข้าพเจ้า', g.name ? `${g.name} ${g.status}` : '', 72]], { indent: 1.5 }),
-      { t: 'idrow', value: idDigits(g.idCard) },
-      slotRow([['ขอมอบฉันทะให้', hName, 70]]),
-      { t: 'idrow', value: idDigits(h.idCard) },
+      slotRow([['ข้าพเจ้า', g.name ? `${g.name} ${g.status}` : '', 72]], { indent: 1.5, loose: true }),
+      { t: 'idrow', value: idDigits(g.idCard), loose: true },
+      slotRow([['ขอมอบฉันทะให้', hName, 70]], { loose: true }),
+      { t: 'idrow', value: idDigits(h.idCard), loose: true },
       ...mandateAddrBlocks(h),
       p([t('ทำการแทน โดยข้าพเจ้ายอมรับผิดชอบในการที่ผู้รับมอบฉันทะของข้าพเจ้าได้ทำการไปนั้นทุกประการ ในกิจการดังที่จะกล่าวต่อไปนี้')], { indent: 0, justify: true }),
       // กิจการที่มอบ: ติ๊กไว้ = พิมพ์บนเส้นจุด ; ไม่ติ๊ก = เส้นจุดว่าง ๓ บรรทัดให้เขียนเอง
       ...(acts || extra
         ? [p([val([acts, extra].filter(Boolean).join(' ') + ' ในคดีนี้')], { indent: 0, justify: true })]
-        : [{ t: 'lines', n: 3 }]),
+        : [{ t: 'lines', n: 3, loose: true }]),
       sigBlock([
         { label: 'ผู้มอบฉันทะ', name: g.name ? `(${g.name})` : '' },
         { label: 'ผู้รับมอบฉันทะ', name: hName ? `(${hName})` : '' },
@@ -1112,8 +1112,9 @@ function writMarks(src, at = '') {
   return kind || serve ? [{ t: 'marks', kind, serve, at }] : [];
 }
 
-/** หมายนัดไต่สวนมูลฟ้อง — จำเลยหลายคนออกแยกเป็นฉบับต่อคน (target = จำเลยที่รับหมาย) */
+/** หมายนัดไต่สวนมูลฟ้อง (อาญา) / หมายเรียกและสำเนาคำฟ้อง (แพ่ง) — จำเลยหลายคนออกแยกเป็นฉบับต่อคน (target = จำเลยที่รับหมาย) */
 function summonsDoc(c, idx, data = {}, target = null) {
+  if (c.type === 'civil') return civilSummonsDoc(c, data, target);
   const df = defendants(c);
   const multi = df.length > 1 && !!target;
   const h = c.hearing || {};
@@ -1145,6 +1146,44 @@ function summonsDoc(c, idx, data = {}, target = null) {
       ...writMarks(h, 'sig'),
       sigBlock([{ label: 'ผู้รับหมาย', name: '' }, { label: 'ผู้ส่งหมาย', name: '' }], true),
       p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('summons.note'))], { indent: 0, small: true, fit: true }),
+    ],
+  };
+}
+
+/** หมายเรียกและสำเนาคำฟ้อง (คดีแพ่ง แบบ ๑๙) — ให้จำเลยยื่นคำให้การภายใน ๑๕ วัน ; ระบุวิธีส่ง (ไปรษณีย์อิเล็กทรอนิกส์ = พิมพ์อีเมลผู้รับหมาย) */
+function civilSummonsDoc(c, data = {}, target = null) {
+  const df = defendants(c);
+  const multi = df.length > 1 && !!target;
+  const h = hearingParts(c);
+  const d0 = target || df[0];
+  const phone = (data.courtPhones || {})[c.court] || '';
+  const dName = multi ? partyName(d0) : groupName(c, 'defendant'), allD = groupName(c, 'defendant'), pName = groupName(c, 'plaintiff');
+  const dWord = multi ? partyLabel(c, d0) : (df.length > 1 ? 'จำเลยทั้งหมด' : 'จำเลย');
+  const byEmail = d0 && partyDeliver(c, d0) === 'email', mail = String(d0?.email || '').trim();
+  return {
+    id: multi ? `summons-${d0.id}` : 'summons',
+    fitFront: true,
+    title: multi ? `หมายเรียกและสำเนาคำฟ้อง – ${partyLabel(c, d0)} ${partyName(d0)}` : 'หมายเรียกและสำเนาคำฟ้อง (ร่าง)',
+    blocks: [
+      top(c, '๑๙', 'หมายเรียก\nและสำเนาคำฟ้อง', { courtUse: true }),
+      ...writMarks(c.hearing || {}),
+      { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
+      courtBlock(c, undefined, ownDate(c, 'summons')),
+      betweenBlock(c),
+      p([t('หมายถึง '), val(dName), t(' ' + dWord)], { indent: 0 }),
+      p(d0 ? fields([...addrPairs(d0.address), ['โทรศัพท์', d0.phone]], ' ', true) : [dots(40)], { indent: 0, fit: true }),
+      ...(byEmail ? [p([t('ส่งทางไปรษณีย์อิเล็กทรอนิกส์ '), mail ? val(mail) : dots(30)], { indent: 0 })] : []),
+      p([t(ft('summons.civil.body')), ...(h.hd ? [t(' และศาลนัดพิจารณา'), ...whenRuns(h.hd, h.time, 10)] : [])], { indent: 1.5, justify: true }),
+      p([t('เพราะฉะนั้น จึงแจ้งมาเพื่อทราบ')], { indent: 1.5 }),
+      sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
+      p([t('ศาล '), val(courtShort(c.court))], { indent: 0 }),
+      p([t('โทรศัพท์ '), phone ? val(phone) : dots(14)], { indent: 0 }),
+      { t: 'rule' },
+      { t: 'center', text: 'ใบรับหมายเรียกและสำเนาคำฟ้อง', u: true, b: false },
+      p([t(BLANK_DATE + ' ข้าพเจ้า '), val(dName), t(' ได้รับหมายเรียกและสำเนาคำฟ้องของศาล'), val(courtShort(c.court)), t(' ในคดีระหว่าง '), val(pName), t(' โจทก์ '), val(allD), t(' จำเลย ไว้แล้ว')], { indent: 1.5, justify: true }),
+      ...writMarks(c.hearing || {}, 'sig'),
+      sigBlock([{ label: 'ผู้รับหมาย', name: '' }, { label: 'ผู้ส่งหมาย', name: '' }], true),
+      p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('summons.civil.note'))], { indent: 0, small: true, fit: true }),
     ],
   };
 }
@@ -1475,7 +1514,7 @@ export function serviceMotionText(c, data) {
     const dom = df.length > 1
       ? df.map((d) => `${partyLabel(c, d)}มีภูมิลำเนาอยู่${addressText(d.address, isBkk(d.address.province)) || '…'}`).join(' ')
       : `${dfWord}มีภูมิลำเนาอยู่${addr ? addr + ' ' : ''}`;
-    out.push(`${dom.trim()} ซึ่งอยู่นอกเขตอำนาจของศาลนี้ โจทก์จึงขอให้ศาลอนุญาตให้ส่งสำเนาคำฟ้องและหมายแจ้งวันนัดไต่สวนมูลฟ้องไปยัง${svc.court || 'ศาลที่มีเขตอำนาจ'} เพื่อจัดการส่งให้แก่${dfWord} ณ ภูมิลำเนาดังกล่าว`);
+    out.push(`${dom.trim()} ซึ่งอยู่นอกเขตอำนาจของศาลนี้ โจทก์จึงขอให้ศาลอนุญาตให้ส่ง${crim ? 'สำเนาคำฟ้องและหมายแจ้งวันนัดไต่สวนมูลฟ้อง' : 'หมายเรียกและสำเนาคำฟ้อง'}ไปยัง${svc.court || 'ศาลที่มีเขตอำนาจ'} เพื่อจัดการส่งให้แก่${dfWord} ณ ภูมิลำเนาดังกล่าว`);
   }
   if (mode.includes('post')) {
     const fi = serviceFeeInfo(c);
@@ -1485,7 +1524,7 @@ export function serviceMotionText(c, data) {
     // ไปรษณีย์/ส่งเอง ขอปิดหมายไม่ได้ — ต้องมีผู้ลงลายมือชื่อรับหมาย
     const who = (rows) => (fi.multi ? ` ให้แก่${rows.map((r) => (r.party ? partyLabel(c, r.party) : '')).filter(Boolean).join(' ')}` : '');
     const rowsOf = (m) => fi.per.filter((r) => r.method === m);
-    const ems = rowsOf('ems'), officer = rowsOf('officer'), self = rowsOf('self');
+    const ems = rowsOf('ems'), officer = rowsOf('officer'), self = rowsOf('self'), email = rowsOf('email');
     if (ems.length) {
       const feePhrase = ems.length > 1 ? `อัตราค่านำหมายรวม ${money(ems.length * fi.unit)} บาท (คนละ ${money(fi.unit)} บาท จำนวน ${ems.length} คน)` : `อัตราค่านำหมาย ${money(fi.unit)} บาท`;
       out.push(`โจทก์ขอให้ศาลส่งสำเนาคำฟ้องและหมายทางไปรษณีย์ตอบรับด่วนพิเศษ${who(ems)} มี${feePhrase} โดยต้องมีผู้ลงลายมือชื่อรับหมายไว้เป็นหลักฐาน โจทก์จะเป็นผู้ชำระแก่ศาลตามระเบียบต่อไป`);
@@ -1499,6 +1538,13 @@ export function serviceMotionText(c, data) {
     }
     if (self.length) {
       out.push(`โจทก์ขอรับหมายและสำเนาคำฟ้องไปส่งเอง${who(self)} โดยต้องมีผู้ลงลายมือชื่อรับหมายไว้ และโจทก์จะนำหางหมายที่มีผู้รับลงชื่อแล้วส่งคืนต่อศาลภายในกำหนด (ไม่มีค่านำหมายในส่วนนี้)`);
+    }
+    if (email.length) {
+      // ป.วิ.พ. มาตรา 73 ทวิ: ส่งคำคู่ความ/เอกสารทางไปรษณีย์อิเล็กทรอนิกส์ตามข้อกำหนดของประธานศาลฎีกา
+      const addrOf = (r) => String(r.party?.email || '').trim() || '................................';
+      const list = email.length > 1 ? email.map((r) => `${partyLabel(c, r.party)} ${addrOf(r)}`).join(' ') : addrOf(email[0]);
+      const what = crim ? 'สำเนาคำฟ้องและหมาย' : 'หมายเรียกและสำเนาคำฟ้อง';
+      out.push(`โจทก์ขอให้ศาลส่ง${what}${who(email)}ทางไปรษณีย์อิเล็กทรอนิกส์ ณ ที่อยู่ไปรษณีย์อิเล็กทรอนิกส์ ${list} ตามประมวลกฎหมายวิธีพิจารณาความแพ่ง มาตรา 73 ทวิ${crim ? ' ประกอบประมวลกฎหมายวิธีพิจารณาความอาญา มาตรา 15' : ''} และข้อกำหนดของประธานศาลฎีกาที่เกี่ยวข้อง (ไม่มีค่านำหมายในส่วนนี้) หากส่งทางไปรษณีย์อิเล็กทรอนิกส์ไม่ได้ โจทก์จะแถลงขอให้ส่งโดยวิธีอื่นต่อไป`);
     }
   }
   return out.join('\n\n');
@@ -1519,7 +1565,7 @@ export const DOC_TYPES = [
   { key: 'attorney', label: 'ใบแต่งทนายความ (แบบ ๙)' },
   { key: 'proxy', label: 'ใบมอบอำนาจ (แบบ ๑๐)' },
   { key: 'mandate', label: 'ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน)' },
-  { key: 'summons', label: 'ร่างหมายนัดไต่สวนมูลฟ้อง (แบบ ๑๙ ตรี)' },
+  { key: 'summons', label: 'ร่างหมายนัดไต่สวนมูลฟ้อง (แบบ ๑๙ ตรี) · คดีแพ่ง: หมายเรียกและสำเนาคำฟ้อง (แบบ ๑๙)' },
   { key: 'answer', label: 'คำให้การจำเลย (แบบ ๑๑)' },
   { key: 'settlement', label: 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)' },
   { key: 'appeal', label: 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)' },
@@ -1692,7 +1738,7 @@ export function buildDocuments(c, data, only) {
   if (only ? only.includes('witnessRequest') : c.docs.witnessRequest !== false) { const wr = witnessRequestDoc(c, idx); if (wr) docs.push(wr); }
   // หมายเรียกพยาน: เปิดโดยปริยายเมื่อมีพยานที่ต้องเรียก (ปิดได้ด้วย docs.witnessSummons = false)
   if (only ? only.includes('witnessSummons') : c.docs.witnessSummons !== false) witnessSummonsPlan(c, !!only).forEach((g) => docs.push(witnessSummonsDoc(c, data, g)));
-  if (want('summons') && c.type === 'criminal') {
+  if (want('summons')) {
     const df = defendants(c);
     if (df.length > 1) df.forEach((d) => docs.push(summonsDoc(c, idx, data, d)));
     else docs.push(summonsDoc(c, idx, data));
