@@ -1113,19 +1113,25 @@ function witnessSummonsPanel() {
   const c = S.c, on = c.docs.witnessSummons !== false, plan = witnessSummonsPlan(c);
   const civil = c.type === 'civil';
   const formName = (g) => (g.kind === 'person' ? 'แบบ ๑๖ หมายเรียกพยานบุคคล' : civil ? 'แบบ ๑๘ คำสั่งเรียกพยานเอกสาร/วัตถุ (คดีแพ่ง)' : 'แบบ ๑๗ หมายเรียกพยานเอกสาร/วัตถุ (คดีอาญา)');
+  const E = () => ({ d: '', m: '', y: '' });
+  const dates = (g) => {
+    const o = ((c.wsDates ||= {})[g.id] ||= {}); o.date ||= E(); if (g.kind !== 'person') o.due ||= E();
+    const p = `wsDates.${g.id}`;
+    return `<div class="ws-dates">${dateFields(p + '.date', 'วันที่ในหมายฉบับนี้', { cls: 'ws-f', fallback: ['docDates.witnessSummons', 'date'] })}${g.kind !== 'person' ? dateFields(p + '.due', 'วันที่ให้ส่งหลักฐาน (“ก่อนวันที่ …”)', { cls: 'ws-f', fallback: ['docDates.witnessSummonsDue'], hint: 'ไม่กรอก = ใช้วันนัดพิจารณาของคดี (ไม่มีวันนัด = เว้นว่างให้เขียนเติม)' }) : ''}</div>`;
+  };
   const row = (g) => {
     const lack = g.rows.some((r) => witLacksAddr(r.w));
-    return `<li><span class="st-ico ${lack ? 'todo' : 'ok'}" aria-hidden="true">${lack ? icon('alert', { size: 15 }) : icon('check', { size: 15 })}</span>
+    return `<li class="ws-li"><span class="st-ico ${lack ? 'todo' : 'ok'}" aria-hidden="true">${lack ? icon('alert', { size: 15 }) : icon('check', { size: 15 })}</span>
       <span class="r-main">${esc(toThaiDigits(g.title))}<span class="r-note">${esc(formName(g))}${g.rows.length > 1 ? ` · รวม ${g.rows.length} รายการของผู้ครอบครองรายเดียวกัน` : ''}${lack ? ' · ยังไม่ระบุที่อยู่ (จะเว้นว่างให้เขียนเติม)' : ''}</span></span>
-      <span class="r-act"><label class="chk sw ws-filed" title="ยื่นแล้ว = ในหน้าออกเอกสารยังเห็นและเปิดดูได้ แต่ไม่ติ๊กรวมไฟล์ให้เอง"><input type="checkbox" role="switch" data-onchange="toggleDocFiled" data-id="${esc(g.id)}"${c.filedDocs?.[g.id] ? ' checked' : ''}><span>ยื่นศาลแล้ว</span></label><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(g.id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></span></li>`;
+      <span class="r-act"><label class="chk sw ws-filed" title="ยื่นแล้ว = ในหน้าออกเอกสารยังเห็นและเปิดดูได้ แต่ไม่ติ๊กรวมไฟล์ให้เอง"><input type="checkbox" role="switch" data-onchange="toggleDocFiled" data-id="${esc(g.id)}"${c.filedDocs?.[g.id] ? ' checked' : ''}><span>ยื่นศาลแล้ว</span></label><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(g.id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button></span>${on ? dates(g) : ''}</li>`;
   };
   return `<div class="panel wit-panel">
     <h3>${icon('send', { size: 18 })}<span class="h-t">ระบบสร้างหมายเรียกให้อัตโนมัติ: ${on ? plan.length : 0} ฉบับ</span><span class="grow"></span>${check('สร้างหมายเรียกพยานอัตโนมัติ', 'docs.witnessSummons', { sw: true, rerender: true })}</h3>
     <p class="hint">ระบบสร้างให้ฉบับละพยาน (พยานบุคคล = แบบ ๑๖ · เอกสาร/วัตถุ = ${civil ? 'แบบ ๑๘' : 'แบบ ๑๗'} ผู้ครอบครองรายเดียวกันรวมเป็นฉบับเดียว) ดึงศาล คู่ความ ทนายความ และวัน-เวลานัดมาเติมเอง · ถ้า${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}นำพยานมาเอง พิมพ์ “นำ” ในหมายเหตุของรายนั้น (หรือปิดสวิตช์ “ขอให้ศาลออกหมายเรียก”) — ระบบอ้างอิงหมายเหตุเป็นหลัก สวิตช์กับหมายเหตุจะตรงกันให้เอง</p>
-    ${on && plan.length ? `<div class="grid">${docDateField('witnessSummons', 'วันที่ในหมายเรียกพยาน')}</div>` : ''}
+    ${on && plan.length ? `<p class="hint">วันที่ในหมายและวันที่ให้ส่งหลักฐานกรอกแยกในแต่ละฉบับด้านล่าง — ไม่กรอก = ใช้วันที่ตั้งต้นของคดี</p>` : ''}
     ${on && plan.length && c.counsel?.enabled ? `<div class="wit-opt">${check('ไม่ใส่ชื่อทนายความในหมายเรียกพยาน (เว้นช่อง “โดย … ทนายความ …” ว่างไว้)', 'options.wsumNoCounsel', { sw: true })}</div>` : ''}
     ${!on ? `<p class="hint wit-off">ปิดอยู่ — ไม่สร้างหมายเรียกพยานในชุดเอกสาร</p>`
-    : plan.length ? `${plan.some((g) => g.kind !== 'person') ? `<div class="grid">${dateFields('docDates.witnessSummonsDue', 'วันที่ให้ส่งหลักฐาน (“ก่อนวันที่ …” ในหมายเรียกพยานเอกสาร/วัตถุ)', { cls: 's12', hint: 'ไม่กรอก = ใช้วันนัดพิจารณาของคดี · ถ้าคดียังไม่มีวันนัด ช่องในหมายจะเว้นว่างให้เขียนเติม' })}</div>` : ''}<ul class="rows">${plan.map(row).join('')}</ul>` : `<p class="hint wit-off">ยังไม่มีพยานที่ต้องออกหมายเรียก — เพิ่มพยานบุคคล เอกสาร หรือวัตถุด้านล่าง (ต้องระบุชื่อ/รายการก่อน)</p>`}
+    : plan.length ? `<ul class="rows">${plan.map(row).join('')}</ul>` : `<p class="hint wit-off">ยังไม่มีพยานที่ต้องออกหมายเรียก — เพิ่มพยานบุคคล เอกสาร หรือวัตถุด้านล่าง (ต้องระบุชื่อ/รายการก่อน)</p>`}
   </div>`;
 }
 

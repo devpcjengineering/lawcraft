@@ -145,6 +145,9 @@ export const filingDate = (c) => docDate(c, c?.fileDate);
 /** วันที่ของเอกสารรายฉบับ (c.docDates[key]: บัญชีพยาน หมายนัด หมายเรียก คำให้การ อุทธรณ์ ฯลฯ) — ว่าง = ใช้วันที่ยื่นเอกสาร */
 export const DOC_DATE_KEYS = ['witness', 'witnessExtra', 'summons', 'witnessSummons', 'answer', 'appeal', 'settlement', 'proxy'];
 const ownDate = (c, key) => c?.docDates?.[key];
+const filled = (o) => (o && ['d', 'm', 'y'].some((k) => String(o[k] ?? '').trim() !== '') ? o : null);
+/** วันที่ของหมายเรียกพยานฉบับหนึ่ง (c.wsDates[id].date / .due) — ว่าง = ค่ารวมเดิมของคดี (docDates.witnessSummons / witnessSummonsDue) */
+export const wsDateOf = (c, id, k) => filled(c?.wsDates?.[id]?.[k]) || (k === 'due' ? c?.docDates?.witnessSummonsDue : ownDate(c, 'witnessSummons'));
 /** วันที่ของคำร้องฉบับหนึ่ง: ของฉบับนั้น → วันที่คำร้องของคดี → วันที่ยื่นเอกสาร */
 export const motionDateOf = (c, m) => docDate({ date: docDate(c, c?.motionDate) }, m?.date);
 
@@ -1209,7 +1212,7 @@ function witnessSummonsDoc(c, data, g) {
     top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : crim ? 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)' : 'คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีแพ่ง)', { courtUse: true }),
     ...writMarks(w0),
     { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
-    courtBlock(c, undefined, ownDate(c, 'witnessSummons')),
+    courtBlock(c, undefined, wsDateOf(c, g.id, 'date')),
     betweenBlock(c),
   ];
   if (person) {
@@ -1255,7 +1258,7 @@ function witnessSummonsDoc(c, data, g) {
   const s = (x) => String(x ?? '').trim();
   const a = witnessAddr(w0), cn = c.counsel, side = filerAll(c), hasCn = cn?.enabled && (cn.first || cn.last) && !c.options?.wsumNoCounsel;
   const who = [holderName, holderPos].filter(Boolean).join(' ');
-  const due = c.docDates?.witnessSummonsDue || {}; // วันที่ให้ส่งหลักฐานที่ผู้ใช้กรอก (ว่างทั้งชุด = ใช้วันนัดพิจารณา)
+  const due = wsDateOf(c, g.id, 'due') || {}; // วันที่ให้ส่งหลักฐานของหมายฉบับนี้ (ว่าง = ใช้วันนัดพิจารณา)
   const hasDue = ['d', 'm', 'y'].some((k) => String(due[k] ?? '').trim() !== '');
   const hp = hasDue ? { d: String(due.d ?? '').trim(), m: THAI_MONTHS[+due.m - 1] || '', y: String(due.y ?? '').trim() } : /^\d{4}-\d{2}-\d{2}/.test(c.hearing?.date || '') ? { d: String(+c.hearing.date.slice(8, 10)), m: THAI_MONTHS[+c.hearing.date.slice(5, 7) - 1] || '', y: String(+c.hearing.date.slice(0, 4) + 543) } : { d: '', m: '', y: '' };
   const addrRows = legacyOnly

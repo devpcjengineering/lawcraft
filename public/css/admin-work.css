@@ -824,3 +824,11 @@ label.f:has(> select + .role-no) > select { min-width: 0; }
 .docrow-st { flex: 0 0 72px; display: flex; justify-content: center; }
 .docrow-st .pill { white-space: nowrap; }
 @media (min-width: 761px) { .steps .nav-item .nav-count { padding: 0 5px; min-width: 0; font-size: 12px; } .steps .nav-item:has(.nav-count) { gap: 6px; } }
+
+/* หมายเรียกพยาน: วันที่ในหมาย + วันที่ให้ส่งหลักฐาน แยกรายฉบับ (ใต้ชื่อหมาย) */
+.wit-panel .rows > li.ws-li { flex-wrap: wrap; }
+.wit-panel .ws-dates { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding-left: 36px; margin-top: 4px; }
+.wit-panel .ws-dates > .f { margin: 0; }
+@media (max-width: 760px) {
+  .main .wit-panel .rows > li.ws-li > .ws-dates { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+}
