@@ -296,7 +296,10 @@ for (const type of ['criminal', 'civil']) {
   const firstThree = ws.slice(0, 3);
   assert.equal(firstThree.length, 3, 'ตารางหัวมี 3 คอลัมน์');
   assert.equal(firstThree[0] + firstThree[1] + firstThree[2], 5000, 'ความกว้างรวม 100% (docx pct = /50)');
-  assert.equal(firstThree[0], firstThree[2], 'คอลัมน์ซ้ายกับขวากว้างเท่ากัน ให้ครุฑอยู่กึ่งกลาง');
+  // ตำแหน่งครุฑ (มม. จากขอบกระดาษ) = ขอบซ้าย 25 + คอลัมน์ซ้าย + ระยะลอยในคอลัมน์กลาง + ครึ่งความกว้างตรา → ต้องอยู่กลาง A4 (105)
+  const emX = 25 + 167 * firstThree[0] / 5000 + (+/<wp:positionH[^>]*><wp:posOffset>(-?\d+)/.exec(xml)[1]) / 36000 + 27 / 2;
+  assert.ok(Math.abs(emX - 105) < 0.2, `ครุฑอยู่กึ่งกลางหน้า (${emX})`);
+  assert.ok(xml.includes('<w:cs/>'), 'ระบุเป็นอักษรไทย ให้ Word ตัดบรรทัดระหว่างคำเหมือน PDF');
   const redAt = xml.indexOf('คดีหมายเลขแดง');
   assert.ok(redAt > 0, 'มีคดีหมายเลขแดง');
   assert.ok(xml.includes('คดีหมายเลขแดงที่'), 'ป้ายแดงในหัวแบบเป็นคดีหมายเลขแดงที่ ให้คู่กับคดีหมายเลขดำที่');
