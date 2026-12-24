@@ -20,6 +20,12 @@ export function newParty(role = 'plaintiff') {
  *  ผู้เรียงและเขียนหรือพิมพ์ท้ายอุทธรณ์ = ทนายความ หรือ c.author (ช่องเดียว คนเดียวกัน — ไม่มีช่องผู้พิมพ์แยก) */
 export const newAppeal = () => ({ partyIds: [], against: 'คำพิพากษา', decisionDate: '', readDate: '', toCourt: '', text: '', copies: '', templateId: '', chargeText: '', amount: { baht: '', satang: '' } });
 
+/** หมายอายัดชั่วคราว (ถึงธนาคาร) หนึ่งฉบับ — ชื่อบัญชี/จำนวนเงินเติมจากจำเลยคนแรกและทุนทรัพย์ของคดีให้ก่อน (แก้ได้) */
+export function newFreeze(c = null) {
+  const d = c ? defendants(c)[0] : null, sat = String(c?.amount?.satang ?? '').trim(), baht = String(c?.amount?.baht ?? '').trim();
+  return { id: uid(), bank: '', accNo: '', accName: d ? partyName(d) : '', amount: baht ? baht + (sat ? '.' + sat.padStart(2, '0') : '') : '', what: '', days: '15', date: { d: '', m: '', y: '' } };
+}
+
 export function newCase(type = 'criminal') {
   return {
     id: uid(), title: '', type, side: 'plaintiff', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
@@ -60,11 +66,12 @@ export function newCase(type = 'criminal') {
     proxy: { holder: newParty('proxy'), purpose: '' },
     mandate: newMandate(),                        // ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน) — ผู้มอบ: grantor '' = อัตโนมัติ (มีทนาย = ทนายความ ไม่มี = คู่ความคนแรกฝั่งที่ยื่น)
     hearing: { date: '', time: '' },
+    freezes: [],                                  // หมายอายัดชั่วคราว (ถึงธนาคาร) คดีแพ่ง: [newFreeze()] — ฉบับละบัญชี
     answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, // คำให้การจำเลย (แบบ ๑๑) — typistRole ว่าง = อัตโนมัติ (มีทนาย=ทนายความ)
     settlement: { templateId: '', subject: '', clauses: [] },            // สัญญาประนีประนอมยอมความ (แบบ ๒๙)
     appeal: newAppeal(),                                                 // อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓) — ผู้อุทธรณ์ = คู่ความฝั่งที่เปิดอยู่
     author: '',                                                          // ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายเอกสารเมื่อไม่มีทนายความ (ว่าง = โจทก์/จำเลยคนแรกของฝั่งที่ยื่น)
-    docs: { complaint: true, prayer: true, attachment: true, complaintAmend: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
+    docs: { complaint: true, prayer: true, attachment: true, complaintAmend: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, freeze: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
     docOrder: [],                                 // ลำดับชนิดเอกสารในชุดที่ผู้ใช้จัดเอง (คีย์ใน DOC_ORDER) — ว่าง = ลำดับมาตรฐานตามชั้น (ดู docs.js docOrderKeys)
     docItemOrder: [],                             // ลำดับฉบับในชุด (id จาก buildDocuments) — ว่าง = ตามชนิดใน docOrder
     options: { thaiDigits: true, autoFill: true, selfWitness: true, duplex: true },   // duplex: เติมแผ่นเปล่าท้ายเอกสารหน้าคี่เมื่อพิมพ์/ออก PDF ทั้งชุด (พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่)
@@ -91,7 +98,7 @@ export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');
 /** ชุดเอกสารเริ่มต้นของฝั่งจำเลย: บัญชีพยานจำเลย · คำร้อง/คำแถลง · หมายเรียกพยาน · คำให้การ (ไม่มีคำฟ้อง/คำขอท้ายฟ้อง/หมายนัดไต่สวน) */
-const DEF_DOCS = { complaint: false, prayer: false, attachment: false, complaintAmend: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false };
+const DEF_DOCS = { complaint: false, prayer: false, attachment: false, complaintAmend: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, freeze: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false };
 
 /** ข้อมูลฝั่งจำเลยเริ่มต้น: คัดชื่อโจทก์/จำเลย ศาล เลขคดีดำ จากฝั่งโจทก์มาให้ก่อน (แก้ได้) ; วันที่รับฟ้องว่างไว้ให้กรอก */
 export function defaultDefendantSlots(c) {

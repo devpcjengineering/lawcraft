@@ -23,7 +23,7 @@ export const available = () => !!ctx?.backend()?.canShare && !!S.c;
 export const filedOf = (id) => {
   id = String(id);
   if (id.startsWith('motion-')) return (S.c?.motions || []).find((m) => m.filed && `motion-${m.id}` === id) || null;
-  return S.c?.filedDocs?.[id] ? { kind: id.startsWith('witnessSummons-') ? 'หมายเรียกพยาน' : 'เอกสาร' } : null;
+  return S.c?.filedDocs?.[id] ? { kind: id.startsWith('witnessSummons-') ? 'หมายเรียกพยาน' : id.startsWith('freeze-') ? 'หมายอายัด' : 'เอกสาร' } : null;
 };
 // ค่าเริ่มต้น = รวมทุกฉบับ ยกเว้นคำร้องที่ยื่นแล้ว (ติ๊กเองได้ — ระบบเตือนว่ายื่นแล้ว) · skip = ฉบับที่เอาออก · force = ฉบับยื่นแล้วที่ติ๊กเพิ่มเอง
 export const isPicked = (id) => {

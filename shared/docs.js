@@ -1340,6 +1340,36 @@ function witnessSummonsDoc(c, data, g) {
   return { id: g.id, title: g.title, fitFront: true, blocks };
 }
 
+/** จำนวนเงินที่พิมพ์ในหมายอายัด: 8200 → 8,200.00 ; อ่านเป็นตัวเลขไม่ได้ = พิมพ์ตามที่กรอก */
+export function freezeAmountText(v) {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  const n = toNum(s.replace(/บาท/g, '').trim());
+  return Number.isFinite(n) && n > 0 ? n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : s;
+}
+
+/** หมายอายัดชั่วคราว (ถึงธนาคาร) — คดีแพ่ง ฉบับละบัญชี ; ไม่พิมพ์ชื่อผู้พิพากษาและตราศาล (เว้นที่ลงลายมือชื่อไว้ให้ศาล) */
+function freezeDoc(c, f, id) {
+  const s = (x) => String(x ?? '').trim(), bank0 = s(f.bank), bank = bank0 && !/ธนาคาร|bank/i.test(bank0) ? `ธนาคาร ${bank0}` : bank0, what = s(f.what);
+  return {
+    id, fitFront: true,
+    title: `หมายอายัดชั่วคราว (ถึงธนาคาร)${bank ? ` – ${bank}` : ''}${s(f.accNo) ? ` บัญชี ${s(f.accNo)}` : ''}`,
+    blocks: [
+      top(c, '', 'หมายอายัด\nชั่วคราว\n(ถึงธนาคาร)', { courtUse: true }),
+      { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
+      courtBlock(c, undefined, f.date),
+      betweenBlock(c),
+      p([t('หมายถึง '), bank ? val(bank) : dots(40)], { indent: 0 }),
+      ...tplParas(ft('freeze.body'), {
+        applicant: [val(groupName(c, 'plaintiff')) || dots(24), t(' โจทก์')], bank, acc: s(f.accNo), name: s(f.accName), amount: freezeAmountText(f.amount),
+        what: what ? [t(' '), val(what)] : [],
+      }),
+      ...tplParas(ft('freeze.order'), { days: s(f.days) }),
+      sigBlock([{ label: 'ผู้พิพากษา', name: '' }]),
+    ],
+  };
+}
+
 /** คำให้การจำเลย (แบบ ๑๑) */
 function answerDoc(c, idx) {
   const df = defendants(c);
@@ -1566,6 +1596,7 @@ export const DOC_TYPES = [
   { key: 'proxy', label: 'ใบมอบอำนาจ (แบบ ๑๐)' },
   { key: 'mandate', label: 'ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน)' },
   { key: 'summons', label: 'ร่างหมายนัดไต่สวนมูลฟ้อง (แบบ ๑๙ ตรี) · คดีแพ่ง: หมายเรียกและสำเนาคำฟ้อง (แบบ ๑๙)' },
+  { key: 'freeze', label: 'หมายอายัดชั่วคราว (ถึงธนาคาร) — คดีแพ่ง ฉบับละบัญชี ตามที่กรอกในหน้าหมายอายัด' },
   { key: 'answer', label: 'คำให้การจำเลย (แบบ ๑๑)' },
   { key: 'settlement', label: 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)' },
   { key: 'appeal', label: 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)' },
@@ -1608,10 +1639,10 @@ export const isPostFilingDoc =(d) => /^(witnessSummons-|motion-|complaintAmend-)
  * เอกสารชนิดเดียวกันคงลำดับเดิม (เช่น คำร้องหลายฉบับ)
  * ชั้น 'pre' / 'trial' ใช้จัดกลุ่มในเมนูและหน้าออกเอกสาร ไม่สลับลำดับมาตรฐานในชุดอีกต่อไป (คดีที่ฟ้องแล้วก็ใช้ลำดับเดียวกัน)
  */
-export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'witness', 'witnessExtra', 'summons', 'service',
+export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'witness', 'witnessExtra', 'summons', 'freeze', 'service',
   'attorney', 'proxy', 'mandate', 'witnessRequest', 'witnessSummons', 'motions', 'complaintAmend', 'answer', 'settlement', 'appeal'];
 export const DOC_STAGE = {
-  complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', attorney: 'pre', proxy: 'pre', mandate: 'pre',
+  complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', freeze: 'pre', attorney: 'pre', proxy: 'pre', mandate: 'pre',
   motions: 'trial', complaintAmend: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial',
 };
 /** id เอกสาร (หรือ object เอกสาร) → คีย์ชนิดเอกสาร : 'motion-x' → 'motions' · 'witnessSummons-p-…' → 'witnessSummons' · 'summons-<id>' → 'summons' · 'appeal-tail' → 'appeal' */
@@ -1622,6 +1653,7 @@ export function docKey(idOrDoc) {
   if (id.startsWith('appeal-')) return 'appeal';
   if (id.startsWith('witnessSummons-')) return 'witnessSummons';
   if (id.startsWith('summons-')) return 'summons';
+  if (id.startsWith('freeze-')) return 'freeze';
   if (id.startsWith('witnessExtra-')) return 'witnessExtra';
   return id;
 }
@@ -1742,6 +1774,12 @@ export function buildDocuments(c, data, only) {
     const df = defendants(c);
     if (df.length > 1) df.forEach((d) => docs.push(summonsDoc(c, idx, data, d)));
     else docs.push(summonsDoc(c, idx, data));
+  }
+  // หมายอายัดชั่วคราว (คดีแพ่ง ฝั่งโจทก์): ฉบับละบัญชีใน c.freezes ; เลือกดูแบบเปล่าได้ (only) แม้ยังไม่ได้เพิ่ม
+  if (c.type === 'civil' && filerRole(c) === 'plaintiff' && (only ? only.includes('freeze') : c.docs.freeze !== false)) {
+    const list = Array.isArray(c.freezes) ? c.freezes : [];
+    list.forEach((f) => docs.push(freezeDoc(c, f, `freeze-${f.id}`)));
+    if (only && !list.length) docs.push(freezeDoc(c, { days: '15' }, 'freeze'));
   }
   // ใบแต่งทนายความ (แบบ ๙): ฝั่งโจทก์/จำเลยใช้ข้อมูลทนายของฝั่งตนเอง — ออกอัตโนมัติเมื่อเปิด “มีทนายความ” ; เลือกออกเองจากหน้าออกเอกสาร (only) ได้แม้ยังไม่เปิด (ได้แบบฟอร์มเว้นว่าง)
   if (want('attorney') && (only || c.counsel?.enabled)) docs.push(attorneyDoc(c, idx));

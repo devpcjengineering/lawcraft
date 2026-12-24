@@ -15,6 +15,7 @@ export const STEPS = [
   { key: 'service', label: 'คำร้องส่งหมาย', optional: true },
   { key: 'witness', label: 'บัญชีพยาน', optional: true },
   { key: 'summons', label: 'หมายนัดไต่สวน', optional: true }, // คดีแพ่ง = หมายเรียกจำเลย (ดู applicable)
+  { key: 'freeze', label: 'หมายอายัด', optional: true, only: 'civil' },
   { key: 'motions', label: 'คำร้อง / คำแถลง', optional: true },
   { key: 'extras', label: 'คำให้การ · สัญญา · อุทธรณ์', optional: true },
   { key: 'export', label: 'ออกเอกสาร' },
@@ -81,7 +82,7 @@ export function stepMissing(key, c) {
 }
 
 /** ฝั่งจำเลยไม่มีคำฟ้อง/คำขอท้ายฟ้อง/คำร้องส่งหมาย/หมายนัดไต่สวน (เอกสารของโจทก์) */
-export const DEF_HIDDEN_STEPS = new Set(['complaint', 'prayer', 'service', 'summons']);
+export const DEF_HIDDEN_STEPS = new Set(['complaint', 'prayer', 'service', 'summons', 'freeze']);
 const applicable = (c) => STEPS.filter((s) => (!s.only || s.only === (c.type === 'civil' ? 'civil' : 'criminal')) && !(sideOf(c) === 'defendant' && DEF_HIDDEN_STEPS.has(s.key)))
   .map((s) => (s.key === 'summons' && c.type === 'civil' ? { ...s, label: 'หมายเรียกจำเลย' } : s));
 const keyOf = (k) => k;
@@ -90,7 +91,7 @@ const keyOf = (k) => k;
  * หน้าเอกสารที่ออกได้เลยเสมอ (หมายเรียกพยาน บัญชีพยานเพิ่มเติม คำร้อง/คำแถลง คำให้การ สัญญา และหน้าออกเอกสาร)
  * — ไม่ล็อกตามข้อมูลฉบับร่างที่ยังไม่ครบ และไม่เกี่ยวกับว่ามีเลขคดีหรือไม่ (เลขคดีเป็นแค่ข้อมูลที่เติมลงหัวเอกสาร)
  */
-export const FREE_STEPS = new Set(['witness', 'summons', 'motions', 'extras', 'export']);
+export const FREE_STEPS = new Set(['witness', 'summons', 'freeze', 'motions', 'extras', 'export']);
 const isFree = (key) => FREE_STEPS.has(key);
 
 /** หน้าแรกก่อนหน้า “key” ที่ยังกรอกไม่ครบ (ถ้ามี) → {key,label,missing} */

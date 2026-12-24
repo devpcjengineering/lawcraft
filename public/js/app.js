@@ -641,7 +641,7 @@ function currentDocs() { return buildDocuments(S.c, S.data); }
 function packDocs() { return currentDocs(); }
 
 // หน้า “ขนาดตัวหนังสือ & การจัดหน้า”: เลือกแบบใดต้องเห็นเอกสารแบบนั้นทันที แม้ยังไม่ได้เปิดใช้ในชุด (เช่น ใบแต่งทนาย)
-const LAYOUT_DOCKEY = { complaint: 'complaint', prayer: 'prayer', attachment: 'attachment', service: 'service', motion: 'motions', witness: 'witness', witnessExtra: 'witnessExtra', summons: 'summons', witnessSummons: 'witnessSummons', witnessRequest: 'witnessRequest', attorney: 'attorney', proxy: 'proxy', mandate: 'mandate', answer: 'answer', settlement: 'settlement', appeal: 'appeal' };
+const LAYOUT_DOCKEY = { complaint: 'complaint', prayer: 'prayer', attachment: 'attachment', service: 'service', motion: 'motions', witness: 'witness', witnessExtra: 'witnessExtra', summons: 'summons', freeze: 'freeze', witnessSummons: 'witnessSummons', witnessRequest: 'witnessRequest', attorney: 'attorney', proxy: 'proxy', mandate: 'mandate', answer: 'answer', settlement: 'settlement', appeal: 'appeal' };
 const isDocOf = (d, key) => d.id === key || d.id.startsWith(key + '-') || (key === 'motions' && d.id.startsWith('motion-'));
 function previewDocs() {
   const docs = currentDocs();
@@ -651,6 +651,7 @@ function previewDocs() {
     const tmp = structuredClone(S.c);
     if (key === 'service' && tmp.service.mode === 'none') tmp.service.mode = 'cross-post';
     if (key === 'summons') tmp.type = 'criminal';
+    if (key === 'freeze') { tmp.type = 'civil'; tmp.side = 'plaintiff'; }
     if (key === 'witnessExtra' && !(tmp.witnesses || []).some((w) => w.extra && (w.name || '').trim())) tmp.witnesses = [...(tmp.witnesses || []), { ...newWitness('person', true), name: 'นายตัวอย่าง พยานเพิ่มเติม' }];
     if (key === 'motions' && !tmp.motions.length) tmp.motions = [{ id: 'sample', title: 'ตัวอย่างคำร้อง', text: 'โจทก์ขอยื่นคำร้องนี้เพื่อประกอบการพิจารณาของศาล\n\nขอศาลได้โปรดพิจารณา' }];
     if (key === 'appeal' && !(tmp.appeal?.text || '').trim()) tmp.appeal = { ...tmp.appeal, text: 'ความเป็นมาแห่งคดี\nตัวอย่างข้อความอุทธรณ์ข้อแรก\n\nเหตุผลที่ไม่เห็นพ้องด้วยกับคำพิพากษาของศาลชั้นต้น\n2.1 ตัวอย่างข้อย่อย' };
@@ -689,7 +690,7 @@ function renderPreview() {
   }
   if (!docs.some((d) => d.id === S.ui.pvDoc)) {
     const t = TABS.find((x) => x.key === S.tab);
-    S.ui.pvDoc = docs.find((d) => d.id === t?.doc || (t?.doc === 'motions' && d.id.startsWith('motion-')) || (t?.doc === 'summons' && d.id.startsWith('summons-')))?.id || docs[0].id;
+    S.ui.pvDoc = docs.find((d) => d.id === t?.doc || (t?.doc === 'motions' && d.id.startsWith('motion-')) || (['summons', 'freeze'].includes(t?.doc) && d.id.startsWith(t.doc + '-')))?.id || docs[0].id;
   }
   // ตัวเลือกเอกสารเดียว (แทนแท็บเรียงยาว): ลูกศรก่อนหน้า/ถัดไป + เมนูเลือก + ตัวนับ + ซูม
   const idx = Math.max(0, docs.findIndex((d) => d.id === S.ui.pvDoc));
@@ -949,7 +950,7 @@ share.bind({
  *  - หมายนัด/หมายเรียก (summons, witnessSummons-*) ไม่มีสำเนา — ออกฉบับเดียว
  *  - คำขอท้ายฟ้อง + เอกสารแนบท้ายคำฟ้อง ไม่ทำสำเนาแยก — ต่อท้ายคำฟ้องเสมอ ทั้งต้นฉบับและสำเนาทุกชุด
  */
-const NO_COPY_DOC = (d) => d.id === 'summons' || /^witnessSummons-/.test(d.id);
+const NO_COPY_DOC = (d) => d.id === 'summons' || /^(witnessSummons|freeze)-/.test(d.id);
 const COMPLAINT_TAIL = (d) => d.id === 'prayer' || d.id === 'attachment';
 actions.printCopies = async () => {
   if (!(await guardExport())) return;
@@ -1006,7 +1007,7 @@ function handleBind(el) {
     v = masked;
   }
   // วันที่ยื่นฟ้อง/วันที่คำร้อง/ใบแต่ง/คำร้องรายฉบับ: ครั้งแรกที่แก้ ให้คัดลอกวันที่ที่แสดงอยู่ (ของชุดที่ใช้แทน) มาก่อน แล้วจึงทับค่าที่แก้
-  const dateBind = /^(fileDate|witnessRequestDate|docDates\.\w+|counsel\.date|motions\.\d+\.date)\.(d|m|y)$/.exec(path || '');
+  const dateBind = /^(fileDate|witnessRequestDate|docDates\.\w+|counsel\.date|motions\.\d+\.date|freezes\.\d+\.date)\.(d|m|y)$/.exec(path || '');
   if (dateBind) {
     const any = (x) => ['d', 'm', 'y'].some((k) => String(x?.[k] ?? '').trim() !== '');
     if (!any(getPath(S.c, dateBind[1]))) {

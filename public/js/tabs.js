@@ -27,7 +27,7 @@ import { LAYOUT_GROUPS, resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/service-fee.js';
 import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
-import { officerFeeOf, suggestDeliver, caseNoParts, partyDeliver, DELIVER_LABEL } from '/shared/model.js';
+import { newFreeze, officerFeeOf, suggestDeliver, caseNoParts, partyDeliver, DELIVER_LABEL } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
 import { COPY_USE_CHOICES, copyUseNorm, copyCount, copyUses, copySets } from './copy-mark.js';
@@ -2180,8 +2180,8 @@ function tabExport() {
       ${postRow('คำร้อง / คำแถลง / คำขอ', nMot ? `${nMot} ฉบับ${c.motions.some((m) => m.filed) ? ` · ยื่นแล้ว ${c.motions.filter((m) => m.filed).length} ฉบับ (ยังเปิดดูได้ ไม่ติ๊กรวมไฟล์ให้เอง)` : ''}` : 'ยังไม่มีคำร้องหรือคำแถลง', nMot, 'motions', nMot ? 'ดู/แก้' : 'เพิ่มคำร้อง')}
     </ul>
     <div class="doc-pick">${POST_FILING_KEYS.map((k) => DOC_TYPES.find((d) => d.key === k)).map((d) => check(esc(d.label), `docs.${d.key}`, { rerender: true })).join('')}</div></div>` : '';
-  const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
-  const packTypes = DOC_TYPES.filter((d) => !(filed && POST_FILING_KEYS.includes(d.key)) && !(sideOf(c) === 'defendant' && DEF_NO.includes(d.key)));
+  const DEF_NO = ['complaint', 'prayer', 'attachment', 'service', 'summons', 'freeze', 'settlement']; // ฝั่งจำเลยไม่ใช้เอกสารเหล่านี้
+  const packTypes = DOC_TYPES.filter((d) => !(filed && POST_FILING_KEYS.includes(d.key)) && !(sideOf(c) === 'defendant' && DEF_NO.includes(d.key)) && !(d.key === 'freeze' && c.type !== 'civil'));
   return `${pageHead('ออกเอกสาร', 'ตรวจความครบถ้วน เลือกชุดเอกสาร แล้วกด “ดู PDF” เพื่อตรวจหน้าตาเอกสารก่อน จากนั้นบันทึกเป็น PDF')}
   <div class="status-bar ${tone}" role="status"><span class="sb-ico" aria-hidden="true">${tone === 'ok' ? ix('checkCircle') : ix('alertCircle')}</span>
     <div class="sb-txt"><div class="big">${errs.length ? `${errs.length} จุดต้องแก้ก่อนยื่น` : warns.length ? `พร้อมออกเอกสาร — มี ${warns.length} ข้อควรตรวจ` : 'พร้อมออกเอกสาร'}</div>
@@ -2428,6 +2428,43 @@ function tabCivilSummons() {
     <div class="panel-foot">${check('ออกร่างหมายเรียกนี้ในชุดเอกสาร', 'docs.summons', { sw: true })}</div></div>`;
 }
 
+// ===================== หน้า: หมายอายัดชั่วคราว (ถึงธนาคาร) — คดีแพ่ง =====================
+const BANKS = ['ธนาคาร กรุงเทพ จำกัด (มหาชน)', 'ธนาคาร กสิกรไทย จำกัด (มหาชน)', 'ธนาคาร กรุงไทย จำกัด (มหาชน)', 'ธนาคาร ไทยพาณิชย์ จำกัด (มหาชน)', 'ธนาคาร กรุงศรีอยุธยา จำกัด (มหาชน)', 'ธนาคาร ทหารไทยธนชาต จำกัด (มหาชน)', 'ธนาคาร ยูโอบี จำกัด (มหาชน)', 'ธนาคาร ซีไอเอ็มบี ไทย จำกัด (มหาชน)', 'ธนาคาร เกียรตินาคินภัทร จำกัด (มหาชน)', 'ธนาคาร ทิสโก้ จำกัด (มหาชน)', 'ธนาคาร แลนด์ แอนด์ เฮ้าส์ จำกัด (มหาชน)', 'ธนาคาร ไทยเครดิต จำกัด (มหาชน)', 'ธนาคาร ไอซีบีซี (ไทย) จำกัด (มหาชน)', 'ธนาคารออมสิน', 'ธนาคารอาคารสงเคราะห์', 'ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร', 'ธนาคารอิสลามแห่งประเทศไทย'];
+const FREEZE_WHAT = ['ซึ่งเป็นเงินค่าซื้อสินค้าหรือบริการจากจำเลย', 'ซึ่งเป็นเงินที่จำเลยได้รับไปจากโจทก์', 'ซึ่งเป็นเงินที่จำเลยต้องชำระหนี้แก่โจทก์'];
+function tabFreeze() {
+  const c = S.c, list = (c.freezes ||= []);
+  const card = (f, i) => {
+    const pth = `freezes.${i}`, id = `freeze-${f.id}`; f.date ||= { d: '', m: '', y: '' };
+    return `<div class="panel"><h3>ฉบับที่ ${i + 1}<span class="grow"></span>
+      <label class="chk sw ws-filed" title="ยื่นแล้ว = ในหน้าออกเอกสารยังเห็นและเปิดดูได้ แต่ไม่ติ๊กรวมไฟล์ให้เอง"><input type="checkbox" role="switch" data-onchange="toggleDocFiled" data-id="${esc(id)}"${c.filedDocs?.[id] ? ' checked' : ''}><span>ยื่นศาลแล้ว</span></label></h3>
+    ${group('', `
+      ${field('ธนาคาร (ผู้รับหมาย)', pth + '.bank', { cls: 's12', list: 'dl-bank', required: true, ph: 'พิมพ์หรือเลือกชื่อธนาคาร' })}
+      ${field('เลขที่บัญชี', pth + '.accNo', { cls: 's6', inputmode: 'numeric', required: true })}
+      ${field('ยอดเงินที่อายัด (บาท)', pth + '.amount', { cls: 's6', inputmode: 'decimal', required: true, ph: 'เช่น 8,200.00' })}
+      ${field('ชื่อบัญชี', pth + '.accName', { cls: 's12', required: true })}
+      ${field('เป็นเงินอะไร (ไม่บังคับ)', pth + '.what', { cls: 's12', list: 'dl-freeze-what', ph: FREEZE_WHAT[0] })}
+      ${field('ให้คัดค้านภายใน (วัน)', pth + '.days', { cls: 's6', inputmode: 'numeric' })}
+      ${dateFields(pth + '.date', 'วันที่ในหมาย', { cls: 's12', fallback: 'date' })}`)}
+    <div class="toolbar tight" style="margin-top:14px"><button type="button" class="btn sm outline" data-act="pvDoc" data-id="${esc(id)}">${icon('eye', { size: 15 })}<span>ดูตัวอย่าง</span></button>
+      <button type="button" class="btn sm outline" data-act="delFreeze" data-i="${i}">${icon('trash', { size: 15 })}<span>ลบฉบับนี้</span></button></div></div>`;
+  };
+  return `${pageHead('หมายอายัดชั่วคราว (ถึงธนาคาร)', 'ศาลเป็นผู้ออกหมายนี้ — ระบบเตรียมร่างให้ ฉบับละบัญชี ไม่พิมพ์ชื่อผู้พิพากษาและตราศาล')}
+  ${list.length ? list.map(card).join('') : emptyBox('ยังไม่มีหมายอายัด — กด “เพิ่มหมายอายัด” แล้วกรอกธนาคาร เลขที่บัญชี และยอดเงิน', 'landmark')}
+  <div class="toolbar"><button type="button" class="btn primary" data-act="addFreeze">${icon('plus', { size: 16 })}<span>เพิ่มหมายอายัด</span></button></div>
+  ${list.length ? `<div class="panel"><div class="panel-foot">${check('ออกร่างหมายอายัดในชุดเอกสาร', 'docs.freeze', { sw: true, rerender: true })}</div></div>` : ''}
+  <datalist id="dl-bank">${BANKS.map((b) => `<option value="${esc(b)}">`).join('')}</datalist>
+  <datalist id="dl-freeze-what">${FREEZE_WHAT.map((b) => `<option value="${esc(b)}">`).join('')}</datalist>`;
+}
+actions.addFreeze = () => {
+  const f = newFreeze(S.c); (S.c.freezes ||= []).push(f); S.c.docs.freeze = true; S.ui.pvDoc = `freeze-${f.id}`; rerender(); hooks.changed();
+};
+actions.delFreeze = async (el) => {
+  const i = +el.dataset.i, f = S.c.freezes?.[i]; if (!f) return;
+  if ((f.bank || f.accNo) && !(await confirmBox(`ลบหมายอายัดฉบับที่ ${i + 1}${f.bank ? ` (${f.bank})` : ''}`, { title: 'ลบหมายอายัด', okText: 'ลบ', danger: true }))) return;
+  const at = S.c.freezes.indexOf(f); if (at < 0) return;
+  S.c.freezes.splice(at, 1); if (S.c.filedDocs) delete S.c.filedDocs[`freeze-${f.id}`]; rerender(); hooks.changed();
+};
+
 // ===================== หน้า: ข้อความในแบบฟอร์ม (แก้แม่แบบ) =====================
 // แถบสลับ 3 หน้าในกลุ่ม “ตั้งค่า & แม่แบบ” (เมนูซ้ายเหลือรายการเดียว — ดู NAV)
 const SETTINGS_TABS = [['formtext', 'ข้อความในแบบฟอร์ม'], ['layout', 'ตัวหนังสือ & ตราครุฑ'], ['forms', 'แบบพิมพ์ศาล']];
@@ -2523,7 +2560,7 @@ actions.setFormQ = (el) => {
 const LAYOUT_FORMS = [
   ['all', 'ทุกแบบ (ค่ากลาง)', ''], ['complaint', 'คำฟ้อง (แบบ ๔)', 'complaint'], ['prayer', 'คำขอท้ายคำฟ้อง', 'prayer'],
   ['attachment', 'เอกสารแนบท้ายคำฟ้อง', 'attachment'], ['service', 'คำร้องส่งหมาย / ปิดหมาย', 'service'], ['motion', 'คำร้อง / คำแถลงอื่น', 'motion'],
-  ['witness', 'บัญชีพยาน', 'witness'], ['witnessExtra', 'บัญชีพยาน (เพิ่มเติม) ครั้งที่ …', 'witnessExtra'], ['witnessRequest', 'คำร้องขอให้ศาลออกหมายเรียกพยาน', 'witnessRequest'], ['witnessSummons', 'หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', 'witnessSummons'], ['summons', 'หมายนัดไต่สวนมูลฟ้อง', 'summons'], ['attorney', 'ใบแต่งทนายความ', 'attorney'],
+  ['witness', 'บัญชีพยาน', 'witness'], ['witnessExtra', 'บัญชีพยาน (เพิ่มเติม) ครั้งที่ …', 'witnessExtra'], ['witnessRequest', 'คำร้องขอให้ศาลออกหมายเรียกพยาน', 'witnessRequest'], ['witnessSummons', 'หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', 'witnessSummons'], ['summons', 'หมายนัดไต่สวนมูลฟ้อง', 'summons'], ['freeze', 'หมายอายัดชั่วคราว (ถึงธนาคาร)', 'freeze'], ['attorney', 'ใบแต่งทนายความ', 'attorney'],
   ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['mandate', 'ใบมอบฉันทะ', 'mandate'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)', 'appeal'],
 ];
 const LAYOUT_PRESETS = {
@@ -2655,6 +2692,7 @@ export const NAV = [
     { key: 'service', label: 'คำร้องส่งหมาย', ico: 'send', render: tabService, doc: 'service', status: () => (serviceMode(S.c) === 'none' ? 'off' : 'ok') },
     { key: 'witness', label: 'บัญชีพยาน', ico: 'user', render: tabWitness, doc: 'witness', status: () => (personWit() ? 'ok' : 'todo') },
     { key: 'summons', get label() { return S.c?.type === 'civil' ? 'หมายเรียกจำเลย' : 'หมายนัดไต่สวน'; }, ico: 'calendar', render: tabSummons, doc: 'summons', status: () => (S.c.docs.summons === false ? 'off' : S.c.type === 'civil' || S.c.hearing.date ? 'ok' : 'todo') },
+    { key: 'freeze', only: 'civil', label: 'หมายอายัด', ico: 'landmark', render: tabFreeze, doc: 'freeze', count: () => (S.c.freezes || []).length },
   ] },
   { group: 'เพิ่มเติม', items: [
     { key: 'motions', label: 'คำร้อง/คำแถลง', ico: 'file', render: tabMotions, doc: 'motions', count: () => S.c.motions.length },
