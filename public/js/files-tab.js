@@ -5,6 +5,7 @@ import { S, esc, actions, hooks } from './store.js';
 import { pageHead, disclose } from './ui.js';
 import { icon } from './icons.js';
 import { backend } from './api.js';
+import { wordFile } from './word-export.js';
 import { sideOf, slimCase } from '/shared/model.js';
 import { toThaiDigits } from '/shared/thai.js';
 import { stampLine, fmtBytes, safeFileBase, buildPdfFromJpegs } from '/shared/wit-stamp.js';
@@ -617,7 +618,7 @@ actions.lfZip = async () => {
       for (let i = 0; i < names.length; i++) {
         if (st.cancel) throw new Error('หยุดแล้ว');
         setBusy(`กำลังสร้าง Word ${T(i + 1)}/${T(names.length)}`);
-        try { const w = await backend.docx(slimCase(c), names[i].id); add(ZIP_DIRS.word, `${names[i].base}.docx`, new Uint8Array(await w.blob.arrayBuffer())); }
+        try { const w = await wordFile(c, names[i].id); add(ZIP_DIRS.word, `${names[i].base}.docx`, new Uint8Array(await w.blob.arrayBuffer())); }
         catch (e) { notes.push(`Word “${names[i].base}”: สร้างไม่สำเร็จ`); }
       }
     }

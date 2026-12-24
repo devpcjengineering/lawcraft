@@ -37,12 +37,6 @@ export const localBackend = {
   listInquiries: () => http('/api/inquiries'),
   setInquiryStatus: (id, status) => http(`/api/inquiries/${encodeURIComponent(id)}`, jsonOpt('PATCH', { status })),
   deleteInquiry: (id) => http(`/api/inquiries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  async docx(c, docId) {
-    const res = await fetch('/api/docx', jsonOpt('POST', { case: slimCase(c), docId: docId || undefined }));
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.status);
-    const m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('Content-Disposition') || '');
-    return { blob: await res.blob(), filename: m ? decodeURIComponent(m[1]) : 'ชุดเอกสารยื่นศาล.docx' };
-  },
 };
 
 export let backend = localBackend;

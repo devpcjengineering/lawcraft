@@ -10,6 +10,7 @@ import { resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { docsHtml, docHtml } from './render-html.js';
 import { ageFromBirth, validCitizenId, maskCitizenId, toThaiDigits } from '/shared/thai.js';
 import { selectBackend } from './api.js';
+import { wordFile } from './word-export.js';
 import { showBook, leaveBook } from './book.js';
 import { showLetterNew, showLetter, leaveLetter } from './letters-ui.js';
 import { showSiteAdmin, leaveSiteAdmin } from './site-admin.js';
@@ -979,7 +980,7 @@ actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id ==
 async function dlWord(docId, btn) {
   if (btn) btn.disabled = true;
   try {
-    const { blob, filename } = await backend.docx(S.c, docId);
+    const { blob, filename } = await wordFile(S.c, docId);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.style.display = 'none';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   } catch (e) { hooks.toast?.(`สร้าง Word ไม่สำเร็จ — ${e?.message || 'ลองใหม่อีกครั้ง'}`, { type: 'error' }); }

@@ -14,7 +14,6 @@ for (const f of fs.readdirSync(path.join(root, 'shared')).filter((x) => x.endsWi
 // render-docx.js อยู่ใน server/ (import '../shared/…') แต่ใน Edge Function shared/ อยู่ในโฟลเดอร์เดียวกัน
 fs.writeFileSync(path.join(out, 'render-docx.js'),
   fs.readFileSync(path.join(root, 'server', 'render-docx.js'), 'utf8').split("'../shared/").join("'./shared/"));
-fs.copyFileSync(path.join(root, 'server', 'brace-fallback.js'), path.join(out, 'brace-fallback.js'));
 const png = fs.readFileSync(path.join(root, 'public', 'garuda.png'));
 fs.writeFileSync(path.join(out, 'emblem.js'), `// สร้างอัตโนมัติโดย server/build-edge.js\nexport default '${png.toString('base64')}';\n`);
 console.log('คัดลอกแล้วไปที่', path.relative(root, out));

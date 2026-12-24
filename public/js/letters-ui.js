@@ -10,6 +10,7 @@ import { paginateHtml, joinSheets, documentFontsReady, guardSheets } from './pag
 import { newParty } from '/shared/model.js';
 import { brandHtml, tbBtn } from './chrome.js';
 import { icon } from './icons.js';
+import { wordFile } from './word-export.js';
 import { confirmBox, alertBox } from './modal.js';
 import { go, urls } from './router.js';
 
@@ -236,7 +237,7 @@ actions.letterWord = async (el) => {
   await flush();
   el.disabled = true;
   try {
-    const { blob, filename } = await backend.docx(S.c);
+    const { blob, filename } = await wordFile(S.c);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename || 'หนังสือ.docx';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   } catch (e) { hooks.toast(`สร้าง Word ไม่สำเร็จ — ${e?.message || 'ลองใหม่อีกครั้ง'}`, { type: 'error' }); }

@@ -354,19 +354,4 @@ export const supabaseBackend = {
   async setInquiryStatus(id, status) { must(await sb.from('inquiries').update({ status }).eq('id', id)); return { ok: true }; },
   async deleteInquiry(id) { must(await sb.from('inquiries').delete().eq('id', id)); return { ok: true }; },
 
-  async docx(c, docId) {
-    const { data } = await sb.auth.getSession();
-    if (!data.session) { const e = new Error('หมดเวลาเข้าสู่ระบบ'); e.status = 401; throw e; }
-    const res = await fetch(`${url}/functions/v1/docx`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: anonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ case: slimCase(c), docId: docId || undefined }),
-    });
-    if (!res.ok) {
-      const msg = (await res.json().catch(() => ({}))).error || String(res.status);
-      const e = new Error(msg); e.status = res.status; throw e;
-    }
-    const name = res.headers.get('X-Filename');
-    return { blob: await res.blob(), filename: name ? decodeURIComponent(name) : 'ชุดเอกสารยื่นศาล.docx' };
-  },
 };
