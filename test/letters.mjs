@@ -137,6 +137,37 @@ const D = (d, m, y) => ({ d: String(d), m: String(m), y: String(y) });
   assert.deepEqual(buildDocuments({ id: 'y', type: 'letter', tpl: 'nope' }, {}), []);
 }
 
+// ---------- หนังสือมอบอำนาจ ----------
+{
+  const L = newLetter('poaCase'); L.date = D(24, 12, 2569);
+  const read = () => toArabicDigits(docText(buildDocuments(L, {})[0]));
+  let t = read();
+  assert.ok(t.includes('วันที่ 24 เดือน ธันวาคม พ.ศ. 2569') && t.includes('เขียนที่'));
+  assert.ok(t.includes('ข้อ 3. ให้มีอำนาจรับเงิน') && !t.includes('ถอนฟ้อง'), 'อำนาจยอมความ/ถอนฟ้องปิดไว้ก่อน และเลขข้อเรียงต่อกัน');
+  L.f.settleOn = true; L.f.more = '1. ให้คัดสำเนา\nข้อ ๒ ให้รับทราบคำสั่งศาล\n30 วันแรกให้รายงานผล';
+  Object.assign(L.senders[0], { first: 'สมชาย', last: 'ใจดี', age: '45', idCard: '1234567890121', address: { ...L.senders[0].address, no: '12', province: 'เลย' } });
+  L.recipients[0] = { ...L.recipients[0], kind: 'juristic', name: 'บริษัท ก จำกัด', repName: 'นายผู้ แทน', regNo: '0105500000001', address: { ...L.recipients[0].address, no: '9' } };
+  L.f.wit1 = 'นายพยาน หนึ่ง';
+  t = read();
+  for (const s of ['ข้อ 3. ให้มีอำนาจไกล่เกลี่ย', 'ข้อ 4. ให้มีอำนาจรับเงิน', 'ข้อ 5. ให้คัดสำเนา', 'ข้อ 6. ให้รับทราบคำสั่งศาล', 'ข้อ 7. 30 วันแรก', 'นายสมชาย ใจดี อายุ 45 ปี สัญชาติ ไทย เลขประจำตัวประชาชน 1-2345-67890-12-1 อยู่บ้านเลขที่ 12 จังหวัดเลย', 'บริษัท ก จำกัด ทะเบียนนิติบุคคลเลขที่ 0105500000001 โดย นายผู้ แทน ผู้มีอำนาจลงนาม สำนักงานตั้งอยู่เลขที่ 9 เป็นผู้มีอำนาจจัดการแทนข้าพเจ้า']) assert.ok(t.includes(s), s);
+  const names = buildLetterDocs(L)[0].blocks.find((b) => b.t === 'sig').lines.map((x) => x.name);
+  assert.deepEqual(names.slice(0, 3), ['(นายสมชาย ใจดี)', '(นายผู้ แทน)', '(นายพยาน หนึ่ง)']);
+  assert.match(names[3], /^\(\.+\)$/, 'ไม่มีชื่อ = เส้นจุดในวงเล็บ');
+  assert.ok(/ — ให้ บริษัท ก จำกัด$/.test(letterLabel(L)));
+  assert.equal(buildLetterDocs(L)[0].fitFront, true, 'ข้อความปกติ = แผ่นเดียว');
+  L.f.more = Array.from({ length: 40 }, () => 'ให้มีอำนาจดำเนินการแทนข้าพเจ้าในเรื่องที่ได้รับมอบหมายจนเสร็จการ').join('\n');
+  const long = buildLetterDocs(L)[0];
+  assert.equal(long.fitFront, false); assert.deepEqual(long.blocks.slice(-2).map((b) => b.grp), ['poa', 'poa'], 'ยาวมาก = ช่องลงชื่ออยู่กับย่อหน้าสุดท้าย');
+  for (const k of ['sue', 'counsel', 'settle', 'receive']) L.f[k + 'On'] = false;
+  L.f.more = '';
+  assert.ok(letterWarnings(L).includes('ยังไม่ได้เลือกอำนาจที่มอบ'));
+  // ทั่วไป: เรื่องเดียวไม่ใส่เลขข้อ · หลายเรื่องใส่เลขข้อ · หนังสือเดิมที่บันทึกไว้ยังเปิดได้
+  const G = normLetter({ id: 'g', tpl: 'poa', f: { acts: 'รับโฉนด', once: 'เฉพาะการครั้งเดียว' } });
+  assert.ok(!docText(buildLetterDocs(G)[0]).includes('ข้อ 1.'));
+  G.f.acts = 'รับโฉนด\nยื่นคำขอ';
+  assert.ok(docText(buildLetterDocs(G)[0]).includes('ข้อ 2. ยื่นคำขอ'));
+}
+
 // ---------- Word ----------
 {
   const L = newLetter('rent');

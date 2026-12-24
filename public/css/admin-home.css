@@ -2442,6 +2442,8 @@ a.brand {
 .lt-person .item-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .lt-tips { margin: 0; padding-left: 1.2em; font-size: .9rem; color: var(--muted); }
 .lt-tips li + li { margin-top: 4px; }
+.lt-clause .f { margin-top: 8px; }
+.lt-clause .hint { margin: 4px 0 0; }
 .lt-foot { margin-top: 28px; }
 .lt-pv { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 90px); }
 .lt-pv-bar { display: flex; gap: 8px; flex-wrap: wrap; }

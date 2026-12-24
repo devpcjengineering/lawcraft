@@ -1,7 +1,7 @@
 // หนังสือบอกกล่าว/เอกสารกฎหมายทั่วไป → เอกสาร (blocks) สำหรับพรีวิว/PDF/Word
 // เก็บร่วมกับคดี (type: 'letter') แต่ไม่ใช้ข้อมูลคดี
 import { letterById, letterDefaults } from './letters.js';
-import { fullName, addressText, isBkk, longDate, formatCitizenId, todayParts } from './thai.js';
+import { fullName, addressText, isBkk, longDate, formatCitizenId, todayParts, THAI_MONTHS, toNum, toBE } from './thai.js';
 import { newParty, uid } from './model.js';
 
 export const LETTER_DELIVERY = ['ไปรษณีย์ลงทะเบียนตอบรับ (EMS)', 'ส่งมอบด้วยตนเอง (ให้ผู้รับลงชื่อรับ)', 'ไปรษณีย์ลงทะเบียน', 'อีเมล'];
@@ -44,7 +44,7 @@ const lawyerName = (lw) => `${lw.prefix || ''}${lw.first || ''}${lw.last ? ' ' +
 export function letterLabel(L) {
   const tpl = letterById(L?.tpl);
   const who = joinNames((L?.recipients || []).filter((p) => personName(p)));
-  return (String(L?.customTitle || '').trim()) || `${tpl ? tpl.title : 'หนังสือ'}${who ? ' — ถึง ' + who : ''}`;
+  return (String(L?.customTitle || '').trim()) || `${tpl ? tpl.title : 'หนังสือ'}${who ? (tpl?.poa ? ' — ให้ ' : ' — ถึง ') + who : ''}`;
 }
 
 /** ชื่อฝ่าย [ผู้ส่ง, ผู้รับ] ของแบบ — ใช้ทั้งหัวข้อในหน้ากรอกและคำเตือน */
@@ -121,15 +121,23 @@ function ctxOf(L, tpl, recipient) {
     recipientName: recipient ? personName(recipient) : joinNames(L.recipients),
     recipientAddr: addrOf(r0), recipientId: r0?.idCard ? formatCitizenId(r0.idCard) : '',
     senderAddr: addrOf(s0), senderId: s0?.idCard ? formatCitizenId(s0.idCard) : '',
-    date: L.date,
+    date: L.date, sender: s0, recipient: r0,
   };
 }
 
+/** “วันที่ 24 เดือน ธันวาคม พ.ศ. 2569” — ส่วนที่ไม่ได้กรอกเว้นเส้นจุด */
+const dateWords = (d) => `วันที่ ${d?.d || '..........'} เดือน ${THAI_MONTHS[toNum(d?.m) - 1] || '..........................'} พ.ศ. ${toBE(d?.y) || '..............'}`;
 const dateLine = (d) => longDate(d || {}) || '.......... เดือน .................... พ.ศ. ..........';
 
 function signLines(L, tpl, x) {
   const name = (who) => (who === 'r' ? x.recipientName : who === 's' ? (String(L.signer || '').trim() || x.senderName) : '');
   const labels = tpl.sign || [];
+  if (tpl.poa) {
+    // นิติบุคคล: ผู้ลงชื่อคือผู้มีอำนาจลงนาม · ไม่มีชื่อ = วงเล็บเส้นจุดให้เขียนเอง
+    const signer = (p, n) => (p?.kind === 'juristic' ? String(p.repName || '').trim() : n);
+    const names = [signer(x.sender, x.senderName), signer(x.recipient, x.recipientName), L.f?.wit1, L.f?.wit2].map((s) => String(s || '').trim());
+    return labels.map((label, i) => ({ label, name: `(${names[i] || '.'.repeat(50)})` }));
+  }
   const who = tpl.signWho || (tpl.kind === 'deed' ? ['s', 'r'] : ['s', 'r']);
   return labels.map((label, i) => ({ label, name: name(who[i]) ? `(${name(who[i])})` : '' }));
 }
@@ -186,13 +194,18 @@ function deedDoc(L, tpl) {
   const x = ctxOf(L, tpl, null);
   const blocks = [
     { t: 'center', text: tpl.letterTitle || tpl.title, big: true, b: true },
-    P(['ทำที่ ', String(L.place || '').trim() || { v: '', len: 30 }], { align: 'right', gap: true }),
-    P(['วันที่ ', dateLine(L.date)], { align: 'right' }),
+    P([tpl.poa ? 'เขียนที่ ' : 'ทำที่ ', String(L.place || '').trim() || (tpl.poa ? Array.from({ length: 4 }, () => ({ v: '', len: 14 })) : { v: '', len: 30 })], { align: 'right', gap: true }),
+    P([tpl.poa ? dateWords(L.date) : ['วันที่ ', dateLine(L.date)]], { align: 'right' }),
   ];
   tpl.body(f, x).forEach((parts, j) => blocks.push(P(parts, { indent: 1.5, justify: true, gap: j === 0 })));
   if (String(L.extra || '').trim()) String(L.extra).split('\n').filter((s) => s.trim()).forEach((s) => blocks.push(P([s.trim()], { indent: 1.5, justify: true })));
   blocks.push({ t: 'sig', lines: signLines(L, tpl, x) });
-  return { id: 'letter-1', title: tpl.letterTitle || tpl.title, blocks: tidyDots(blocks) };
+  if (!tpl.poa) return { id: 'letter-1', title: tpl.letterTitle || tpl.title, blocks: tidyDots(blocks) };
+  // ช่องลงชื่อต้องไม่หลุดไปอยู่แผ่นเปล่าแยกจากข้อความที่มอบอำนาจ: ข้อความไม่ยาวมาก = ย่อให้จบในแผ่นเดียว · ยาวมาก = ให้ย่อหน้าสุดท้ายตามไปอยู่แผ่นเดียวกับช่องลงชื่อ
+  const size = blocks.reduce((n, b) => n + (b.t === 'p' ? 60 + b.runs.reduce((k, r) => k + (r.text || '').length, 0) : 0), 0);
+  for (const b of blocks) if (b.runs?.some((r) => r.kind === 'dots')) b.justify = false; // ย่อหน้าที่มีช่องว่างให้เขียน: ไม่ยืดตัวอักษรจนห่าง
+  blocks.slice(-2).forEach((b) => { b.grp = 'poa'; });
+  return { id: 'letter-1', title: tpl.letterTitle || tpl.title, fitFront: size < 2400, blocks: tidyDots(blocks) };
 }
 
 /** เอกสารของหนังสือ — หนังสือบอกกล่าวที่มีผู้รับหลายคน ออกแยกฉบับละคน */

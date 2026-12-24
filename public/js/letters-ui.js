@@ -15,6 +15,13 @@ import { confirmBox, alertBox } from './modal.js';
 import { go, urls } from './router.js';
 
 const $ = (s, r = document) => r.querySelector(s);
+/** หมวดที่มีหน้าของตัวเอง (การ์ดแยกในหน้าหลัก) */
+const GROUP_PAGE = {
+  justice: { brand: 'เอกสารชั้นตำรวจ / อัยการ', h1: 'เอกสารคดีอาญา ชั้นพนักงานสอบสวน / พนักงานอัยการ', lead: 'หนังสือขอความเป็นธรรม ร้องทุกข์ ส่งพยานหลักฐานเพิ่ม ขอคัดสำเนา ขอเลื่อนนัด ถอนคำร้องทุกข์ และร้องเรียน — กรอกข้อมูลคดี ระบบร่างพร้อมข้อกฎหมาย แล้วพิมพ์หรือดาวน์โหลด Word ได้ทันที' },
+  poa: { brand: 'หนังสือมอบอำนาจ', h1: 'หนังสือมอบอำนาจ', lead: 'ทำได้ทันทีโดยไม่ต้องสร้างคดี — กรอกผู้มอบ ผู้รับมอบ และเลือกอำนาจที่มอบ ช่องที่เว้นว่างจะพิมพ์เป็นเส้นจุดให้เขียนเอง แล้วพิมพ์หรือดาวน์โหลด Word' },
+};
+const listUrl = () => { const g = letterById(S.c?.tpl)?.group; return GROUP_PAGE[g] ? urls.letterGroup(g) : urls.letters(); };
+let listGroup = '';
 let app, backend, timer = 0, pvTimer = 0, stateTxt = '', stateTone = '';
 
 // ---------- หน้าเลือกแบบ ----------
@@ -22,15 +29,16 @@ export async function showLetterNew(root, be, presetTpl, onlyGroup = '') {
   app = root; backend = be;
   S.bookMode = false; S.c = null;
   if (presetTpl && letterById(presetTpl)) return createLetter(presetTpl);
-  const grp = LETTER_GROUPS.find(([g]) => g === onlyGroup);
+  const grp = LETTER_GROUPS.find(([g]) => g === onlyGroup && GROUP_PAGE[g]), page = grp && GROUP_PAGE[grp[0]];
+  listGroup = grp ? grp[0] : '';
   let mine = [];
   try { mine = (await backend.listCases()).filter((x) => x.type === 'letter' && (!grp || !x.tpl || letterById(x.tpl)?.group === grp[0])); } catch { /* ไม่มีรายการก็ได้ */ }
   app.innerHTML = `
-  <header class="topbar">${brandHtml(grp ? 'เอกสารชั้นตำรวจ / อัยการ' : 'หนังสือบอกกล่าว')}<span class="grow"></span>
+  <header class="topbar">${brandHtml(page ? page.brand : 'หนังสือบอกกล่าว')}<span class="grow"></span>
     ${tbBtn({ ico: 'folder', text: 'หน้าหลัก', act: 'goHome', href: '/workspace/' })}</header>
   <main class="home letters">
-    ${grp ? `<section class="home-hero"><h1>เอกสารคดีอาญา ชั้นพนักงานสอบสวน / พนักงานอัยการ</h1>
-    <p class="lead">หนังสือขอความเป็นธรรม ร้องทุกข์ ส่งพยานหลักฐานเพิ่ม ขอคัดสำเนา ขอเลื่อนนัด ถอนคำร้องทุกข์ และร้องเรียน — กรอกข้อมูลคดี ระบบร่างพร้อมข้อกฎหมาย แล้วพิมพ์หรือดาวน์โหลด Word ได้ทันที</p>
+    ${grp ? `<section class="home-hero"><h1>${esc(page.h1)}</h1>
+    <p class="lead">${esc(page.lead)}</p>
     <p class="hint"><a href="${urls.letters()}" data-act="letterList">ดูหนังสือบอกกล่าวและเอกสารกฎหมายทุกแบบ</a></p></section>` : `<section class="home-hero"><h1>หนังสือบอกกล่าว (โนติส) และเอกสารกฎหมาย</h1>
     <p class="lead">เลือกแบบหนังสือ กรอกข้อมูล ระบบร่างตามข้อกฎหมายที่เกี่ยวข้อง เตือนกำหนดเวลาที่กฎหมายบังคับ (เช่น ค้ำประกัน 60 วัน · บังคับจำนองไม่น้อยกว่า 60 วัน · ค่าเช่าไม่น้อยกว่า 15 วัน) แล้วพิมพ์หรือดาวน์โหลด Word ได้ทันที</p>
     <p class="hint">ทนายความออกหนังสือในนามลูกความได้ — เปิดสวิตช์ “ออกในนามทนายความ” ในหน้ากรอก</p></section>`}
@@ -59,9 +67,9 @@ export async function showLetter(root, be, id) {
   S.bookMode = true; S.c = L;
   stateTxt = ''; stateTone = '';
   app.innerHTML = `${provinceList()}
-  <header class="topbar">${brandHtml('หนังสือบอกกล่าว')}<span class="grow"></span>
+  <header class="topbar">${brandHtml(GROUP_PAGE[letterById(L.tpl)?.group]?.brand || 'หนังสือบอกกล่าว')}<span class="grow"></span>
     <span class="save-state" id="lt-state"></span>
-    ${tbBtn({ ico: 'file', text: 'แบบอื่น', act: 'letterList', href: urls.letters() })}
+    ${tbBtn({ ico: 'file', text: 'แบบอื่น', act: 'letterList', href: listUrl() })}
     ${tbBtn({ ico: 'folder', text: 'หน้าหลัก', act: 'goHome', href: '/workspace/' })}</header>
   <main class="letterpage">
     <section class="lt-form" id="lt-form"></section>
@@ -79,15 +87,15 @@ const bookOpts = () => [['', '— เลือกจากสมุดราย�
 function personBlock(listKey, i, roleName) {
   const p = S.c[listKey][i];
   const b = `${listKey}.${i}`;
-  const many = S.c[listKey].length > 1;
+  const many = S.c[listKey].length > 1, poa = !!tplOf()?.poa;
   return `<div class="lt-person"><div class="item-toolbar">${many ? `<b>${esc(roleName)} คนที่ ${i + 1}</b>` : ''}<span class="grow"></span>
       ${S.people.some((x) => x.kind === 'party') ? select('', '', bookOpts(), { value: '', onchange: 'letterPickBook', aria: 'เลือกจากสมุดรายชื่อ', attrs: `data-list="${listKey}" data-i="${i}"` }) : ''}
       ${select('', b + '.kind', [['person', 'บุคคลธรรมดา'], ['juristic', 'นิติบุคคล']], { rerender: true, aria: 'ประเภท' })}
       ${many ? `<button class="btn sm danger" data-act="letterDelPerson" data-list="${listKey}" data-i="${i}">ลบ</button>` : ''}</div>
     ${p.kind === 'juristic'
-      ? group('', `${field('ชื่อนิติบุคคล', b + '.name', { cls: 's8', ph: 'บริษัท ... จำกัด' })}${field('ผู้มีอำนาจลงนาม', b + '.repName', { cls: 's4' })}`)
+      ? group('', `${field('ชื่อนิติบุคคล', b + '.name', { cls: 's8', ph: 'บริษัท ... จำกัด' })}${field('ผู้มีอำนาจลงนาม', b + '.repName', { cls: 's4' })}${poa ? field('ทะเบียนนิติบุคคลเลขที่', b + '.regNo', { cls: 's6', max: 17, inputmode: 'numeric' }) : ''}`)
       : group('', `${field('คำนำหน้า', b + '.prefix', { cls: 's3', list: 'dl-prefix' })}${field('ชื่อ', b + '.first', { cls: 's4' })}${field('นามสกุล', b + '.last', { cls: 's5' })}
-        ${tplOf()?.id === 'poa' ? idField('เลขประจำตัวประชาชน', b + '.idCard', { cls: 's6' }) : ''}${listKey === 'senders' ? field('โทรศัพท์', b + '.phone', { cls: 's6' }) : ''}`)}
+        ${poa ? `${idField('เลขประจำตัวประชาชน', b + '.idCard', { cls: 's6' })}${field('อายุ (ปี)', b + '.age', { cls: 's3', type: 'number' })}${field('สัญชาติ', b + '.nationality', { cls: 's3' })}` : ''}${listKey === 'senders' && !poa ? field('โทรศัพท์', b + '.phone', { cls: 's6' }) : ''}`)}
     <section class="grp">${addressFields(b + '.address', { title: '', building: false })}</section></div>`;
 }
 
@@ -95,6 +103,7 @@ function tplField(f) {
   const path = 'f.' + f.k;
   const hint = f.hint ? esc(f.hint) : '';
   switch (f.type) {
+    case 'clause': return `<div class="s12 lt-clause">${checkSw(f.label, path + 'On')}${f.hint ? `<p class="hint">${hint}</p>` : ''}${S.c.f[f.k + 'On'] ? field('', path, { type: 'textarea', rows: 3, attrs: `aria-label="${esc(f.label)}"` }) : ''}</div>`;
     case 'textarea': return field(f.label, path, { cls: 's12', type: 'textarea', rows: 3, ph: f.ph, hint });
     case 'date': return `<div class="s6">${dateFields(path, f.label, { hint: f.hint })}</div>`;
     case 'money': return field(f.label, path, { cls: 's6', inputmode: 'decimal', ph: 'เช่น 150000', hint: hint || 'ระบบเขียนจำนวนเงินเป็นตัวอักษรให้' });
@@ -134,7 +143,7 @@ function render() {
         ${S.people.some((x) => x.kind === 'counsel') ? select('เลือกทนายจากสมุดรายชื่อ', '', [['', '—'], ...S.people.filter((x) => x.kind === 'counsel').map((x) => [x.id, x.label])], { value: '', cls: 's12', onchange: 'letterPickCounsel' }) : ''}` : ''}`)}`}
     <h2 class="lt-h">หัวและท้ายหนังสือ</h2>
     ${group('', `<div class="s12">${dateFields('date', deed ? 'วันที่ทำ' : 'วันที่ของหนังสือ', { hint: 'ว่างไว้ = เว้นวันที่ให้เขียนเอง' })}</div>
-      ${deed ? field('ทำที่', 'place', { cls: 's12', ph: 'เช่น บ้านเลขที่ 12 ตำบลกุดป่อง อำเภอเมืองเลย จังหวัดเลย' }) : `
+      ${deed ? field(tpl.poa ? 'เขียนที่' : 'ทำที่', 'place', { cls: 's12', ph: 'เช่น บ้านเลขที่ 12 ตำบลกุดป่อง อำเภอเมืองเลย จังหวัดเลย' }) : `
       ${field('เลขที่หนังสือ (ถ้ามี)', 'refNo', { cls: 's6' })}${field('เรื่อง (ว่าง = ตามแบบ)', 'subject', { cls: 's6', ph: tpl.subject ? tpl.subject(L.f) : '' })}
       ${field('อ้างถึง', 'refTo', { cls: 's12' })}
       ${field('สิ่งที่ส่งมาด้วย (บรรทัดละรายการ)', 'attach', { cls: 's12', type: 'textarea', rows: 2, ph: 'สำเนาสัญญากู้ยืมเงิน\nสำเนาหนังสือมอบอำนาจ' })}
@@ -184,13 +193,13 @@ export const leaveLetter = async () => { await flush(); S.bookMode = false; S.c 
 // ---------- ปุ่ม ----------
 actions.letterNew = (el) => go(urls.letters(el.dataset.tpl));
 actions.letterOpen = (el) => go(urls.letter(el.dataset.id));
-actions.letterList = () => go(urls.letters());
+actions.letterList = () => go(listUrl());
 actions.letterDel = async (el) => {
   const id = el.dataset.id;
   if (!(await confirmBox('ลบหนังสือนี้? ลบแล้วกู้คืนไม่ได้', { title: 'ลบหนังสือ', okText: 'ลบ', danger: true }))) return;
   if (S.c?.id === id) { clearTimeout(timer); timer = 0; }
   try { await backend.deleteCase(id); } catch (e) { return hooks.toast('ลบไม่สำเร็จ: ' + e.message, { type: 'error' }); }
-  if (S.c?.id === id) { S.c = null; S.bookMode = false; go(urls.letters()); } else showLetterNew(app, backend);
+  if (S.c?.id === id) { const back = listUrl(); S.c = null; S.bookMode = false; go(back); } else showLetterNew(app, backend, '', listGroup);
 };
 actions.letterAddPerson = (el) => {
   const k = el.dataset.list;

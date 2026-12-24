@@ -85,7 +85,7 @@ app.get('/api/cases', (req, res) => {
   const list = fs.readdirSync(CASES_DIR).filter((f) => f.endsWith('.json') && !f.startsWith('_')).map((f) => {
     try {
       const c = JSON.parse(fs.readFileSync(path.join(CASES_DIR, f), 'utf8'));
-      return { id: c.id, title: c.type === 'letter' ? (c.title || 'หนังสือ') : caseTitle(c), ...caseListInfo(c), type: c.type, side: c.side === 'defendant' ? 'defendant' : 'plaintiff', court: c.court, updatedAt: c.updatedAt };
+      return { id: c.id, title: c.type === 'letter' ? (c.title || 'หนังสือ') : caseTitle(c), ...caseListInfo(c), type: c.type, tpl: c.tpl, side: c.side === 'defendant' ? 'defendant' : 'plaintiff', court: c.court, updatedAt: c.updatedAt };
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
   res.json(list);
