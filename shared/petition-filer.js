@@ -147,6 +147,8 @@ export function filerFullName(f = {}) {
 
 export function detailsFromParty(p) {
   if (p?.officeSame) p = { ...p, ...counselOffice(p) }; // ทนายความที่ใช้ที่อยู่สำนักงาน = ที่อยู่ปัจจุบัน
+  // ทนายความมีช่องติดต่อสองชุด (สำนักงาน / ที่อยู่ปัจจุบัน) — กรอกไว้ชุดเดียวก็ต้องขึ้นในคำร้อง
+  else if (p && (p.homePhone || p.homeFax || p.homeEmail)) p = { ...p, phone: p.phone || p.homePhone, fax: p.fax || p.homeFax, email: p.email || p.homeEmail };
   if (!p || p.kind === 'juristic') {
     return {
       prefix: '', first: '', last: '', name: p && p.kind === 'juristic' ? String(p.name || '').trim() : '',
@@ -161,7 +163,7 @@ export function detailsFromParty(p) {
     idCard: String(p.idCard || '').replace(/\D/g, ''),
     age: String(p.age || '').replace(/\D/g, ''),
     occupation: String(p.occupation || '').trim(),
-    phone: String(p.phone || '').trim(),
+    phone: usablePhone(p.phone),
     email: String(p.email || '').trim(),
     ethnicity: String(p.ethnicity || '').trim(),
     nationality: String(p.nationality || '').trim(),
@@ -171,6 +173,13 @@ export function detailsFromParty(p) {
   };
 }
 
+/** เบอร์ที่ใช้ได้: เลขไทย → อารบิก ; กรอกหลายเบอร์หรือมี “ต่อ …” ใช้เบอร์แรก ; อ่านไม่ออกคืนค่าเดิม (ให้ตัวตรวจแจ้ง) */
+const phoneOk = (s) => { const n = s.replace(/\D/g, '').length; return n >= 8 && n <= 15 && !/[^0-9+()\-.\s]/.test(s); };
+function usablePhone(raw) {
+  const s = toArabicDigits(String(raw || '')).trim();
+  if (!s || (phoneOk(s) && s.length <= FILER_LIMITS.phone)) return s;
+  return s.split(/[,;/]|ต่อ|และ|หรือ/).map((x) => x.replace(/[^0-9+()\-.\s]/g, '').replace(/^[.\s]+/, '').trim()).find((x) => phoneOk(x) && x.length <= FILER_LIMITS.phone) || s;
+}
 const FILL_KEYS = ['idCard', 'birth', 'age', 'occupation', 'phone', 'email', 'ethnicity', 'nationality', 'fax'];
 const nameKey = (s) => String(s || '').replace(/\s+โดย\s*\S.*$/, '').replace(/\s+/g, '');
 /** บุคคลในรายการที่เป็นคนเดียวกับผู้ยื่น (เลขบัตรตรงกัน หรือชื่อเต็มตรงกันเมื่อไม่มีเลขบัตรขัดกัน) */
@@ -198,6 +207,7 @@ export function fillFilerFrom(filer, person) {
   if (!filer || !person) return filer;
   const d = detailsFromParty(person);
   const out = { ...filer, address: { ...emptyFilerAddress(), ...(filer.address || {}) } };
+  if (d.phone && !phoneOk(d.phone)) d.phone = ''; // เบอร์ที่อ่านไม่ออกไม่เติม — ไม่งั้นข้อมูลผู้ยื่นทั้งชุดไม่ผ่านการตรวจ
   for (const k of FILL_KEYS) if (!String(out[k] || '').trim() && String(d[k] || '').trim()) out[k] = d[k];
   const src = d.address ? cleanAddress(d.address) : null;
   if (src && ADDR_KEYS.every((k) => !String(out.address[k] || '').trim() || String(out.address[k]).trim() === src[k])) out.address = src;
@@ -338,7 +348,7 @@ function cleanAge(raw) {
 }
 
 function cleanPhone(raw) {
-  return String(raw || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, ' ').trim().slice(0, FILER_LIMITS.phone);
+  return toArabicDigits(String(raw || '')).replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, ' ').trim().slice(0, FILER_LIMITS.phone);
 }
 
 /**

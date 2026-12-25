@@ -538,6 +538,21 @@ actions.setPbQ = (el) => {
 };
 
 // ===================== 3) ทนายความ / ผู้รับมอบ =====================
+/** ที่อยู่และช่องติดต่อของทนายความ (ปัจจุบัน + สำนักงาน) — ใช้ร่วมกับสมุดรายชื่อ ให้เห็นช่องเดียวกันทุกหน้า */
+export function counselContactFields(cn) {
+  return `<section class="grp">${addressFields('counsel.home', { title: 'ที่อยู่ปัจจุบัน (ด้านหลังใบแต่งทนายความ)' })}</section>
+      ${group('ติดต่อที่อยู่ปัจจุบัน', `
+        ${field('โทรศัพท์', 'counsel.homePhone', { cls: 's4' })}
+        ${field('โทรสาร', 'counsel.homeFax', { cls: 's4' })}
+        ${field('อีเมล', 'counsel.homeEmail', { cls: 's4' })}`)}
+      ${group('ที่อยู่สำนักงาน', `<div class="f s12">${check('ที่อยู่สำนักงานเป็นที่อยู่เดียวกับที่อยู่ปัจจุบัน', 'counsel.officeSame', { rerender: true, sw: true })}
+        ${cn.officeSame ? '<small class="hint">ใช้ที่อยู่ โทรศัพท์ โทรสาร และอีเมลของที่อยู่ปัจจุบัน</small>' : ''}</div>`)}
+      ${cn.officeSame ? '' : `<section class="grp">${addressFields('counsel.address', { title: '' })}</section>
+      ${group('ติดต่อสำนักงาน', `
+        ${field('โทรศัพท์', 'counsel.phone', { cls: 's4' })}
+        ${field('โทรสาร', 'counsel.fax', { cls: 's4' })}
+        ${field('อีเมล', 'counsel.email', { cls: 's4' })}`)}`}`;
+}
 function tabCounsel() {
   const c = S.c, cn = c.counsel;
   const mine = S.people.filter((x) => x.kind === 'counsel');
@@ -561,18 +576,7 @@ function tabCounsel() {
         ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}
         ${field('ได้รับอนุญาตให้ว่าความ', 'counsel.practice', { cls: 's6', ph: 'เช่น ทั่วราชอาณาจักร', hint: 'ช่องด้านหลังใบแต่งทนายความ (คำรับเป็นทนายความ)' })}`)}
       ${counselBioFields()}
-      <section class="grp">${addressFields('counsel.home', { title: 'ที่อยู่ปัจจุบัน (ด้านหลังใบแต่งทนายความ)' })}</section>
-      ${group('ติดต่อที่อยู่ปัจจุบัน', `
-        ${field('โทรศัพท์', 'counsel.homePhone', { cls: 's4' })}
-        ${field('โทรสาร', 'counsel.homeFax', { cls: 's4' })}
-        ${field('อีเมล', 'counsel.homeEmail', { cls: 's4' })}`)}
-      ${group('ที่อยู่สำนักงาน', `<div class="f s12">${check('ที่อยู่สำนักงานเป็นที่อยู่เดียวกับที่อยู่ปัจจุบัน', 'counsel.officeSame', { rerender: true, sw: true })}
-        ${cn.officeSame ? '<small class="hint">ใช้ที่อยู่ โทรศัพท์ โทรสาร และอีเมลของที่อยู่ปัจจุบัน</small>' : ''}</div>`)}
-      ${cn.officeSame ? '' : `<section class="grp">${addressFields('counsel.address', { title: '' })}</section>
-      ${group('ติดต่อสำนักงาน', `
-        ${field('โทรศัพท์', 'counsel.phone', { cls: 's4' })}
-        ${field('โทรสาร', 'counsel.fax', { cls: 's4' })}
-        ${field('อีเมล', 'counsel.email', { cls: 's4' })}`)}`}
+      ${counselContactFields(cn)}
       ${group('อำนาจที่มอบ', field('อำนาจที่มอบให้ทนายความเพิ่มเติม (ช่อง * ในใบแต่งทนายความ)', 'counsel.powers', { cls: 's12', type: 'textarea', rows: 2, hint: 'ตาม ป.วิ.พ. มาตรา 62 ต้องระบุชัดแจ้ง เช่น ถอนฟ้อง ประนีประนอมยอมความ อุทธรณ์/ฎีกา — ไม่ระบุหากไม่ให้อำนาจ' }))}
     </div>` : ''}
   </div>

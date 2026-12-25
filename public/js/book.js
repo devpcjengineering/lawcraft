@@ -2,7 +2,7 @@
 // วิธีทำ: ใช้ “คดีจำลอง” เป็นที่เก็บข้อมูลชั่วคราวของรายการที่กำลังแก้ ให้ตัวช่วยฟอร์มเดิม (field/addressFields) ใช้ได้เหมือนหน้าคู่ความ
 import { S, esc, actions, hooks } from './store.js';
 import { field, select, addressFields, group, provinceList, idField } from './ui.js';
-import { personFields, counselBioFields } from './tabs.js';
+import { personFields, counselBioFields, counselContactFields } from './tabs.js';
 import { newCase, newParty, uid, partyName } from '/shared/model.js';
 import { confirmBox } from './modal.js';
 import { morphInto } from './morph.js';
@@ -19,7 +19,7 @@ const metaOf = (rec) => {
   const d = rec.data || {};
   const id = String(d.idCard || '').replace(/\D/g, '');
   return [KIND_TXT[typeOf(rec)], rec.kind === 'counsel' && d.license && `ใบอนุญาต ${d.license}`, id.length === 13 && `x-xxxx-xxxxx-${id.slice(10, 12)}-${id[12]}`,
-    d.address?.province && 'จ.' + d.address.province, d.phone, isAdmin() && rec.owner_email && `เจ้าของ ${rec.owner_email}`].filter(Boolean).map(esc).join(' · ');
+    d.address?.province && 'จ.' + d.address.province, d.phone || d.homePhone, isAdmin() && rec.owner_email && `เจ้าของ ${rec.owner_email}`].filter(Boolean).map(esc).join(' · ');
 };
 
 /** สร้างคดีจำลองจากรายการที่เลือก (ใช้เฉพาะเป็นที่ผูกฟอร์ม ไม่ถูกบันทึกเป็นคดี) */
@@ -27,7 +27,7 @@ function pseudoCase(rec) {
   const c = newCase('criminal');
   const d = structuredClone(rec.data || {});
   if (rec.kind === 'counsel') {
-    c.counsel = { ...c.counsel, ...d, enabled: true, address: { ...c.counsel.address, ...(d.address || {}) } };
+    c.counsel = { ...c.counsel, ...d, enabled: true, address: { ...c.counsel.address, ...(d.address || {}) }, home: { ...c.counsel.home, ...(d.home || {}) } };
   } else {
     const base = newParty('plaintiff');
     c.parties = [{ ...base, ...d, role: 'plaintiff', id: 'book', address: { ...base.address, ...(d.address || {}) } }];
@@ -144,8 +144,7 @@ function renderEditor() {
         ${field('ใบอนุญาตทนายความเลขที่', 'counsel.license', { cls: 's6' })}
         ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}`)}
       ${counselBioFields()}
-      <section class="grp">${addressFields('counsel.address', { title: 'ที่อยู่สำนักงาน' })}</section>
-      ${group('ติดต่อ', `${field('โทรศัพท์', 'counsel.phone', { cls: 's4' })}${field('โทรสาร', 'counsel.fax', { cls: 's4' })}${field('อีเมล', 'counsel.email', { cls: 's4' })}`)}
+      ${counselContactFields(S.c.counsel)}
       ${group('อำนาจที่มอบ', field('อำนาจที่มอบให้ทนายความเพิ่มเติม (ช่อง * ในใบแต่งทนายความ)', 'counsel.powers', { cls: 's12', type: 'textarea', rows: 2, hint: 'ตาม ป.วิ.พ. มาตรา 62 ต้องระบุชัดแจ้ง — ไม่ระบุหากไม่ให้อำนาจ' }))}`;
   } else {
     const b = 'parties.0';

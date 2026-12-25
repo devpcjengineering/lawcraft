@@ -227,7 +227,7 @@ actions.letterPickCounsel = (el) => {
   const d = rec.data || {};
   const a = d.officeSame ? d.home : d.address;
   const addr = a ? Object.entries({ no: 'เลขที่ ', moo: 'หมู่ที่ ', soi: 'ซอย ', road: 'ถนน ', sub: 'ตำบล', district: 'อำเภอ', province: 'จังหวัด', zip: '' }).map(([k, p]) => (a[k] ? p + a[k] : '')).filter(Boolean).join(' ') : '';
-  Object.assign(S.c.lawyer, { prefix: d.prefix || '', first: d.first || '', last: d.last || '', license: d.license || '', address: addr, phone: (d.officeSame ? d.homePhone : d.phone) || '', email: (d.officeSame ? d.homeEmail : d.email) || '' });
+  Object.assign(S.c.lawyer, { prefix: d.prefix || '', first: d.first || '', last: d.last || '', license: d.license || '', address: addr, phone: (d.officeSame ? d.homePhone || d.phone : d.phone || d.homePhone) || '', email: (d.officeSame ? d.homeEmail || d.email : d.email || d.homeEmail) || '' });
   changed(); render();
 };
 actions.letterPrint = async () => {

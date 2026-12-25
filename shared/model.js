@@ -246,7 +246,9 @@ export function partyName(p) { return p.kind === 'juristic' ? (p.name || '').tri
 /** ที่อยู่/ติดต่อสำนักงานทนายความ — เลือก “ที่อยู่เดียวกับที่อยู่ปัจจุบัน” = ใช้ที่อยู่และติดต่อของที่อยู่ปัจจุบันทั้งหมด (ช่องสำนักงานซ่อนอยู่) */
 export function counselOffice(cn = {}) {
   if (!cn.officeSame) return { address: cn.address || {}, phone: cn.phone, fax: cn.fax, email: cn.email };
-  return { address: cn.home || {}, phone: cn.homePhone, fax: cn.homeFax, email: cn.homeEmail };
+  // ช่องที่อยู่ปัจจุบันว่าง แต่เคยกรอกไว้ในช่องสำนักงาน (เช่น กรอกจากสมุดรายชื่อ) → ใช้ค่าที่กรอกไว้ ไม่ปล่อยให้หาย
+  const has = (a) => Object.values(a || {}).some((v) => String(v || '').trim());
+  return { address: (has(cn.home) ? cn.home : cn.address) || {}, phone: cn.homePhone || cn.phone, fax: cn.homeFax || cn.fax, email: cn.homeEmail || cn.email };
 }
 
 export const MANDATE_ACTS = [

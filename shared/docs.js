@@ -579,8 +579,9 @@ export const MOTION_KINDS_ALL = [...MOTION_KINDS, 'คำบอกกล่า�
 function motionFilerOf(c, m) {
   const r = parseFiler(m, c);
   if (!r.ok || !r.filer) return null;
-  // ช่องที่ยังว่าง (เช่น ที่อยู่) เติมจากคู่ความคนเดียวกันในสำนวน
-  return fillFilerFrom(r.filer, matchFilerPerson(r.filer, c.parties));
+  // ช่องที่ยังว่าง (เช่น ที่อยู่ โทรศัพท์) เติมจากคู่ความหรือทนายความคนเดียวกันในสำนวน
+  const f = fillFilerFrom(r.filer, matchFilerPerson(r.filer, c.parties));
+  return c.counsel?.enabled ? fillFilerFrom(f, matchFilerPerson(f, [c.counsel])) : f;
 }
 
 /**

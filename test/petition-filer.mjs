@@ -514,4 +514,18 @@ assert.doesNotMatch(filerOpeningText({ role: 'ผู้รับมอบอำ�
   assert.deepEqual(['เชื้อชาติ', 'อาชีพ', 'เกิดวันที่', 'เดือน', 'พ.ศ.', 'อายุ'].map((k) => yes[k]), ['ไทย', 'ทนายความ', '๙', 'พฤษภาคม', '๒๕๓๓', '๓๖']);
 }
 
+// เบอร์โทรทนายกรอกไว้ช่องใดช่องหนึ่ง (สำนักงาน/ที่อยู่ปัจจุบัน) หรือเป็นเลขไทย/หลายเบอร์ → ขึ้นในคำร้อง
+{
+  const base = { prefix: 'นางสาว', first: 'เอ', last: 'ทดสอบ', address: { no: '1' }, email: 'a@example.com' };
+  for (const [more, want] of [[{ homePhone: '0811111111' }, '๐๘๑-๑๑๑-๑๑๑๑'], [{ officeSame: true, phone: '0811111111' }, '๐๘๑-๑๑๑-๑๑๑๑'], [{ phone: '๐๘๑๑๑๑๑๑๑๑' }, '๐๘๑-๑๑๑-๑๑๑๑'],
+    [{ phone: '081-111-1111, 082-222-2222' }, '๐๘๑-๑๑๑-๑๑๑๑'], [{ phone: '02-123-4567 ต่อ 12' }, '๐๒-๑๒๓-๔๕๖๗'], [{ phone: 'ไม่มี' }, '-']]) {
+    const ce = newCase('criminal');
+    ce.counsel = { ...ce.counsel, ...base, ...more, enabled: true };
+    ce.motions = [{ id: uid(), kind: 'คำร้อง', title: 'ทดสอบ', text: 'ข้อความ', filerRole: 'ทนายจำเลย', filerPrefix: 'นางสาว', filerFirst: 'เอ', filerLast: 'ทดสอบ', filerEmail: 'a@example.com' }];
+    const cells = buildDocuments(ce, data).find((d) => /motion/.test(d.id)).blocks.filter((b) => b.t === 'formrow').flatMap((b) => b.cells);
+    assert.equal(cells.find((x) => x.label === 'โทรศัพท์')?.value, want, JSON.stringify(more));
+    assert.ok(cells.some((x) => String(x.value).includes('ทดสอบ')));
+  }
+}
+
 console.log('petition-filer ok');
