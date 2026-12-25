@@ -76,6 +76,14 @@ b = buildArticle({ slug: first.slug, sa, sIdx: idx, live: { hidden: [first.slug]
 assert.equal(b.status, 404, 'บทความที่ซ่อน = 404');
 b = buildArticle({ slug: 'brand-new', sa: null, sIdx: idx, live: { items: { 'brand-new': { title: 'ใหม่จากหลังบ้าน', summary: 'สรุป', sections: [{ heading: 'h', paragraphs: ['p'] }], seo: { noindex: true } } } }, law: null });
 assert.equal(b.status, 200); assert.ok(b.fill.main.includes('ใหม่จากหลังบ้าน') && b.fill.robots === 'noindex,follow');
+// SEO: หลังบ้านเว้นว่าง → ใช้ของไฟล์ ; กรอกแล้ว → ยึดหลังบ้าน ; noindex ยึดหลังบ้านเสมอ
+{
+  const saSeo = { ...sa, seo: { title: 'ชื่อ SEO จากไฟล์', description: 'คำอธิบาย SEO จากไฟล์' } };
+  const fillOf = (seo) => buildArticle({ slug: first.slug, sa: saSeo, sIdx: idx, live: { items: { [first.slug]: { ...sa, title: 'ชื่อหลังบ้าน', seo } } }, law: null }).fill;
+  assert.equal(fillOf(undefined).title, 'ชื่อ SEO จากไฟล์'); assert.equal(fillOf(undefined).desc, 'คำอธิบาย SEO จากไฟล์');
+  const mix = fillOf({ title: 'ชื่อ SEO หลังบ้าน', description: ' ', noindex: true });
+  assert.equal(mix.title, 'ชื่อ SEO หลังบ้าน'); assert.equal(mix.desc, 'คำอธิบาย SEO จากไฟล์'); assert.ok(/noindex/.test(mix.robots));
+}
 b = buildArticle({ slug: 'brand-new', sa: null, sIdx: idx, live: { items: { 'brand-new': { title: 'x', published: false } } }, law: null });
 assert.equal(b.status, 404, 'บทความใหม่ที่ยังไม่เผยแพร่ = 404');
 const livePf = { items: [pf, { ...pf, id: 'pf-2', slug: 'draft-one', published: false }, { ...pf, id: 'pf-3', slug: 'no-consent', consent: false }] };

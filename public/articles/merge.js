@@ -76,12 +76,23 @@ export function mergeIndex(staticIndex, liveRaw, opts = {}) {
   return out;
 }
 
-/** บทความที่แสดงจริง (null = ไม่มี/ซ่อน): ใช้ชั้นที่แก้แทนของตั้งต้น */
+/** SEO: ช่องที่หลังบ้านไม่ได้กรอก (title/description) ใช้ค่าจากไฟล์ตั้งต้น — ช่องที่กรอกแล้วและ noindex ยึดหลังบ้าน */
+function mergeSeo(liveSeo, staticSeo) {
+  const l = isObj(liveSeo) ? liveSeo : {}, s = isObj(staticSeo) ? staticSeo : {};
+  const out = { ...l };
+  for (const k of ['title', 'description']) if (!String(l[k] || '').trim() && s[k]) out[k] = s[k];
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** บทความที่แสดงจริง (null = ไม่มี/ซ่อน): ใช้ชั้นที่แก้แทนของตั้งต้น (ยกเว้น SEO ที่หลังบ้านเว้นว่าง) */
 export function pickArticle(staticArticle, liveRaw, slug) {
   const live = normLive(liveRaw);
   if (isHidden(live, slug)) return null;
   const item = live.items[slug];
-  if (isObj(item)) return normArticle({ ...item, slug });
+  if (isObj(item)) {
+    const seo = mergeSeo(item.seo, staticArticle?.seo);
+    return normArticle({ ...item, slug, ...(seo ? { seo } : {}) });
+  }
   return staticArticle ? normArticle(staticArticle) : null;
 }
 
