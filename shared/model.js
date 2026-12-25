@@ -64,6 +64,7 @@ export function newCase(type = 'criminal') {
     service: { auto: true, mode: 'post', custom: false, text: '', fee: '', deliver: 'ems', court: '' },   // mode: cross-post | post | cross | none
     powers: '',
     proxy: { holder: newParty('proxy'), purpose: '' },
+    team: [],                                     // ทนายความ/ผู้รับมอบอำนาจคนที่สองขึ้นไป [{id, as:'counsel'|'proxy', …ข้อมูลบุคคล}] (ดู roster.js)
     mandate: newMandate(),                        // ใบมอบฉันทะ (ไปยื่น/รับเอกสารแทน) — ผู้มอบ: grantor '' = อัตโนมัติ (มีทนาย = ทนายความ ไม่มี = คู่ความคนแรกฝั่งที่ยื่น)
     hearing: { date: '', time: '' },
     freezes: [],                                  // หมายอายัดชั่วคราว (ถึงธนาคาร) คดีแพ่ง: [newFreeze()] — ฉบับละบัญชี
@@ -94,7 +95,7 @@ export function slimCase(c) {
   return { ...c, attachments: list.map((a) => { if (!a || typeof a !== 'object') return a; const { pageImages, blobUrl, ...rest } = a; return rest; }) };
 }
 
-export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'witnessRequestDate', 'docDates', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'mandate', 'powers', 'attachments'];
+export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'witnessRequestDate', 'docDates', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'options', 'vars', 'copies', 'proxy', 'team', 'mandate', 'powers', 'attachments'];
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');
 /** ชุดเอกสารเริ่มต้นของฝั่งจำเลย: บัญชีพยานจำเลย · คำร้อง/คำแถลง · หมายเรียกพยาน · คำให้การ (ไม่มีคำฟ้อง/คำขอท้ายฟ้อง/หมายนัดไต่สวน) */
@@ -109,7 +110,7 @@ export function defaultDefendantSlots(c) {
     date: fresh.date, fileDate: fresh.fileDate, motionDate: fresh.motionDate, witnessRequestDate: fresh.witnessRequestDate, docDates: {}, receivedDate: '',
     parties: copy(c.parties || fresh.parties).map((p) => ({ ...p, id: uid() })),
     counsel: fresh.counsel, witnesses: [], witnessExtraRound: '', motions: [], answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, appeal: newAppeal(), author: '',
-    docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, mandate: fresh.mandate, powers: '',
+    docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, team: [], mandate: fresh.mandate, powers: '',
     attachments: [],
   };
 }
@@ -143,7 +144,7 @@ export function switchSide(c, side) {
   c.appeal = { ...base.appeal, ...c.appeal };
   c.proxy = { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } };
   c.mandate = normMandate(c.mandate);
-  c.witnesses = c.witnesses || []; c.motions = c.motions || [];
+  c.witnesses = c.witnesses || []; c.motions = c.motions || []; c.team = next.team || [];
   c.stash = cur;
   c.side = to;
   return c;

@@ -528,4 +528,27 @@ assert.doesNotMatch(filerOpeningText({ role: 'ผู้รับมอบอำ�
   }
 }
 
+// ทนายความเป็นผู้ยื่น: ลงชื่อผู้ยื่น + ผู้เรียงพิมพ์ = ทนายคนนั้นทั้งสองช่อง ; บัญชีพยานพิมพ์ “ทนายความจำเลย”
+for (const other of [false, true]) {
+  const ce = newCase('criminal');
+  ce.parties = [{ ...newParty('defendant'), prefix: 'นาย', first: 'จำเลย', last: 'สมมติ' }];
+  ce.counsel = { ...ce.counsel, enabled: other, prefix: 'นาย', first: 'คนอื่น', last: 'สมมติ' };
+  const M = (x = {}) => ({ id: 'mm', kind: 'คำร้อง', title: 'ทดสอบ', text: 'ข้อความ', filerRole: 'ทนายจำเลย', filerPrefix: 'นางสาว', filerFirst: 'เอ', filerLast: 'ทดสอบ', ...x });
+  const doc = () => buildDocuments(ce, data).find((x) => x.id === 'motion-mm');
+  for (const typistRole of ['', 'ทนายความ']) {
+    ce.motions = [M({ typistRole })];
+    assert.deepEqual(doc().blocks.filter((b) => b.t === 'sig').map((b) => b.lines[0].name), ['(นางสาวเอ ทดสอบ)', '(นางสาวเอ ทดสอบ)']);
+    assert.match(typistPara(doc()), /นางสาวเอ ทดสอบ ทนายความจำเลย เป็นผู้เรียง/);
+  }
+  ce.motions = [M({ typistRole: 'จำเลย' })];
+  assert.match(typistPara(doc()), /นายจำเลย สมมติ จำเลย/, 'เลือกเองยังใช้ตามที่เลือก');
+  ce.motions = [M()];
+  ce.witnesses = [{ id: 'w1', kind: 'person', name: 'นายพยาน หนึ่ง' }, { id: 'w2', kind: 'person', name: 'นายพยาน สอง', extra: true }];
+  ce.witnessSubmitter = { role: 'ทนายจำเลย', name: 'นางสาวเอ ทดสอบ' };
+  const wd = buildDocuments(ce, data).filter((x) => /^witness(Extra|$)/.test(x.id));
+  assert.equal(wd.length, 2);
+  for (const w of wd) assert.ok(w.blocks.some((b) => b.t === 'p' && b.runs.map((r) => r.text).join('') === 'ข้าพเจ้า นางสาวเอ ทดสอบ ทนายความจำเลย'), w.id);
+  assert.equal(wd[0].title, 'บัญชีพยานจำเลย');
+}
+
 console.log('petition-filer ok');

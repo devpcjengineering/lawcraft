@@ -6,12 +6,10 @@
 // สิทธิ์จริงบังคับที่ฐานข้อมูล (supabase/migrations/20261006000000_case_sharing.sql) — หน้านี้เป็นเพียงตัวควบคุม
 import { S, esc, actions, hooks } from './store.js';
 import { slimCase } from '/shared/model.js';
-import { alwaysDuplexDoc } from '/shared/docs.js';
 import { icon } from './icons.js';
 import { confirmBox, alertBox } from './modal.js';
 import { go, urls } from './router.js';
-import { docHtml } from './render-html.js';
-import { paginateHtml, countSheets, joinSheets } from './paginate.js';
+import { packPdf, attachOn, attachCount } from './pack-pdf.js';
 
 let ctx = null;
 /** app.js ส่งตัวช่วยของตัวเองเข้ามา: backend() · docs() = เอกสารในชุดที่เลือก · guard() = ตรวจก่อนออกเอกสาร · flush() = บันทึกคดีที่ค้างให้เสร็จ */
@@ -89,8 +87,13 @@ export function pickBarHtml() {
   const pick = `<div class="dl-sub pick-sub">เลือกเอกสารที่จะรวมเป็นไฟล์เดียว (<span id="share-pick-n">${nPick}/${all.length}</span> ฉบับ)</div>
     ${all.length ? `<div class="btn-group pick-btns"><button type="button" class="btn sm outline" data-act="shareDocsAll"${dis}>เลือกทั้งหมด</button><button type="button" class="btn sm outline" data-act="shareDocsNone"${dis}>ไม่เลือกเลย</button></div>
     <p class="hint">ติ๊กหน้าชื่อเอกสารในรายการด้านล่าง เฉพาะฉบับที่ต้องการ — ใช้กับ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์ (เรียงตามลำดับชุดเอกสาร) · เอกสารฉบับที่มีหน้าเป็นเลขคี่ เติมแผ่นเปล่าให้พิมพ์หน้า-หลังได้</p>` : '<p class="hint">ยังไม่มีเอกสารในชุด</p>'}`;
-  return pick;
+  const nAtt = attachOn() ? all.filter((d) => isPicked(d.id)).reduce((n, d) => n + attachCount(d.id), 0) : 0;
+  const attach = all.some((d) => d.id.startsWith('motion-')) ? `<label class="chk"><input type="checkbox" data-onchange="shareAttach"${attachOn() ? ' checked' : ''}><span>ใส่เอกสารแนบท้ายคำร้องต่อท้ายคำร้องแต่ละฉบับ${nAtt ? ` (${nAtt} ไฟล์)` : ''}</span></label>
+    <p class="hint">มีผลกับ PDF ทั้งชุด ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลดขึ้นคลาวด์ · ไฟล์แนบเก็บในเครื่องที่แนบไว้ ต้องสร้างจากเครื่องนั้น</p>` : '';
+  return pick + attach;
 }
+actions.shareAttach = (el) => { (S.c.options ||= {}).withAttach = el.checked; hooks.rerender(); hooks.changed(); };
+const MAX_PDF = 20971520; // เพดานของที่เก็บไฟล์ case-pdfs
 
 /** แผงในหน้าออกเอกสาร (ว่างเมื่อไม่ใช่ Supabase) */
 export function panelHtml() {
@@ -157,20 +160,17 @@ actions.shareUpload = () => guarded('อัปโหลด PDF ไม่สำ�
   // สร้าง PDF ในเบราว์เซอร์ (js/pdf-export.js) จากแผ่น A4 ชุดเดียวกับหน้าตัวอย่าง
   setBusy('กำลังสร้าง PDF…');
   const title = S.c.title || 'ชุดเอกสาร';
-  const duplex = S.c?.options?.duplex !== false; // เอกสารหน้าคี่เติมแผ่นเปล่า 1 แผ่นต่อท้าย (เหมือน PDF ทั้งชุด/พิมพ์ทั้งชุด) ให้ฉบับถัดไปเริ่มหน้าใหม่เมื่อพิมพ์หน้า-หลัง
-  const sheetsHtml = joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout))), duplex, docs.map(alwaysDuplexDoc));
-  const { buildPdf } = await import('./pdf-export.js');
-  const repaginate = (doc) => joinSheets(docs.map((d) => paginateHtml(docHtml(d, S.data.layout), { doc })), duplex, docs.map(alwaysDuplexDoc));
-  const blob = await buildPdf(sheetsHtml, { title, repaginate, onProgress: (done, total) => setBusy(`กำลังสร้าง PDF… ${done}/${total} แผ่น`) });
-  const pages = countSheets(sheetsHtml);
-  s.diag = `สร้าง PDF ${pages} แผ่น · ${fmtSize(blob.size)} · ${((Date.now() - t0) / 1000).toFixed(1)} วินาที`;
+  const caseId = S.c.id, { blob, pages, attached } = await packPdf(docs, { title, onStatus: setBusy }); // รวมเอกสารแนบท้ายคำร้อง
+  if (S.c?.id !== caseId) return;
+  if (blob.size > MAX_PDF) throw new Error(`ไฟล์รวมใหญ่ ${fmtSize(blob.size)} เกินที่คลาวด์รับได้ (20 MB)${attached ? ' — ลดขนาดที่แฟ้มเอกสาร > ตั้งค่าการประทับ > ขนาดไฟล์ / ความคมชัด แล้วสร้างใหม่ หรือปิด “ใส่เอกสารแนบท้ายคำร้อง”' : ' — ติ๊กเลือกเอกสารให้น้อยลง'}`);
+  s.diag = `สร้าง PDF ${pages} แผ่น${attached ? ` · รวมเอกสารแนบท้าย ${attached} ไฟล์` : ''} · ${fmtSize(blob.size)} · ${((Date.now() - t0) / 1000).toFixed(1)} วินาที`;
   setBusy(`กำลังอัปโหลด… (${fmtSize(blob.size)})`);
   s.pdf = await ctx.backend().uploadCasePdf(S.c.id, blob, { pages });
   s.err = '';
   // ให้เห็นสถานะกำลังทำงานอย่างน้อยครู่หนึ่ง (เอกสารสั้นๆ เสร็จเร็วจนปุ่มดูเหมือนไม่ตอบสนอง)
   const left = 900 - (Date.now() - t0);
   if (left > 0) await new Promise((r) => setTimeout(r, left));
-  hooks.toast(`อัปโหลด PDF แล้ว (${s.pdf.pages || '-'} แผ่น · ${fmtSize(s.pdf.sizeBytes || blob.size)}) — ทับไฟล์เดิมเรียบร้อย`, { type: 'success' });
+  hooks.toast(`อัปโหลด PDF แล้ว${attached ? ` รวมเอกสารแนบท้าย ${attached} ไฟล์` : ''} (${s.pdf.pages || '-'} แผ่น · ${fmtSize(s.pdf.sizeBytes || blob.size)}) — ทับไฟล์เดิมเรียบร้อย`, { type: 'success' });
 });
 
 /** อัปเดตช่องติ๊กและตัวนับในหน้าทันที โดยไม่วาดทั้งหน้าใหม่ (ไม่กระโดดตำแหน่งเลื่อน/ไม่เสียโฟกัส) — ตัวจัดการคลิกกลางเรียก preventDefault จึงตั้งค่า checked หลังเหตุการณ์จบ */

@@ -451,3 +451,11 @@ a, button, select, input, textarea, label, summary { touch-action: manipulation;
 .side-switch button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 .side-note { margin: -2px 0 8px; padding: 0 12px; color: var(--muted, #6b7280); font-size: 12.5px; line-height: 1.4; }
 @media (max-width: 760px) { .side-switch button { min-height: 44px; } }
+
+/* หน้า “บุคคลในคดี” */
+.cp-row { padding: 12px 16px; }
+.cp-top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.cp-name { flex: 1 1 200px; min-width: 0; display: grid; align-self: center; overflow-wrap: anywhere; }
+.cp-name small { color: var(--muted); }
+.cp-role { flex: 0 1 240px; }
+.cp-act { display: flex; flex-wrap: wrap; gap: 8px; }

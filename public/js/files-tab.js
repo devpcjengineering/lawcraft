@@ -1,6 +1,6 @@
 // แฟ้มเอกสาร — ที่เดียวสำหรับไฟล์ของคดี: พยานเอกสาร · เอกสารแนบท้าย · หมายและคำสั่งศาล
 // ลากไฟล์มาวางทีละหลายไฟล์ → ระบบจับคู่กับหมายเลขในบัญชีพยาน → ตรวจ → ประทับทั้งหมด → ดาวน์โหลดทั้งชุดเป็น zip
-// ไฟล์อยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น (IndexedDB) — ไม่ส่งขึ้นเซิร์ฟเวอร์ ไม่อยู่ในข้อมูลคดี
+// ไฟล์อยู่ในเบราว์เซอร์ของเครื่องนี้ (IndexedDB) ไม่อยู่ในข้อมูลคดี — ออกจากเครื่องเฉพาะเอกสารแนบท้ายคำร้องที่รวมใน PDF ซึ่งผู้ใช้กดอัปโหลดเอง (pack-pdf.js / share.js)
 import { S, esc, actions, hooks } from './store.js';
 import { pageHead, disclose } from './ui.js';
 import { icon } from './icons.js';
@@ -250,7 +250,7 @@ export function tabFiles() {
   if (!st.loaded || st.caseId !== S.c.id) { load(); return `${pageHead('แฟ้มเอกสาร')}<div class="panel"><p class="hint" role="status">กำลังเปิดแฟ้ม…</p></div>`; }
   const all = jobs(), todo = all.filter((j) => stateOf(j) !== 'done').length;
   queueFit();
-  return `${pageHead('แฟ้มเอกสาร', 'ไฟล์เก็บในเครื่องนี้เท่านั้น ไม่ส่งขึ้นเซิร์ฟเวอร์ — เปิดจากเครื่องอื่นจะไม่เห็นไฟล์')}
+  return `${pageHead('แฟ้มเอกสาร', 'ไฟล์เก็บในเครื่องนี้ เปิดจากเครื่องอื่นจะไม่เห็นไฟล์ — เอกสารแนบท้ายคำร้องจะขึ้นคลาวด์เมื่อกด “สร้าง PDF แล้วอัปโหลด” ในหน้าออกเอกสารเท่านั้น')}
   ${st.err ? `<p class="ws-err" role="alert">${esc(st.err)}</p>` : ''}
   <label class="lf-drop" id="lf-drop" data-drop-slot="*"><input type="file" multiple accept="application/pdf,image/*,.pdf,.heic,.heif" class="vh" data-onchange="lfPick">
     <span class="lf-drop-i">${icon('upload', { size: 22 })}</span><b>ลากไฟล์มาวาง หรือกดเลือกไฟล์</b><span class="hint">ใส่ได้หลายไฟล์พร้อมกัน ระบบจับคู่กับหมายเลขให้ แล้วให้ตรวจก่อน</span></label>
@@ -545,7 +545,7 @@ async function tocPdf(title, lines) {
 // ---------- PDF เดียว: บัญชีพยาน + พยานเอกสาร/วัตถุทุกหมายเลข ----------
 let pdfLibP = null;
 /** pdf-lib (js/vendor) โหลดเมื่อใช้ครั้งแรก — ใช้ต่อหน้า PDF หลายไฟล์เป็นไฟล์เดียวโดยไม่แปลงเป็นภาพ */
-function loadPdfLib() {
+export function loadPdfLib() {
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   return (pdfLibP ||= new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = '/js/vendor/pdf-lib.min.js';
@@ -662,5 +662,37 @@ export function filesSummary() {
   const rows = evidenceRows(S.c);
   return { rows: rows.length, missing: rows.filter((r) => !slotFiles(`w:${r.id}`).length), count: (id) => slotFiles(`w:${id}`).length, unstamped: jobs().filter((j) => stateOf(j) !== 'done').length };
 }
+
+// ---------- เอกสารแนบท้ายคำร้อง ใน PDF รวม (pack-pdf.js) ----------
+const attachSlot = (docId) => (String(docId).startsWith('motion-') ? `a:motion:${String(docId).slice(7)}` : '');
+/** รอให้ไฟล์ของคดีที่เปิดอยู่โหลดเสร็จ — เปิดคลังไฟล์ไม่ได้ = แจ้งข้อผิดพลาด ไม่ปล่อยให้ออก PDF ที่ขาดเอกสารแนบท้าย */
+async function ensureFiles() {
+  while (st.loading) await new Promise((r) => setTimeout(r, 30));
+  if (st.loaded && st.caseId === S.c?.id && st.meta) return;
+  st.err = ''; st.meta = null; await load(true);
+  if (!st.meta) throw new Error(st.err || 'เปิดคลังไฟล์ในเครื่องไม่ได้');
+}
+/** จำนวนไฟล์แนบท้ายของเอกสารฉบับนี้ (ยังไม่ได้โหลด = 0 แล้ววาดหน้าใหม่เมื่อโหลดเสร็จ) */
+export function motionAttachCount(docId) {
+  const slot = attachSlot(docId);
+  if (!slot || !S.c) return 0;
+  if (!st.loaded || st.caseId !== S.c.id) { load(); return 0; }
+  return slotFiles(slot).length;
+}
+/** ไฟล์แนบท้ายที่ประทับแล้วตามลำดับหมายเลข (ประทับที่ยังไม่ได้ทำให้ก่อน) */
+export async function motionAttachPdfs(docId, say = () => {}) {
+  const slot = attachSlot(docId);
+  if (!slot) return [];
+  await ensureFiles();
+  const list = jobs().filter((j) => `a:${j.pid}` === slot), out = [];
+  if (list.some((j) => stateOf(j) !== 'done') && st.busy) throw new Error('แฟ้มเอกสารกำลังประทับไฟล์อยู่ — รอให้เสร็จแล้วลองอีกครั้ง');
+  st.cancel = false;
+  for (const [i, j] of list.entries()) {
+    const rec = stateOf(j) === 'done' ? st.stamped.get(j.key) : await runJob(j, (m) => say(`ประทับเอกสารแนบท้าย ${T(i + 1)}/${T(list.length)} · ${m}`));
+    out.push(new Uint8Array(await rec.blob.arrayBuffer()));
+  }
+  return out;
+}
+export const hasMotionAttach = async (docIds) => { if (!docIds.some(attachSlot)) return false; await ensureFiles(); return docIds.some((id) => motionAttachCount(id)); };
 // ทดสอบ
 export const _st = st;

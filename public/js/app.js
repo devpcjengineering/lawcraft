@@ -27,6 +27,8 @@ import { confirmBox, alertBox, issuesBox, modal } from './modal.js';
 import { notify, banner, clearBanner, mountBanners, inferType } from './notify.js';
 import * as authUi from './auth-ui.js';
 import * as share from './share.js';
+import { packPdf, attachOn, attachCount } from './pack-pdf.js';
+import { hasMotionAttach } from './files-tab.js';
 import { brandHtml, tbBtn } from './chrome.js';
 import { syncNav, closeNav } from './navdrawer.js';
 import { icon as ico2 } from './icons.js';
@@ -807,7 +809,7 @@ function renderDocList() {
   const pickOn = !!S.c; // ติ๊กเลือกฉบับที่จะรวมเป็น PDF ต้นฉบับ + สำเนา และ PDF แชร์ — อยู่ในแถวจัดลำดับนี้เลย (แผงแชร์เหลือแค่ตัวนับ)
   box.innerHTML = n ? all.map((d, i) => `<div class="docrow" data-id="${esc(d.id)}">
       ${pickOn ? `<label class="docrow-pick" title="รวมฉบับนี้ในไฟล์ PDF ต้นฉบับ + สำเนา และไฟล์ที่อัปโหลด/แชร์"><input type="checkbox" data-act="shareDocToggle" data-id="${esc(d.id)}"${share.isPicked(d.id) ? ' checked' : ''} aria-label="รวมในไฟล์ PDF แชร์: ${esc(d.title)}"></label>` : `<span class="docrow-ico" aria-hidden="true">${ico2('file')}</span>`}
-      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}</span>${anyFiled ? `<span class="docrow-st">${share.filedOf(d.id) ? `<span class="pill ok docrow-filed">ยื่นแล้ว</span>` : ''}</span>` : ''}
+      <span class="grow"><span class="docrow-n">${i + 1}</span>${esc(d.title)}${attachCount(d.id) ? ` <span class="pill">+ แนบท้าย ${attachCount(d.id)}</span>` : ''}</span>${anyFiled ? `<span class="docrow-st">${share.filedOf(d.id) ? `<span class="pill ok docrow-filed">ยื่นแล้ว</span>` : ''}</span>` : ''}
       <span class="docrow-move">
         <button type="button" class="btn sm icon outline docrow-grip" data-grip="1" tabindex="-1" aria-label="ลากเพื่อย้าย ${esc(d.title)}">${ico2('grip', { size: 16 })}</button>
         <button type="button" class="btn sm icon outline" data-act="docItemMove" data-id="${esc(d.id)}" data-dir="-1" aria-label="เลื่อน ${esc(d.title)} ขึ้น"${i === 0 ? ' disabled' : ''}>${ico2('arrowUp', { size: 16 })}</button>
@@ -904,8 +906,26 @@ async function guardExport() {
 /** iPhone/iPad (รวม iPad ที่รายงานตัวเป็น Mac): การพิมพ์หน้าเว็บของ Safari ปิดขอบกระดาษ/ข้อความท้ายหน้าไม่ได้ */
 const printsAsPdf = (nav = navigator) => /iPad|iPhone|iPod/.test(nav.userAgent || '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
 
-async function viewDocs(docs, title, copyFlags = null) {
+/** ชุดที่มีเอกสารแนบท้ายคำร้อง: เปิดเป็นไฟล์ PDF จริง (พิมพ์หน้าเว็บรวมไฟล์แนบไม่ได้) */
+async function viewPack(docs, title, copyFlags) {
+  const win = window.open('', '_blank');
+  if (!win) return alertBox('โปรดอนุญาต Pop-up ของเบราว์เซอร์ แล้วกดอีกครั้งเพื่อเปิดเอกสารในแท็บใหม่', { title: 'เปิดเอกสารไม่ได้', tone: 'warn' });
+  win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title></head><body style="font-family:system-ui,sans-serif;margin:30vh 24px;text-align:center;color:#444"><p id="m">กำลังสร้าง PDF…</p></body></html>`);
+  win.document.close();
+  try {
+    const { blob, attached } = await packPdf(docs, { title, flags: copyFlags, onStatus: (m) => { try { win.document.getElementById('m').textContent = m; } catch { /* แท็บถูกปิด */ } } });
+    if (win.closed) return;
+    win.location.replace(URL.createObjectURL(blob));
+    hooks.toast(`รวมเอกสารแนบท้ายคำร้อง ${attached} ไฟล์แล้ว`, { type: 'success' });
+  } catch (e) { win.close(); await alertBox(e?.message || 'สร้าง PDF ไม่สำเร็จ', { title: 'รวมเอกสารไม่สำเร็จ', tone: 'warn' }); }
+}
+async function viewDocs(docs, title, copyFlags = null, { attach = false } = {}) {
   await documentFontsReady();
+  if (attach && attachOn()) {
+    let has = false;
+    try { has = await hasMotionAttach(docs.map((d) => d.id)); } catch (e) { return alertBox(e.message, { title: 'เปิดเอกสารแนบท้ายไม่ได้', tone: 'warn' }); }
+    if (has) return viewPack(docs, title, copyFlags);
+  }
   // copyFlags (ชุดต้นฉบับ + สำเนา): ฉบับที่เป็นสำเนา พิมพ์ “สำเนาถูกต้อง” มุมซ้ายบนทุกแผ่น และทุกฉบับเริ่มแผ่นใหม่เสมอ (เติมแผ่นเปล่าท้ายฉบับหน้าคี่)
   // copyFlags[i] = { copy: เป็นสำเนา, use: ป้ายการใช้ (ยื่นศาล / สำเนาให้อีกฝ่าย / รับกลับ / กรอกเอง) } หรือ null = ไม่พิมพ์อะไร
   // แผ่นแรกของฉบับที่มีหัวแบบฟอร์ม + บล็อกศาล: ป้ายอยู่ใต้ชื่อเอกสาร (เช่น ใต้ “คำฟ้อง”) เรียง ป้ายการใช้ → สำเนาถูกต้อง → ลายเซ็น/เส้นลงชื่อ ; แผ่นอื่น (และฉบับที่ไม่มีที่ว่างใต้ชื่อ เช่น คำขอท้ายฟ้อง) = มุมซ้ายบน
@@ -974,9 +994,9 @@ actions.printCopies = async () => {
     unit.forEach((x) => push(x, null)); // ต้นฉบับ = ฉบับยื่นศาล: ไม่มีคำว่าสำเนาหรือข้อความเพิ่มเติมใด ๆ
     for (let i = 1; i <= n; i++) unit.forEach((x) => push(x, COMPLAINT_TAIL(x) ? null : copyFlag(use, i))); // ชุดที่เลือก “ยื่นศาล” ก็ไม่พิมพ์อะไรเช่นกัน · คำขอท้ายฟ้อง/แนบท้ายที่ไปกับคำฟ้อง = ไม่พิมพ์ (มีเฉพาะหน้าคำฟ้อง)
   }
-  viewDocs(docs, `ชุดเอกสาร ${n + 1} ชุด (ต้นฉบับ + สำเนา ${n})`, flags);
+  viewDocs(docs, `ชุดเอกสาร ${n + 1} ชุด (ต้นฉบับ + สำเนา ${n})`, flags, { attach: true });
 };
-actions.printAll = async () => { if (await guardExport()) viewDocs(packDocs(), 'ชุดเอกสารทั้งหมด'); };
+actions.printAll = async () => { if (await guardExport()) viewDocs(packDocs(), 'ชุดเอกสารทั้งหมด', null, { attach: true }); };
 actions.printDoc = async (el) => { const d = currentDocs().filter((x) => x.id === el.dataset.id); if (d.length && await guardExport()) viewDocs(d, d[0].title); };
 /** ดาวน์โหลด Word (.docx) — ทีละฉบับ หรือทั้งชุดในไฟล์เดียว */
 async function dlWord(docId, btn) {

@@ -240,8 +240,14 @@ function hasCounselTypist(c) {
   return !!(cn && cn.enabled && (cn.first || cn.last));
 }
 
-function counselTypistBlocks(c, noun) {
-  const cn = c.counsel;
+/** ทนายความที่เป็นผู้ยื่นคำร้องฉบับนี้ (สถานะ ทนายจำเลย/ทนายโจทก์ และมีชื่อ) — ใช้เป็นผู้เรียงและเขียนหรือพิมพ์ด้วย */
+export function motionFilerCounsel(c, m) {
+  if (!m || typeof m !== 'object' || !/^ทนาย/.test(String(m.filerRole || ''))) return null;
+  const f = motionFilerOf(c, m);
+  if (!f || !filerFullName(f)) return null;
+  return { prefix: f.first || f.last ? f.prefix : '', first: f.first || (f.last ? '' : filerFullName(f)), last: f.last, idCard: f.idCard };
+}
+function counselTypistBlocks(c, noun, cn = c.counsel) {
   // บรรทัดผู้เรียง: ชื่อ + ฐานะทนายความ ไม่ใส่ที่อยู่/โทรศัพท์ (ที่อยู่ทนายอยู่ในใบแต่งทนายความแล้ว)
   return [
     p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
@@ -297,6 +303,9 @@ function authorLine(...args) {
 function authorLineRaw(c, noun = 'คำฟ้อง', selfParty = null, typistSrc = null) {
   // ผู้เรียงและพิมพ์: เลือกได้เป็นทนายความหรือคู่ความ (จำเลย/โจทก์) — ว่าง = ทนายความถ้ามี ไม่งั้นฝั่งยื่น
   const choice = typistRoleOf(typistSrc);
+  // ทนายความเป็นผู้ยื่น: ผู้เรียงพิมพ์ = ทนายความคนเดียวกันโดยอัตโนมัติ (แม้คดียังไม่ได้กรอกหน้าทนายความ) — เลือกสถานะอื่นเองยังได้
+  const byCounsel = !choice || choice === 'ทนายความ' ? motionFilerCounsel(c, typistSrc) : null;
+  if (byCounsel) return counselTypistBlocks(c, noun, byCounsel);
   if (choice === 'ทนายความ') {
     return hasCounselTypist(c) ? counselTypistBlocks(c, noun) : partyTypistBlocks(noun, '', 'ทนายความ');
   }
@@ -581,7 +590,7 @@ function motionFilerOf(c, m) {
   if (!r.ok || !r.filer) return null;
   // ช่องที่ยังว่าง (เช่น ที่อยู่ โทรศัพท์) เติมจากคู่ความหรือทนายความคนเดียวกันในสำนวน
   const f = fillFilerFrom(r.filer, matchFilerPerson(r.filer, c.parties));
-  return c.counsel?.enabled ? fillFilerFrom(f, matchFilerPerson(f, [c.counsel])) : f;
+  return fillFilerFrom(f, matchFilerPerson(f, [...(c.counsel?.enabled ? [c.counsel] : []), ...(c.team || [])]));
 }
 
 /**
@@ -653,7 +662,7 @@ function motionSigLabel(m, filer) {
 
 /** ช่องลงชื่อผู้ยื่นท้ายคำร้อง/คำแถลง/คำขอ: ป้ายเป็น ผู้ร้อง / ผู้แถลง / ผู้ขอ ตามประเภทเอกสารเท่านั้น (ไม่ใช้ โจทก์/จำเลยที่ …/ผู้ร้องสอด ฯลฯ) — ฐานะที่เลือกไว้ใช้หาชื่อในวงเล็บอย่างเดียว */
 const PLAIN_FILER_ROLES = ['โจทก์', 'จำเลย', 'โจทก์ร่วม', 'จำเลยร่วม', 'ผู้ร้อง'];
-/** ป้ายลงชื่อผู้ยื่น: “ผู้ร้อง” (คู่ความยื่นเอง) หรือ “ผู้ร้อง / ทนายจำเลย”, “ผู้ร้อง / ผู้รับมอบอำนาจจำเลย” — ส่วนหลังมาจากช่อง “สถานะ” ของผู้ยื่นด้านบนเท่านั้น (ไม่มีช่องเลือกป้ายแยก) */
+/** ป้ายลงชื่อผู้ยื่น: “ผู้ร้อง” (คู่ความยื่นเอง) หรือ “ผู้ร้อง / ทนายความจำเลย”, “ผู้ร้อง / ผู้รับมอบอำนาจจำเลย” — ส่วนหลังมาจากช่อง “สถานะ” ของผู้ยื่นด้านบนเท่านั้น (ไม่มีช่องเลือกป้ายแยก) */
 export function motionSignerLabel(c, m) {
   const lab = kindSigner(m), f = motionFilerOf(c, m);
   const status = f && !PLAIN_FILER_ROLES.includes(String(f.role || '').trim()) ? String(filerStatusLabel(f) || '').trim() : '';
@@ -665,7 +674,7 @@ function motionSigLines(c, m) {
 }
 /** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและเขียนหรือพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและเขียนหรือพิมพ์” (ถ้อยคำเต็มตามแบบพิมพ์) */
 function motionTypistBlocks(c, m, blocks) {
-  const side = filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
+  const side = m.filerRole === 'ทนายจำเลย' ? 'จำเลย' : m.filerRole === 'ทนายโจทก์' ? 'โจทก์' : filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
   // ผู้รับมอบอำนาจ → “ผู้รับมอบอำนาจจำเลย/โจทก์”: ใช้สถานะผู้ยื่นถ้าเป็นผู้รับมอบอำนาจอยู่แล้ว ไม่งั้นต่อท้ายด้วยฝั่งของสำนวน
   const f = motionFilerOf(c, m), fs = f ? String(filerStatusLabel(f) || '').trim() : '';
   const proxy = fs.startsWith('ผู้รับมอบอำนาจ') && fs !== 'ผู้รับมอบอำนาจ' ? fs : `ผู้รับมอบอำนาจ${side}`;
@@ -810,7 +819,7 @@ function witnessSubmitter(c) {
   if (!role) return null;
   const word = role === 'อื่น ๆ' ? (String(s.roleOther || '').trim() || 'อื่น ๆ') : role;
   const no = roleTakesNo(role) ? cleanRoleNo(s.roleNo) : '';
-  const label = no ? nthLabel(role, no) : word;
+  const label = no ? nthLabel(role, no) : word.replace(/^ทนาย(?=จำเลย|โจทก์)/, 'ทนายความ'); // ในเอกสารพิมพ์คำเต็ม “ทนายความจำเลย”
   const custom = String(s.name || '').trim();
   let name = custom;
   const sideRole = role === 'โจทก์' || role === 'จำเลย' ? (role === 'โจทก์' ? 'plaintiff' : 'defendant') : '';
