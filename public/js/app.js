@@ -1067,10 +1067,10 @@ document.addEventListener('change', (e) => {
     }
   }
   if (el.dataset.age && el.value) {
-    const scope = el.dataset.bind.replace(/\.birth$/, '');
+    const agePath = el.dataset.bind.replace(/birth$/, 'age').replace(/Birth$/, 'Age'); // …birth → …age · …filerBirth → …filerAge
     const age = ageFromBirth(el.value);
-    setPath(S.c, scope + '.age', age);
-    const ageEl = document.querySelector(`[data-bind="${scope}.age"]`); if (ageEl) ageEl.value = age;
+    setPath(S.c, agePath, age);
+    const ageEl = document.querySelector(`[data-bind="${agePath}"]`); if (ageEl) ageEl.value = age;
   }
   if (el.dataset.geo) geoChanged(el);
   if (el.dataset.wwho !== undefined && actions.witAutofill) { actions.witAutofill(el); } // ชื่อผู้รับหมายซ้ำรายการอื่น → เติมที่อยู่

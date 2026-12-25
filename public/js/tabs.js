@@ -315,6 +315,16 @@ export function personFields(base, p) {
       ${field('อาชีพ', base + '.occupation', { cls: 's6' })}`);
 }
 
+/** ข้อมูลทนายความที่ใช้ในคำขึ้นต้น “ข้าพเจ้า … ทนายความจำเลย” ของคำร้อง/คำแถลง (ใช้ทั้งหน้าทนายความในคดีและสมุดรายชื่อ) */
+export function counselBioFields() {
+  return group('ข้อมูลเพิ่มเติม (ใช้เมื่อทนายความเป็นผู้ยื่นคำร้อง/คำแถลง)', `
+      ${field('วันเกิด', 'counsel.birth', { cls: 's4', type: 'date', attrs: 'data-age="1"', hint: 'เลือกแล้วระบบคิดอายุให้' })}
+      ${field('อายุ (ปี)', 'counsel.age', { cls: 's4', type: 'number' })}
+      ${field('อาชีพ', 'counsel.occupation', { cls: 's4', ph: 'เช่น ทนายความ' })}
+      ${field('เชื้อชาติ', 'counsel.ethnicity', { cls: 's6', ph: 'ไทย' })}
+      ${field('สัญชาติ', 'counsel.nationality', { cls: 's6', ph: 'ไทย', hint: 'ช่องที่ไม่กรอก เอกสารเว้นเส้นไว้ให้เขียนเอง' })}`);
+}
+
 /** กรอกชื่อแล้วหรือยัง (คำนำหน้าอย่างเดียวไม่นับ) */
 const hasName = (p) => !!String((p.kind === 'juristic' ? p.name : p.first) || '').trim();
 
@@ -550,6 +560,7 @@ function tabCounsel() {
         ${field('ใบอนุญาตทนายความเลขที่', 'counsel.license', { cls: 's6' })}
         ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}
         ${field('ได้รับอนุญาตให้ว่าความ', 'counsel.practice', { cls: 's6', ph: 'เช่น ทั่วราชอาณาจักร', hint: 'ช่องด้านหลังใบแต่งทนายความ (คำรับเป็นทนายความ)' })}`)}
+      ${counselBioFields()}
       <section class="grp">${addressFields('counsel.home', { title: 'ที่อยู่ปัจจุบัน (ด้านหลังใบแต่งทนายความ)' })}</section>
       ${group('ติดต่อที่อยู่ปัจจุบัน', `
         ${field('โทรศัพท์', 'counsel.homePhone', { cls: 's4' })}
@@ -1374,6 +1385,7 @@ function applyFilerObj(target, filer, { profileId = '', autoFrom = '' } = {}) {
     filerEthnicity: f.ethnicity || '',
     filerNationality: f.nationality || '',
     filerFax: f.fax || '',
+    filerBirth: f.birth || '',
     filerAddress: { ...emptyFilerAddress(), ...(f.address || {}) },
     filerProfileId: profileId,
     autoFrom,
@@ -1439,7 +1451,7 @@ function aiFilerPayload() {
     name: aiSt.filerName, role: aiSt.filerRole || 'จำเลย', roleOther: aiSt.filerRoleOther,
     principal: aiSt.filerPrincipal, idCard: aiSt.filerIdCard, age: aiSt.filerAge,
     occupation: aiSt.filerOccupation, phone: aiSt.filerPhone, email: aiSt.filerEmail,
-    ethnicity: aiSt.filerEthnicity, nationality: aiSt.filerNationality, fax: aiSt.filerFax, address: aiSt.filerAddress,
+    ethnicity: aiSt.filerEthnicity, nationality: aiSt.filerNationality, fax: aiSt.filerFax, birth: aiSt.filerBirth, address: aiSt.filerAddress,
   }, S.c, { required: true });
 }
 function filerProfileSelectHtml(selectedId, { id, onchange, disabled, i, autoFrom = '' }) {
@@ -1490,10 +1502,11 @@ function filerDetailHint(f) {
   const idCard = f.idCard || f.filerIdCard;
   const phone = f.phone || f.filerPhone;
   const email = f.email || f.filerEmail;
-  const bits = [];
+  const bits = [], miss = f.askMore ? [['เลขบัตร', idCard], ['เชื้อชาติ', f.filerEthnicity], ['สัญชาติ', f.filerNationality], ['อาชีพ', occupation], ['วันเกิด', f.filerBirth], ['อายุ', age], ['โทรศัพท์', phone]].filter(([, v]) => !String(v || '').trim()).map(([l]) => l) : [];
   if (age) bits.push(`อายุ ${toThaiDigits(String(age))} ปี`);
   if (occupation) bits.push(occupation);
   if (String(idCard || '').replace(/\D/g, '').length === 13) bits.push(maskFilerId(idCard));
+  if (miss.length) bits.push(`ยังไม่ได้กรอก: ${miss.join(' ')}`);
   return bits.join(' · ') || 'เลขบัตร อายุ อาชีพ โทรศัพท์ อีเมล';
 }
 /** ช่องเพิ่มของผู้ยื่นคำร้อง (เชื้อชาติ สัญชาติ โทรสาร ที่อยู่) — ใช้พิมพ์คำขึ้นต้นเต็มตามแบบพิมพ์ศาล */
@@ -1502,9 +1515,11 @@ function filerMoreFields(i) {
   if (!m) return '';
   if (!m.filerAddress || typeof m.filerAddress !== 'object') m.filerAddress = emptyFilerAddress();
   const base = `motions.${i}`;
-  return `${field('เชื้อชาติ', base + '.filerEthnicity', { cls: 's4', ph: 'ไทย' })}
+  return `${field('วันเกิด', base + '.filerBirth', { cls: 's4', type: 'date', attrs: 'data-age="1"', hint: 'เลือกแล้วระบบคิดอายุให้' })}
+    ${field('เชื้อชาติ', base + '.filerEthnicity', { cls: 's4', ph: 'ไทย' })}
     ${field('สัญชาติ', base + '.filerNationality', { cls: 's4', ph: 'ไทย' })}
-    ${field('โทรสาร', base + '.filerFax', { cls: 's4' })}
+    ${field('โทรสาร', base + '.filerFax', { cls: 's12' })}
+    <p class="hint s12">เชื้อชาติ สัญชาติ อาชีพ วันเกิด และอายุ ถ้าไม่กรอก เอกสารจะเว้นเส้นไว้ให้เขียนเอง ส่วนช่องอื่นที่ว่างพิมพ์ “-”</p>
     ${addressFields(base + '.filerAddress', { title: 'ที่อยู่ผู้ยื่น', building: false })}`;
 }
 function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseKey, includeBlankRole = false }) {
@@ -1825,7 +1840,7 @@ function fillMotionFilersFromPeople() {
     let filled = r.filer; // คนเดียวกันอาจอยู่หลายที่ (คดี/สมุดรายชื่อ) และข้อมูลครบไม่เท่ากัน — เติมจากทุกแหล่งตามลำดับ
     for (const p of pool) if (matchFilerPerson(filled, [p])) filled = fillFilerFrom(filled, p);
     const after = filerToMotionFields(filled);
-    for (const k of ['filerIdCard', 'filerAge', 'filerOccupation', 'filerPhone', 'filerEmail', 'filerEthnicity', 'filerNationality', 'filerFax']) {
+    for (const k of ['filerIdCard', 'filerAge', 'filerOccupation', 'filerPhone', 'filerEmail', 'filerEthnicity', 'filerNationality', 'filerFax', 'filerBirth']) {
       if (after[k] !== before[k]) { m[k] = after[k]; changed = true; }
     }
     if (JSON.stringify(after.filerAddress) !== JSON.stringify(before.filerAddress)) { m.filerAddress = after.filerAddress; changed = true; }
@@ -1857,6 +1872,8 @@ function tabMotions() {
       filerRole: x.filerRole, filerRoleNo: x.filerRoleNo, filerRoleOther: x.filerRoleOther, filerPrincipal: x.filerPrincipal,
       filerIdCard: x.filerIdCard, filerAge: x.filerAge, filerOccupation: x.filerOccupation,
       filerPhone: x.filerPhone, filerEmail: x.filerEmail, filerProfileId: x.filerProfileId, filerAutoFrom: x.filerAutoFrom,
+      filerEthnicity: x.filerEthnicity, filerNationality: x.filerNationality, filerBirth: x.filerBirth,
+      askMore: !!String(x.filerName || x.filerFirst || '').trim(), // ตั้งผู้ยื่นแล้ว → บอกว่ายังขาดช่องไหน
     }, { i, profileId: x.filerProfileId, discloseKey: `m-filer:${x.id || i}`, includeBlankRole: true })}
     ${field('เนื้อหา', `motions.${i}.text`, { cls: 's12', type: 'textarea', rows: 9, hint: 'แบ่งข้อโดยเว้นบรรทัดว่าง — ระบบใส่ “ข้อ ๑ ๒ …” ให้' })}
     ${amendMotionNote(i, x)}
@@ -2065,7 +2082,7 @@ actions.motionFilerRole = (el) => {
     // ผู้รับมอบอำนาจ / ผู้แทนโดยชอบธรรม / ทนาย: ชื่อและรายละเอียดต้องเป็นของผู้ยื่นเอง ไม่ใช่ของคู่ความ
     // ล้างข้อมูลคู่ความที่เติมไว้ แล้วย้ายชื่อคู่ความไปเป็น “ผู้มอบอำนาจ / ผู้แทนของ”
     const partyWas = name;
-    Object.assign(m, { filerName: '', filerPrefix: 'นาย', filerFirst: '', filerLast: '', filerIdCard: '', filerAge: '', filerOccupation: '', filerPhone: '', filerEmail: '', filerProfileId: '', filerEthnicity: '', filerNationality: '', filerFax: '', filerAddress: emptyFilerAddress() });
+    Object.assign(m, { filerName: '', filerPrefix: 'นาย', filerFirst: '', filerLast: '', filerIdCard: '', filerAge: '', filerOccupation: '', filerPhone: '', filerEmail: '', filerProfileId: '', filerEthnicity: '', filerNationality: '', filerFax: '', filerBirth: '', filerAddress: emptyFilerAddress() });
     if (!String(m.filerPrincipal || '').trim()) m.filerPrincipal = defaultPrincipalFor(m.filerRole, S.c) || partyWas || '';
   } else if (wasAuto) {
     m.filerName = defaultFilerNameFor(m.filerRole, S.c) || '';

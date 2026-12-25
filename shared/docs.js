@@ -11,6 +11,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice, ITEM_LINE_RE, textToItems,
 } from './model.js';
+import { textEm } from './layout.js';
 import { amendmentsOf, amendedView, originalView, amendMotionOf, amendTitle, fillAmendMotion } from './amend.js';
 import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, TYPIST_TITLE_ROLES, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
@@ -78,12 +79,13 @@ function personRuns(p, label) {
 
 /** รายละเอียดคู่ความแบบช่องตำแหน่งคงที่ตามแบบพิมพ์ศาล (คำฟ้อง/คำร้อง): แถวละบล็อก formrow — w = ความกว้างช่อง (มม. บนเนื้อที่ 167 มม.) 0 = ที่เหลือ ; ทุกแถวตำแหน่งเดิมเสมอไม่ว่าข้อมูลสั้นหรือยาว
  *  o.complaint = แบบ ๔ คำฟ้อง (ป้ายโจทก์/จำเลยหลังช่องเลขบัตร) ; ไม่ตั้ง = แบบ ๗ คำร้อง/คำแถลง/คำขอ (ฐานะต่อท้ายชื่อ เลขบัตรแถวเดี่ยว)
- *  มีชื่อแล้ว ช่องที่ไม่มีข้อมูลพิมพ์ "-" ; ยังไม่มีชื่อ = เส้นจุดว่างทั้งชุดให้เขียนเอง */
+ *  มีชื่อแล้ว ช่องที่ไม่มีข้อมูลพิมพ์ "-" (แบบ ๗: เชื้อชาติ สัญชาติ อาชีพ วันเกิด อายุ เว้นเป็นเส้นให้เขียน) ; ยังไม่มีชื่อ = เส้นจุดว่างทั้งชุดให้เขียนเอง */
 function personRows(p, role, o = {}) {
   const a = p.address || {};
   const name = o.name ?? shortName(partyName(p));
   const named = !!String(name || '').trim() && String(name).trim() !== String(p.prefix || '').trim(); // มีแต่คำนำหน้า = ยังไม่ได้กรอกชื่อ
   const v = (x) => { const s = String(x ?? '').trim(); return s || (named ? '-' : ''); };
+  const w = (x) => (o.complaint ? v(x) : String(x ?? '').trim()); // คำร้อง/คำแถลง/คำขอ: เชื้อชาติ สัญชาติ อาชีพ วันเกิด อายุ ที่ไม่ได้กรอก = เส้นว่างให้เขียนเอง ไม่พิมพ์ "-"
   const row = (cells, x = {}) => ({ t: 'formrow', cells, ...x });
   const afterName = role && (!o.complaint || String(role).length > 8); // ฐานะยาวไม่แทรกหลังช่องเลขบัตร
   const road = { label: 'ถนน', value: v(a.road), w: 0 };
@@ -96,9 +98,9 @@ function personRows(p, role, o = {}) {
     rows.push(row([{ label: 'สำนักงานตั้งอยู่เลขที่', value: v(a.no), w: 0 }, { label: 'หมู่ที่', value: v(a.moo), w: 45 }]));
   } else if (!o.complaint) {
     rows.push(
-      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]), // เชื้อชาติต่อท้ายช่องเลขบัตรในบรรทัดเดียวกัน (ตามที่ผู้ใช้กำหนด)
-      row([{ label: 'สัญชาติ', value: v(p.nationality), w: 32 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }]),
-      row([{ label: 'อายุ', value: v(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
+      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, { label: 'เชื้อชาติ', value: w(p.ethnicity), w: 0 }]), // เชื้อชาติต่อท้ายช่องเลขบัตรในบรรทัดเดียวกัน (ตามที่ผู้ใช้กำหนด)
+      row([{ label: 'สัญชาติ', value: w(p.nationality), w: 32 }, { label: 'อาชีพ', value: w(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: w(born?.d), w: 24 }, { label: 'เดือน', value: w(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: w(born && String(born.y + 543)), w: 23 }]),
+      row([{ label: 'อายุ', value: w(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
     );
   } else {
     rows.push(row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, ...roleCell, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]));
@@ -593,7 +595,7 @@ function filerOpeningRows(f) {
   const asParty = {
     kind: 'person', prefix: named ? f.prefix || '' : '', first: named ? f.first || '' : nm, last: named ? f.last || '' : '',
     idCard: f.idCard || '', ethnicity: f.ethnicity || '', nationality: f.nationality || '', occupation: f.occupation || '', age: f.age || '',
-    address: { ...emptyFilerAddress(), ...(f.address || {}) }, phone: f.phone ? formatFilerPhone(f.phone) : '', fax: f.fax || '', email: f.email || '',
+    address: { ...emptyFilerAddress(), ...(f.address || {}) }, phone: f.phone ? formatFilerPhone(f.phone) : '', fax: f.fax || '', email: f.email || '', birth: f.birth || '',
   };
   const label = `${o.status || ''}${o.ofPrincipal ? `ของ ${o.ofPrincipal}` : ''}`;
   return personRows(asParty, label, { name: nm ? shortName(nm) : '', indent: ITEM_INDENT });
@@ -605,7 +607,8 @@ function motionIntro(c, m) {
   const r0 = Array.isArray(rows) ? rows[0] : null;
   if (!r0 || r0.t !== 'formrow') return rows;
   const lab = kindSigner(m);
-  return lab ? [{ ...r0, cells: [...r0.cells, { label: lab, w: 9, plain: true, right: true }] }, ...rows.slice(1)] : rows;
+  const labW = textEm(lab) * 18 * 0.3528; // “ผู้แถลง” กว้างกว่า “ผู้ร้อง” — ช่องแคบไปใน Word จะตกบรรทัด
+  return lab ? [{ ...r0, cells: [...r0.cells, { label: lab, w: labW > 9.5 ? labW + 0.8 : 9, plain: true, right: true }] }, ...rows.slice(1)] : rows;
 }
 function motionIntroRows(c, m) {
   const f = motionFilerOf(c, m);

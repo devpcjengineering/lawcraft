@@ -166,11 +166,12 @@ export function detailsFromParty(p) {
     ethnicity: String(p.ethnicity || '').trim(),
     nationality: String(p.nationality || '').trim(),
     fax: String(p.fax || '').trim(),
+    birth: cleanBirth(p.birth),
     address: { ...emptyFilerAddress(), ...(p.address || {}) },
   };
 }
 
-const FILL_KEYS = ['idCard', 'age', 'occupation', 'phone', 'email', 'ethnicity', 'nationality', 'fax'];
+const FILL_KEYS = ['idCard', 'birth', 'age', 'occupation', 'phone', 'email', 'ethnicity', 'nationality', 'fax'];
 const nameKey = (s) => String(s || '').replace(/\s+โดย\s*\S.*$/, '').replace(/\s+/g, '');
 /** บุคคลในรายการที่เป็นคนเดียวกับผู้ยื่น (เลขบัตรตรงกัน หรือชื่อเต็มตรงกันเมื่อไม่มีเลขบัตรขัดกัน) */
 export function matchFilerPerson(filer, list = []) {
@@ -287,6 +288,9 @@ export function filerOpeningParts(filer, { secrets = true } = {}) {
 /** สถานะผู้แทนที่ไม่ระบุฝ่าย — คำขึ้นต้นพิมพ์ “…ของ {ผู้มอบอำนาจ/ผู้ที่ตนเป็นผู้แทน}” ต่อท้ายสถานะ */
 const GENERIC_REP = ['ผู้รับมอบอำนาจ', 'ผู้แทนโดยชอบธรรม'];
 
+/** วันเกิดเก็บแบบ YYYY-MM-DD (ค.ศ. จากช่องวันที่) — รูปแบบอื่นถือว่าไม่ได้กรอก */
+function cleanBirth(v) { const s = String(v || '').trim().slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; }
+
 /** ช่องที่อยู่ตามแบบพิมพ์ศาล (บ้านเลขที่ หมู่ ถนน ซอย ตำบล อำเภอ จังหวัด รหัสไปรษณีย์) */
 const ADDR_KEYS = ['no', 'moo', 'building', 'soi', 'road', 'sub', 'district', 'province', 'zip'];
 export const emptyFilerAddress = () => Object.fromEntries(ADDR_KEYS.map((k) => [k, '']));
@@ -300,6 +304,7 @@ function readFilerInput(input) {
     ethnicity: input.ethnicity ?? input.filerEthnicity ?? '',
     nationality: input.nationality ?? input.filerNationality ?? '',
     fax: input.fax ?? input.filerFax ?? '',
+    birth: input.birth ?? input.filerBirth ?? '',
     address: input.address ?? input.filerAddress ?? null,
     name: input.name ?? input.filerName ?? '',
     role: input.role ?? input.filerRole ?? '',
@@ -399,7 +404,7 @@ export function parseFiler(input, c = {}, { required = false } = {}) {
     name, role, roleNo: roleTakesNo(role) ? cleanRoleNo(raw.roleNo) : '', roleOther, principal,
     prefix: prefixC.value, first: firstC.value, last: lastC.value,
     idCard, age, occupation: occC.value, phone, email,
-    ethnicity: sanitizePlain(raw.ethnicity, 40), nationality: sanitizePlain(raw.nationality, 40), fax: cleanPhone(raw.fax),
+    ethnicity: sanitizePlain(raw.ethnicity, 40), nationality: sanitizePlain(raw.nationality, 40), fax: cleanPhone(raw.fax), birth: cleanBirth(raw.birth),
     address: cleanAddress(raw.address),
   };
   if (required && !name) return { ok: false, error: 'กรอกชื่อผู้ยื่นคำร้อง' };
@@ -461,6 +466,7 @@ export function filerToMotionFields(filer) {
     filerEthnicity: filer.ethnicity || '',
     filerNationality: filer.nationality || '',
     filerFax: filer.fax || '',
+    filerBirth: filer.birth || '',
     filerAddress: { ...emptyFilerAddress(), ...(filer.address || {}) },
   };
 }

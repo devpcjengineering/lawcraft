@@ -231,7 +231,7 @@ const opening = paras.find((x) => x.startsWith('ข้าพเจ้า'));
 assert.ok(opening, 'มีบรรทัดคำขึ้นต้นจำเลย');
 assert.equal(
   opening,
-  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย ผู้ร้อง เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ - เดือน - พ.ศ. - อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล/แขวง กุดป่อง อำเภอ/เขต เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
+  'ข้าพเจ้า นายณัฐวัฒน์ จันทร์สว่าง จำเลย ผู้ร้อง เลขประจำตัวประชาชน ๑-๔๒๙๙-๐๐๖๐๘-๐๗-๕ เชื้อชาติ ไทย สัญชาติ ไทย อาชีพ นักศึกษา เกิดวันที่ เดือน พ.ศ. อายุ ๑๙ ปี อยู่บ้านเลขที่ ๑๑๙/๑ หมู่ที่ - ถนน เลย-เชียงคาน ตรอก/ซอย - ตำบล/แขวง กุดป่อง อำเภอ/เขต เมืองเลย จังหวัด เลย รหัสไปรษณีย์ ๔๒๐๐๐ โทรศัพท์ ๐๙๓-๗๕๓-๕๔๐๗ โทรสาร - ไปรษณีย์อิเล็กทรอนิกส์ cheerga50@gmail.com',
 );
 assert.match(paras.join('\n'), /ขอยื่นคำร้อง \/ คำแถลง \/ คำขอ มีข้อความตามที่จะกล่าวต่อไปนี้/);
 assert.equal(opening.includes('ของ'), false);
@@ -496,6 +496,22 @@ assert.doesNotMatch(filerOpeningText({ role: 'ผู้รับมอบอำ�
   const md = buildDocuments(ce, data).find((d) => /motion/.test(d.id));
   assert.ok(md, 'มีคำร้อง');
   assert.match(textOf(md), /๑๑๙\/๑/); assert.match(textOf(md), /กุดป่อง/); assert.match(textOf(md), /เลย-เชียงคาน/);
+}
+
+// ทนายความเป็นผู้ยื่น: เชื้อชาติ สัญชาติ อาชีพ วันเกิด อายุ — ไม่กรอก = เส้นว่างให้เขียน (ช่องอื่นยังเป็น "-") ; กรอกในสมุดรายชื่อ = พิมพ์ในเอกสาร
+{
+  const lawyer = { prefix: 'นางสาว', first: 'เอ', last: 'ทดสอบ', address: { no: '1', province: 'เพชรบูรณ์' } };
+  const cellsOf = (data0) => {
+    const ce = newCase('criminal');
+    ce.motions = [{ id: uid(), kind: 'คำแถลง', title: 'ทดสอบ', text: 'ข้อความ', ...filerToMotionFields(filerFromPerson({ kind: 'counsel', data: data0 }, 'ทนายจำเลย')) }];
+    const md = buildDocuments(ce, data).find((d) => /motion/.test(d.id));
+    return Object.fromEntries(md.blocks.filter((b) => b.t === 'formrow').flatMap((b) => b.cells).map((x) => [x.label, x.value]));
+  };
+  const no = cellsOf(lawyer);
+  for (const k of ['เชื้อชาติ', 'สัญชาติ', 'อาชีพ', 'เกิดวันที่', 'เดือน', 'พ.ศ.', 'อายุ']) assert.equal(no[k], '', k + ' เว้นให้เขียน');
+  for (const k of ['ถนน', 'โทรสาร', 'โทรศัพท์']) assert.equal(no[k], '-', k);
+  const yes = cellsOf({ ...lawyer, ethnicity: 'ไทย', nationality: 'ไทย', occupation: 'ทนายความ', birth: '1990-05-09', age: '36' });
+  assert.deepEqual(['เชื้อชาติ', 'อาชีพ', 'เกิดวันที่', 'เดือน', 'พ.ศ.', 'อายุ'].map((k) => yes[k]), ['ไทย', 'ทนายความ', '๙', 'พฤษภาคม', '๒๕๓๓', '๓๖']);
 }
 
 console.log('petition-filer ok');
