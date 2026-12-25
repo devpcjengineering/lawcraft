@@ -1,5 +1,5 @@
 // ผู้ยื่นคำร้อง — ใช้ร่วมกันทั้งฟอร์ม แบบพิมพ์ และ API ร่างคำร้อง
-import { partyName, plaintiffs, defendants, withRoleNo, roleTakesNo, cleanRoleNo } from './model.js';
+import { partyName, plaintiffs, defendants, withRoleNo, roleTakesNo, cleanRoleNo, counselOffice } from './model.js';
 import { validCitizenId, formatCitizenId, toThaiDigits, toArabicDigits } from './thai.js';
 
 export const FILER_ROLES = [
@@ -146,6 +146,7 @@ export function filerFullName(f = {}) {
 }
 
 export function detailsFromParty(p) {
+  if (p?.officeSame) p = { ...p, ...counselOffice(p) }; // ทนายความที่ใช้ที่อยู่สำนักงาน = ที่อยู่ปัจจุบัน
   if (!p || p.kind === 'juristic') {
     return {
       prefix: '', first: '', last: '', name: p && p.kind === 'juristic' ? String(p.name || '').trim() : '',
@@ -189,6 +190,7 @@ export function matchFilerPerson(filer, list = []) {
 }
 /**
  * เติมช่องที่ผู้ยื่นยังว่าง (เลขบัตร อายุ อาชีพ ติดต่อ เชื้อชาติ สัญชาติ ที่อยู่) จากข้อมูลบุคคลเดียวกัน — ช่องที่กรอกไว้แล้วไม่ทับ
+ * ที่อยู่ที่กรอกไว้บางส่วน: เติมช่องที่ขาดเฉพาะเมื่อทุกช่องที่กรอกไว้ตรงกับของบุคคลนั้น (ที่อยู่เดียวกัน) — ถ้าต่างกันไม่ผสม
  * ใช้เมื่อคำร้องคัดลอกข้อมูลผู้ยื่นไว้ก่อนที่จะกรอกที่อยู่ในการ์ดคู่ความ/สมุดรายชื่อ
  */
 export function fillFilerFrom(filer, person) {
@@ -196,8 +198,8 @@ export function fillFilerFrom(filer, person) {
   const d = detailsFromParty(person);
   const out = { ...filer, address: { ...emptyFilerAddress(), ...(filer.address || {}) } };
   for (const k of FILL_KEYS) if (!String(out[k] || '').trim() && String(d[k] || '').trim()) out[k] = d[k];
-  const addrEmpty = !Object.values(out.address).some((v) => String(v || '').trim());
-  if (addrEmpty && d.address) out.address = { ...emptyFilerAddress(), ...d.address };
+  const src = d.address ? cleanAddress(d.address) : null;
+  if (src && ADDR_KEYS.every((k) => !String(out.address[k] || '').trim() || String(out.address[k]).trim() === src[k])) out.address = src;
   return out;
 }
 

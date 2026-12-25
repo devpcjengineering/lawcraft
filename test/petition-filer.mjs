@@ -483,6 +483,12 @@ assert.doesNotMatch(filerOpeningText({ role: 'ผู้รับมอบอำ�
   assert.equal(g.nationality, 'ไทย'); assert.equal(g.idCard, '1429900608075');
   const kept = fillFilerFrom({ ...f, address: { no: '9' } }, per);
   assert.equal(kept.address.no, '9'); assert.equal(kept.address.province, '', 'ที่อยู่ที่กรอกบางส่วนไม่ผสม');
+  // เลือกจากสมุดก่อนเติมบ้านเลขที่: ที่อยู่เดียวกัน → เติมช่องที่ขาด
+  const part = fillFilerFrom({ ...f, address: { sub: 'กุดป่อง', district: 'เมืองเลย', province: 'เลย', zip: '42000' } }, per);
+  assert.equal(part.address.no, '119/1'); assert.equal(part.address.road, 'เลย-เชียงคาน');
+  assert.equal(fillFilerFrom({ ...f, address: { province: 'ขอนแก่น' } }, per).address.no, '', 'คนละจังหวัดไม่ผสม');
+  const lawyer = { prefix: 'นาย', first: 'ณัฐวัฒน์', last: 'จันทร์สว่าง', officeSame: true, address: {}, home: per.address, homePhone: '0811111111' };
+  assert.equal(fillFilerFrom(f, lawyer).address.no, '119/1', 'ทนายที่สำนักงาน = ที่อยู่ปัจจุบัน');
   // ในคำร้อง: คู่ความในสำนวนเป็นคนเดียวกัน → พิมพ์ที่อยู่
   const ce = newCase('civil');
   ce.parties = [per];

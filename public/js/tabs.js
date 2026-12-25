@@ -1815,14 +1815,16 @@ document.addEventListener('focusout', (e) => {
 
 /** คำร้องที่คัดลอกผู้ยื่นไว้ก่อนกรอกที่อยู่ ฯลฯ ในการ์ดคู่ความ/สมุดรายชื่อ: เติมช่องที่ยังว่างจากบุคคลเดียวกัน (ไม่ทับช่องที่กรอกแล้ว) */
 function fillMotionFilersFromPeople() {
-  const pool = [...(S.c.parties || []), ...peopleList().filter((r) => r.kind === 'party' || r.kind === FILER_PERSON_KIND).map((r) => r.data || {})];
+  const pool = [...(S.c.parties || []), ...(S.c.counsel?.enabled ? [S.c.counsel] : []), ...peopleList().filter((r) => ['party', 'counsel', FILER_PERSON_KIND].includes(r.kind)).map((r) => r.data || {})];
   let changed = false;
   for (const m of S.c.motions || []) {
     if (!String(m.filerName || m.filerFirst || m.filerLast || '').trim()) continue; // ไม่ได้ตั้งผู้ยื่น = ใช้คู่ความฝั่งสำนวน ไม่แตะ
     const r = parseFiler(m, S.c);
     if (!r.ok || !r.filer) continue;
     const before = filerToMotionFields(r.filer);
-    const after = filerToMotionFields(fillFilerFrom(r.filer, matchFilerPerson(r.filer, pool)));
+    let filled = r.filer; // คนเดียวกันอาจอยู่หลายที่ (คดี/สมุดรายชื่อ) และข้อมูลครบไม่เท่ากัน — เติมจากทุกแหล่งตามลำดับ
+    for (const p of pool) if (matchFilerPerson(filled, [p])) filled = fillFilerFrom(filled, p);
+    const after = filerToMotionFields(filled);
     for (const k of ['filerIdCard', 'filerAge', 'filerOccupation', 'filerPhone', 'filerEmail', 'filerEthnicity', 'filerNationality', 'filerFax']) {
       if (after[k] !== before[k]) { m[k] = after[k]; changed = true; }
     }

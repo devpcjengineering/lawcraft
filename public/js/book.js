@@ -56,12 +56,17 @@ async function persist() {
   if (!sel) return;
   const { label, data } = readBack();
   if (!label) return setState('กรอกชื่อเพื่อบันทึก', '');
-  const rec = sel.rec;
+  const cur = sel, rec = cur.rec; // ระหว่างรอบันทึก ผู้ใช้อาจสลับไปรายการอื่น
   rec.label = label; rec.data = data;
   setState('กำลังบันทึก…', 'busy');
+  const saved = structuredClone(rec);
   try { await hooks.api.savePerson(rec); } catch (e) { return setState('บันทึกไม่สำเร็จ: ' + e.message, 'err'); }
-  if (sel.isNew) {
-    S.people.push(rec); sel.isNew = false;
+  // รายชื่อในหน่วยความจำต้องตรงกับที่บันทึก — ไม่งั้นเปิดรายการซ้ำหรือเลือกในคดีจะได้ข้อมูลเก่า
+  const at = S.people.findIndex((x) => x.id === saved.id);
+  if (at >= 0) S.people[at] = saved; else if (cur.isNew) S.people.push(saved);
+  if (sel !== cur) { cur.isNew = false; return renderList(); }
+  if (cur.isNew) {
+    cur.isNew = false;
     // เปลี่ยนหัวฟอร์มจาก “เพิ่ม” เป็น “แก้ไข” และสลับปุ่ม ยกเลิก → ลบ โดยไม่วาดฟอร์มใหม่ (ไม่ให้เคอร์เซอร์หลุด)
     const h = $('.bk-head h2'); if (h) h.textContent = 'แก้ไข' + KIND_TXT[typeOf(rec)];
     const b = $('.bk-head [data-act=bookCancel]'); if (b) { b.dataset.act = 'bookDel'; b.textContent = 'ลบ'; b.classList.add('danger'); }
