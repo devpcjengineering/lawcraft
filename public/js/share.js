@@ -23,13 +23,15 @@ export const filedOf = (id) => {
   if (id.startsWith('motion-')) return (S.c?.motions || []).find((m) => m.filed && `motion-${m.id}` === id) || null;
   return S.c?.filedDocs?.[id] ? { kind: id.startsWith('witnessSummons-') ? 'หมายเรียกพยาน' : id.startsWith('freeze-') ? 'หมายอายัด' : 'เอกสาร' } : null;
 };
-// ค่าเริ่มต้น = รวมทุกฉบับ ยกเว้นคำร้องที่ยื่นแล้ว (ติ๊กเองได้ — ระบบเตือนว่ายื่นแล้ว) · skip = ฉบับที่เอาออก · force = ฉบับยื่นแล้วที่ติ๊กเพิ่มเอง
-export const isPicked = (id) => {
-  const s = S.c && S.ui.share?.id === S.c.id ? S.ui.share : null;
-  if (s?.skip?.has(id)) return false;
-  if (s?.force?.has(id)) return true;
-  return !filedOf(id);
-};
+// ค่าเริ่มต้น = รวมทุกฉบับ ยกเว้นคำร้องที่ยื่นแล้ว (ติ๊กเองได้ — ระบบเตือนว่ายื่นแล้ว)
+// c.docPick = { [id]: true|false } เก็บเฉพาะฉบับที่ต่างจากค่าเริ่มต้น บันทึกไปกับคดี — เปิดคดีครั้งหน้าได้รายการที่ติ๊กไว้ล่าสุด
+export const isPicked = (id) => S.c?.docPick?.[id] ?? !filedOf(id);
+function setPicks(map) { // map = { [id]: ติ๊กหรือไม่ }
+  const p = { ...(S.c.docPick || {}) };
+  for (const [id, on] of Object.entries(map)) { if (on === !filedOf(id)) delete p[id]; else p[id] = on; }
+  S.c.docPick = p;
+  hooks.changed();
+}
 const blank = (id) => ({ id, loaded: false, loading: false, pdf: null, members: [], owner: false, me: '', busy: '', err: '' });
 const st = () => { if (!S.ui.share || S.ui.share.id !== S.c.id) S.ui.share = blank(S.c.id); return S.ui.share; };
 
@@ -184,16 +186,14 @@ function syncDocPick() {
   }, 0);
 }
 actions.shareDocToggle = (el) => {
-  const s = st(), id = el.dataset.id;
-  const was = isPicked(id);
-  s.skip = new Set(s.skip || []); s.force = new Set(s.force || []);
-  if (was) { s.skip.add(id); s.force.delete(id); } else { s.skip.delete(id); s.force.add(id); }
+  const id = el.dataset.id, was = isPicked(id);
+  setPicks({ [id]: !was });
   const m = !was && filedOf(id);
   if (m) hooks.toast(`${(m.kind || 'คำร้อง').trim()}ฉบับนี้ยื่นแล้ว — ตรวจว่าต้องการรวมในไฟล์อีกครั้งจริงหรือไม่`, { type: 'warn' });
   syncDocPick();
 };
-actions.shareDocsAll = () => { const s = st(); s.skip = new Set(); s.force = new Set(); syncDocPick(); }; // ทั้งหมด = ทุกฉบับที่ยังไม่ยื่น
-actions.shareDocsNone = () => { const s = st(); s.skip = new Set(ctx.docs().map((d) => d.id)); s.force = new Set(); syncDocPick(); };
+actions.shareDocsAll = () => { S.c.docPick = {}; hooks.changed(); syncDocPick(); }; // ทั้งหมด = ทุกฉบับที่ยังไม่ยื่น
+actions.shareDocsNone = () => { setPicks(Object.fromEntries(ctx.docs().map((d) => [d.id, false]))); syncDocPick(); };
 
 actions.shareOpenPdf =() => guarded('เปิดไฟล์ไม่สำเร็จ', async () => {
   const w = window.open('', '_blank'); // เปิดหน้าต่างก่อน await เพื่อไม่ให้ถูกบล็อกป๊อปอัป
