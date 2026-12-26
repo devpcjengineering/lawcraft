@@ -23,6 +23,7 @@ import { paginateHtml, countSheets, joinSheets, documentFontsReady, guardSheets,
 import { startConn, connHtml } from './conn.js';
 import { firstBlocked, isLocked, wizardNav, refreshWizard, STEPS, DEF_HIDDEN_STEPS } from './wizard.js';
 import { showInbox } from './inbox.js';
+import { showLawyers, fillLawyerBadge } from './lawyers.js';
 import { confirmBox, alertBox, issuesBox, modal } from './modal.js';
 import { notify, banner, clearBanner, mountBanners, inferType } from './notify.js';
 import * as authUi from './auth-ui.js';
@@ -337,6 +338,7 @@ async function showHome() {
       ${act('is-new', 'data-act="openPoa"', ico2('userCheck'), 'หนังสือมอบอำนาจ', 'ไม่ต้องสร้างคดี — มอบอำนาจให้ฟ้องและดำเนินคดีแทน หรือมอบอำนาจทั่วไป เลือกอำนาจที่มอบเป็นข้อ ๆ แล้วพิมพ์หรือดาวน์โหลด Word', '', '/workspace/letters?group=poa')}
       ${act('is-new', 'data-act="openJustice"', ico2('shield'), 'เอกสารคดีอาญา ชั้นตำรวจ / อัยการ', 'ขอความเป็นธรรมชั้นพนักงานสอบสวน · ชั้นพนักงานอัยการ · ร้องทุกข์ · ส่งพยานหลักฐานเพิ่ม · ขอคัดสำเนา · ขอเลื่อนนัด · ถอนคำร้องทุกข์ · ร้องเรียนผู้บังคับบัญชา', '', '/workspace/letters?group=justice')}
       ${act('', 'data-act="openBook"', ico2('users'), 'สมุดรายชื่อ', 'เพิ่ม/แก้ไขบุคคล นิติบุคคล และทนายความไว้ล่วงหน้า แล้วกดเลือกเป็นโจทก์ จำเลย หรือทนายในคดีใดก็ได้', '', '/workspace/contacts')}
+      ${act('', 'data-act="openLawyers"', ico2('userCheck'), 'แสดงชื่อทนายความบนเว็บ', 'สำหรับทนายความที่ใช้ระบบ — กรอกชื่อและเลขใบอนุญาตแล้วกดยินยอมให้แสดงบนหน้าแรกของเว็บ ถอนชื่อได้ทุกเมื่อ', ' <span class="ib-badge" data-lawyer-badge hidden></span>', '/workspace/lawyers')}
     </div></section>
     <section class="home-sec" data-admin-only aria-labelledby="hs-site"><h2 class="section-title" id="hs-site">จัดการเว็บไซต์ <span class="sec-note">เฉพาะผู้ดูแลระบบ</span></h2>
     <div class="cards">
@@ -364,6 +366,7 @@ async function showHome() {
   </main>`;
   mountBanners($('.topbar'));
   authUi.afterHome(app);
+  fillLawyerBadge();
   playEnter($('.home'));
   $('#importFile')?.addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -457,6 +460,7 @@ actions.openPoa = () => { go(urls.letterGroup('poa')); };
 actions.openSite = () => { go(urls.site()); };
 actions.openContent = () => { go(urls.content('articles')); };
 actions.openInbox = () => { go(urls.inbox()); };
+actions.openLawyers = () => { go(urls.lawyers()); };
 actions.signOut = async () => { await leaveCurrent(); return authUi.signOut(); };
 actions.googleLogin = async () => {
   try { await backend.signInWithGoogle(); } // เบราว์เซอร์จะถูกพาไปหน้า Google แล้วกลับมาที่ /admin/ (หน้าเด้งต่อไป /workspace/ พร้อม ?code=…)
@@ -1116,7 +1120,7 @@ function geoChanged(el) {
   }
 }
 
-const NAV_ACTS = new Set(['goHome', 'openBook', 'openLetters', 'openJustice', 'openPoa', 'letterNew', 'letterOpen', 'letterList', 'openSite', 'openContent', 'openInbox', 'newCase', 'openCase', 'goTab', 'goTabClose', 'wizGo', 'wizNext']);
+const NAV_ACTS = new Set(['goHome', 'openBook', 'openLetters', 'openJustice', 'openPoa', 'letterNew', 'letterOpen', 'letterList', 'openSite', 'openContent', 'openInbox', 'openLawyers', 'newCase', 'openCase', 'goTab', 'goTabClose', 'wizGo', 'wizNext']);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -1227,6 +1231,9 @@ async function runRoute(r, seq) {
         hooks.toast('เปิดหนังสือไม่สำเร็จ', { type: 'error' }); replaceUrl(urls.letters()); view = 'none'; return runRoute(parseRoute(), seq);
       }
       return;
+    case 'lawyers':
+      await leaveCurrent(); if (stale(seq)) return;
+      view = 'lawyers'; await showLawyers(app); return;
     case 'inbox':
       await leaveCurrent(); if (stale(seq)) return;
       view = 'inbox'; await showInbox(app); return;

@@ -35,6 +35,7 @@ export const urls = {
   letterGroup: (g) => BASE + '/letters?group=' + encodeURIComponent(g),
   letter: (id) => `${BASE}/letters/${encodeURIComponent(id)}`,
   inbox: () => BASE + '/inbox',
+  lawyers: () => BASE + '/lawyers',
   site: () => BASE + '/site',
   content: (tab = 'articles', slug = '') => `${BASE}/content/${tab}${CONTENT_WITH_SLUG.has(tab) && slug ? '/' + encodeURIComponent(slug) : ''}`,
 };
@@ -64,6 +65,7 @@ export function parseRoute(pathname = location.pathname, search = location.searc
   if (a === 'contacts' && !b) return r({ name: 'contacts', canonical: urls.contacts() });
   if (a === 'letters' && !b) return r({ name: 'letterNew', tpl: q.get('tpl') || '', group: q.get('group') || '', canonical: q.get('group') ? urls.letterGroup(q.get('group')) : urls.letters() });
   if (a === 'letters' && b && ID.test(b)) return r({ name: 'letter', id: b, canonical: urls.letter(b) });
+  if (a === 'lawyers' && !b) return r({ name: 'lawyers', canonical: urls.lawyers() });
   if (a === 'inbox' && !b) return r({ name: 'inbox', canonical: urls.inbox() });
   if (a === 'site' && !b) return r({ name: 'site', canonical: urls.site() });
   if (a === 'content') {
@@ -87,6 +89,7 @@ export function routeLabel(r) {
     case 'letterNew': return 'เลือกแบบหนังสือ';
     case 'letter': return 'หนังสือบอกกล่าว';
     case 'inbox': return 'กล่องข้อความปรึกษา';
+    case 'lawyers': return 'รายชื่อทนายความบนเว็บ';
     case 'site': return 'จัดการเว็บไซต์';
     case 'content': return r.slug ? (r.tab === 'portfolio' ? 'แก้ไขผลงาน' : 'แก้ไขบทความ') : 'จัดการเนื้อหา · ' + CONTENT_NAMES[r.tab];
     default: return 'รายการคดี';

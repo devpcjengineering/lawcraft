@@ -32,7 +32,7 @@ function adminAuth(req, res, next) {
   }
   res.set('WWW-Authenticate', 'Basic realm="Back office", charset="UTF-8"').status(401).send('ต้องเข้าสู่ระบบ');
 }
-app.use(['/workspace', '/admin', '/api/cases', '/api/people', '/api/docx', '/api/formtext', '/api/layout', '/api/inquiries'], adminAuth);
+app.use(['/workspace', '/admin', '/api/cases', '/api/people', '/api/docx', '/api/formtext', '/api/layout', '/api/inquiries', '/api/lawyers'], adminAuth);
 
 // เซิร์ฟเวอร์นี้ (npm start / localhost) ใช้ไฟล์ในเครื่อง (cases/) แทน Supabase เสมอ → ไม่ต้องล็อกอิน เปิดใช้งานได้เลย
 // ส่วนเว็บที่ deploy บน Vercel ไม่ได้รันไฟล์นี้ — ใช้ public/js/config.js (Supabase) และบังคับล็อกอินตามเดิม
@@ -187,6 +187,27 @@ app.patch('/api/inquiries/:id', (req, res) => {
   writeInq(list); res.json({ ok: true });
 });
 app.delete('/api/inquiries/:id', (req, res) => { writeInq(readInq().filter((x) => x.id !== req.params.id)); res.json({ ok: true }); });
+
+// ----- รายชื่อทนายความบนเว็บ (ในเครื่อง: ผู้ใช้คนเดียว ; กติกาเดียวกับตาราง lawyer_profiles) -----
+const LAW_FILE = path.join(CASES_DIR, '_lawyers.json');
+const readLawyers = () => { try { return JSON.parse(fs.readFileSync(LAW_FILE, 'utf8')); } catch { return []; } };
+const writeLawyers = (l) => fs.writeFileSync(LAW_FILE, JSON.stringify(l, null, 2), 'utf8');
+app.get('/api/lawyers-public', (req, res) => res.json(readLawyers().filter((x) => x.status === 'approved').map(({ name, license }) => ({ name, license }))));
+app.get('/api/lawyers', (req, res) => res.json(readLawyers()));
+app.put('/api/lawyers/:id', (req, res) => {
+  const name = String(req.body?.name || '').trim(), license = String(req.body?.license || '').trim();
+  if (name.length < 4 || name.length > 120 || !/[0-9๐-๙]/.test(license) || license.length > 30 || req.body?.consent !== true) return res.status(400).json({ error: 'ข้อมูลไม่ครบ' });
+  const list = readLawyers(), old = list.find((x) => x.id === req.params.id);
+  const same = old && old.name === name && old.license === license && old.status !== 'rejected';
+  writeLawyers([...list.filter((x) => x.id !== req.params.id), { id: req.params.id, name, license, status: same ? old.status : 'pending', email: '' }]);
+  res.json({ ok: true });
+});
+app.patch('/api/lawyers/:id', (req, res) => {
+  const list = readLawyers(), it = list.find((x) => x.id === req.params.id);
+  if (!it || !['pending', 'approved', 'rejected'].includes(req.body?.status)) return res.status(404).json({ error: 'ไม่พบรายการ' });
+  it.status = req.body.status; writeLawyers(list); res.json({ ok: true });
+});
+app.delete('/api/lawyers/:id', (req, res) => { writeLawyers(readLawyers().filter((x) => x.id !== req.params.id)); res.json({ ok: true }); });
 
 // ----- ออกไฟล์ Word -----
 app.post('/api/docx', async (req, res) => {

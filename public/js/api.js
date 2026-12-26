@@ -37,6 +37,12 @@ export const localBackend = {
   listInquiries: () => http('/api/inquiries'),
   setInquiryStatus: (id, status) => http(`/api/inquiries/${encodeURIComponent(id)}`, jsonOpt('PATCH', { status })),
   deleteInquiry: (id) => http(`/api/inquiries/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  // รายชื่อทนายความบนเว็บ (ในเครื่องมีผู้ใช้คนเดียว id = 'local')
+  listLawyerProfiles: () => http('/api/lawyers'),
+  myLawyerProfile: async () => (await http('/api/lawyers')).find((x) => x.id === 'local') || null,
+  saveLawyerProfile: (v) => http('/api/lawyers/local', jsonOpt('PUT', v)),
+  setLawyerStatus: (id, status) => http(`/api/lawyers/${encodeURIComponent(id)}`, jsonOpt('PATCH', { status })),
+  deleteLawyerProfile: (id) => http(`/api/lawyers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
 export let backend = localBackend;

@@ -546,3 +546,8 @@ a, button, select, input, textarea, label, summary { touch-action: manipulation;
 .announce button:hover { opacity: 1; }
 .sf-hours { margin: 10px 0 0; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); }
 .sf-hours b { color: var(--ink); font-weight: 600; }
+
+/* หน้าแรก: ทนายความที่ใช้ระบบ */
+.lw-home { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 32px; }
+.lw-home li { display: grid; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.lw-home span { color: var(--ink-2); font-size: 14px; }

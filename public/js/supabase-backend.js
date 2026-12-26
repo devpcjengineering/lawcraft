@@ -17,6 +17,11 @@ function fail(error, fallback = 'เกิดข้อผิดพลาด') {
 }
 const must = ({ data, error }) => { if (error) fail(error); return data; };
 
+const LAWYER_COLS = 'user_id,name,license,status,owner_email';
+const lawyerRow = (r) => ({ id: r.user_id, name: r.name, license: r.license, status: r.status, email: r.owner_email || '' });
+/** แก้/ลบแล้วต้องโดนแถวจริง (RLS ปฏิเสธ = 0 แถวโดยไม่มี error) */
+const changed = (res) => { if (!must(res).length) { const e = new Error('ไม่พบรายการ หรือไม่มีสิทธิ์'); e.status = 403; throw e; } return { ok: true }; };
+
 let role = 'user';
 const seen = new Map(); // id คดี → updated_at ที่เห็นล่าสุด (ใช้ตรวจว่ามีผู้อื่นบันทึกคดีเดียวกันไปก่อนหรือไม่)
 const PDF_BUCKET = 'case-pdfs';
@@ -353,5 +358,19 @@ export const supabaseBackend = {
   },
   async setInquiryStatus(id, status) { must(await sb.from('inquiries').update({ status }).eq('id', id)); return { ok: true }; },
   async deleteInquiry(id) { must(await sb.from('inquiries').delete().eq('id', id)); return { ok: true }; },
+
+  // รายชื่อทนายความบนเว็บ (ตาราง lawyer_profiles — RLS: เจ้าของแถวกับแอดมิน ; สาธารณะอ่านผ่าน RPC list_lawyers เท่านั้น)
+  async myLawyerProfile() {
+    const r = must(await sb.from('lawyer_profiles').select(LAWYER_COLS).eq('user_id', await this.sessionUserId()).maybeSingle());
+    return r ? lawyerRow(r) : null;
+  },
+  async listLawyerProfiles() { return must(await sb.from('lawyer_profiles').select(LAWYER_COLS).order('updated_at', { ascending: false }).limit(1000)).map(lawyerRow); },
+  /** สถานะและเวลายินยอมกำหนดโดยทริกเกอร์ในฐานข้อมูล (ส่งใหม่/แก้ชื่อหรือเลข = รออนุมัติ) */
+  async saveLawyerProfile({ name, license, consent }) {
+    must(await sb.from('lawyer_profiles').upsert({ user_id: await this.sessionUserId(), name, license, consent }, { onConflict: 'user_id' }));
+    return { ok: true };
+  },
+  async setLawyerStatus(id, status) { return changed(await sb.from('lawyer_profiles').update({ status }).eq('user_id', id).select('user_id')); },
+  async deleteLawyerProfile(id) { return changed(await sb.from('lawyer_profiles').delete().eq('user_id', id).select('user_id')); },
 
 };
