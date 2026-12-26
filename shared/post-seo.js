@@ -272,7 +272,12 @@ const bailFormHtml = (ins = false) => `${bailCalcHtml()}<section id="bail-form" 
   <noscript><p>ต้องเปิด JavaScript เพื่อส่งฟอร์มนี้ หรือโทร 096-296-3999</p></noscript>
   <script type="module" src="/site/bail-form.js"></script>
 </section>`;
-const LEAD_FORMS = { 'bail-release-guide': { id: 'bail-form', label: 'ให้ LawCraft จัดหานายประกัน', lead: 'ต้องการนายประกัน หรือให้พาเข้ามอบตัว', html: () => bailFormHtml() }, 'bail-insurance-guide': { id: 'bail-calc', label: 'โปรแกรมคำนวณเบี้ยประกันอิสรภาพ', lead: 'อยากรู้ว่าต้องจ่ายประมาณเท่าไร', cta: 'คำนวณเลย', html: () => bailFormHtml(true) } };
+// บทความแนะนำระบบสร้างแบบฟอร์มศาล: ปุ่มเข้าใช้งานแต่ละงาน (ข้อความในเนื้อหาบทความใส่ลิงก์ไม่ได้)
+const startFormsHtml = () => `<section id="start-forms" class="ar-sec bf">
+  <h2>เริ่มสร้างแบบฟอร์มศาลฟรี</h2>
+  ${[['ฟ้องหรือต่อสู้คดีอาญา', '/workspace/new/criminal', 'เริ่มคดีอาญา'], ['ฟ้องหรือต่อสู้คดีแพ่ง', '/workspace/new/civil', 'เริ่มคดีแพ่ง'], ['โนติส สัญญา และหนังสือมอบอำนาจ', '/workspace/letters', 'เริ่มทำหนังสือ']].map(([t, h, b]) => `<p class="bf-jump"><span>${esc(t)}</span><a class="btn-pill primary" href="${h}">${esc(b)}</a></p>`).join('')}
+</section>`;
+const LEAD_FORMS = { 'free-court-forms': { id: 'start-forms', label: 'เริ่มสร้างแบบฟอร์มศาลฟรี', lead: 'พร้อมทำเอกสารแล้ว', cta: 'เริ่มใช้งานฟรี', html: startFormsHtml }, 'bail-release-guide': { id: 'bail-form', label: 'ให้ LawCraft จัดหานายประกัน', lead: 'ต้องการนายประกัน หรือให้พาเข้ามอบตัว', html: () => bailFormHtml() }, 'bail-insurance-guide': { id: 'bail-calc', label: 'โปรแกรมคำนวณเบี้ยประกันอิสรภาพ', lead: 'อยากรู้ว่าต้องจ่ายประมาณเท่าไร', cta: 'คำนวณเลย', html: () => bailFormHtml(true) } };
 
 /**
  * HTML ส่วนเนื้อหาของหน้าบทความ (วางใน <main class="ar-main"><div class="wrap ar-read">…) — a ต้องผ่าน normArticle แล้ว
