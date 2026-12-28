@@ -2,7 +2,7 @@
 // วิธีทำ: วัดเอกสารใน iframe ที่ซ่อนอยู่ซึ่งมีเฉพาะ css/doc.css (ไม่ให้สไตล์ของหน้าแอปมาปนทำให้ความสูงเพี้ยน) → หาจุดตัดหน้าที่
 // “ไม่ตัดกลางบรรทัด/ตาราง/ช่องลงชื่อ” → สร้างแผ่น A4 แต่ละแผ่นที่เปิดหน้าต่างมองเนื้อหาชุดเดียวกันคนละช่วง
 // ใช้ทั้งในตัวอย่างข้างฟอร์มและในตัวดู/พิมพ์ PDF จึงเห็นตรงกัน จำนวนแผ่นเท่ากับที่พิมพ์ออกมาจริง
-import { keepThaiWords } from './thai-wrap.js';
+import { keepThaiWords, loadThaiWords } from './thai-wrap.js';
 
 const PX_PER_MM = 96 / 25.4;
 const PAGE_H = 297 * PX_PER_MM;
@@ -210,7 +210,7 @@ export function initMeasureFrame() {
     f.srcdoc = `<!doctype html><html lang="th"><head><meta charset="utf-8"><base href="${location.origin}/"><link rel="stylesheet" href="css/doc.css"></head><body style="margin:0"></body></html>`;
     f.onload = async () => {
       const d = f.contentDocument;
-      try { await Promise.all([d.fonts.load('16px THSarabunIT9', 'ก'), d.fonts.load('bold 16px THSarabunIT9', 'ก')]); } catch { /* ใช้ฟอนต์สำรอง */ }
+      try { await Promise.all([loadThaiWords(), d.fonts.load('16px THSarabunIT9', 'ก'), d.fonts.load('bold 16px THSarabunIT9', 'ก')]); } catch { /* ใช้ฟอนต์สำรอง */ }
       measure = { frame: f, doc: d };
       resolve(measure);
     };
