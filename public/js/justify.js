@@ -98,6 +98,7 @@ function justifyPara(p, { d, win, seg, range }) {
   // ถูกตัดไปอยู่บรรทัดใหม่คนเดียว (“ที่” “รู้”) แม้ไม่มีช่องไฟ ย่อหน้าสูงขึ้นหนึ่งบรรทัดแล้วทับย่อหน้าถัดไปที่วางตำแหน่งตายตัวไว้ใน PDF
   // กล่องในบรรทัด (ช่องกรอก inline-block ฯลฯ) คงค่า white-space เดิมของตัวเอง
   const boxes = [...p.querySelectorAll('*')].filter((el) => win.getComputedStyle(el).display !== 'inline').map((el) => [el, win.getComputedStyle(el).whiteSpace]);
+  for (const w of p.querySelectorAll('wbr')) w.remove(); // จุดตัดของ js/thai-wrap.js หมดหน้าที่แล้ว (wbr ตัดบรรทัดได้แม้ nowrap)
   p.style.whiteSpace = 'nowrap';
   for (const [el, ws] of boxes) if (ws && ws !== 'nowrap') el.style.whiteSpace = ws;
 

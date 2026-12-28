@@ -2,6 +2,8 @@
 // วิธีทำ: วัดเอกสารใน iframe ที่ซ่อนอยู่ซึ่งมีเฉพาะ css/doc.css (ไม่ให้สไตล์ของหน้าแอปมาปนทำให้ความสูงเพี้ยน) → หาจุดตัดหน้าที่
 // “ไม่ตัดกลางบรรทัด/ตาราง/ช่องลงชื่อ” → สร้างแผ่น A4 แต่ละแผ่นที่เปิดหน้าต่างมองเนื้อหาชุดเดียวกันคนละช่วง
 // ใช้ทั้งในตัวอย่างข้างฟอร์มและในตัวดู/พิมพ์ PDF จึงเห็นตรงกัน จำนวนแผ่นเท่ากับที่พิมพ์ออกมาจริง
+import { keepThaiWords } from './thai-wrap.js';
+
 const PX_PER_MM = 96 / 25.4;
 const PAGE_H = 297 * PX_PER_MM;
 const PAD = 2; // เผื่อขอบล่างของบรรทัดสุดท้ายในเอกสาร (px)
@@ -318,6 +320,7 @@ export function paginateHtml(html, { doc: inDoc } = {}) {
   host.innerHTML = html;
   doc.body.appendChild(host);
   try {
+    keepThaiWords(host); // คำเดียวกันไม่ขาดกลางคำตอนขึ้นบรรทัดใหม่
     fitOneLineParagraphs(host, doc);
     for (const sec of host.querySelectorAll(':scope > section.page')) fitFront(sec, doc);
     const out = [];

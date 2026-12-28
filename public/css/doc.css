@@ -17,6 +17,8 @@
 .page .ldr-fill.s { flex: 0 0 24mm; }
 .page .p.gap { margin-bottom: calc(.3em + var(--p-gap, 0mm)); }
 .page .p.just { text-align: justify; text-justify: inter-character; }
+.page .nb { white-space: nowrap; } /* คำเดียวกัน ห้ามขาดกลางคำ (js/thai-wrap.js) */
+.page .tbl td .nb { display: inline-block; max-width: 100%; white-space: normal; } /* ช่องตารางแคบกว่าคำ: ยอมขึ้นบรรทัดในช่อง ไม่ล้นออกนอกช่อง */
 .page .p.center { text-align: center; }
 .page .p.big { font-size: var(--fs-title, 22pt); }
 .page .p.royal { font-size: calc(var(--fs-title, 22pt) * 1.2); } /* “ในพระปรมาภิไธยพระมหากษัตริย์” ใหญ่สุดในแผ่น */
