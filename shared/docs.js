@@ -79,13 +79,12 @@ function personRuns(p, label) {
 
 /** รายละเอียดคู่ความแบบช่องตำแหน่งคงที่ตามแบบพิมพ์ศาล (คำฟ้อง/คำร้อง): แถวละบล็อก formrow — w = ความกว้างช่อง (มม. บนเนื้อที่ 167 มม.) 0 = ที่เหลือ ; ทุกแถวตำแหน่งเดิมเสมอไม่ว่าข้อมูลสั้นหรือยาว
  *  o.complaint = แบบ ๔ คำฟ้อง (ป้ายโจทก์/จำเลยหลังช่องเลขบัตร) ; ไม่ตั้ง = แบบ ๗ คำร้อง/คำแถลง/คำขอ (ฐานะต่อท้ายชื่อ เลขบัตรแถวเดี่ยว)
- *  มีชื่อแล้ว ช่องที่ไม่มีข้อมูลพิมพ์ "-" (แบบ ๗: เชื้อชาติ สัญชาติ อาชีพ วันเกิด อายุ เว้นเป็นเส้นให้เขียน) ; ยังไม่มีชื่อ = เส้นจุดว่างทั้งชุดให้เขียนเอง */
+ *  คำฟ้อง (แบบ ๔): มีชื่อแล้ว ช่องที่ไม่มีข้อมูลพิมพ์ "-" ; แบบ ๗: ทุกช่องที่ไม่ได้กรอกเว้นเป็นเส้นให้เขียน (กรอก "-" เองถ้าไม่มี) ; ยังไม่มีชื่อ = เส้นจุดว่างทั้งชุดให้เขียนเอง */
 function personRows(p, role, o = {}) {
   const a = p.address || {};
   const name = o.name ?? shortName(partyName(p));
   const named = !!String(name || '').trim() && String(name).trim() !== String(p.prefix || '').trim(); // มีแต่คำนำหน้า = ยังไม่ได้กรอกชื่อ
-  const v = (x) => { const s = String(x ?? '').trim(); return s || (named ? '-' : ''); };
-  const w = (x) => (o.complaint ? v(x) : String(x ?? '').trim()); // คำร้อง/คำแถลง/คำขอ: เชื้อชาติ สัญชาติ อาชีพ วันเกิด อายุ ที่ไม่ได้กรอก = เส้นว่างให้เขียนเอง ไม่พิมพ์ "-"
+  const v = (x) => { const s = String(x ?? '').trim(); return s || (named && o.complaint ? '-' : ''); };
   const row = (cells, x = {}) => ({ t: 'formrow', cells, ...x });
   const afterName = role && (!o.complaint || String(role).length > 8); // ฐานะยาวไม่แทรกหลังช่องเลขบัตร
   const road = { label: 'ถนน', value: v(a.road), w: 0 };
@@ -98,9 +97,9 @@ function personRows(p, role, o = {}) {
     rows.push(row([{ label: 'สำนักงานตั้งอยู่เลขที่', value: v(a.no), w: 0 }, { label: 'หมู่ที่', value: v(a.moo), w: 45 }]));
   } else if (!o.complaint) {
     rows.push(
-      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, { label: 'เชื้อชาติ', value: w(p.ethnicity), w: 0 }]), // เชื้อชาติต่อท้ายช่องเลขบัตรในบรรทัดเดียวกัน (ตามที่ผู้ใช้กำหนด)
-      row([{ label: 'สัญชาติ', value: w(p.nationality), w: 32 }, { label: 'อาชีพ', value: w(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: w(born?.d), w: 24 }, { label: 'เดือน', value: w(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: w(born && String(born.y + 543)), w: 23 }]),
-      row([{ label: 'อายุ', value: w(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
+      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]), // เชื้อชาติต่อท้ายช่องเลขบัตรในบรรทัดเดียวกัน (ตามที่ผู้ใช้กำหนด)
+      row([{ label: 'สัญชาติ', value: v(p.nationality), w: 32 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }]),
+      row([{ label: 'อายุ', value: v(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
     );
   } else {
     rows.push(row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, ...roleCell, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]));
@@ -596,7 +595,7 @@ function motionFilerOf(c, m) {
 /**
  * คำขึ้นต้นของผู้ยื่นแบบเต็มตามแบบพิมพ์ศาล (เหมือนคู่ความในสำนวน):
  * “ข้าพเจ้า {ชื่อ} {สถานะ} เลขประจำตัวประชาชน … เชื้อชาติ … สัญชาติ … อาชีพ … อายุ … ปี อยู่บ้านเลขที่ … หมู่ที่ … ถนน … ตรอก/ซอย …
- *  ตำบล … อำเภอ … จังหวัด … รหัสไปรษณีย์ … โทรศัพท์ … โทรสาร … ไปรษณีย์อิเล็กทรอนิกส์ …” — ช่องที่ไม่มีข้อมูลพิมพ์ “-”
+ *  ตำบล … อำเภอ … จังหวัด … รหัสไปรษณีย์ … โทรศัพท์ … โทรสาร … ไปรษณีย์อิเล็กทรอนิกส์ …” — ช่องที่ไม่ได้กรอกเว้นเส้นให้เขียน (ไม่มีข้อมูล = กรอก “-” เอง)
  */
 function filerOpeningRows(f) {
   const o = filerOpeningParts(f, { secrets: true });

@@ -145,6 +145,9 @@ export function filerFullName(f = {}) {
   return name || String(f.name || '').trim();
 }
 
+/** ผู้ใช้กรอก “-” เอง = ไม่มีข้อมูล (พิมพ์ “-” ในเอกสาร) */
+const isDash = (s) => /^[-–—]+$/.test(String(s ?? '').trim());
+
 export function detailsFromParty(p) {
   if (p?.officeSame) p = { ...p, ...counselOffice(p) }; // ทนายความที่ใช้ที่อยู่สำนักงาน = ที่อยู่ปัจจุบัน
   // ทนายความมีช่องติดต่อสองชุด (สำนักงาน / ที่อยู่ปัจจุบัน) — กรอกไว้ชุดเดียวก็ต้องขึ้นในคำร้อง
@@ -161,7 +164,7 @@ export function detailsFromParty(p) {
     last: String(p.last || '').trim(),
     name: partyName(p),
     idCard: String(p.idCard || '').replace(/\D/g, ''),
-    age: String(p.age || '').replace(/\D/g, ''),
+    age: isDash(p.age) ? '-' : String(p.age || '').replace(/\D/g, ''),
     occupation: String(p.occupation || '').trim(),
     phone: usablePhone(p.phone),
     email: String(p.email || '').trim(),
@@ -207,7 +210,7 @@ export function fillFilerFrom(filer, person) {
   if (!filer || !person) return filer;
   const d = detailsFromParty(person);
   const out = { ...filer, address: { ...emptyFilerAddress(), ...(filer.address || {}) } };
-  if (d.phone && !phoneOk(d.phone)) d.phone = ''; // เบอร์ที่อ่านไม่ออกไม่เติม — ไม่งั้นข้อมูลผู้ยื่นทั้งชุดไม่ผ่านการตรวจ
+  if (d.phone && !isDash(d.phone) && !phoneOk(d.phone)) d.phone = ''; // เบอร์ที่อ่านไม่ออกไม่เติม — ไม่งั้นข้อมูลผู้ยื่นทั้งชุดไม่ผ่านการตรวจ
   for (const k of FILL_KEYS) if (!String(out[k] || '').trim() && String(d[k] || '').trim()) out[k] = d[k];
   const src = d.address ? cleanAddress(d.address) : null;
   if (src && ADDR_KEYS.every((k) => !String(out.address[k] || '').trim() || String(out.address[k]).trim() === src[k])) out.address = src;
@@ -260,11 +263,11 @@ export function formatFilerPhone(phone) {
 
 function detailBits(filer, secrets) {
   const bits = [];
-  if (filer.age) bits.push(['อายุ ', toThaiDigits(String(filer.age)), ' ปี']);
-  if (filer.occupation) bits.push(['อาชีพ ', filer.occupation]);
+  if (filer.age && !isDash(filer.age)) bits.push(['อายุ ', toThaiDigits(String(filer.age)), ' ปี']);
+  if (filer.occupation && !isDash(filer.occupation)) bits.push(['อาชีพ ', filer.occupation]);
   if (secrets && filer.idCard && validCitizenId(filer.idCard)) bits.push(['เลขประจำตัวประชาชน ', toThaiDigits(formatCitizenId(filer.idCard))]);
-  if (secrets && filer.phone) bits.push(['โทรศัพท์ ', formatFilerPhone(filer.phone)]);
-  if (secrets && filer.email) bits.push(['ไปรษณีย์อิเล็กทรอนิกส์ ', filer.email]);
+  if (secrets && filer.phone && !isDash(filer.phone)) bits.push(['โทรศัพท์ ', formatFilerPhone(filer.phone)]);
+  if (secrets && filer.email && !isDash(filer.email)) bits.push(['ไปรษณีย์อิเล็กทรอนิกส์ ', filer.email]);
   return bits;
 }
 
@@ -342,12 +345,14 @@ function cleanId(raw) {
 }
 
 function cleanAge(raw) {
+  if (isDash(raw)) return '-';
   const n = parseInt(toArabicDigits(String(raw || '')).replace(/\D/g, '').slice(0, 3), 10);
   if (!Number.isFinite(n) || n < 1 || n > 120) return '';
   return String(n);
 }
 
 function cleanPhone(raw) {
+  if (isDash(raw)) return '-';
   return toArabicDigits(String(raw || '')).replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, ' ').trim().slice(0, FILER_LIMITS.phone);
 }
 
@@ -402,12 +407,12 @@ export function parseFiler(input, c = {}, { required = false } = {}) {
 
   const age = cleanAge(raw.age);
   const phone = cleanPhone(raw.phone);
-  if (phone) {
+  if (phone && phone !== '-') {
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 8 || digits.length > 15 || /[^0-9+()\-.\s]/.test(phone)) return { ok: false, error: 'เบอร์โทรศัพท์ไม่ถูกต้อง' };
   }
-  const email = String(raw.email || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, '').trim().slice(0, FILER_LIMITS.email);
-  if (email && !EMAIL_RE.test(email)) return { ok: false, error: 'อีเมลไม่ถูกต้อง' };
+  const email = isDash(raw.email) ? '-' : String(raw.email || '').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').replace(/\s+/g, '').trim().slice(0, FILER_LIMITS.email);
+  if (email && email !== '-' && !EMAIL_RE.test(email)) return { ok: false, error: 'อีเมลไม่ถูกต้อง' };
 
   // เชื้อชาติ สัญชาติ โทรสาร ที่อยู่ — พิมพ์ในคำขึ้นต้นเต็มรูปแบบตามแบบพิมพ์ศาล (ไม่ส่งให้โมเดล)
   const filer = {
@@ -437,8 +442,8 @@ export function formatFilerForPrompt(filer) {
     `ชื่อ: ${filerFullName(safe) || '(……)'}`,
     `สถานะ: ${status || '(……)'}`,
   ];
-  if (safe.age) rows.push(`อายุ: ${safe.age} ปี`);
-  if (safe.occupation) rows.push(`อาชีพ: ${safe.occupation}`);
+  if (safe.age && !isDash(safe.age)) rows.push(`อายุ: ${safe.age} ปี`);
+  if (safe.occupation && !isDash(safe.occupation)) rows.push(`อาชีพ: ${safe.occupation}`);
   rows.push(`คำขึ้นต้นที่ระบบจะใส่: ${filerOpeningText(safe, { secrets: false })}`);
   rows.push(`ลงชื่อ: (${filerFullName(safe) || '……'}) ${status}`.trim());
   rows.push('ระบบจะใส่เลขประจำตัวประชาชน โทรศัพท์ และอีเมลให้อยู่แล้ว ห้ามเขียนเลขเหล่านี้ในเนื้อหา');

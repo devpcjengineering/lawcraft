@@ -1513,7 +1513,7 @@ function filerDetailHint(f) {
   const phone = f.phone || f.filerPhone;
   const email = f.email || f.filerEmail;
   const bits = [], miss = f.askMore ? [['เลขบัตร', idCard], ['เชื้อชาติ', f.filerEthnicity], ['สัญชาติ', f.filerNationality], ['อาชีพ', occupation], ['วันเกิด', f.filerBirth], ['อายุ', age], ['โทรศัพท์', phone]].filter(([, v]) => !String(v || '').trim()).map(([l]) => l) : [];
-  if (age) bits.push(`อายุ ${toThaiDigits(String(age))} ปี`);
+  if (age && age !== '-') bits.push(`อายุ ${toThaiDigits(String(age))} ปี`);
   if (occupation) bits.push(occupation);
   if (String(idCard || '').replace(/\D/g, '').length === 13) bits.push(maskFilerId(idCard));
   if (miss.length) bits.push(`ยังไม่ได้กรอก: ${miss.join(' ')}`);
@@ -1529,7 +1529,7 @@ function filerMoreFields(i) {
     ${field('เชื้อชาติ', base + '.filerEthnicity', { cls: 's4', ph: 'ไทย' })}
     ${field('สัญชาติ', base + '.filerNationality', { cls: 's4', ph: 'ไทย' })}
     ${field('โทรสาร', base + '.filerFax', { cls: 's12' })}
-    <p class="hint s12">เชื้อชาติ สัญชาติ อาชีพ วันเกิด และอายุ ถ้าไม่กรอก เอกสารจะเว้นเส้นไว้ให้เขียนเอง ส่วนช่องอื่นที่ว่างพิมพ์ “-”</p>
+    <p class="hint s12">ช่องที่ไม่กรอก เอกสารจะเว้นเส้นไว้ให้เขียนเอง ถ้าไม่มีข้อมูลให้กรอก “-”</p>
     ${addressFields(base + '.filerAddress', { title: 'ที่อยู่ผู้ยื่น', building: false })}`;
 }
 function filerFieldsHtml(prefix, st, { disabled = false, i, profileId, discloseKey, includeBlankRole = false }) {
