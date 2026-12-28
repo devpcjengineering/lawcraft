@@ -23,7 +23,9 @@ const bold = (text) => ({ text, b: true });
 /** ป้ายเลขข้อ “ข้อ N.” — ตัวหนา ไม่ขีดเส้นใต้ทุกข้อ (ทั้งคำฟ้อง/คำร้อง/คำให้การ) ; ตัวเนื้อความไม่ขีดเส้นใต้เช่นกัน */
 const itemLabel = (no) => ({ text: `ข้อ ${no}.`, b: true });
 
-/** [label, value, optional] ... → runs; dash=true: ช่องที่ว่างแสดงเป็น "-" ตามที่ใช้ในแบบพิมพ์ศาล (ช่อง optional ถ้าว่างข้ามไป) */
+/** ความยาวเส้นจุดของช่องที่ไม่ได้กรอก (ช่องอื่น = 12) */
+const BLANK_LEN = { 'หมู่ที่': 5, 'อายุ': 5, 'อยู่บ้านเลขที่': 8, 'สำนักงานตั้งอยู่เลขที่': 8, 'รหัสไปรษณีย์': 7, 'เชื้อชาติ': 7, 'สัญชาติ': 7, 'ไปรษณีย์อิเล็กทรอนิกส์': 18 };
+/** [label, value, optional] ... → runs; dash=true: ช่องที่ว่างแสดงเป็น "-" (ที่อยู่ในหมาย) ; dash='blank': เว้นเส้นจุดให้เขียนเอง (ช่อง optional ถ้าว่างข้ามไป) */
 function fields(pairs, sep = ' ', dash = false) {
   const runs = [];
   for (const [label, value, optional] of pairs) {
@@ -31,7 +33,8 @@ function fields(pairs, sep = ' ', dash = false) {
     if (!has && (!dash || optional)) continue;
     if (runs.length) runs.push(t(sep));
     if (label) runs.push(t(label + ' '));
-    runs.push(val(has ? String(value) : '-'));
+    if (!has && dash === 'blank') runs.push(dots(BLANK_LEN[label] || 12), ...(label === 'อายุ' ? [t(' ปี')] : []));
+    else runs.push(val(has ? String(value) : '-'));
   }
   return runs;
 }
@@ -48,7 +51,7 @@ function addrPairs(a = {}) {
 }
 
 /**
- * ข้อความบรรยายตัวบุคคลตามแบบพิมพ์ศาล (ช่องว่างใส่ "-")
+ * ข้อความบรรยายตัวบุคคลตามแบบพิมพ์ศาล (ช่องที่ไม่ได้กรอกเว้นเส้นจุดให้เขียน ไม่มีข้อมูล = กรอก "-" เอง)
  * ใช้กับเอกสารที่บรรยายเป็นย่อหน้า (เอกสารแนบท้าย ใบมอบอำนาจ คำให้การ) — คำฟ้อง/คำร้องใช้ personRows
  */
 /** ชื่อแบบย่อในคำขึ้นต้น/บรรทัดผู้เรียงพิมพ์: “นาย ก โดย นาง ข ผู้แทนโดยชอบธรรม” → “นาย กฯ” */
@@ -63,28 +66,28 @@ function personRuns(p, label) {
       ...(p.repName ? [t(' โดย '), val(p.repName), t(' ' + (p.repPosition || 'ผู้มีอำนาจกระทำการแทน'))] : []),
       ...lbl, t(' '),
       ...fields([['เลขทะเบียนนิติบุคคล', p.regNo], ...addrPairs(p.address).map(([l, v, op]) => [l === 'อยู่บ้านเลขที่' ? 'สำนักงานตั้งอยู่เลขที่' : l, v, op]),
-        ['โทรศัพท์', p.phone], ['โทรสาร', p.fax], ['ไปรษณีย์อิเล็กทรอนิกส์', p.email]], ' ', true),
+        ['โทรศัพท์', p.phone], ['โทรสาร', p.fax], ['ไปรษณีย์อิเล็กทรอนิกส์', p.email]], ' ', 'blank'),
     ];
   }
   return [
-    ...nameRuns, ...lbl, t(' เลขประจำตัวประชาชน '), val(p.idCard ? formatCitizenId(p.idCard) : '-'), t(' '),
+    ...nameRuns, ...lbl, t(' เลขประจำตัวประชาชน '), p.idCard ? val(formatCitizenId(p.idCard)) : dots(20), t(' '),
     ...fields([
       ['เชื้อชาติ', p.ethnicity], ['สัญชาติ', p.nationality], ['อาชีพ', p.occupation],
       ['อายุ', p.age ? p.age + ' ปี' : ''],
       ...addrPairs(p.address),
       ['โทรศัพท์', p.phone], ['โทรสาร', p.fax], ['ไปรษณีย์อิเล็กทรอนิกส์', p.email],
-    ], ' ', true),
+    ], ' ', 'blank'),
   ];
 }
 
 /** รายละเอียดคู่ความแบบช่องตำแหน่งคงที่ตามแบบพิมพ์ศาล (คำฟ้อง/คำร้อง): แถวละบล็อก formrow — w = ความกว้างช่อง (มม. บนเนื้อที่ 167 มม.) 0 = ที่เหลือ ; ทุกแถวตำแหน่งเดิมเสมอไม่ว่าข้อมูลสั้นหรือยาว
  *  o.complaint = แบบ ๔ คำฟ้อง (ป้ายโจทก์/จำเลยหลังช่องเลขบัตร) ; ไม่ตั้ง = แบบ ๗ คำร้อง/คำแถลง/คำขอ (ฐานะต่อท้ายชื่อ เลขบัตรแถวเดี่ยว)
- *  คำฟ้อง (แบบ ๔): มีชื่อแล้ว ช่องที่ไม่มีข้อมูลพิมพ์ "-" ; แบบ ๗: ทุกช่องที่ไม่ได้กรอกเว้นเป็นเส้นให้เขียน (กรอก "-" เองถ้าไม่มี) ; ยังไม่มีชื่อ = เส้นจุดว่างทั้งชุดให้เขียนเอง */
+ *  ทุกช่องที่ไม่ได้กรอกเว้นเป็นเส้นให้เขียน (ไม่มีข้อมูล = กรอก "-" เอง) */
 function personRows(p, role, o = {}) {
   const a = p.address || {};
   const name = o.name ?? shortName(partyName(p));
   const named = !!String(name || '').trim() && String(name).trim() !== String(p.prefix || '').trim(); // มีแต่คำนำหน้า = ยังไม่ได้กรอกชื่อ
-  const v = (x) => { const s = String(x ?? '').trim(); return s || (named && o.complaint ? '-' : ''); };
+  const v = (x) => String(x ?? '').trim();
   const row = (cells, x = {}) => ({ t: 'formrow', cells, ...x });
   const afterName = role && (!o.complaint || String(role).length > 8); // ฐานะยาวไม่แทรกหลังช่องเลขบัตร
   const road = { label: 'ถนน', value: v(a.road), w: 0 };

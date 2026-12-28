@@ -24,10 +24,10 @@ for (const i of [0, 1]) { assert.deepEqual(pos(short[i]), pos(long[i])); assert.
 
 assert.deepEqual(labels(short[0]).slice(0, 6), ['ข้าพเจ้า', 'เลขประจำตัวประชาชน โจทก์ เชื้อชาติ', 'สัญชาติ อาชีพ อายุ อยู่บ้านเลขที่ หมู่ที่', 'ถนน ตรอก/ซอย ตำบล/แขวง อำเภอ/เขต', 'จังหวัด รหัสไปรษณีย์ โทรศัพท์', 'โทรสาร ไปรษณีย์อิเล็กทรอนิกส์']);
 assert.deepEqual(labels(short[0]).slice(6, 8), ['ขอยื่นฟ้อง', 'เลขประจำตัวประชาชน จำเลย เชื้อชาติ']);
-assert.deepEqual(labels(short[1]), ['ข้าพเจ้า', 'เลขประจำตัวประชาชน เชื้อชาติ', 'สัญชาติ อาชีพ เกิดวันที่ เดือน พ.ศ.', 'อายุ อยู่บ้านเลขที่ หมู่ที่ ถนน', 'ตรอก/ซอย ตำบล/แขวง อำเภอ/เขต', 'จังหวัด รหัสไปรษณีย์ โทรศัพท์', 'โทรสาร ไปรษณีย์อิเล็กทรอนิกส์']);
+assert.deepEqual(labels(short[1]), ['ข้าพเจ้า ผู้ร้อง', 'เลขประจำตัวประชาชน เชื้อชาติ', 'สัญชาติ อาชีพ เกิดวันที่ เดือน พ.ศ.', 'อายุ อยู่บ้านเลขที่ หมู่ที่ ถนน', 'ตรอก/ซอย ตำบล/แขวง อำเภอ/เขต', 'จังหวัด รหัสไปรษณีย์ โทรศัพท์', 'โทรสาร ไปรษณีย์อิเล็กทรอนิกส์']);
 assert.equal(rowsOf(short[1])[0].cells[0].tail, 'โจทก์');
 assert.deepEqual(rowsOf(short[1])[2].cells.slice(2).map((x) => x.value), ['๙', 'พฤษภาคม', '๒๕๓๓']);
-assert.equal(rowsOf(short[0])[3].cells[1].value, '-', 'มีชื่อแล้ว ช่องว่างเป็น -');
+assert.equal(rowsOf(short[0])[3].cells[1].value, '', 'ช่องที่ไม่ได้กรอกเว้นเส้นให้เขียน');
 assert.equal(rowsOf(blank[0])[0].cells[0].value, '', 'ยังไม่มีชื่อ = เส้นจุดว่าง');
 // ทุกแถวกว้างพอดีเนื้อที่ ไม่ล้นขอบขวา
 for (const d of [...long, ...blank]) for (const b of rowsOf(d)) { const r = formRowLayout(b, resolveLayout(null, d.id)); const z = r.cells.at(-1); assert.ok(z.x + z.w <= r.width + 0.01); }
