@@ -116,8 +116,8 @@ c.caseNoBlack = 'อ.123'; c.court = plCourt;
 
   c.answer = { ...c.answer, typistRole: 'จำเลยผู้เรียงและพิมพ์' };
   d = ans();
-  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายสมปอง จำเลยดี จำเลยผู้เรียงและพิมพ์$/);
-  assert.equal(typistSigs(d).at(-1).lines[0].label, 'จำเลยผู้เรียงและพิมพ์');
+  assert.match(typistPara(d), /^คำให้การฉบับนี้ ข้าพเจ้า นายสมปอง จำเลยดี จำเลยผู้เรียงและเขียนหรือพิมพ์$/);
+  assert.equal(typistSigs(d).at(-1).lines[0].label, 'จำเลยผู้เรียงและเขียนหรือพิมพ์');
   assert.equal(typistSigs(d).at(-1).lines[0].name, '(นายสมปอง จำเลยดี)');
 
   c.answer = keepAns;

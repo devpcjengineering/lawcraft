@@ -251,10 +251,9 @@ export function motionFilerCounsel(c, m) {
   return { prefix: f.first || f.last ? f.prefix : '', first: f.first || (f.last ? '' : filerFullName(f)), last: f.last, idCard: f.idCard };
 }
 function counselTypistBlocks(c, noun, cn = c.counsel) {
-  // บรรทัดผู้เรียง: ชื่อ + ฐานะทนายความ ไม่ใส่ที่อยู่/โทรศัพท์ (ที่อยู่ทนายอยู่ในใบแต่งทนายความแล้ว)
+  // บรรทัดผู้เรียง: ชื่อ + ฐานะทนายความ ไม่ใส่เลขประจำตัวประชาชน/ที่อยู่/โทรศัพท์ (อยู่ในใบแต่งทนายความแล้ว)
   return [
     p([t(`${noun}ฉบับนี้ ข้าพเจ้า `), val(counselName(cn)),
-      ...(cn.idCard ? [t(' เลขประจำตัวประชาชน '), val(formatCitizenId(cn.idCard))] : []),
       t(' ทนายความ'),
       t(' เป็นผู้เรียงและเขียนหรือพิมพ์')], { align: 'center', keep: true }),
     sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${counselName(cn)})` }]),
@@ -313,7 +312,7 @@ function authorLineRaw(c, noun = 'คำฟ้อง', selfParty = null, typistS
     return hasCounselTypist(c) ? counselTypistBlocks(c, noun) : partyTypistBlocks(noun, '', 'ทนายความ');
   }
   if (choice === DEFENDANT_SELF_COMPOSER) {
-    return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย', selfParty), DEFENDANT_SELF_COMPOSER, DEFENDANT_SELF_COMPOSER);
+    return partyTypistBlocks(noun, typistPartyName(c, 'จำเลย', selfParty), 'จำเลยผู้เรียงและเขียนหรือพิมพ์', 'จำเลยผู้เรียงและเขียนหรือพิมพ์'); // ค่าที่เก็บ (DEFENDANT_SELF_COMPOSER) คงเดิม เปลี่ยนเฉพาะถ้อยคำที่พิมพ์
   }
   if (choice === 'จำเลย' || choice === 'โจทก์') {
     const tNo = typistNoOf(typistSrc);
@@ -666,15 +665,15 @@ function motionSigLines(c, m) {
   const lab = motionSignerLabel(c, m);
   return motionSigLinesByRole(c, m).map((l) => ({ ...l, label: lab }));
 }
-/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและพิมพ์” (ถ้อยคำที่ผู้ใช้เลือก) */
+/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและเขียนหรือพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและเขียนหรือพิมพ์” (ถ้อยคำที่ผู้ใช้เลือก) */
 function motionTypistBlocks(c, m, blocks) {
   const side = m.filerRole === 'ทนายจำเลย' ? 'จำเลย' : m.filerRole === 'ทนายโจทก์' ? 'โจทก์' : filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
   // ผู้รับมอบอำนาจ → “ผู้รับมอบอำนาจจำเลย/โจทก์”: ใช้สถานะผู้ยื่นถ้าเป็นผู้รับมอบอำนาจอยู่แล้ว ไม่งั้นต่อท้ายด้วยฝั่งของสำนวน
   const f = motionFilerOf(c, m), fs = f ? String(filerStatusLabel(f) || '').trim() : '';
   const proxy = fs.startsWith('ผู้รับมอบอำนาจ') && fs !== 'ผู้รับมอบอำนาจ' ? fs : `ผู้รับมอบอำนาจ${side}`;
   return blocks.map((b) => {
-    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r.text === ' ผู้รับมอบอำนาจ' ? { ...r, text: ` ${proxy}` } : r.text === ' เป็นผู้เรียงและเขียนหรือพิมพ์' ? { ...r, text: ' เป็นผู้เรียงและพิมพ์' } : r)) };
-    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและพิมพ์' })) };
+    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r.text === ' ผู้รับมอบอำนาจ' ? { ...r, text: ` ${proxy}` } : r)) };
+    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและเขียนหรือพิมพ์' })) };
     return b;
   });
 }
@@ -705,7 +704,7 @@ function motionSigLinesByRole(c, m) {
  * (foot + first) · เลขหน้า -๒- ตั้งแต่หน้าสอง — วาดโดย js/paginate.js (PDF) และ shared/render-docx.js (Word)
  */
 function ruledDoc(doc, kind, head, body, sign) {
-  const rows = [...body, ...sign].map((b) => (b.t === 'p' && b.align === 'right' ? { ...b, align: 'center' } : b.t === 'p' && b.grp === 'sign' ? { ...b, align: undefined } : b));
+  const rows = [...body, ...sign].map((b) => (b.t === 'p' && b.align === 'right' ? { ...b, align: 'center' } : b.t === 'p' && b.grp === 'sign' ? { ...b, align: undefined, fit: true } : b));
   const foot = [
     { t: 'rule', tight: true },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
