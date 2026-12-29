@@ -1,4 +1,4 @@
-import { resolveLayout, layoutCssVars, formRowLayout, ID_BOX_MM, ID_DASH_MM } from '/shared/layout.js';
+import { resolveLayout, layoutCssVars, formRowLayout, form18Court, form18Cases, FORM18_SIG, ID_BOX_MM, ID_DASH_MM } from '/shared/layout.js';
 import { thaiDigitsDoc, toArabicDigits, toThaiDigits } from '/shared/thai.js';
 // แปลง blocks → HTML สำหรับพรีวิวและพิมพ์ PDF (ฟอนต์ TH Sarabun IT๙ ตามแบบฟอร์มศาล)
 
@@ -63,11 +63,17 @@ function blockHtml(b, doc, L) {
         const st = `flex:0 0 ${pct}%;width:${pct}%`;
         if (c.id !== undefined) return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span>${idBoxesHtml(c.id, true)}</span>`;
         if (c.plain) return `<span class="fc" style="${st}${c.right ? ';justify-content:flex-end;padding-right:0' : ''}"><span class="fc-lab">${esc(c.label)}</span></span>`;
-        return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span><span class="fc-fill${c.left ? ' l' : ''}${c.slack < 0 ? ' long' : ''}"><span class="strut">​</span><span class="fc-v"${c.scale < 1 ? ` style="font-size:${c.scale}em"` : ''}>${esc(c.value || '')}</span></span>${c.after ? `<span class="fc-lab">${esc(c.after)}</span>` : ''}</span>`;
+        return `<span class="fc" style="${st}"><span class="fc-lab">${esc(c.label)}</span><span class="fc-fill${c.left || (c.join && c.value) ? ' l' : ''}${c.join ? ' j' : ''}${c.slack < 0 ? ' long' : ''}"><span class="strut">​</span><span class="fc-v"${c.scale < 1 ? ` style="font-size:${c.scale}em"` : ''}>${esc(c.value || '')}</span></span>${c.after ? `<span class="fc-lab">${esc(c.after)}</span>` : ''}</span>`;
       }).join('');
       return `<div class="formrow" style="${r.indent ? `padding-left:${r.indent}mm;` : ''}${r.k < 1 ? `font-size:calc(var(--fs, 18pt) * ${r.k.toFixed(3)})` : ''}">${cells}</div>`;
     }
     case 'top': {
+      if (b.f18) { // แบบ ๑๘: วงกลมนำหน้า เลขแบบกับชื่อแบบตั้งแนวเดียวกัน · เลขคดีดำ/แดงเป็นเส้นจุด “……/๒๕……”
+        return `<div class="top"><div class="top-l t18"><span class="circle" aria-hidden="true"></span><div class="t18-t">${esc(b.formNo)}<br>${esc(b.title).replace(/\n/g, '<br>')}</div></div>
+        <div class="top-c"><img src="/garuda.png" alt="ตราครุฑ"></div>
+        <div class="top-cases c18">${form18Cases(b).map((x) => `<div class="c18-r"><span>${esc(x.label)}</span><span class="c18-f">${esc(x.no) || '​'}</span><span class="c18-y"><span>${esc(x.yearLabel)}</span><span class="c18-f l">${esc(x.year) || '​'}</span></span></div>`).join('')}</div>
+        <div class="court-use">สำหรับศาลใช้</div></div>`;
+      }
       const kinds = b.kinds
         ? `<div class="top-kinds">${b.kinds.all.map((k) => `<span class="${k === b.kinds.on ? '' : 'strike'}">${esc(k)}</span>`).join(' / ')}</div>`
         : '';
@@ -93,6 +99,7 @@ function blockHtml(b, doc, L) {
     case 'amount': return `<div class="ldr"><span>จำนวนทุนทรัพย์</span><span class="ldr-fill">${esc(b.baht)}</span><span>บาท</span><span class="ldr-fill s">${esc(b.satang)}</span><span>สตางค์</span></div>`;
     case 'subtitle': return `<div class="subtitle">${esc(b.text)}</div>`;
     case 'court':
+      if (b.f18) return `<div class="court">${form18Court(b).map((r) => blockHtml(r, doc, L)).join('')}</div>`;
       return `<div class="court"><div class="court-stack">
         <div class="court-sk">ศาล ${dotField(b.court, 9)}</div>
         <div class="court-date"><span class="court-date-m">วันที่ ${dotField(b.day, 1.5)} เดือน ${dotField(b.month, 6)} พุทธศักราช ${dotField(b.year, 3)}</span></div>
@@ -134,8 +141,9 @@ function blockHtml(b, doc, L) {
       return `<p class="${cls.join(' ')}" style="${st.join(';')}">${body}</p>`;
     }
     case 'center':
-      return `<p class="p center${b.big ? ' big' : ''}${b.royal ? ' royal' : ''}${b.mid ? ' mid' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}">${esc(b.text)}</p>`;
+      return `<p class="p center${b.big ? ' big' : ''}${b.royal ? ' royal' : ''}${b.mid ? ' mid' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}${b.f18 ? ' r18' : ''}">${esc(b.text)}</p>`;
     case 'sig':
+      if (b.bare) return `<div class="sig compact bare" style="margin-left:${FORM18_SIG}%">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span class="sig-dots"></span><span>${esc(l.label)}</span></div></div>`).join('')}</div>`; // แบบ ๑๘: ไม่มีคำว่า “ลงชื่อ” หน้าเส้น
       return `<div class="sig${b.compact ? ' compact' : ''}${b.tight ? ' tight' : ''}${b.center ? ' sig-c' : ''}">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span>ลงชื่อ</span><span class="sig-dots"></span><span>${esc(l.label)}</span></div>${l.name ? `<div class="sig-name">${esc(l.name)}</div>` : ''}</div>`).join('')}</div>`;
     case 'flip': if (b.runs) return `<div class="flip flip-l"><span>${runsHtml(b.runs)}</span><span>(พลิก)</span></div>`; return b.note ? `<div class="flip flip-n"><span>${esc(b.note)}</span><span>(พลิก)</span></div>` : '<div class="flip">(พลิก)</div>';
     // ป้ายกำกับหมาย (หมายศาล/หมายนำ · ปิดหมาย/ไปรษณีย์): กล่องสูง 0 ลอยชิดซ้าย ไม่ดันเนื้อหา — บรรทัด ๑ ระดับ “ในพระปรมาภิไธย” บรรทัด ๒ ระดับ “ศาล” ; at='sig' = ข้างช่องลงชื่อท้ายใบรับ
@@ -186,8 +194,11 @@ export function docHtml(doc, layout) {
   const n = bi > 0 ? bi : bi < 0 && doc.fitFront ? doc.blocks.length : 0;
   // b.grp = กลุ่มที่ต้องอยู่แผ่นเดียวกัน (เช่น ช่องลงชื่อ + บรรทัดผู้เรียงพิมพ์ + ลงชื่อผู้เรียง) — paginate.js ไม่ตัดแผ่นกลางกลุ่ม
   const parts = doc.blocks.map((b) => { const h = blockHtml(b, doc, L); return b.grp && typeof h === 'string' ? h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1 data-grp="${escRaw(b.grp)}"`) : h; });
+  // b.foot = ท้ายหน้าที่ต้องมีทุกแผ่น (บัญชีพยาน) — paginate.js ทำซ้ำท้ายเนื้อหาของแต่ละแผ่น
+  const fi = doc.blocks.findIndex((b) => b.foot);
+  if (fi >= 0) parts.push(`<div class="pgfoot">${parts.splice(fi).join('')}</div>`);
   const body = n ? `<div class="fitseg">${parts.slice(0, n).join('')}</div>${parts.slice(n).join('')}` : parts.join('');
-  return `<section class="page" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
+  return `<section class="page${doc.f18 ? ' f18' : ''}" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
 }
 
 export function docsHtml(docs, layout) {

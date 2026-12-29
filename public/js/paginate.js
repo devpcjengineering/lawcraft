@@ -131,9 +131,12 @@ function breakPoints(atoms, H) {
 function sheetsOf(sec, doc) {
   const cs = doc.defaultView.getComputedStyle(sec);
   const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
-  const H = PAGE_H - padT - padB;
   const base = sec.getBoundingClientRect().top + padT;
-  const { atoms, kids } = atomsOf(sec, base, doc);
+  // ท้ายหน้าที่ต้องมีทุกแผ่น (.pgfoot: ผู้ระบุ / พลิก / หมายเหตุ ของบัญชีพยาน): กันที่ไว้ทุกแผ่น แล้ววางสำเนาต่อท้ายเนื้อหาของแผ่นนั้น
+  const foot = sec.lastElementChild?.classList.contains('pgfoot') ? sec.lastElementChild : null;
+  const footH = foot ? foot.getBoundingClientRect().height + PAD + CLOSE_PX : 0;
+  const H = PAGE_H - padT - padB - footH;
+  const { atoms, kids } = atomsOf(sec, base, doc, foot ? sec.children.length - 1 : Infinity);
   const pages = breakPoints(atoms, H);
   const round2 = (v) => Math.round(v * 100) / 100;
   return pages.map((pg, i) => {
@@ -180,7 +183,14 @@ function sheetsOf(sec, doc) {
       if (cl.classList?.contains('pb')) cl.style.breakAfter = 'auto'; // แบ่งหน้าแล้ว ไม่ต้องให้ตัวพิมพ์แบ่งซ้ำ
       flow.appendChild(cl);
     }
-    const bodyH = Math.max(1, round2(pg.end - pg.start + hdr)); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
+    if (foot) {
+      const cl = foot.cloneNode(true);
+      if (i) cl.querySelector('.flip')?.remove(); // “(พลิก)” มีเฉพาะหน้าแรก
+      if (!i) cl.dataset.mh = String(round2(contentBottom(foot)));
+      if (closes) cl.style.position = 'static'; else cl.style.top = `${round2(pg.end - pg.start + hdr)}px`; // แผ่นที่จบกลางตาราง: ตารางไหลตามปกติ ท้ายหน้าจึงต่อจากตารางเอง
+      flow.appendChild(cl);
+    }
+    const bodyH = Math.max(1, round2(pg.end - pg.start + hdr + footH)); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
     if (closes) {
       // แผ่นที่จบกลางตาราง: เส้นปิดท้าย (ขอบล่างแถวสุดท้าย) เดิมคร่อมอยู่บนขอบหน้าต่างพอดีจึงถูกตัด ตารางดูขาด → ความสูงหน้าต่างตามตาราง + CLOSE_PX ให้ครึ่งเส้นล่างอยู่ในหน้าต่าง
       // (ใต้แถวสุดท้ายไม่มีเนื้อหาอื่นในแผ่นนี้ — แถวถัดไปถูกตัดออกจากสำเนาแล้ว; ส่วนที่เพิ่มอยู่ในขอบล่างของกระดาษ)

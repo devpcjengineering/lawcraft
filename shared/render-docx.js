@@ -1,6 +1,6 @@
 // แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 18 (ปรับได้ที่หน้า "ขนาดตัวหนังสือ & การจัดหน้า") — ชื่อแบบพิมพ์คง 20 pt, บล็อกระหว่างคง 16 pt
 // ใช้ร่วมกันทั้งเบราว์เซอร์ (public/js/word-export.js) และ Node (server/render-docx.js) — ห้ามใช้ fs / Buffer / process ในไฟล์นี้
-import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, ID_BOX_MM, ID_DASH_MM, ID_GROUPS, textEm } from './layout.js';
+import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, form18Court, form18Cases, FORM18_LINE, FORM18_SIG, ID_BOX_MM, ID_DASH_MM, ID_GROUPS, textEm } from './layout.js';
 import { thaiDigitsDoc as TD, toArabicDigits, toThaiDigits } from './thai.js';
 import BRACE_PNG from './brace-fallback.js';
 /**
@@ -44,6 +44,7 @@ function fzBetweenName(name, label, availMm) {
 }
 const fzFormTitle = () => hp(20); // ชื่อแบบพิมพ์และเลขแบบมุมซ้ายบนคง 20 pt ตามแบบเดิม
 /** ขนาดเครื่องหมายท้ายย่อหน้า (กำหนดความสูงย่อหน้าว่าง) — ตามขนาดย่อเมื่อกำลังย่อส่วนหน้า; ไม่ย่อ = ไม่ตั้ง (ผลเหมือนเดิม) */
+const docLayout = (layout, d) => { const r = resolveLayout(layout, d.id); return d.f18 ? { ...r, 'font.line': Math.min(r['font.line'], FORM18_LINE) } : r; }; // แบบ ๑๘ บรรทัดถี่ตามแบบพิมพ์
 const paraMark = () => (FIT < 1 ? { run: { size: fz() } } : {});
 // ระยะบรรทัดเท่า CSS line-height: บรรทัดเดี่ยวของ TH SarabunIT๙ ใน Word สูง 1.126 em และ 240 = หนึ่งบรรทัด → 1.32 = 281
 const lhSp = (lh) => Math.round((lh * 240) / 1.126);
@@ -128,22 +129,22 @@ function idRowDocx(value, loose = false) {
 /** ช่องหนึ่งของแถว → run + แท็บ (ตำแหน่งแท็บนับจาก x0 มม.) : จุดนำถึงค่า ค่าอยู่กึ่งกลางช่อง แล้วจุดนำถึงท้ายช่อง */
 function formCellRuns(c, x0, size, kids, tabs) {
   const tw = (mm) => mmToTwip(mm - x0);
-  const start = c.x + c.labelMm + 1, stop = c.x + c.w - c.afterMm - (c.last && !c.after ? 0 : 1);
+  const start = c.x + c.labelMm + (c.snug ? 0.3 : 1), stop = c.x + c.w - c.afterMm - (c.last && !c.after ? 0 : c.snug ? 0.3 : 1);
   const tight = c.value && c.slack < 5; // ค่าเกือบเต็มช่อง: ไม่ใส่แท็บจุดนำ (แท็บที่ถูกข้อความเลยไปแล้วจะทำให้ช่องถัดไปเลื่อน/ตกบรรทัด)
   if (c.plain && c.right) { tabs.push({ type: TabStopType.RIGHT, position: tw(c.x + c.w) }); kids.push(txt('\t', { size })); } // ป้ายชิดขวาสุดของช่อง
   kids.push(txt(c.label, { size }));
   if (c.plain) return;
   if (c.value) {
-    if (c.left || tight) kids.push(txt(' ', { size })); else { tabs.push({ type: TabStopType.CENTER, position: tw((start + stop) / 2), leader: LeaderType.DOT }); kids.push(txt('\t', { size })); }
+    if (c.join) { /* ปีต่อจาก “๒๕” ที่พิมพ์ไว้ ไม่เว้นวรรค */ } else if (c.left || tight) kids.push(txt(' ', { size })); else { tabs.push({ type: TabStopType.CENTER, position: tw((start + stop) / 2), leader: LeaderType.DOT }); kids.push(txt('\t', { size })); }
     kids.push(txt(c.value, { size: Math.round(size * c.scale), underline: { type: 'dotted' } }));
   }
   if (!tight) { tabs.push({ type: TabStopType.LEFT, position: tw(stop), leader: LeaderType.DOT }); kids.push(txt('\t', { size })); }
-  if (c.after) kids.push(txt(' ' + c.after, { size }));
+  if (c.after) kids.push(txt((c.snug && !tight ? '' : ' ') + c.after, { size }));
 }
 /** แถวช่องกรอกตำแหน่งคงที่ (รายละเอียดโจทก์/จำเลย) — ตำแหน่งชุดเดียวกับตัวอย่าง/PDF (formRowLayout) */
 function formRowDocx(b) {
-  const r = formRowLayout(b, L); r.cells.at(-1).last = true; const size = Math.round(fz() * r.k);
-  const after = 40 + mmToTwip(L['body.gap']);
+  const r = formRowLayout(b, L); r.cells.at(-1).last = true; if (b.snug) r.cells.forEach((c) => { c.snug = true; }); const size = Math.round(fz() * r.k);
+  const after = (b.snug ? 14 : 40) + mmToTwip(L['body.gap']);
   if (!r.cells.some((c) => c.id !== undefined)) {
     const kids = [], tabs = [];
     r.cells.forEach((c, i) => {
@@ -195,7 +196,8 @@ function blockToDocx(b) {
       const emShift = (L['page.right'] - L['page.left']) / 2 + L['emblem.x'];
       const ti = shiftIndent(L['title.dx']);
       const headLine = lhSp(1.15); // ชื่อแบบพิมพ์ line-height 1.15 เหมือน PDF
-      const formPara = new Paragraph({
+      const t18 = (s, circle) => new Paragraph({ indent: { left: mmToTwip(L['title.dx'] > 0 ? L['title.dx'] : 0) }, tabStops: [{ type: TabStopType.LEFT, position: mmToTwip(11.6) }], spacing: { before: 0, after: 0, line: lhSp(1.28) }, children: [txt(circle ? ' ○\t' : '\t'), txt(s)] });
+      const formPara = b.f18 ? t18(b.formNo, true) : new Paragraph({
         indent: ti,
         alignment: AlignmentType.LEFT, // เลขแบบ ○(๗)/(๔) ชิดซ้ายเสมอ — แถวประเภทและชื่อเรื่องจัดกึ่งกลางต่างหาก
         spacing: { before: mmToTwip(Math.max(0, L['title.dy']) * FIT), after: 0, line: headLine },
@@ -205,7 +207,8 @@ function blockToDocx(b) {
       if (b.kinds) {
         titleParas.push(para(b.kinds.all.flatMap((k, i) => [...(i ? [txt(' / ', { size: fzFormTitle() })] : []), txt(k, { size: fzFormTitle(), ...(k === b.kinds.on ? {} : { strike: true }) })]), { after: 0, line: headLine, opts: { alignment: AlignmentType.CENTER, indent: ti } }));
       }
-      if (b.title) {
+      if (b.f18) titleParas.push(...String(b.title).split('\n').map((l) => t18(l)));
+      else if (b.title) {
         // มีแถวประเภทเอกสาร (คำร้อง / คำแถลง / คำขอ) — ทั้งแถวประเภทและชื่อเรื่องกึ่งกลางคอลัมน์ซ้าย; ไม่มีแถวประเภท = ชื่อแบบชิดซ้ายเหมือนเดิม
         const titleAlign = b.kinds ? AlignmentType.CENTER : AlignmentType.LEFT;
         for (const l of String(b.title).split('\n')) {
@@ -239,6 +242,11 @@ function blockToDocx(b) {
         width: { size: 100, type: WidthType.PERCENTAGE }, borders: NOBORDERS,
         rows: caseRows,
       }) : null;
+      // แบบ ๑๘: ป้าย…… /๒๕…… เส้นจุดถึงท้ายช่องทั้งเลขคดีและปี
+      const wR = (textWidthMm() * rightW) / 100, yx = wR - 17;
+      const case18 = b.f18 ? form18Cases(b).map((x) => { const kids = [], tabs = [], em1 = L['font.size'] * FIT * 0.3528, mk = (label, value, x0, w, o = {}) => { const labelMm = textEm(label) * em1, need = textEm(value) * em1, room = w - labelMm - 1.6, scale = need > room ? Math.max(0.5, room / need) : 1; return { label, value, x: x0, w, labelMm, afterMm: 0, scale, slack: room - need * scale, snug: true, ...o }; };
+        formCellRuns(mk(x.label, x.no, 0, yx), 0, fz(), kids, tabs); tabs.push({ type: TabStopType.LEFT, position: mmToTwip(yx + 2) }); kids.push(txt('\t')); formCellRuns(mk(x.yearLabel, x.year, yx + 2, 15, { join: true, last: true }), 0, fz(), kids, tabs);
+        return new Paragraph({ tabStops: tabs, spacing: { before: 0, after: 0, line: lineSp() }, children: kids }); }) : null;
       const midKids = [new Paragraph({
         alignment: AlignmentType.CENTER, indent: shiftIndent(emShift, true),
         spacing: { before: 0, after: 0, line: Math.max(200, Math.round((emH - mmToPx(EM_FEET) * FIT) * 15)), lineRule: 'exact' }, // ครุฑถูกยกขึ้น EM_FEET มม. จึงหักออกจากความสูงแถว → “ศาล …” ใกล้ตีนครุฑ
@@ -258,7 +266,7 @@ function blockToDocx(b) {
         new TableRow({ children: [
           cell([formPara, ...titleParas], { w: leftW, v: VerticalAlign.TOP }),
           cell(midKids, { w: midW, v: VerticalAlign.TOP }),
-          cell(caseTbl ? [gap(CASE_TOP + L['caseNo.y']), caseTbl, gap(1.2)] : [gap(0)], { w: rightW, v: VerticalAlign.TOP, margins: rightMargins }),
+          cell(case18 ? [gap(CASE_TOP + L['caseNo.y']), ...case18, gap(1.2)] : caseTbl ? [gap(CASE_TOP + L['caseNo.y']), caseTbl, gap(1.2)] : [gap(0)], { w: rightW, v: VerticalAlign.TOP, margins: rightMargins }),
         ] }),
       ];
       const out = [];
@@ -285,6 +293,7 @@ function blockToDocx(b) {
     }
     case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true, size: fzTitle() })] })];
     case 'court': {
+      if (b.f18) return [gap(L['court.before']), ...form18Court(b).flatMap(formRowDocx), gap(L['court.after'])];
       const ind = shiftIndent(L['court.x'], true);
       const sk = courtSkIndent(b);
       return [
@@ -298,11 +307,11 @@ function blockToDocx(b) {
       const mk = (list, label) => (list.length ? list : [{ name: '', label }]);
       const sides = b.single && !b.df.length ? mk(b.pl, b.plLabel || 'โจทก์') : [...mk(b.pl, b.plLabel || 'โจทก์'), null, ...mk(b.df, b.dfLabel || 'จำเลย')];
       const roleMm = Math.min(70, Math.max(...sides.map((x) => (x ? textEm(x.label) : 0))) * L['font.size'] * FIT * 0.3528 + 1.6);
-      const LAB = 17, BR = 5, nameMm = textWidthMm() - LAB - BR - roleMm;
+      const GAP = b.f18 ? 11 : 6, LAB = 17, BR = 5, nameMm = textWidthMm() - LAB - BR - roleMm;
       const lineMm = L['font.size'] * 0.3528 * L['font.line'] * FIT;
       let lines = 0;
       for (const x of sides) if (x) lines += Math.max(1, Math.ceil((textEm(x.name) * fzBetweenName(x.name, '', nameMm) / 2 * 0.3528) / nameMm));
-      const total = lines * (lineMm + 0.5) + (sides.includes(null) ? 6 * FIT : 0);
+      const total = lines * (lineMm + 0.5) + (sides.includes(null) ? GAP * FIT : 0);
       const braceMm = Math.max(6 * FIT, total - lineMm / 2 - 0.4), zero = { top: 0, bottom: 0, left: 0, right: 0 };
       const labPara = () => new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: mmToTwip(4 * FIT), after: 0, line: lineSp() }, children: [txt('ระหว่าง', { bold: true })] });
       const bracePara = () => new Paragraph({ spacing: { before: Math.round(mmToTwip(lineMm / 2)), after: 0 },
@@ -310,7 +319,7 @@ function blockToDocx(b) {
       const widths = [LAB, BR, nameMm, roleMm].map(mmToTwip);
       const td = (i, children, o = {}) => new TableCell({ children, width: { size: widths[i], type: WidthType.DXA }, margins: o.margins || zero, verticalAlign: o.v, verticalMerge: o.merge, borders: { top: NONE, left: NONE, right: NONE, bottom: o.line ? DOT : NONE } });
       const thin = () => new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } });
-      const rows = sides.map((x, i) => new TableRow({ cantSplit: true, ...(x ? {} : { height: { value: mmToTwip(6 * FIT), rule: 'exact' } }), children: [
+      const rows = sides.map((x, i) => new TableRow({ cantSplit: true, ...(x ? {} : { height: { value: mmToTwip(GAP * FIT), rule: 'exact' } }), children: [
         td(0, i ? [thin()] : [labPara()], { merge: i ? 'continue' : 'restart', v: VerticalAlign.CENTER, margins: { ...zero, right: mmToTwip(1.8) } }),
         td(1, i ? [thin()] : [bracePara()], { merge: i ? 'continue' : 'restart', v: VerticalAlign.TOP }),
         td(2, [x ? new Paragraph({ spacing: { before: 0, after: 0, line: lineSp() }, children: [txt(x.name || '', { size: fzBetweenName(x.name, '', nameMm) })] }) : thin()], { line: !!x }),
@@ -336,9 +345,10 @@ function blockToDocx(b) {
     case 'leader': return formRowDocx({ cells: [{ label: b.label, value: '', w: 0 }] });
     case 'amount': return formRowDocx({ cells: [{ label: 'จำนวนทุนทรัพย์', value: String(b.baht || ''), after: 'บาท', w: 0 }, { label: '', value: String(b.satang || ''), after: 'สตางค์', w: 40 }] });
     case 'center':
-      return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: em(0.15, b.royal ? Math.round(fzTitle() * 1.2) : b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz()), line: lineSp() }, children: [txt(b.text, { size: b.royal ? Math.round(fzTitle() * 1.2) : b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
+      return [new Paragraph({ alignment: AlignmentType.CENTER, ...(b.f18 ? { indent: { right: mmToTwip(7) } } : {}), spacing: { after: em(0.15, b.royal ? Math.round(fzTitle() * 1.2) : b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz()), line: lineSp() }, children: [txt(b.text, { size: b.royal ? Math.round(fzTitle() * 1.2) : b.big ? fzTitle() : b.mid ? hp(FORM_TITLE_PT) : fz(), bold: !!b.b, underline: b.u ? {} : undefined })] })];
     case 'sig': {
       // เส้นจุดยาวถึงป้ายที่ชิดขอบขวา (แท็บขวามีจุดนำ) ชื่ออยู่กึ่งกลางใต้เส้น — ระยะเดียวกับ css .sig
+      if (b.bare) return b.lines.map((l, i) => new Paragraph({ indent: { left: mmToTwip(textWidthMm() * FORM18_SIG / 100) }, spacing: { before: i ? 0 : mmToTwip(FIT), after: 14, line: lineSp() }, tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()), leader: LeaderType.DOT }], children: [txt('\t'), txt(l.label)] })); // แบบ ๑๘: ไม่มีคำว่า “ลงชื่อ”
       const out = [], W = textWidthMm(), sign = b.grp === 'sign', S = sigGaps(b);
       const x0 = b.center ? W * 0.19 : W * (sign ? 25 : L['sig.left']) / 100, x1 = b.center ? W * 0.81 : W;
       b.lines.forEach((l, i) => {
@@ -449,10 +459,10 @@ function estimateBlockMm(b, k) {
     case 'top': return Math.max((L['emblem.width'] * EMBLEM_ASPECT - EM_FEET + Math.max(0, L['emblem.y'])) * k, 20 * 0.3528 * 1.15 * k * (1 + (b.title ? String(b.title).split('\n').reduce((n, x) => n + wrapLines(x, (W - 33) / 2, 20 * k), 0) : 0) + (b.kinds ? 1 : 0)) + (b.copyMark ? lineMm : 0) + Math.max(0, L['title.dy']) * k, b.noEmblem && !b.black && !b.showRed ? 0 : lineMm * (1 + (b.showRed && !b.noEmblem ? 1 : 0)) + (CASE_TOP + 1.5 + Math.max(0, L['caseNo.y'])) * k) + 0.4;
     case 'subtitle': return titleMm + sp(60);
     case 'center': return (b.royal ? titleMm * 1.2 : b.big ? titleMm : b.mid ? formTitleMm : lineMm) * 1.11;
-    case 'court': return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.x']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
+    case 'court': if (b.f18) return 3 * (lineMm + sp(14)) + (L['court.before'] + L['court.after']) * k; return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.x']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
     case 'between': {
       const side = (list) => (list.length ? list : [{ name: '' }]).reduce((h, x) => h + Math.max(1, Math.ceil(textEm(x.name) * pt * 0.3528 * 0.6 / (W * 0.7))) * (betweenMm + 0.5), 0);
-      return side(b.pl) + (b.single && !b.df.length ? 0 : 6 * k + side(b.df)) + (L['between.before'] + L['between.after']) * k + 0.8;
+      return side(b.pl) + (b.single && !b.df.length ? 0 : (b.f18 ? 11 : 6) * k + side(b.df)) + (L['between.before'] + L['between.after']) * k + 0.8;
     }
     case 'p': {
       const hang = b.hang ? b.indent * 10 : 0, first = !b.hang && b.indent ? b.indent * 10 : 0;
@@ -460,13 +470,13 @@ function estimateBlockMm(b, k) {
       if (b.fit) return lineMm * small * 1.15;
       return wrapLines(runsText(b.runs), W - hang, pt * small, first) * lineMm * small + fsMm * small * (b.gap ? 0.3 : 0.15) + L['body.gap'] * k;
     }
-    case 'sig': { const S = sigGaps(b); return b.lines.reduce((h, l) => h + lineMm * (l.name ? 2 : 1) + S.row * k, (S.top + S.bottom) * k); }
+    case 'sig': { if (b.bare) return k + b.lines.length * (lineMm + sp(14)); const S = sigGaps(b); return b.lines.reduce((h, l) => h + lineMm * (l.name ? 2 : 1) + S.row * k, (S.top + S.bottom) * k); }
     case 'flip': return lineMm + sp(60);
     case 'rule': return (b.tight ? 5 : 9) * k + 0.4;
     case 'leader': case 'amount': return lineMm + sp(60);
     case 'lines': return b.n * 9 * k;
     case 'table': return (Math.max(b.rows.length, b.minRows || 0) + 1) * Math.max(10 * k, lineMm + 2.4) + 7 * k;
-    case 'formrow': case 'slotrow': return lineMm + sp(b.loose ? 160 : 60) + L['body.gap'] * k;
+    case 'formrow': case 'slotrow': return lineMm + sp(b.snug ? 14 : b.loose ? 160 : 60) + L['body.gap'] * k;
     case 'idrow': return (b.loose ? 11.2 : 9.2) * k;
     case 'pagebreak': return 0;
     default: return 0;
@@ -476,7 +486,7 @@ function estimateBlockMm(b, k) {
 /** ตัวคูณย่อ (≤ 1) ที่ทำให้ส่วนหน้า (blocks) พอดีหนึ่งแผ่น A4 ตามที่ประมาณ; พอดีอยู่แล้ว = 1 (ผลไฟล์เหมือนเดิม) */
 function fitFactor(blocks, layout = null, docId = '') {
   const keep = L;
-  L = resolveLayout(layout, docId);
+  L = docLayout(layout, { id: docId, f18: blocks.some((b) => b.f18) });
   try {
     const avail = (297 - L['page.top'] - L['page.bottom']) * 0.98;
     const est = (k) => blocks.reduce((h, b) => h + estimateBlockMm(b, k), 0);
@@ -489,7 +499,7 @@ function fitFactor(blocks, layout = null, docId = '') {
 /** ความสูงส่วนหน้า (มม.) โดยประมาณที่สเกล k — ใช้ทดสอบเทียบกับตัววัดจริงของพรีวิว */
 function estimateFrontMm(blocks, layout = null, docId = '', k = 1) {
   const keep = L;
-  L = resolveLayout(layout, docId);
+  L = docLayout(layout, { id: docId, f18: blocks.some((b) => b.f18) });
   try { return blocks.reduce((h, b) => h + estimateBlockMm(b, k), 0); } finally { L = keep; }
 }
 
@@ -501,8 +511,10 @@ const toDocx = (list) => list.flatMap((b, i) => { KEEP = !!b.grp && list[i + 1]?
 
 /** layout = ค่าจาก data/layout.json ({all, forms}) — แต่ละเอกสารใช้ค่าของแบบตัวเอง */
 function buildDocx(docs, title = 'เอกสารยื่นศาล', layout = null) {
-  const sections = docs.map((d) => {
-    L = resolveLayout(layout, d.id);
+  const sections = docs.map((d0) => {
+    // b.foot = ท้ายกระดาษ (footer) ของ Word พิมพ์ซ้ำทุกหน้า
+    const foot = d0.blocks.filter((b) => b.foot), d = foot.length ? { ...d0, blocks: d0.blocks.filter((b) => !b.foot) } : d0;
+    L = docLayout(layout, d);
     const n = frontCount(d);
     let children;
     if (n) {
@@ -511,7 +523,8 @@ function buildDocx(docs, title = 'เอกสารยื่นศาล', layo
       children.push(...toDocx(d.blocks.slice(n)));
     } else children = toDocx(d.blocks);
     return {
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']) } } },
+      properties: { ...(foot.length ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom']) } : {}) } } },
+      ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: new docx.Footer({ children: toDocx(foot.filter((b) => b.t !== 'flip')) }) } } : {}),
       children,
     };
   });

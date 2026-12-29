@@ -288,3 +288,37 @@
 .page .idrow .idboxes.sm .idhy { width: 3mm; text-align: center; }
 /* ใบมอบฉันทะ: ระยะบรรทัดห่างตามแบบ ให้เขียนด้วยมือได้ */
 .page .slotrow.loose, .page .idrow.loose { margin-bottom: calc(.55em + var(--p-gap, 0mm)); }
+
+/* ---------- แบบ ๑๘ คำสั่งเรียกพยานเอกสารหรือพยานวัตถุ (คดีแพ่ง): ตามแบบพิมพ์ศาล จุดชิดป้าย บรรทัดถี่ ---------- */
+.page.f18 { line-height: 1.2; }
+.page.f18 .formrow { line-height: 1.2; margin-bottom: calc(.05em + var(--p-gap, 0mm)); }
+.page.f18 .formrow::before { content: "\200b"; width: 0; } /* แถวที่ไม่มีป้าย (เส้นจุดล้วน) สูงเท่าแถวอื่น */
+.page.f18 .fc { padding-right: 0; }
+.page.f18 .fc-fill { margin: 0 .3mm; }
+.page.f18 .fc:last-child .fc-fill:last-child { margin-right: 0; }
+.page.f18 .fc-fill.j { margin-left: 0; }
+.page.f18 .fc-fill.j .fc-v { padding-left: 0; }
+.page.f18 .p { margin-bottom: calc(.05em + var(--p-gap, 0mm)); }
+.page.f18 .top-l.t18 { flex-direction: row; gap: 5.5mm; font-size: var(--fs, 18pt); line-height: 1.28; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); }
+.page.f18 .t18 .circle { width: 4.6mm; height: 4.6mm; box-sizing: border-box; margin: 1.6mm 0 0 1.5mm; }
+.page.f18 .t18-t { white-space: nowrap; }
+.page.f18 .top-cases.c18 { display: block; }
+.page.f18 .c18-r { display: flex; align-items: baseline; }
+.page.f18 .c18-f { flex: 1 1 0; min-width: 0; margin: 0 .3mm; border-bottom: 1px dotted #000; line-height: .86; text-align: center; }
+.page.f18 .c18-f.l { text-align: left; margin-left: 0; }
+.page.f18 .c18-y { flex: 0 0 15mm; margin-left: 2mm; display: flex; align-items: baseline; }
+.page.f18 .p.r18 { padding-right: 7mm; } /* กึ่งกลางใต้ตราครุฑ (กึ่งกลางหน้ากระดาษ) */
+.page.f18 .court { line-height: 1.2; }
+.page.f18 .bt-gap { height: 11mm; }
+.page.f18 .bt-role { min-width: 11.5mm; } /* โจทก์/จำเลย เริ่มตรงกัน เส้นจุดยาวเท่ากัน */
+.page.f18 .sig.bare { margin-top: 1mm; margin-bottom: 0; }
+.page.f18 .sig.bare .sig-row { margin-bottom: .05em; }
+.page.f18 .sig.bare .sig-line { gap: .3mm; }
+.page.f18 .sig.bare .sig-dots { flex: 1; }
+
+/* ท้ายหน้าทุกแผ่นของบัญชีพยาน (js/paginate.js): ผู้ระบุ · (พลิก) · หมายเหตุ ; มีชื่อใต้เส้น = (พลิก) อยู่บรรทัดเดียวกับชื่อ ชิดขวา */
+.page .pgfoot { display: flow-root; }
+.page .pgfoot .sig, .page .pgfoot .sig-row { margin-bottom: 0; }
+.page .pgfoot .flip { margin: 0; line-height: var(--lh, 1.32); }
+.page .pgfoot .sig:has(.sig-name) + .flip { margin-top: calc(var(--fs, 18pt) * var(--lh, 1.32) * -1); }
+.page .pgfoot .p { margin-bottom: 0; }

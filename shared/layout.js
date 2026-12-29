@@ -145,7 +145,7 @@ export function formRowLayout(b, L) {
     const w = c.w ? c.w * f : Math.max(10, W - indent - fixed);
     const labelMm = textEm(c.label) * em;
     const afterMm = c.after ? textEm(c.after) * em + 1 : 0;
-    const room = w - labelMm - afterMm - 3.2;
+    const room = w - labelMm - afterMm - (b.snug ? 1.6 : 3.2); // snug = แบบ ๑๘: จุดชิดป้ายตามแบบพิมพ์
     const need = textEm(c.value) * em;
     const scale = need > room ? Math.max(0.5, Math.floor((room / need) * 100) / 100) : 1;
     const out = { ...c, x, w, labelMm, afterMm, scale, slack: room - need * scale };
@@ -153,4 +153,34 @@ export function formRowLayout(b, L) {
     return out;
   });
   return { k, indent, width: W, cells };
+}
+
+// ---------- แบบ ๑๘ คำสั่งเรียกพยานเอกสารหรือพยานวัตถุ (คดีแพ่ง) — ตำแหน่งวัดจากแบบพิมพ์ศาล ----------
+/** ปี พ.ศ. ที่แบบพิมพ์มี “๒๕” ไว้ให้แล้ว → [ส่วนที่พิมพ์ไว้, ส่วนที่กรอก] ; ปีที่ไม่ใช่ ๒๕xx = พิมพ์ตามที่กรอกทั้งหมด */
+export function splitYear25(y) {
+  const s = String(y ?? '').trim();
+  if (!s) return ['๒๕', ''];
+  const m = /^(?:25|๒๕)([0-9๐-๙]{2})$/.exec(s);
+  return m ? ['๒๕', m[1]] : ['', s];
+}
+/** ระยะบรรทัดของแบบ ๑๘ (แบบพิมพ์ถี่กว่าแบบอื่น เนื้อหาจึงพอดีหน้าเดียวโดยไม่ย่อตัวอักษร) */
+export const FORM18_LINE = 1.2;
+/** จุดเริ่มเส้นลงชื่อของแบบ ๑๘ (% ของความกว้างเนื้อหา) */
+export const FORM18_SIG = 53;
+/** ศาล / วันที่ เดือน พุทธศักราช / ความ ของแบบ ๑๘ เป็นแถวเส้นจุดคงที่ (ชื่อศาลยาว = เส้นยืดถึงขอบขวา) */
+export function form18Court(b) {
+  const row = (indent, cells) => ({ t: 'formrow', snug: true, indent, cells });
+  const [pre, yr] = splitYear25(b.year), wide = textEm(b.court) > 6.4;
+  return [
+    row(7.7, wide ? [{ label: 'ศาล', value: b.court, w: 0, left: true }] : [{ label: 'ศาล', value: b.court || '', w: 50 }, { label: '', w: 0, plain: true }]),
+    row(6.1, [{ label: 'วันที่', value: b.day || '', w: 18 }, { label: 'เดือน', value: b.month || '', w: 49.5 }, { label: `พุทธศักราช ${pre}`, value: yr, w: 0, join: !!pre }]),
+    row(6.8, [{ label: `ความ${b.kind || ''}`, w: 0, plain: true }]),
+  ];
+}
+/** แถวเลขคดีดำ/แดงของแบบ ๑๘ : ป้าย…… /๒๕…… (ช่องปีกว้าง 15 มม.) */
+export function form18Cases(b) {
+  return [['คดีหมายเลขดำที่', b.black, b.yearBlack], ['คดีหมายเลขแดงที่', b.red, b.yearRed]].map(([label, no, year]) => {
+    const [pre, yr] = splitYear25(year);
+    return { label, no: no || '', yearLabel: `/${pre}`, year: yr };
+  });
 }

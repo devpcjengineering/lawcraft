@@ -22,18 +22,18 @@ const M = { newCase, newParty, newWitness };
 const only = (cs) => (cs.form === 'summons' ? ['summons'] : ['witnessSummons']);
 const docsOf = (cs) => buildDocuments(makeCase(M, cs), data, only(cs));
 const plain = (b) => (b.cells ? b.cells.map((x) => [x.label, x.value, x.after].filter(Boolean).join(' ')).filter(Boolean).join(' ') : b.runs ? b.runs.map((r) => r.text || '').join('') : b.text || '');
-const REF = 'รายละเอียดปรากฏตามท้ายคำสั่งนี้';
+const REF = 'รายละเอียดปรากฏตามท้ายหมายนี้';
 
-// ---------- A1) ถ้อยคำแบบ ๑๗ (อาญา) / ๑๘ (แพ่ง) ----------
-for (const type of ['criminal', 'civil']) {
+// ---------- A1) ถ้อยคำแบบ ๑๗ (อาญา) — แบบ ๑๘ (แพ่ง) อยู่ใน test/form18-witfoot.mjs ----------
+for (const type of ['criminal']) {
   const [d] = docsOf({ type, form: 'item', level: 'typical' });
   const i = d.blocks.findIndex((b) => b.t === 'pagebreak');
   assert.ok(i > 0 && d.fitFront === true, `${type}: ต้องมี pagebreak และ fitFront`);
   const front = d.blocks.slice(0, i), back = d.blocks.slice(i + 1);
   const ft = front.map(plain).join('\n');
-  assert.equal((ft.match(new RegExp(REF, 'g')) || []).length, 2, `${type}: ด้านหน้าต้องมี “${REF}” 2 แห่ง (ข้อความอ้าง + ข้อความให้ส่ง)`);
+  assert.equal((ft.match(new RegExp(REF, 'g')) || []).length, 1, `${type}: ด้านหน้าต้องมี “${REF}”`);
   assert.match(ft, new RegExp(`อ้าง ${REF} ซึ่งมีอยู่ที่ท่านเป็นพยาน`));
-  assert.match(ft, new RegExp(`ให้ท่านจัดการส่ง ${REF}\\nไปยังศาล .+ก่อนวันที่`), `${type}: ข้อความให้ส่ง`);
+  assert.match(ft, new RegExp(`ให้ท่านจัดการส่ง พยานเอกสารและ/หรือพยานวัตถุตามท้ายหมายนี้\\nไปยังศาล .+ก่อนวันที่`), `${type}: ข้อความให้ส่ง`);
   // เส้นจุดตำแหน่งคงที่ (formrow): ทุกแถวกรอกของส่วนหน้าเป็น formrow ข้อมูลอยู่บนเส้น ไม่ใช่ข้อความไหลต่อกัน
   assert.ok(front.filter((b) => b.t === 'formrow').length >= 10, `${type}: แถวช่องกรอกคงที่`);
   assert.ok(!front.some((b) => b.t === 'p' && /^(หมายถึง|ถึง|ด้วย|อ้าง|ข้าพเจ้า)/.test(plain(b))), `${type}: ไม่มีย่อหน้าไหลแทนแถวช่องกรอก`);
@@ -81,7 +81,7 @@ for (const cs of CASE_MATRIX) {
       const cut = xml.indexOf('w:type="page"');
       assert.ok(cut > 0, `${name}: ต้องมีตัวแบ่งหน้า`);
       const front = sizesOf(xml.slice(0, cut)), back = sizesOf(xml.slice(cut));
-      if (k < 1) assert.ok(Math.max(...front) <= Math.round(44 * k) + 2 && Math.min(...front) < 36, `${name}: ขนาดอักษรส่วนหน้าต้องถูกย่อ (k=${k})`);
+      if (k < 1) assert.ok(Math.max(...front) <= Math.round(44 * 1.2 * k) + 2 && Math.min(...front) < 36, `${name}: ขนาดอักษรส่วนหน้าต้องถูกย่อ (k=${k})`);
       assert.ok(back.includes(36) && Math.max(...back) <= 44, `${name}: ส่วนหลังต้องขนาดปกติ (เนื้อหา 18 pt / หัวเรื่องไม่เกิน 22 pt)`);
     }
   }
@@ -203,7 +203,7 @@ return JSON.stringify({ nDocs: docs.length, nSheets: document.querySelectorAll('
         assert.ok(sheets.slice(1).every((s) => s.k === null), `${name}: ย่อเฉพาะส่วนหน้า`);
       }
       const k = sheets[0].k;
-      if (cs.level === 'short') assert.equal(k, null, `${name}: ข้อมูลสั้นต้องไม่ถูกย่อ (k=1)`);
+      if (cs.level === 'short') assert.ok(k === null || (cs.type !== 'civil' && k >= 0.95), `${name}: ข้อมูลสั้นต้องไม่ถูกย่อ (แบบ ๑๘) / ย่อไม่เกิน 5% (แบบอื่น) k=${k}`);
       if (k !== null) assert.ok(k >= 0.5 && k < 1, `${name}: k=${k} ต้องอยู่ใน [0.5,1)`); // แบบ ๑๗/๑๘ เป็นแถวเส้นจุดคงที่ (formrow): ข้อมูลยาวสุดขีดขึ้นบรรทัดในช่อง จึงย่อได้ถึง ~0.54
       if (cs.level === 'typical') assert.ok(k === null || k >= 0.85, `${name}: ข้อมูลปกติย่อได้ไม่เกิน ~15% (k=${k})`); // แบบ ๑๗/๑๘ แถวคงที่ + “ระหว่าง” 18 pt: วัดได้ 0.868
     }

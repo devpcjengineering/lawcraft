@@ -64,7 +64,7 @@ for (const zm of [1, 0.9, 0.7, 0.5, 1.25]) {
     const cr = sh.querySelector('.flow-clip').getBoundingClientRect(), tbl = sh.querySelector('table.tbl');
     const rows = tbl ? [...tbl.tBodies[0].rows] : [], last = rows[rows.length - 1];
     const lr = last?.getBoundingClientRect(), td = last?.cells[0];
-    return { rows: rows.length, clipBottom: cr.bottom, rowBottom: lr?.bottom, tblBottom: tbl?.getBoundingClientRect().bottom, bStyle: td && getComputedStyle(td).borderBottomStyle, bW: td && parseFloat(getComputedStyle(td).borderBottomWidth), z: sh.getBoundingClientRect().width / 793.7 };
+    return { rows: rows.length, clipBottom: cr.bottom, rowBottom: lr?.bottom, tblBottom: tbl?.getBoundingClientRect().bottom, foot: (() => { const f = sh.querySelector('.pgfoot'), r = f?.getBoundingClientRect(); return f && { top: r.top, bottom: r.bottom, text: f.textContent }; })(), sheetBottom: sh.getBoundingClientRect().bottom, bStyle: td && getComputedStyle(td).borderBottomStyle, bW: td && parseFloat(getComputedStyle(td).borderBottomWidth), z: sh.getBoundingClientRect().width / 793.7 };
   });
 }
 return JSON.stringify(out);`;
@@ -76,13 +76,16 @@ return JSON.stringify(out);`;
     assert.ok(sheets.length >= 3, `ซูม ${zm}: ต้องมีอย่างน้อย 3 แผ่น (ได้ ${sheets.length})`);
     sheets.forEach((s, i) => {
       const lastSheet = i === sheets.length - 1;
+      // ท้ายหน้าทุกแผ่น (รวมแผ่นสุดท้าย): ผู้ระบุ / (พลิก) / หมายเหตุ อยู่ใต้ตาราง ไม่ทับ ไม่ถูกตัด และไม่เลยขอบล่างกระดาษ
+      assert.ok(/ผู้ระบุ[\s\S]*สืบพยานเด็ก/.test(s.foot?.text || '') && /\(พลิก\)/.test(s.foot.text) === (i === 0), `ซูม ${zm} แผ่น ${i + 1}: ต้องมีผู้ระบุ/หมายเหตุ และ (พลิก) เฉพาะแผ่นแรก`);
+      assert.ok(s.foot.top >= s.tblBottom - 2 && s.foot.bottom <= s.clipBottom + 0.5 && s.clipBottom <= s.sheetBottom - 15 * 3.78 * s.z, `ซูม ${zm} แผ่น ${i + 1}: ตำแหน่งท้ายหน้า ${JSON.stringify(s)}`);
       if (lastSheet) return; // แผ่นสุดท้ายจบตารางจริง ใช้เส้นของตารางเอง
       assert.ok(s.rows > 0, `ซูม ${zm} แผ่น ${i + 1}: ต้องมีแถวตาราง`);
       assert.equal(s.bStyle, 'solid', `ซูม ${zm} แผ่น ${i + 1}: เส้นปิดท้ายต้องทึบเหมือนเส้นคั่นแถว`);
       // ขอบล่างของตาราง (รวมครึ่งเส้นที่ล้นกล่อง) ต้องอยู่ในหน้าต่างตัดเต็มความหนา และไม่ปล่อยช่องว่างเกิน 4px
       const w = s.bW * s.z;
       assert.ok(s.clipBottom >= s.tblBottom + w / 2 - 0.01, `ซูม ${zm} แผ่น ${i + 1}: เส้นปิดท้ายถูกหน้าต่างตัด (clip ${s.clipBottom.toFixed(2)} < table ${s.tblBottom.toFixed(2)} + ${(w / 2).toFixed(2)})`);
-      assert.ok(s.clipBottom - s.tblBottom <= 4 * s.z + 0.01, `ซูม ${zm} แผ่น ${i + 1}: หน้าต่างต่อท้ายตารางเกินไป`);
+      assert.ok(s.foot.top - s.tblBottom <= 4 * s.z + 20 * s.z, `ซูม ${zm} แผ่น ${i + 1}: หน้าต่างต่อท้ายตารางเกินไป`);
     });
   }
   console.log('tablecut ผ่าน: แผ่นที่จบกลางตารางมีเส้นปิดท้ายครบที่ซูม', Object.keys(res).join(' / '));
