@@ -1,4 +1,4 @@
-import { resolveLayout, layoutCssVars, formRowLayout, form18Court, form18Cases, FORM18_SIG, ID_BOX_MM, ID_DASH_MM } from '/shared/layout.js';
+import { RULED_SIG, resolveLayout, layoutCssVars, formRowLayout, form18Court, form18Cases, FORM18_SIG, ID_BOX_MM, ID_DASH_MM } from '/shared/layout.js';
 import { thaiDigitsDoc, toArabicDigits, toThaiDigits } from '/shared/thai.js';
 // แปลง blocks → HTML สำหรับพรีวิวและพิมพ์ PDF (ฟอนต์ TH Sarabun IT๙ ตามแบบฟอร์มศาล)
 
@@ -115,7 +115,7 @@ function blockHtml(b, doc, L) {
     }
     case 'p': {
       const st = [];
-      const cls = ['p'];
+      const cls = b.rl ? ['p', 'rl'] : ['p'];
       if (b.hang) st.push(`padding-left:${b.indent}cm;text-indent:-${b.hang}cm`);
       else if (b.indent && !b.fillEdge) st.push(`text-indent:calc(${b.indent}cm + var(--ind-add, 0cm))`);
       if (b.align) st.push(`text-align:${b.align}`);
@@ -142,7 +142,12 @@ function blockHtml(b, doc, L) {
     }
     case 'center':
       return `<p class="p center${b.big ? ' big' : ''}${b.royal ? ' royal' : ''}${b.mid ? ' mid' : ''}${b.b ? ' b' : ''}${b.u ? ' u' : ''}${b.f18 ? ' r18' : ''}">${esc(b.text)}</p>`;
+    case 'kindsig': return `<div class="kindsig"><span class="ks-dots"></span><span>${b.all.map((k) => (k === b.on ? esc(k) : `<span class="strike">${esc(k)}</span>`)).join(' / ')}</span></div>`; // ท้ายหน้าแรกของแบบ ๗
     case 'sig':
+      if (b.rl) { // แบบ ๗: ช่องลงชื่ออยู่บนเส้นจุดของหน้า ; ผู้ลงชื่อหลายคนพิมพ์ชื่อในวงเล็บให้รู้ว่าช่องไหนของใคร
+        const row = (a, l) => `<p class="p rl rs"><span class="rs-a">${a}</span><span class="rs-b">${esc(l)}</span></p>`;
+        return b.lines.map((l) => row('ลงชื่อ', l.label) + (b.lines.length > 1 && l.name ? row('', l.name) : '')).join('');
+      }
       if (b.bare) return `<div class="sig compact bare" style="margin-left:${FORM18_SIG}%">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span class="sig-dots"></span><span>${esc(l.label)}</span></div></div>`).join('')}</div>`; // แบบ ๑๘: ไม่มีคำว่า “ลงชื่อ” หน้าเส้น
       return `<div class="sig${b.compact ? ' compact' : ''}${b.tight ? ' tight' : ''}${b.center ? ' sig-c' : ''}">${b.lines.map((l) => `<div class="sig-row"><div class="sig-line"><span>ลงชื่อ</span><span class="sig-dots"></span><span>${esc(l.label)}</span></div>${l.name ? `<div class="sig-name">${esc(l.name)}</div>` : ''}</div>`).join('')}</div>`;
     case 'flip': if (b.runs) return `<div class="flip flip-l"><span>${runsHtml(b.runs)}</span><span>(พลิก)</span></div>`; return b.note ? `<div class="flip flip-n"><span>${esc(b.note)}</span><span>(พลิก)</span></div>` : '<div class="flip">(พลิก)</div>';
@@ -187,18 +192,18 @@ function blockHtml(b, doc, L) {
 
 export function docHtml(doc, layout) {
   const L = resolveLayout(layout, doc.id);
-  const style = layoutCssVars(L);
+  const style = layoutCssVars(L) + (doc.ruled ? `;--rs-x:${RULED_SIG.x}%;--rs-w:${RULED_SIG.from - RULED_SIG.x}%;--rs-l:${RULED_SIG.to - RULED_SIG.from}%` : '');
   // “ด้านหน้าห้ามล้น”: ส่วนหน้า (บล็อกก่อน pagebreak ตัวแรก; เอกสารแผ่นเดียวที่ตั้ง fitFront = ทั้งฉบับ) ห่อด้วย .fitseg
   // js/paginate.js วัดส่วนนี้แล้วย่อให้พอดีหนึ่งแผ่น A4 (พอดีอยู่แล้ว = ถอดตัวห่อออก ผลเหมือนเดิมทุกไบต์)
   const bi = doc.blocks.findIndex((b) => b.t === 'pagebreak');
   const n = bi > 0 ? bi : bi < 0 && doc.fitFront ? doc.blocks.length : 0;
   // b.grp = กลุ่มที่ต้องอยู่แผ่นเดียวกัน (เช่น ช่องลงชื่อ + บรรทัดผู้เรียงพิมพ์ + ลงชื่อผู้เรียง) — paginate.js ไม่ตัดแผ่นกลางกลุ่ม
-  const parts = doc.blocks.map((b) => { const h = blockHtml(b, doc, L); return b.grp && typeof h === 'string' ? h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1 data-grp="${escRaw(b.grp)}"`) : h; });
+  const parts = doc.blocks.map((b) => { const h = blockHtml(b, doc, L); const at = `${b.grp ? ` data-grp="${escRaw(b.grp)}"` : ''}${b.first ? ' data-first="1"' : ''}`; return at && typeof h === 'string' ? (b.rl && b.t === 'sig' ? h.replace(/<p /g, `<p${at} `) : h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1${at}`)) : h; });
   // b.foot = ท้ายหน้าที่ต้องมีทุกแผ่น (บัญชีพยาน) — paginate.js ทำซ้ำท้ายเนื้อหาของแต่ละแผ่น
   const fi = doc.blocks.findIndex((b) => b.foot);
   if (fi >= 0) parts.push(`<div class="pgfoot">${parts.splice(fi).join('')}</div>`);
   const body = n ? `<div class="fitseg">${parts.slice(0, n).join('')}</div>${parts.slice(n).join('')}` : parts.join('');
-  return `<section class="page${doc.f18 ? ' f18' : ''}" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
+  return `<section class="page${doc.f18 ? ' f18' : ''}${doc.ruled ? ' ruled' : ''}" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
 }
 
 export function docsHtml(docs, layout) {

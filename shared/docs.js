@@ -100,9 +100,10 @@ function personRows(p, role, o = {}) {
     rows.push(row([{ label: 'สำนักงานตั้งอยู่เลขที่', value: v(a.no), w: 0 }, { label: 'หมู่ที่', value: v(a.moo), w: 45 }]));
   } else if (!o.complaint) {
     rows.push(
-      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]), // เชื้อชาติต่อท้ายช่องเลขบัตรในบรรทัดเดียวกัน (ตามที่ผู้ใช้กำหนด)
-      row([{ label: 'สัญชาติ', value: v(p.nationality), w: 32 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }, { label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 33 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }]),
-      row([{ label: 'อายุ', value: v(p.age), after: 'ปี', w: 24 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, road]),
+      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 0 }]),
+      row([{ label: 'เชื้อชาติ', value: v(p.ethnicity), w: 45 }, { label: 'สัญชาติ', value: v(p.nationality), w: 45 }, { label: 'อาชีพ', value: v(p.occupation), w: 0 }]), // เชื้อชาติขึ้นบรรทัดใหม่ ใต้ช่องเลขบัตร (ตามที่ผู้ใช้กำหนด)
+      row([{ label: 'เกิดวันที่', value: v(born?.d), w: 24 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 36 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 25 }, { label: 'อายุ', value: v(p.age), after: 'ปี', w: 25 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 0 }]),
+      row([{ label: 'หมู่ที่', value: v(a.moo), w: 28 }, road, { label: 'ตรอก/ซอย', value: v(a.soi), w: 65 }]),
     );
   } else {
     rows.push(row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 109 }, ...roleCell, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]));
@@ -111,7 +112,7 @@ function personRows(p, role, o = {}) {
   const roadDone = !o.complaint && p.kind !== 'juristic';
   if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0, left: true }]));
   rows.push(
-    row([...(roadDone ? [] : [{ ...road, w: 40 }]), { label: 'ตรอก/ซอย', value: v(a.soi), w: roadDone ? 57 : 43 }, { label: 'ตำบล/แขวง', value: v(a.sub), w: roadDone ? 53 : 42 }, { label: 'อำเภอ/เขต', value: v(a.district), w: 0 }]),
+    row([...(roadDone ? [] : [{ ...road, w: 40 }, { label: 'ตรอก/ซอย', value: v(a.soi), w: 43 }]), { label: 'ตำบล/แขวง', value: v(a.sub), w: roadDone ? 82 : 42 }, { label: 'อำเภอ/เขต', value: v(a.district), w: 0 }]),
     row([{ label: 'จังหวัด', value: v(a.province), w: 61 }, { label: 'รหัสไปรษณีย์', value: v(a.zip), w: roadDone ? 47 : 50 }, { label: 'โทรศัพท์', value: v(p.phone), w: 0 }]),
     row([{ label: 'โทรสาร', value: v(p.fax), w: roadDone ? 67 : 55 }, { label: 'ไปรษณีย์อิเล็กทรอนิกส์', value: v(p.email), w: 0 }]),
   );
@@ -613,16 +614,7 @@ function filerOpeningRows(f) {
   return personRows(asParty, label, { name: nm ? shortName(nm) : '', indent: ITEM_INDENT });
 }
 
-/** ท้ายบรรทัด “ข้าพเจ้า … จำเลย” ใส่ ผู้ร้อง / ผู้แถลง / ผู้ขอ (ตามประเภทเอกสาร) ชิดขวา */
 function motionIntro(c, m) {
-  const rows = motionIntroRows(c, m);
-  const r0 = Array.isArray(rows) ? rows[0] : null;
-  if (!r0 || r0.t !== 'formrow') return rows;
-  const lab = kindSigner(m);
-  const labW = textEm(lab) * 18 * 0.3528; // “ผู้แถลง” กว้างกว่า “ผู้ร้อง” — ช่องแคบไปใน Word จะตกบรรทัด
-  return lab ? [{ ...r0, cells: [...r0.cells, { label: lab, w: labW > 9.5 ? labW + 0.8 : 9, plain: true, right: true }] }, ...rows.slice(1)] : rows;
-}
-function motionIntroRows(c, m) {
   const f = motionFilerOf(c, m);
   if (!f) return sideIntro(c, filerRole(c));
   // จำเลย/โจทก์ (รวมค่าเริ่มต้นเมื่อไม่เลือกโปรไฟล์) ใช้บรรทัดเต็มตามแบบพิมพ์คู่ความจากสำนวน
@@ -664,25 +656,25 @@ function motionSigLabel(m, filer) {
 
 /** ช่องลงชื่อผู้ยื่นท้ายคำร้อง/คำแถลง/คำขอ: ป้ายเป็น ผู้ร้อง / ผู้แถลง / ผู้ขอ ตามประเภทเอกสารเท่านั้น (ไม่ใช้ โจทก์/จำเลยที่ …/ผู้ร้องสอด ฯลฯ) — ฐานะที่เลือกไว้ใช้หาชื่อในวงเล็บอย่างเดียว */
 const PLAIN_FILER_ROLES = ['โจทก์', 'จำเลย', 'โจทก์ร่วม', 'จำเลยร่วม', 'ผู้ร้อง'];
-/** ป้ายลงชื่อผู้ยื่น: “ผู้ร้อง” (คู่ความยื่นเอง) หรือ “ผู้ร้อง / ทนายความจำเลย”, “ผู้ร้อง / ผู้รับมอบอำนาจจำเลย” — ส่วนหลังมาจากช่อง “สถานะ” ของผู้ยื่นด้านบนเท่านั้น (ไม่มีช่องเลือกป้ายแยก) */
+/** ป้ายลงชื่อผู้ยื่น: “ผู้ร้อง” (คู่ความยื่นเอง) หรือ “ทนายความจำเลย/ผู้ร้อง”, “ผู้รับมอบอำนาจจำเลย/ผู้ร้อง” — ส่วนหน้ามาจากช่อง “สถานะ” ของผู้ยื่นด้านบนเท่านั้น (ไม่มีช่องเลือกป้ายแยก) */
 export function motionSignerLabel(c, m) {
   const lab = kindSigner(m), f = motionFilerOf(c, m);
   const status = f && !PLAIN_FILER_ROLES.includes(String(f.role || '').trim()) ? String(filerStatusLabel(f) || '').trim() : '';
-  return status && status !== lab ? `${lab} / ${status}` : lab;
+  return status && status !== lab ? `${status}/${lab}` : lab;
 }
 function motionSigLines(c, m) {
   const lab = motionSignerLabel(c, m);
   return motionSigLinesByRole(c, m).map((l) => ({ ...l, label: lab }));
 }
-/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและเขียนหรือพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและเขียนหรือพิมพ์” (ถ้อยคำเต็มตามแบบพิมพ์) */
+/** ท้ายคำร้อง/คำแถลง/คำขอ: “… ทนายความจำเลย เป็นผู้เรียงและพิมพ์” และป้ายช่องลงชื่อ “ผู้เรียงและพิมพ์” (ถ้อยคำที่ผู้ใช้เลือก) */
 function motionTypistBlocks(c, m, blocks) {
   const side = m.filerRole === 'ทนายจำเลย' ? 'จำเลย' : m.filerRole === 'ทนายโจทก์' ? 'โจทก์' : filerRole(c) === 'defendant' ? 'จำเลย' : 'โจทก์';
   // ผู้รับมอบอำนาจ → “ผู้รับมอบอำนาจจำเลย/โจทก์”: ใช้สถานะผู้ยื่นถ้าเป็นผู้รับมอบอำนาจอยู่แล้ว ไม่งั้นต่อท้ายด้วยฝั่งของสำนวน
   const f = motionFilerOf(c, m), fs = f ? String(filerStatusLabel(f) || '').trim() : '';
   const proxy = fs.startsWith('ผู้รับมอบอำนาจ') && fs !== 'ผู้รับมอบอำนาจ' ? fs : `ผู้รับมอบอำนาจ${side}`;
   return blocks.map((b) => {
-    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r.text === ' ผู้รับมอบอำนาจ' ? { ...r, text: ` ${proxy}` } : r)) };
-    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและเขียนหรือพิมพ์' })) }; // ถ้อยคำเต็มตามแบบพิมพ์
+    if (b.t === 'p') return { ...b, runs: b.runs.map((r) => (r.text === ' ทนายความ' ? { ...r, text: ` ทนายความ${side}` } : r.text === ' ผู้รับมอบอำนาจ' ? { ...r, text: ` ${proxy}` } : r.text === ' เป็นผู้เรียงและเขียนหรือพิมพ์' ? { ...r, text: ' เป็นผู้เรียงและพิมพ์' } : r)) };
+    if (b.t === 'sig') return { ...b, lines: b.lines.map((l) => ({ ...l, label: 'ผู้เรียงและพิมพ์' })) };
     return b;
   });
 }
@@ -708,26 +700,34 @@ function motionSigLinesByRole(c, m) {
   return [{ label, name: '' }];
 }
 
+/**
+ * แบบ ๗: เนื้อหา ปิดท้าย ลงชื่อ และผู้เรียง อยู่บนเส้นจุดทุกบรรทัด (rl) เติมเส้นจนเต็มหน้า · ท้ายหน้าแรก = เส้นคั่น หมายเหตุ และช่องลงชื่อ “…… ผู้ร้อง / ผู้แถลง / ผู้ขอ”
+ * (foot + first) · เลขหน้า -๒- ตั้งแต่หน้าสอง — วาดโดย js/paginate.js (PDF) และ shared/render-docx.js (Word)
+ */
+function ruledDoc(doc, kind, head, body, sign) {
+  const rows = [...body, ...sign].map((b) => (b.t === 'p' && b.align === 'right' ? { ...b, align: 'center' } : b.t === 'p' && b.grp === 'sign' ? { ...b, align: undefined } : b));
+  const foot = [
+    { t: 'rule', tight: true },
+    p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
+    kind === 'คำบอกกล่าว' ? { t: 'kindsig', all: [KIND_SIGNER[kind]], on: KIND_SIGNER[kind] } : { t: 'kindsig', all: MOTION_KINDS.map((k) => KIND_SIGNER[k]), on: KIND_SIGNER[kind] },
+  ].map((b) => ({ ...b, foot: true, first: true }));
+  return { ...doc, ruled: true, blocks: [...head, ...rows.map((b) => ({ ...b, rl: true })), ...foot] };
+}
+/** ยังไม่พิมพ์ข้อความ: บรรทัดว่างบนเส้นจุดให้เขียนด้วยมือ */
+const blankRuled = () => [p([itemLabel(1)], { indent: 1.5 }), ...Array.from({ length: 18 }, () => p([t('\u00a0')]))];
+
 function motionDoc(c, idx, m, n) {
   const items = textToItems(m.text);
-  const blocks = [
+  const head = [
     top(c, '๗', m.title || '', { courtUse: false, kinds: m.kind === 'คำบอกกล่าว' ? { all: ['คำบอกกล่าว'], on: 'คำบอกกล่าว' } : { all: MOTION_KINDS, on: MOTION_KINDS.includes(m.kind) ? m.kind : 'คำร้อง' } }),
     courtBlock(c, undefined, m.id === 'service' ? filingDate(c) : motionDateOf(c, m)),
     betweenBlock(c),
     ...motionIntro(c, m),
     p(motionIntroRuns(motionKind(m)), { indent: 0 }),
   ];
-  if (items.length) {
-    items.forEach((it, i) => blocks.push(...itemParas(i + 1, it, c, idx)));
-  } else blocks.push(p([itemLabel(1), t(' '), dots(60)], { indent: 1.5 }), { t: 'lines', n: 6 });
-  blocks.push(
-    ...motionClosingBlocks(m),
-    { t: 'rule' },
-    p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    { ...sigBlock(motionSigLines(c, m)), grp: 'sign' }, // ลงชื่อผู้ยื่น + ผู้เรียงพิมพ์ = ก้อนเดียว ไม่แยกหน้า
-    ...motionTypistBlocks(c, m, authorLine(c, motionKind(m), null, m)),
-  );
-  return { id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}`, blocks };
+  return ruledDoc({ id: `motion-${m.id || n}`, title: `คำร้อง${m.title ? ' – ' + m.title : ' ' + (n + 1)}` }, motionKind(m), head,
+    [...(items.length ? items.flatMap((it, i) => itemParas(i + 1, it, c, idx)) : blankRuled()), ...motionClosingBlocks(m)],
+    [{ ...sigBlock(motionSigLines(c, m)), grp: 'sign' }, ...motionTypistBlocks(c, m, authorLine(c, motionKind(m), null, m))]); // ลงชื่อผู้ยื่น + ผู้เรียงพิมพ์ = ก้อนเดียว ไม่แยกหน้า
 }
 
 /**
@@ -776,21 +776,17 @@ function witnessRequestDoc(c, idx) {
   // คดีอาญาฝั่งโจทก์ระบุชั้นที่ใช้ในชื่อเรื่อง (ชั้นไต่สวนมูลฟ้อง / ชั้นพิจารณา) ; คดีแพ่งและฝั่งจำเลยไม่มีชั้นไต่สวนมูลฟ้อง
   const stageTag = c.type === 'criminal' && filerRole(c) !== 'defendant' ? (prelim ? ' (ชั้นไต่สวนมูลฟ้อง)' : ' (ชั้นพิจารณา)') : '';
   const title = 'คำร้องขอให้ศาลออกหมายเรียกพยาน' + stageTag;
-  const blocks = [
+  const head = [
     top(c, '๗', title, { courtUse: false, kinds: { all: MOTION_KINDS, on: 'คำร้อง' } }),
     courtBlock(c, undefined, motionDateOf(c, { date: c.witnessRequestDate })),
     betweenBlock(c),
     ...sideIntro(c, filerRole(c)),
     p(motionIntroRuns('คำร้อง'), { indent: 0 }),
-    ...list.map((w, i) => p([itemLabel(i + 1), t(' '), ...witnessRequestItemRuns(c, w)], { indent: 1.5, justify: true, gap: true })),
-    ...motionClosingBlocks(c, 'witnessRequest'),
-    { t: 'rule' },
-    p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    { ...sigBlock(pl.map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }))), grp: 'sign' },
-    ...authorLine(c, 'คำร้อง').map((b) => (b.t === 'p' ? { ...b, runs: b.runs.map((r) => (r.text === 'คำฟ้องฉบับนี้ ข้าพเจ้า ' ? { ...r, text: 'คำร้องฉบับนี้ ข้าพเจ้า ' } : r)) } : b)),
   ];
   // ชั้นไต่สวนมูลฟ้อง = เอกสารชุดก่อนฟ้อง (เรียงไว้กับคำฟ้อง/หมายนัดไต่สวน) ; ชั้นพิจารณา = ตาม DOC_STAGE ('trial')
-  return { id: 'witnessRequest', title, blocks, ...(prelim ? { stage: 'pre' } : {}) };
+  return ruledDoc({ id: 'witnessRequest', title, ...(prelim ? { stage: 'pre' } : {}) }, 'คำร้อง', head,
+    [...list.map((w, i) => p([itemLabel(i + 1), t(' '), ...witnessRequestItemRuns(c, w)], { indent: 1.5, justify: true, gap: true })), ...motionClosingBlocks(c, 'witnessRequest')],
+    [{ ...sigBlock(pl.map((x) => ({ label: 'ผู้ร้อง', name: `(${partyName(x)})` }))), grp: 'sign' }, ...motionTypistBlocks(c, {}, authorLine(c, 'คำร้อง'))]);
 }
 
 /** แถวของตารางบัญชีพยาน (ใช้ร่วมกันทั้งบัญชีเดิมและบัญชีพยานเพิ่มเติม — แบบ ๑๕ เดียวกัน) — ลำดับ = เลข no จากบัญชีรวม จึงต่อเนื่องกัน */
@@ -868,8 +864,11 @@ function witnessTitleFor(c, sub, extra = '') {
   return `${filerRole(c) === 'defendant' ? 'บัญชีพยานจำเลย' : 'บัญชีพยาน'}${extra}`;
 }
 function witnessIntroLine(c, sub) {
-  if (sub) return p([t('ข้าพเจ้า '), ...(sub.name ? [val(sub.name), t(' ')] : []), t(sub.status)], { indent: 1.5 });
-  return p([t('ข้าพเจ้า '), val(groupName(c, filerRole(c))), t(` ${filerAll(c)}`)], { indent: 1.5 });
+  const name = String((sub ? sub.name : groupName(c, filerRole(c))) || '').trim(), status = sub ? sub.status : filerAll(c);
+  // ชื่อหลายคนยาวเกินบรรทัดเดียว: ไหลขึ้นบรรทัดใหม่ เส้นจุดต่อท้ายถึงขอบขวา (ไม่ย่อตัวอักษรจนเล็ก)
+  if (textEm(`${name} ${status}`) > 22) return p([t('ข้าพเจ้า '), val(`${name} ${status}`)], { indent: 1.5, tailFill: true });
+  // เส้นจุดยาวจากหลัง “ข้าพเจ้า” ถึงขอบขวา ชื่อ + ฐานะอยู่บนเส้นเดียวกัน (เหมือนคำร้องแบบ ๗)
+  return { t: 'formrow', indent: ITEM_INDENT, cells: [{ label: 'ข้าพเจ้า', value: name, w: 0, left: true, ...(name ? { tail: status } : { after: status }) }] };
 }
 function witnessSigName(c, sub, pl) {
   if (sub) return sub.name && (sub.specific || !sub.sideRole) ? `(${sub.name})` : '';
@@ -879,14 +878,14 @@ function witnessSigName(c, sub, pl) {
 const witnessMinRows = (rows) => (rows.length <= 5 ? 3 : 6);
 const WITNESS_TABLE_HEAD = ['อันดับ', 'ชื่อและสกุลพยาน', 'บ้านเลขที่ หมู่ที่ ถนน ซอย ตำบล/แขวง อำเภอ/เขต จังหวัด', 'หมายเหตุ'];
 
-/** ท้ายหน้าของบัญชีพยาน (แบบ ๑๕): ผู้ระบุ · (พลิก) · หมายเหตุพยานเด็ก — foot = พิมพ์ซ้ำทุกแผ่น ยกเว้น (พลิก) มีเฉพาะหน้าแรก (PDF: js/paginate.js · Word: ท้ายกระดาษ) */
+/** ท้ายหน้าของบัญชีพยาน (แบบ ๑๕): ผู้ระบุ · (พลิก) · หมายเหตุพยานเด็ก — foot = ท้ายหน้า: ผู้ระบุมีทุกแผ่น ส่วน (พลิก) และหมายเหตุมีเฉพาะหน้าแรก (PDF: js/paginate.js · Word: ท้ายกระดาษ) */
 function witnessFoot(c, sub, pl) {
   return [
     { ...sigBlock([{ label: 'ผู้ระบุ', name: witnessSigName(c, sub, pl) }]), tight: true },
     { t: 'flip' },
     { t: 'rule', tight: true },
     p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('witness.child'))], { indent: 0, small: true }),
-  ].map((b) => ({ ...b, foot: true }));
+  ].map((b, i) => ({ ...b, foot: true, ...(i ? { first: true } : {}) })); // first = เฉพาะหน้าแรก
 }
 
 function witnessDoc(c, idx) {

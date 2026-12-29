@@ -316,6 +316,21 @@
 .page.f18 .sig.bare .sig-line { gap: .3mm; }
 .page.f18 .sig.bare .sig-dots { flex: 1; }
 
+/* ---------- แบบ ๗ คำร้อง / คำแถลง / คำขอ: เส้นจุดทุกบรรทัดเต็มหน้า (js/paginate.js วางเส้น .rl-dot) ---------- */
+.page .p.rl { line-height: 10.195mm; margin: 0; }
+.page .p.rl .val { text-decoration: none; }
+.page .p.rl .dots { border-bottom: 0; }
+.page .p.rs { white-space: nowrap; }
+.page .rs-a, .page .rs-b { display: inline-block; vertical-align: baseline; }
+.page .rs-a { margin-left: var(--rs-x, 31%); width: var(--rs-w, 21%); min-height: 1px; }
+.page .rs-b { width: var(--rs-l, 44%); text-align: center; }
+.page .rl-dot { height: 0; border-top: 1px dotted #000; }
+.page.sheet .flow > .rl-dot { left: 0; right: 0; }
+.page.sheet > .pgno { position: absolute; top: calc(var(--pt, 18mm) - 9mm); left: var(--pl, 25mm); right: var(--pr, 18mm); text-align: center; line-height: 1.2; font-size: var(--fs, 18pt); }
+.page.ruled .pgfoot .rule { margin: 2mm 0 1mm; }
+.page .kindsig { display: flex; justify-content: flex-end; align-items: baseline; gap: 1mm; margin-top: 7mm; }
+.page .ks-dots { flex: 0 0 31%; border-bottom: 1px dotted #000; }
+
 /* ท้ายหน้าทุกแผ่นของบัญชีพยาน (js/paginate.js): ผู้ระบุ · (พลิก) · หมายเหตุ ; มีชื่อใต้เส้น = (พลิก) อยู่บรรทัดเดียวกับชื่อ ชิดขวา */
 .page .pgfoot { display: flow-root; }
 .page .pgfoot .sig, .page .pgfoot .sig-row { margin-bottom: 0; }

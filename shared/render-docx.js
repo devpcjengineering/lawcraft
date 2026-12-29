@@ -1,6 +1,6 @@
 // แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 18 (ปรับได้ที่หน้า "ขนาดตัวหนังสือ & การจัดหน้า") — ชื่อแบบพิมพ์คง 20 pt, บล็อกระหว่างคง 16 pt
 // ใช้ร่วมกันทั้งเบราว์เซอร์ (public/js/word-export.js) และ Node (server/render-docx.js) — ห้ามใช้ fs / Buffer / process ในไฟล์นี้
-import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, form18Court, form18Cases, FORM18_LINE, FORM18_SIG, ID_BOX_MM, ID_DASH_MM, ID_GROUPS, textEm } from './layout.js';
+import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, form18Court, form18Cases, FORM18_LINE, FORM18_SIG, ID_BOX_MM, ID_DASH_MM, ID_GROUPS, RULED_TWIP, RULED_MM, RULED_SIG, textEm } from './layout.js';
 import { thaiDigitsDoc as TD, toArabicDigits, toThaiDigits } from './thai.js';
 import BRACE_PNG from './brace-fallback.js';
 /**
@@ -21,6 +21,9 @@ const cm = (x) => Math.round(x * 567);
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 const NOBORDERS = { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE };
 const DOT = { style: BorderStyle.DOTTED, size: 6, color: '000000' };
+/** แถบเส้นจุด (PNG พื้นโปร่ง) ของแบบ ๗ — วางหลังข้อความทีละบรรทัด */
+const DOT_STRIP = 'iVBORw0KGgoAAAANSUhEUgAAB4AAAAAEAQMAAABV6rDFAAAABlBMVEX///8AAABVwtN+AAAAAnRSTlMA/1uRIrUAAAAUSURBVHjaY/gwwgDDqIdHPTy8AADvBoQuv+NrbwAAAABJRU5ErkJggg==';
+const FOOT_LINE = 476; // twip — ระยะบรรทัดตายตัวของท้ายหน้าแรกแบบ ๗
 const LINE = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
 
 // ค่าจัดหน้าของเอกสารที่กำลังสร้าง (ตั้งใหม่ทุกเอกสารใน renderDocx)
@@ -180,8 +183,23 @@ function formRowDocx(b) {
 /** ระยะของช่องลงชื่อ (มม.) ตาม css .sig / .compact / .tight / กลุ่มท้ายคำร้อง */
 const sigGaps = (b) => (b.grp === 'sign' ? { top: 6, row: 1, bottom: 1 } : b.compact ? { top: 3, row: 1, bottom: 1 } : b.tight ? { top: 5, row: 3, bottom: 2 } : { top: 10, row: 3, bottom: 3 });
 
+/** เส้นจุดเต็มความกว้างเนื้อหา n เส้น ห่างเท่าระยะบรรทัด อยู่หลังข้อความ — y0 มม. จากย่อหน้า (page=false) หรือจากขอบบนกระดาษ */
+const DOT_DY = 8.9; // มม. จากขอบบนของบรรทัดถึงเส้นจุด
+const dotLines = (n, y0, page = false, skip = 0) => Array.from({ length: Math.max(0, n) }, (_, i) => new ImageRun({ type: 'png', data: Uint8Array.from(atob(DOT_STRIP), (ch) => ch.charCodeAt(0)), transformation: { width: mmToPx(textWidthMm() - (i ? 0 : skip)), height: 1.4 }, floating: {
+  horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, offset: Math.round((i ? 0 : skip) * 36000) },
+  verticalPosition: { relative: page ? VerticalPositionRelativeFrom.PAGE : VerticalPositionRelativeFrom.PARAGRAPH, offset: Math.round((y0 + i * RULED_MM + DOT_DY) * 36000) },
+  allowOverlap: true, behindDocument: true, wrap: { type: TextWrappingType.NONE },
+} }));
+/** ย่อหน้าหนึ่งบรรทัดบนเส้นจุด (แบบ ๗) */
+const ruledPara = (children, opts = {}) => new Paragraph({ children, keepNext: KEEP, widowControl: false, spacing: { before: 0, after: 0, line: RULED_TWIP, lineRule: 'exact' }, ...opts });
+
 function blockToDocx(b) {
   switch (b.t) {
+    case 'kindsig': {
+      const W = textWidthMm(), lab = textEm(b.all.join(' / ')) * L['font.size'] * 0.3528, x0 = Math.max(0, W - lab - 1 - W * 0.31);
+      return [new Paragraph({ spacing: { before: mmToTwip(7), after: 0, line: FOOT_LINE, lineRule: 'exact' }, tabStops: [{ type: TabStopType.LEFT, position: mmToTwip(x0) }, { type: TabStopType.RIGHT, position: mmToTwip(W), leader: LeaderType.DOT }],
+        children: [txt('\t'), txt('\t'), ...b.all.flatMap((k, i) => [txt(i ? ' / ' : ' '), txt(k, k === b.on ? {} : { strike: true })])] })];
+    }
     case 'formrow': return formRowDocx(b);
     case 'top': {
       const img = getEmblem();
@@ -336,7 +354,9 @@ function blockToDocx(b) {
       else if (b.indent) opts.indent = { firstLine: Math.max(0, cm(b.indent + L['body.indent'])) };
       const base = b.small ? { size: fzSmall() } : {};
       if (b.fit) { const size = b.small ? fzSmall() : fz(), need = textEm(runsText(b.runs)) * size / 2 * 0.3528; base.size = Math.floor(size * Math.min(1, Math.max(0.5, (textWidthMm() * 0.97) / (need || 1)))); delete opts.indent; delete opts.alignment; }
+      if (b.rl) return [ruledPara([...(b.anchor ? dotLines(b.anchor, 0, false, (b.indent || 0) * 10 + L['body.indent'] * 10 + textEm(TD(b.runs[0]?.text || '')) * L['font.size'] * 0.3528 + 0.8) : []), ...(b.runs || []).map((r) => (r.kind === 'dots' ? txt('\u00a0'.repeat(Math.round((r.len || 20) * 0.28 / 0.23))) : run(r.kind === 'val' ? { ...r, kind: undefined } : r, base)))], opts)];
       const kids = (b.runs || []).map((r) => run(r, base));
+      if (b.foot && b.xl) return [new Paragraph({ children: kids, spacing: { before: 0, after: 0, line: FOOT_LINE, lineRule: 'exact' } })];
       // tailFill: แท็บจุดนำไปถึงขอบขวา ต่อจากคำสุดท้าย
       if (b.tailFill) { kids.push(txt('\t', base)); opts.tabStops = [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()), leader: LeaderType.DOT }]; }
       // fillEdge: จุดเฉพาะใต้ข้อความ (ขีดเส้นใต้แบบ dotted ของค่าที่กรอก) — ไม่ยืดจุดท้ายบรรทัดสุดท้ายถึงขอบ และไม่จุดในรอยย่อหน้า
@@ -349,6 +369,10 @@ function blockToDocx(b) {
     case 'sig': {
       // เส้นจุดยาวถึงป้ายที่ชิดขอบขวา (แท็บขวามีจุดนำ) ชื่ออยู่กึ่งกลางใต้เส้น — ระยะเดียวกับ css .sig
       if (b.bare) return b.lines.map((l, i) => new Paragraph({ indent: { left: mmToTwip(textWidthMm() * FORM18_SIG / 100) }, spacing: { before: i ? 0 : mmToTwip(FIT), after: 14, line: lineSp() }, tabStops: [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()), leader: LeaderType.DOT }], children: [txt('\t'), txt(l.label)] })); // แบบ ๑๘: ไม่มีคำว่า “ลงชื่อ”
+      if (b.rl) {
+        const Wr = textWidthMm(), tabStops = [{ type: TabStopType.LEFT, position: mmToTwip(Wr * RULED_SIG.x / 100) }, { type: TabStopType.CENTER, position: mmToTwip(Wr * (RULED_SIG.from + RULED_SIG.to) / 200) }];
+        return b.lines.flatMap((l) => [ruledPara([txt('\t'), txt('ลงชื่อ'), txt('\t'), txt(l.label)], { tabStops }), ...(b.lines.length > 1 && l.name ? [ruledPara([txt('\t\t'), txt(l.name)], { tabStops })] : [])]);
+      }
       const out = [], W = textWidthMm(), sign = b.grp === 'sign', S = sigGaps(b);
       const x0 = b.center ? W * 0.19 : W * (sign ? 25 : L['sig.left']) / 100, x1 = b.center ? W * 0.81 : W;
       b.lines.forEach((l, i) => {
@@ -368,7 +392,7 @@ function blockToDocx(b) {
       return [new Paragraph({ alignment: AlignmentType.RIGHT, children: [txt('(พลิก)')] })];
     // ป้ายกำกับหมาย (หมายศาล/หมายนำ · ปิดหมาย/ไปรษณีย์): Word พิมพ์เป็นบรรทัดตัวหนาชิดซ้าย (กินบรรทัด ไม่ลอยเหมือนพรีวิว)
     case 'marks': return [b.kind, b.serve].filter(Boolean).map((s) => para([txt(s, { bold: true })], { after: 0 }));
-    case 'rule': return [new Paragraph({ border: { bottom: LINE }, spacing: { before: mmToTwip((b.tight ? 3 : 6) * FIT), after: mmToTwip((b.tight ? 2 : 3) * FIT), line: 20, lineRule: 'exact' }, children: [] })];
+    case 'rule': return [new Paragraph({ border: { bottom: LINE }, spacing: { before: mmToTwip((b.xl ? 2 : b.tight ? 3 : 6) * FIT), after: mmToTwip((b.xl ? 1 : b.tight ? 2 : 3) * FIT), line: 20, lineRule: 'exact' }, children: [] })];
     case 'lines': {
       const side = b.center ? mmToTwip(textWidthMm() * 0.06) : 0;
       // บรรทัดละ 9 มม. เท่า css .dline ; ใช้แท็บจุดนำ ไม่ใช้เส้นขอบ (Word รวมย่อหน้าที่กรอบเหมือนกันเป็นกล่องเดียว เส้นกลางหายหมด)
@@ -509,22 +533,42 @@ const frontCount = (d) => { const i = d.blocks.findIndex((b) => b.t === 'pagebre
 /** แปลงทีละบล็อก โดยผูกบล็อกกลุ่มเดียวกันไว้แผ่นเดียวกัน */
 const toDocx = (list) => list.flatMap((b, i) => { KEEP = !!b.grp && list[i + 1]?.grp === b.grp; try { return blockToDocx(b); } finally { KEEP = false; } });
 
+/** แบบ ๗: หัวเอกสารหน้าแรกอยู่ในแถวตารางที่สูงพอดี ให้บรรทัดเส้นจุดที่เหลือของหน้าแรกเป็นจำนวนเต็ม (ระบบจึงรู้จำนวนเส้นแน่นอน) */
+function ruledChildren(d) {
+  const at = d.blocks.findIndex((b) => b.rl), head = d.blocks.slice(0, at);
+  const footMm = 3 + 0.36 + 7 + 2 * FOOT_LINE / 56.693;
+  const avail = 297 - L['page.top'] - L['page.bottom'] - footMm;
+  const est = head.reduce((h, b) => h + estimateBlockMm(b, 1), 0) + 1;
+  const n = Math.max(0, Math.floor((avail - est) / RULED_MM));
+  const table = new Table({ width: { size: mmToTwip(textWidthMm()), type: WidthType.DXA }, columnWidths: [mmToTwip(textWidthMm())], layout: TableLayoutType.FIXED, borders: NOBORDERS,
+    rows: [new TableRow({ height: { value: mmToTwip(n ? avail - n * RULED_MM - 0.5 : est), rule: 'atLeast' }, children: [new TableCell({ width: { size: mmToTwip(textWidthMm()), type: WidthType.DXA }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE }, children: toDocx(head) })] })] });
+  const first = { ...d.blocks[at], anchor: n };
+  return [table, ...toDocx([first, ...d.blocks.slice(at + 1)])];
+}
+/** หัวกระดาษหน้า ๒ เป็นต้นไปของแบบ ๗: เลขหน้า -๒- และเส้นจุดเต็มหน้า */
+const ruledHeader = () => new docx.Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 400, lineRule: 'exact' }, children: [
+  ...dotLines(Math.floor((297 - L['page.top'] - L['page.bottom']) / RULED_MM), L['page.top'], true), new TextRun({ font: FONT, size: fz(), children: ['-', docx.PageNumber.CURRENT, '-'] })] })] });
+const thinPara = () => new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } });
+
 /** layout = ค่าจาก data/layout.json ({all, forms}) — แต่ละเอกสารใช้ค่าของแบบตัวเอง */
 function buildDocx(docs, title = 'เอกสารยื่นศาล', layout = null) {
+  const hf = docs.length > 1 && docs.some((d) => d.ruled || d.blocks.some((b) => b.foot)); // เอกสารที่ไม่มีหัว/ท้ายกระดาษต้องใส่แบบว่างไว้ ไม่งั้น Word ใช้ของเอกสารก่อนหน้า
   const sections = docs.map((d0) => {
     // b.foot = ท้ายกระดาษ (footer) ของ Word พิมพ์ซ้ำทุกหน้า
-    const foot = d0.blocks.filter((b) => b.foot), d = foot.length ? { ...d0, blocks: d0.blocks.filter((b) => !b.foot) } : d0;
+    const foot = d0.blocks.filter((b) => b.foot).map((b) => (d0.ruled ? { ...b, xl: true } : b)), d = foot.length ? { ...d0, blocks: d0.blocks.filter((b) => !b.foot) } : d0;
     L = docLayout(layout, d);
     const n = frontCount(d);
     let children;
-    if (n) {
+    if (d.ruled) children = ruledChildren(d);
+    else if (n) {
       FIT = fitFactor(d.blocks.slice(0, n), layout, d.id); // ส่วนหน้าย่อให้พอดีแผ่นเดียว; ส่วนหลัง (คำเตือน/รายการ) ขนาดปกติ ต่อกี่แผ่นก็ได้
       try { children = toDocx(d.blocks.slice(0, n)); } finally { FIT = 1; }
       children.push(...toDocx(d.blocks.slice(n)));
     } else children = toDocx(d.blocks);
     return {
-      properties: { ...(foot.length ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom']) } : {}) } } },
-      ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: new docx.Footer({ children: toDocx(foot.filter((b) => b.t !== 'flip')) }) } } : {}),
+      properties: { ...(foot.length ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom']) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : hf ? { header: 0 } : {}) }, ...(d.ruled ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
+      ...(d.ruled ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: ruledHeader() } } : hf ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: new docx.Header({ children: [thinPara()] }) } } : {}),
+      ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: new docx.Footer({ children: foot.some((b) => !b.first) ? toDocx(foot.filter((b) => !b.first)) : [thinPara()] }) } } : hf ? { footers: { first: new docx.Footer({ children: [thinPara()] }), default: new docx.Footer({ children: [thinPara()] }) } } : {}),
       children,
     };
   });

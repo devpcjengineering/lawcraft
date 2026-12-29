@@ -219,7 +219,7 @@ assert.equal(appealDue(''), null);
   assert.ok(s.includes('ผู้ร้อง'), 'ลงชื่อผู้ร้อง');
   // ผู้เรียงและเขียนหรือพิมพ์: ไม่มีทนาย → ชื่อผู้ร้องคนแรกใต้ช่องลงชื่อ ; ระบุ c.author → ใช้ชื่อนั้น (ทั้งคำร้องและท้ายอุทธรณ์)
   const noC = { ...mc, counsel: { ...mc.counsel, enabled: false } };
-  const sig = (doc) => doc.blocks.filter((b) => b.t === 'sig').find((b) => b.lines[0].label === 'ผู้เรียงและเขียนหรือพิมพ์');
+  const sig = (doc) => doc.blocks.filter((b) => b.t === 'sig').find((b) => b.lines[0].label === 'ผู้เรียงและพิมพ์');
   assert.equal(sig(buildDocuments(noC, data).find((x) => x.id === 'motion-stay')).lines[0].name, '(นางสาวหนึ่ง ทายาทสมมติ)', 'ชื่อผู้เรียงใต้ลายมือชื่อคำร้อง');
   const au = { ...noC, author: 'นายเสมียน เรียงดี' };
   const ds = buildDocuments(au, data);

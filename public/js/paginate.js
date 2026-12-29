@@ -67,7 +67,8 @@ function atomsOf(sec, base, doc, limit = Infinity) {
     }
     if (el.matches('p.p') && rect.height > 0) {
       const lines = lineBoxes(el, doc);
-      if (lines.length) { lines.forEach((l, k) => atoms.push({ top: l.top - base, bottom: l.bottom - base, cy: l.cy - base, line: true, base: l.base - base, fs: l.fs, lh: l.lh, low: l.low, pid, k, n: lines.length })); continue; }
+      const rl = el.classList.contains('rl');
+      if (lines.length) { lines.forEach((l, k) => atoms.push({ rl, top: l.top - base, bottom: l.bottom - base, cy: l.cy - base, line: true, base: l.base - base, fs: l.fs, lh: l.lh, low: l.low, pid, k, n: lines.length })); continue; }
     }
     if (rect.height > 0) atoms.push({ top: rect.top - base, bottom: rect.bottom - base, cy: (rect.top + rect.bottom) / 2 - base, line: false, pid, k: 0, n: 1 });
   }
@@ -94,20 +95,20 @@ function cutBetween(p, a) {
 }
 
 /** คืนช่วงเนื้อหาของแต่ละแผ่น [{start,end}] (px จากขอบบนของเนื้อหา) — ควบคุมบรรทัดเดี่ยว: ไม่ทิ้งบรรทัดแรก/บรรทัดสุดท้ายของย่อหน้าไว้โดดเดี่ยวต่างหน้า */
-function breakPoints(atoms, H) {
+function breakPoints(atoms, H, H2 = H) { // H = เนื้อที่แผ่นแรก · H2 = แผ่นถัดไป
   if (!atoms.length) return [{ start: 0, end: H }];
   const startOf = (ps) => (ps === 0 ? 0 : cutBetween(atoms[ps - 1], atoms[ps]));
   const hdrOf = (ps) => (atoms[ps].ri > 0 ? atoms[ps].hdr : 0); // แผ่นที่เริ่มกลางตาราง ต้องเผื่อที่ซ้ำแถวหัวตาราง
-  const endOf = (i) => (i + 1 < atoms.length ? cutBetween(atoms[i], atoms[i + 1]) : Math.max(atoms[i].bottom + PAD, atoms[i].low ? atoms[i].base + 0.43 * atoms[i].fs + 1 : 0));
+  const endOf = (i) => (atoms[i].rl ? atoms[i].base + 0.27 * atoms[i].fs /* แบบ ๗: ถึงเส้นจุดของบรรทัด */ : i + 1 < atoms.length ? cutBetween(atoms[i], atoms[i + 1]) : Math.max(atoms[i].bottom + PAD, atoms[i].low ? atoms[i].base + 0.43 * atoms[i].fs + 1 : 0));
   const starts = [0];
   let i = 0, ps = 0; // ps = ดัชนีอะตอมแรกของแผ่นปัจจุบัน
   while (i < atoms.length) {
     if (i - 1 > ps && atoms[i - 1].brk) { starts.push(i); ps = i; continue; } // ตัวคั่นหน้า: อะตอมนี้ขึ้นแผ่นใหม่
     // แผ่นที่ลงถึงอะตอม i ยังพอดีหรือไม่
-    if (i > ps && endOf(i) - startOf(ps) + hdrOf(ps) > H) {
+    if (i > ps && endOf(i) - startOf(ps) + hdrOf(ps) > (starts.length > 1 ? H2 : H)) {
       let b = i; // อะตอม i ต้องขึ้นแผ่นใหม่
       const a = atoms[b], prev = atoms[b - 1];
-      if (prev && a.pid === prev.pid && a.n >= 3 && b - 1 > ps) {
+      if (prev && a.pid === prev.pid && a.n >= 3 && b - 1 > ps && !a.rl) { // แบบ ๗ (เส้นจุดเต็มหน้า) ข้อความไหลต่อหน้าได้ทุกบรรทัด
         if (a.k === a.n - 1) b -= 1; // บรรทัดสุดท้ายของย่อหน้าจะไปแผ่นใหม่คนเดียว → พาบรรทัดก่อนหน้าไปด้วย
         else if (a.k === 1) b -= 1; // บรรทัดแรกจะค้างท้ายแผ่นคนเดียว → ย้ายไปแผ่นใหม่ด้วย
       }
@@ -124,7 +125,7 @@ function breakPoints(atoms, H) {
   return starts.map((b, s) => {
     const e = (starts[s + 1] ?? atoms.length) - 1;
     const top = startOf(b);
-    return { start: top, end: Math.min(endOf(e), top + H - hdrOf(b)), b, e, hdr: hdrOf(b) }; // b..e = ช่วงอะตอมของแผ่นนี้
+    return { start: top, end: Math.min(endOf(e), top + (s ? H2 : H) - hdrOf(b)), b, e, hdr: hdrOf(b) }; // b..e = ช่วงอะตอมของแผ่นนี้
   });
 }
 
@@ -134,11 +135,20 @@ function sheetsOf(sec, doc) {
   const base = sec.getBoundingClientRect().top + padT;
   // ท้ายหน้าที่ต้องมีทุกแผ่น (.pgfoot: ผู้ระบุ / พลิก / หมายเหตุ ของบัญชีพยาน): กันที่ไว้ทุกแผ่น แล้ววางสำเนาต่อท้ายเนื้อหาของแผ่นนั้น
   const foot = sec.lastElementChild?.classList.contains('pgfoot') ? sec.lastElementChild : null;
-  const footH = foot ? foot.getBoundingClientRect().height + PAD + CLOSE_PX : 0;
+  const firstOnly = foot ? [...foot.querySelectorAll('[data-first]')] : []; // (พลิก) เส้นคั่น หมายเหตุ: มีเฉพาะแผ่นแรก
+  const footNow = () => (foot ? foot.getBoundingClientRect().height + PAD + CLOSE_PX : 0);
+  const footH = footNow();
+  for (const e of firstOnly) e.style.display = 'none';
+  const footH2 = footNow();
+  for (const e of firstOnly) e.style.display = '';
   const H = PAGE_H - padT - padB - footH;
   const { atoms, kids } = atomsOf(sec, base, doc, foot ? sec.children.length - 1 : Infinity);
-  const pages = breakPoints(atoms, H);
+  const pages = breakPoints(atoms, H, H + footH - footH2);
   const round2 = (v) => Math.round(v * 100) / 100;
+  const ruled = sec.classList.contains('ruled') ? atoms.find((a) => a.rl) : null; // แบบ ๗: เส้นจุดทุกบรรทัดจนเต็มหน้า
+  // บรรทัด “ข้อ ๑”: ไม่มีเส้นจุดนำหน้า เส้นเริ่มหลังเลขข้อ
+  const lab1 = ruled ? kids.length && sec.querySelector('.p.rl .b') : null;
+  const skip = lab1 ? round2(lab1.getBoundingClientRect().right - lab1.closest('.p').getBoundingClientRect().left + 2) : 0;
   return pages.map((pg, i) => {
     const sheet = doc.createElement('section');
     sheet.className = (sec.className + ' sheet').trim();
@@ -180,17 +190,25 @@ function sheetsOf(sec, doc) {
           cl.style.top = '';
         }
       }
+      // แบบ ๗: หน้าต่างของแผ่นสูงเต็มหน้า (มีเส้นจุด/หมายเหตุต่อท้าย) → ย่อหน้าที่ไหลข้ามแผ่นต้องตัดที่บรรทัดสุดท้ายของแผ่นนี้เอง ไม่งั้นบรรทัดถัดไปทับหมายเหตุ
+      if (ruled && ci + 1 === a1 && i < pages.length - 1 && atoms[pg.e].rl) { cl.style.height = `${round2(atoms[pg.e].base + 0.5 * atoms[pg.e].fs - kids[ci].top)}px`; cl.style.overflow = 'hidden'; }
       if (cl.classList?.contains('pb')) cl.style.breakAfter = 'auto'; // แบ่งหน้าแล้ว ไม่ต้องให้ตัวพิมพ์แบ่งซ้ำ
       flow.appendChild(cl);
     }
-    if (foot) {
+    if (ruled) {
+      // เส้นจุดเริ่มที่บรรทัดแรกของแผ่น (แผ่นแรก = บรรทัด “ข้อ ๑”) ห่างเท่าระยะบรรทัด จนสุดเนื้อที่ของแผ่น — ข้อความจึงอยู่บนเส้นพอดีทุกบรรทัด
+      const at0 = (i ? atoms[pg.b] : ruled), y0 = at0.base + 0.27 * at0.fs - pg.start, room = PAGE_H - padT - padB - (i ? footH2 : footH);
+      for (let y = y0; y <= room; y += at0.lh) { const d = doc.createElement('div'); d.className = 'rl-dot'; d.style.top = `${round2(y)}px`; if (!i && y === y0 && skip > 0) d.style.left = `${skip}px`; flow.appendChild(d); }
+      if (i) { const no = doc.createElement('div'); no.className = 'pgno'; no.textContent = `-${String(i + 1).replace(/\d/g, (x) => '๐๑๒๓๔๕๖๗๘๙'[x])}-`; sheet.appendChild(no); }
+    }
+    if (foot && !(i && firstOnly.length === foot.children.length)) {
       const cl = foot.cloneNode(true);
-      if (i) cl.querySelector('.flip')?.remove(); // “(พลิก)” มีเฉพาะหน้าแรก
+      if (i) cl.querySelectorAll('[data-first]').forEach((e) => e.remove());
       if (!i) cl.dataset.mh = String(round2(contentBottom(foot)));
-      if (closes) cl.style.position = 'static'; else cl.style.top = `${round2(pg.end - pg.start + hdr)}px`; // แผ่นที่จบกลางตาราง: ตารางไหลตามปกติ ท้ายหน้าจึงต่อจากตารางเอง
+      if (closes) cl.style.position = 'static'; else cl.style.top = `${round2(ruled ? H : pg.end - pg.start + hdr)}px`; // แบบ ๗: ชิดขอบล่างของหน้าแรก · แผ่นที่จบกลางตาราง: ตารางไหลตามปกติ ท้ายหน้าจึงต่อจากตารางเอง
       flow.appendChild(cl);
     }
-    const bodyH = Math.max(1, round2(pg.end - pg.start + hdr + footH)); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
+    const bodyH = Math.max(1, round2(ruled ? PAGE_H - padT - padB : pg.end - pg.start + hdr + (i ? footH2 : footH))); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
     if (closes) {
       // แผ่นที่จบกลางตาราง: เส้นปิดท้าย (ขอบล่างแถวสุดท้าย) เดิมคร่อมอยู่บนขอบหน้าต่างพอดีจึงถูกตัด ตารางดูขาด → ความสูงหน้าต่างตามตาราง + CLOSE_PX ให้ครึ่งเส้นล่างอยู่ในหน้าต่าง
       // (ใต้แถวสุดท้ายไม่มีเนื้อหาอื่นในแผ่นนี้ — แถวถัดไปถูกตัดออกจากสำเนาแล้ว; ส่วนที่เพิ่มอยู่ในขอบล่างของกระดาษ)

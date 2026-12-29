@@ -77,8 +77,8 @@ return JSON.stringify(out);`;
     sheets.forEach((s, i) => {
       const lastSheet = i === sheets.length - 1;
       // ท้ายหน้าทุกแผ่น (รวมแผ่นสุดท้าย): ผู้ระบุ / (พลิก) / หมายเหตุ อยู่ใต้ตาราง ไม่ทับ ไม่ถูกตัด และไม่เลยขอบล่างกระดาษ
-      assert.ok(/ผู้ระบุ[\s\S]*สืบพยานเด็ก/.test(s.foot?.text || '') && /\(พลิก\)/.test(s.foot.text) === (i === 0), `ซูม ${zm} แผ่น ${i + 1}: ต้องมีผู้ระบุ/หมายเหตุ และ (พลิก) เฉพาะแผ่นแรก`);
-      assert.ok(s.foot.top >= s.tblBottom - 2 && s.foot.bottom <= s.clipBottom + 0.5 && s.clipBottom <= s.sheetBottom - 15 * 3.78 * s.z, `ซูม ${zm} แผ่น ${i + 1}: ตำแหน่งท้ายหน้า ${JSON.stringify(s)}`);
+      assert.ok(/ผู้ระบุ/.test(s.foot?.text || '') && /\(พลิก\)/.test(s.foot.text) === (i === 0) && /สืบพยานเด็ก/.test(s.foot.text) === (i === 0), `ซูม ${zm} แผ่น ${i + 1}: ต้องมีผู้ระบุทุกแผ่น · (พลิก)/หมายเหตุ เฉพาะแผ่นแรก`);
+      assert.ok(s.foot.top >= s.tblBottom - 8 * s.z - 1 && /* ท้ายหน้ามีช่องว่างในตัว 5 มม. (~19px) เหนือเส้นลงชื่อ */ s.foot.bottom <= s.clipBottom + 0.5 && s.clipBottom <= s.sheetBottom - 15 * 3.78 * s.z, `ซูม ${zm} แผ่น ${i + 1}: ตำแหน่งท้ายหน้า ${JSON.stringify(s)}`);
       if (lastSheet) return; // แผ่นสุดท้ายจบตารางจริง ใช้เส้นของตารางเอง
       assert.ok(s.rows > 0, `ซูม ${zm} แผ่น ${i + 1}: ต้องมีแถวตาราง`);
       assert.equal(s.bStyle, 'solid', `ซูม ${zm} แผ่น ${i + 1}: เส้นปิดท้ายต้องทึบเหมือนเส้นคั่นแถว`);

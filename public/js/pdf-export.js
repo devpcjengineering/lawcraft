@@ -401,7 +401,14 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
       if (tag === 'table' && cs.borderCollapse === 'collapse') drawCollapsedTable(node, nz);
       else if (!((tag === 'td' || tag === 'th') && node.closest('table') && win.getComputedStyle(node.closest('table')).borderCollapse === 'collapse')) drawBorders(node, cs, nz);
     }
+    // ย่อหน้าที่ถูกตัดท้ายแผ่น (paginate.js ใส่ overflow:hidden ให้คำร้องแบบ ๗): บรรทัดที่ซ่อนต้องไม่ถูกวาดทับหมายเหตุ
+    const saved = clipR;
+    if (node.style.overflow === 'hidden') {
+      const r = node.getBoundingClientRect();
+      clipR = { left: clipR.left, right: clipR.right, top: Math.max(clipR.top, r.top), bottom: Math.min(clipR.bottom, r.bottom) };
+    }
     for (const c of node.childNodes) visit(c, nz);
+    clipR = saved;
   }
 
   return {

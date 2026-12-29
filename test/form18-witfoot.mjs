@@ -1,4 +1,4 @@
-// แบบ ๑๘ (คดีแพ่ง) ตรงตามแบบพิมพ์ศาลทีละบรรทัด · แบบ ๑๗ ไม่เปลี่ยน · บัญชีพยาน: ผู้ระบุ / หมายเหตุ ทุกแผ่น (พลิก) แผ่นแรก (ข้อมูลสมมติ)
+// แบบ ๑๘ (คดีแพ่ง) ตรงตามแบบพิมพ์ศาลทีละบรรทัด · แบบ ๑๗ ไม่เปลี่ยน · บัญชีพยาน: ผู้ระบุทุกแผ่น · (พลิก)/หมายเหตุ แผ่นแรก (ข้อมูลสมมติ)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { newCase, newParty, newWitness } from '../shared/model.js';
@@ -35,7 +35,7 @@ assert.match(foot, /ผู้ระบุ[\s\S]*\(พลิก\)[\s\S]*กรณ
 const { default: JSZip } = await import('jszip').catch(() => ({}));
 if (JSZip) {
   const z = await JSZip.loadAsync(await renderDocx([w], 'x', null)), fs2 = await Promise.all(Object.keys(z.files).filter((n) => /footer\d*\.xml$/.test(n)).map((n) => z.file(n).async('string')));
-  assert.equal(fs2.length, 2); assert.ok(fs2.every((x) => /ผู้ระบุ[\s\S]*สืบพยานเด็ก/.test(x))); assert.equal(fs2.filter((x) => /\(พลิก\)/.test(x)).length, 1, '(พลิก) เฉพาะหน้าแรก');
+  assert.equal(fs2.length, 2); assert.ok(fs2.every((x) => /ผู้ระบุ/.test(x)) && fs2.filter((x) => /สืบพยานเด็ก/.test(x)).length === 1); assert.equal(fs2.filter((x) => /\(พลิก\)/.test(x)).length, 1, '(พลิก) เฉพาะหน้าแรก');
   assert.match(await z.file('word/document.xml').async('string'), /<w:titlePg/);
   assert.ok(!/ผู้ระบุ/.test(await z.file('word/document.xml').async('string')), 'Word: ผู้ระบุอยู่ในท้ายกระดาษ ไม่ซ้ำในเนื้อหา');
 }

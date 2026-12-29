@@ -178,7 +178,7 @@ try {
         if (i === 0) assert.ok(c.text.replace(/\s/g, '').includes('ศาล'), 'PDF ต้องมีข้อความที่เลือก/ค้นหาได้ (หน้า 1 ไม่มี “ศาล”)');
       }
       const mx = Math.max(...worst);
-      assert.ok(mx < 0.12, `ภาพ PDF ต่างจากตัวอย่างมากเกินไป (สูงสุด ${(mx * 100).toFixed(1)}%)`);
+      assert.ok(mx < 0.05, `ภาพ PDF ต่างจากตัวอย่างมากเกินไป (สูงสุด ${(mx * 100).toFixed(1)}%)`);
     }
   }
   assert.deepEqual(logs, [], 'ไม่มี error ในคอนโซล');
