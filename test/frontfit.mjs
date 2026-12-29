@@ -22,7 +22,7 @@ const M = { newCase, newParty, newWitness };
 const only = (cs) => (cs.form === 'summons' ? ['summons'] : ['witnessSummons']);
 const docsOf = (cs) => buildDocuments(makeCase(M, cs), data, only(cs));
 const plain = (b) => (b.cells ? b.cells.map((x) => [x.label, x.value, x.after].filter(Boolean).join(' ')).filter(Boolean).join(' ') : b.runs ? b.runs.map((r) => r.text || '').join('') : b.text || '');
-const REF = 'รายละเอียดปรากฏตามท้ายหมายนี้';
+const REF = 'รายละเอียดปรากฏตามท้ายคำสั่งนี้';
 
 // ---------- A1) ถ้อยคำแบบ ๑๗ (อาญา) — แบบ ๑๘ (แพ่ง) อยู่ใน test/form18-witfoot.mjs ----------
 for (const type of ['criminal']) {
@@ -32,22 +32,20 @@ for (const type of ['criminal']) {
   const front = d.blocks.slice(0, i), back = d.blocks.slice(i + 1);
   const ft = front.map(plain).join('\n');
   assert.equal((ft.match(new RegExp(REF, 'g')) || []).length, 1, `${type}: ด้านหน้าต้องมี “${REF}”`);
-  assert.match(ft, new RegExp(`อ้าง ${REF} ซึ่งมีอยู่ที่ท่านเป็นพยาน`));
-  assert.match(ft, new RegExp(`ให้ท่านจัดการส่ง พยานเอกสารและ/หรือพยานวัตถุตามท้ายหมายนี้\\nไปยังศาล .+ก่อนวันที่`), `${type}: ข้อความให้ส่ง`);
+  assert.match(ft, new RegExp(`อ้าง พยานเอกสาร/วัตถุ\\n${REF} ซึ่งมีอยู่ที่ท่านเป็นพยาน`));
+  assert.match(ft, new RegExp(`ให้ท่านจัดการส่ง พยานเอกสาร/วัตถุตามรายละเอียดท้ายคำสั่งนี้\\nดังกล่าวแล้วไปยังศาล .+ก่อนวันที่`), `${type}: ข้อความให้ส่ง`);
   // เส้นจุดตำแหน่งคงที่ (formrow): ทุกแถวกรอกของส่วนหน้าเป็น formrow ข้อมูลอยู่บนเส้น ไม่ใช่ข้อความไหลต่อกัน
   assert.ok(front.filter((b) => b.t === 'formrow').length >= 10, `${type}: แถวช่องกรอกคงที่`);
   assert.ok(!front.some((b) => b.t === 'p' && /^(หมายถึง|ถึง|ด้วย|อ้าง|ข้าพเจ้า)/.test(plain(b))), `${type}: ไม่มีย่อหน้าไหลแทนแถวช่องกรอก`);
-  assert.ok(!/ดังกล่าวแล้ว|ปรากฏตามด้านหลัง/.test(ft) && !/\*/.test(ft), `${type}: ต้องไม่มี “ดังกล่าวแล้ว” / หมายเหตุ * ด้านหลัง`);
-  const flip = front.find((b) => b.t === 'flip');
-  assert.ok(flip && !flip.note, `${type}: (พลิก) ไม่มีหมายเหตุ`);
-  assert.match(ft, /^ด้วย โจทก์ โดย .+ ทนายความ โจทก์\nอ้าง /m, `${type}: “ด้วย โจทก์ โดย … ทนายความ …” และ “อ้าง …” คนละบรรทัด ชิดซ้าย (ตามแบบพิมพ์ศาล)`);
-  assert.ok(flip.runs && plain(flip).startsWith('ศาล '), `${type}: (พลิก) อยู่บรรทัดเดียวกับ “ศาล …”`);
-  assert.match(ft, /^วันที่ เดือน พ\.ศ\.\nข้าพเจ้า /m, `${type}: ใบรับ — วันที่แยกบรรทัด`);
+  assert.ok(!/ปรากฏตามด้านหลัง/.test(ft) && !/\*/.test(ft), `${type}: ต้องไม่มีหมายเหตุ * ด้านหลัง`);
+  assert.match(ft, /^ด้วย โจทก์ โดย .+ ทนายความ โจทก์ อ้าง /m, `${type}: “ด้วย … โดย … ทนายความ … อ้าง …” บรรทัดเดียวกัน`);
+  assert.match(ft, /^ศาล .+\(พลิก\)$/m, `${type}: (พลิก) อยู่บรรทัดเดียวกับ “ศาล …”`);
+  assert.match(ft, /^วันที่ เดือน พ\.ศ\. ๒๕ ข้าพเจ้า /m, `${type}: ใบรับ — วันที่กับข้าพเจ้าบรรทัดเดียวกัน`);
   assert.match(ft, /ตามรายละเอียดท้าย(หมาย|คำสั่ง)นี้/, `${type}: ใบรับ`);
   // ด้านหลัง: คำเตือน (ขีดเส้นใต้ ตัวหนา กลาง) → คำเตือน → หัวข้อรายละเอียด → รายการ (๑)… (กึ่งกลาง ไม่มีเส้นประ)
   assert.deepEqual([back[0].t, back[0].text, back[0].u, back[0].b], ['center', 'คำเตือน', true, true]);
   const head = back.find((b) => b.t === 'center' && /รายละเอียดที่ต้องจัดส่ง/.test(b.text));
-  assert.equal(head.text, `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${type === 'civil' ? 'คำสั่งเรียก' : 'หมายเรียก'}ฉบับนี้`);
+  assert.equal(head.text, 'รายละเอียดที่ต้องจัดส่งพยานหลักฐานตามคำสั่งเรียกฉบับนี้');
   assert.ok(head.b && !head.u, 'หัวเรื่องรายละเอียดท้ายหมายเรียก: ตัวหนา ไม่ขีดเส้นใต้');
   const items = back.filter((b) => b.t === 'p' && /^\(๑\)|^\(๒\)/.test(plain(b)));
   assert.equal(items.length, 2, `${type}: รายการ (๑) (๒)`);

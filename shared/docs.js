@@ -1268,7 +1268,7 @@ function witnessSummonsDoc(c, data, g) {
   const w0 = g.rows[0].w;
   const courtVal = court ? val(court) : dots(18);
   const blocks = [
-    top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : crim ? 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)' : 'คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีแพ่ง)', { courtUse: true }),
+    top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : `คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดี${crim ? 'อาญา' : 'แพ่ง'})`, { courtUse: true }),
     ...writMarks(w0),
     { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
     courtBlock(c, undefined, wsDateOf(c, g.id, 'date')),
@@ -1309,11 +1309,11 @@ function witnessSummonsDoc(c, data, g) {
   const holderPos = (g.holder && g.holderPos) || ''; // ตำแหน่งมีความหมายเมื่อมีชื่อผู้ครอบครองเท่านั้น
   const items = g.rows.map((r) => r.w.name.trim());
   const itemsText = items.length > 1 ? items.map((x, i) => `(${i + 1}) ${x}`).join(' ') : items[0];
-  const mark = crim ? 'หมาย' : 'คำสั่ง';
+  const mark = 'คำสั่ง'; // ทั้งคดีอาญาและแพ่งใช้คำว่า “คำสั่งเรียก” (ตามที่ผู้ใช้กำหนด)
   const kinds = new Set(g.rows.map((r) => r.w.kind));
   const kindLabel = kinds.has('document') && kinds.has('object') ? 'พยานเอกสาร/วัตถุ' : kinds.has('object') ? 'พยานวัตถุ' : 'พยานเอกสาร';
   // ตามแบบพิมพ์ศาล: เส้นจุดตำแหน่งคงที่ทุกช่อง (formrow) ข้อมูลที่กรอกพิมพ์ทับบนเส้น — ช่องว่าง = เส้นจุดเปล่าให้เขียนเติม ; ค่ายาวเกินช่องย่อตัวอักษรเอง
-  const row = (cells, x = {}) => ({ t: 'formrow', cells, ...(crim ? {} : { snug: true }), ...x });
+  const row = (cells, x = {}) => ({ t: 'formrow', cells, snug: true, ...x });
   const s = (x) => String(x ?? '').trim();
   const a = witnessAddr(w0), cn = c.counsel, side = filerAll(c), hasCn = cn?.enabled && (cn.first || cn.last) && !c.options?.wsumNoCounsel;
   const who = [holderName, holderPos].filter(Boolean).join(' ');
@@ -1328,72 +1328,47 @@ function witnessSummonsDoc(c, data, g) {
         row([{ label: 'อยู่บ้านเลขที่', value: [s(a.no), s(a.building)].filter(Boolean).join(' '), w: 40 }, { label: 'หมู่ที่', value: s(a.moo), w: 20 }, { label: 'ถนน', value: s(a.road), w: 35 }, { label: 'ตรอก/ซอย', value: s(a.soi), w: 36 }, { label: 'ตำบล/แขวง', value: s(a.sub), w: 0 }]),
         row([{ label: 'อำเภอ/เขต', value: s(a.district), w: 46 }, { label: 'จังหวัด', value: s(a.province), w: 42 }, { label: 'รหัสไปรษณีย์', value: s(a.zip), w: 36 }, { label: 'โทรศัพท์', value: s(w0.phone), w: 0 }]),
       ];
-  const recv = crim ? 'หมายเรียก' : 'คำสั่งเรียก';
+  const recv = 'คำสั่งเรียก';
   const back = [
     { t: 'pagebreak' },
     { t: 'center', text: 'คำเตือน', u: true, b: true },
     p([t(ft(crim ? 'wsum.item.warn.criminal' : 'wsum.item.warn.civil'))], { indent: 1.5, justify: true, gap: true }),
     { t: 'rule' },
-    { t: 'center', text: `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}ฉบับนี้`, b: true }, // ไม่ขีดเส้นใต้ (ตามที่ผู้ใช้กำหนด)
+    { t: 'center', text: `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${recv}ฉบับนี้`, b: true }, // ไม่ขีดเส้นใต้ (ตามที่ผู้ใช้กำหนด)
     ...items.map((x, i) => p([t(items.length > 1 ? `(${i + 1}) ` : ''), val(x)], { indent: 0, align: 'center' })), // ด้านหลัง: ชื่อรายการพยานหลักฐานที่ต้องจัดส่ง
   ];
   // ใบรับหมาย: ลงเฉพาะชื่อผู้ครอบครอง — ไม่ต่อด้วยตำแหน่ง/ที่อยู่ ; ชื่อนิติบุคคลที่พิมพ์ที่อยู่ต่อท้ายไว้ ตัดหลัง “จำกัด” / “จำกัด (มหาชน)”
   const recvName = holderName.replace(/^(.*?จำกัด(?:\s*\(มหาชน\))?)(?=\s).*$/, '$1');
-  if (!crim) {
-    // แบบ ๑๘ คดีแพ่ง: ลำดับบรรทัด ถ้อยคำ และตำแหน่งช่องตรงตามแบบพิมพ์ศาลทุกบรรทัด (w = มม. วัดจากแบบพิมพ์)
-    const [pre, yr] = splitYear25(hp.y), year = { label: `พ.ศ. ${pre}`, value: yr, join: !!pre };
-    const addr18 = addrRows.length === 1 ? addrRows : [
-      row([{ label: 'อยู่บ้านเลขที่', value: [s(a.no), s(a.building)].filter(Boolean).join(' '), w: 37.6 }, { label: 'หมู่ที่', value: s(a.moo), w: 15.7 }, { label: 'ถนน', value: s(a.road), w: 36.1 }, { label: 'ตรอก/ซอย', value: s(a.soi), w: 38.1 }, { label: 'ตำบล/แขวง', value: s(a.sub), w: 0 }]),
-      row([{ label: 'อำเภอ/เขต', value: s(a.district), w: 48.4 }, { label: 'จังหวัด', value: s(a.province), w: 40.5 }, { label: 'รหัสไปรษณีย์', value: s(a.zip), w: 39.7 }, { label: 'โทรศัพท์', value: s(w0.phone), w: 0 }]),
-    ];
-    const front = blocks.map((b) => (b.royal ? { ...b, royal: false, f18: true } : ['top', 'court', 'between'].includes(b.t) ? { ...b, f18: true } : b));
-    return { id: g.id, title: g.title, fitFront: true, f18: true, blocks: [
-      ...front,
-      row([{ label: 'ถึง', value: who, w: 0, left: true }]),
-      ...addr18,
-      row([{ label: 'ด้วย', value: side, w: 27 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 56.6 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 38.6 }, { label: 'อ้าง', value: kindLabel, w: 0 }]),
-      row([{ label: '', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
-      row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }], { indent: 1.97 }),
-      row([{ label: 'ดังกล่าวแล้วไปยังศาล', value: court, w: 83.7 }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 23.4 }, { label: 'เดือน', value: hp.m, w: 37.9 }, { ...year, w: 0 }]),
-      p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
-      { ...sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true), bare: true },
-      row([{ label: 'ศาล', value: court, w: textEm(court) > 7 ? 110 : 53.7 }, { label: '(พลิก)', w: 0, plain: true, right: true }]),
-      row([{ label: 'โทรศัพท์', value: phone, w: 53.7 }, { label: '', w: 0, plain: true }]),
-      row([{ label: '', value: '', w: 0 }]), // เส้นจุดเต็มบรรทัดคั่นใบรับ
-      { t: 'center', text: `ใบรับ${recv}พยานเอกสารหรือพยานวัตถุ`, u: true },
-      row([{ label: 'วันที่', value: '', w: 16 }, { label: 'เดือน', value: '', w: 36 }, { label: 'พ.ศ. ๒๕', value: '', w: 21.7 }, { label: 'ข้าพเจ้า', value: recvName, w: 0 }], { indent: 2.1 }),
-      row([{ label: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของศาล`, value: court, w: 0, after: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง' }]),
-      row([{ label: '', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
-      row([{ label: '', value: '', w: 47 }, { label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, after: 'โจทก์' }]),
-      row([{ label: '', value: allD, w: 69, after: 'จำเลย' }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 24.8 }, { label: 'เดือน', value: hp.m, w: 39.4 }, { ...year, w: 0, after: 'ไว้แล้ว' }]),
-      ...writMarks(w0, 'sig'),
-      { ...sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true), bare: true },
-      ...back,
-    ] };
-  }
-  blocks.push(
-    row([{ label: crim ? 'หมายถึง' : 'ถึง', value: who, w: 0, left: true }]),
-    ...addrRows,
-    row([{ label: 'ด้วย', value: side, w: 42 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 0 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 47 }]),
-    row([{ label: 'อ้าง', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]), // หน้าหมายคงข้อความนี้ · ข้อความที่กรอกในช่อง อ้างว่า อยู่ด้านหลังใต้คำเตือน
-    row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `พยานเอกสารและ/หรือพยานวัตถุตามท้าย${mark}นี้`, w: 0 }], { indent: 1.5 }),
-    row([{ label: 'ไปยังศาล', value: court, w: 0 }, { label: 'ก่อนวันที่', value: hp.d, w: 30 }, { label: 'เดือน', value: hp.m, w: 36 }, { label: 'พ.ศ.', value: hp.y, w: 26 }]),
+  // แบบ ๑๘ คดีแพ่ง: ลำดับบรรทัด ถ้อยคำ และตำแหน่งช่องตรงตามแบบพิมพ์ศาลทุกบรรทัด (w = มม. วัดจากแบบพิมพ์) ; แบบ ๑๗ คดีอาญาใช้โครงเดียวกัน (ตามที่ผู้ใช้กำหนด) ต่างกันที่เลขแบบ ชื่อคดี และคำเตือน
+  const [pre, yr] = splitYear25(hp.y), year = { label: `พ.ศ. ${pre}`, value: yr, join: !!pre };
+  const addr18 = addrRows.length === 1 ? addrRows : [
+    row([{ label: 'อยู่บ้านเลขที่', value: [s(a.no), s(a.building)].filter(Boolean).join(' '), w: 37.6 }, { label: 'หมู่ที่', value: s(a.moo), w: 15.7 }, { label: 'ถนน', value: s(a.road), w: 36.1 }, { label: 'ตรอก/ซอย', value: s(a.soi), w: 38.1 }, { label: 'ตำบล/แขวง', value: s(a.sub), w: 0 }]),
+    row([{ label: 'อำเภอ/เขต', value: s(a.district), w: 48.4 }, { label: 'จังหวัด', value: s(a.province), w: 40.5 }, { label: 'รหัสไปรษณีย์', value: s(a.zip), w: 39.7 }, { label: 'โทรศัพท์', value: s(w0.phone), w: 0 }]),
+  ];
+  const front = blocks.map((b) => (b.royal ? { ...b, royal: false, f18: true } : ['top', 'court', 'between'].includes(b.t) ? { ...b, f18: true } : b));
+  return { id: g.id, title: g.title, fitFront: true, f18: true, blocks: [
+    ...front,
+    row([{ label: 'ถึง', value: who, w: 0, left: true }]),
+    ...addr18,
+    row([{ label: 'ด้วย', value: side, w: 27 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 56.6 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 38.6 }, { label: 'อ้าง', value: kindLabel, w: 0 }]),
+    row([{ label: '', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
+    row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }], { indent: 1.97 }),
+    row([{ label: 'ดังกล่าวแล้วไปยังศาล', value: court, w: 83.7 }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 23.4 }, { label: 'เดือน', value: hp.m, w: 37.9 }, { ...year, w: 0 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),
-    sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true),
-    { t: 'flip', runs: [t('ศาล '), courtVal] }, // “(พลิก)” อยู่ขวาสุดของบรรทัด “ศาล …” ตามแบบพิมพ์
-    row([{ label: 'โทรศัพท์', value: phone, w: 70 }, { label: '', w: 0, plain: true }]),
-    { t: 'rule' },
-    { t: 'center', text: `ใบรับ${crim ? 'หมายเรียก' : 'คำสั่งเรียก'}พยานเอกสารหรือพยานวัตถุ`, u: true },
-    row([{ label: '', w: 0, plain: true }, { label: 'วันที่', value: '', w: 30 }, { label: 'เดือน', value: '', w: 45 }, { label: 'พ.ศ.', value: '', w: 32 }]), // ช่องว่างหน้าแถวดันวันที่ เดือน พ.ศ. ชิดขอบขวา
-    row([{ label: 'ข้าพเจ้า', value: recvName, w: 0, left: true, after: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของ` }]),
-    row([{ label: 'ศาล', value: court, w: 62 }, { label: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
-    row([{ label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, left: true, after: 'โจทก์' }]),
-    row([{ label: '', value: allD, w: 72, left: true, after: 'จำเลย' }, { label: 'ก่อนวันที่', value: hp.d, w: 27 }, { label: 'เดือน', value: hp.m, w: 33 }, { label: 'พ.ศ.', value: hp.y, w: 0, after: 'ไว้แล้ว' }]),
+    { ...sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true), bare: true },
+    row([{ label: 'ศาล', value: court, w: textEm(court) > 7 ? 110 : 53.7 }, { label: '(พลิก)', w: 0, plain: true, right: true }]),
+    row([{ label: 'โทรศัพท์', value: phone, w: 53.7 }, { label: '', w: 0, plain: true }]),
+    row([{ label: '', value: '', w: 0 }]), // เส้นจุดเต็มบรรทัดคั่นใบรับ
+    { t: 'center', text: `ใบรับ${recv}พยานเอกสารหรือพยานวัตถุ`, u: true },
+    row([{ label: 'วันที่', value: '', w: 16 }, { label: 'เดือน', value: '', w: 36 }, { label: 'พ.ศ. ๒๕', value: '', w: 21.7 }, { label: 'ข้าพเจ้า', value: recvName, w: 0 }], { indent: 2.1 }),
+    row([{ label: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของศาล`, value: court, w: 0, after: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง' }]),
+    row([{ label: '', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
+    row([{ label: '', value: '', w: 47 }, { label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, after: 'โจทก์' }]),
+    row([{ label: '', value: allD, w: 69, after: 'จำเลย' }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 24.8 }, { label: 'เดือน', value: hp.m, w: 39.4 }, { ...year, w: 0, after: 'ไว้แล้ว' }]),
     ...writMarks(w0, 'sig'),
-    sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true),
+    { ...sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true), bare: true },
     ...back,
-  );
-  return { id: g.id, title: g.title, fitFront: true, blocks };
+  ] };
 }
 
 /** จำนวนเงินที่พิมพ์ในหมายอายัด: 8200 → 8,200.00 ; อ่านเป็นตัวเลขไม่ได้ = พิมพ์ตามที่กรอก */

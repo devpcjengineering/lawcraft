@@ -1,4 +1,4 @@
-// แบบ ๑๘ (คดีแพ่ง) ตรงตามแบบพิมพ์ศาลทีละบรรทัด · แบบ ๑๗ ไม่เปลี่ยน · บัญชีพยาน: ผู้ระบุทุกแผ่น · (พลิก)/หมายเหตุ แผ่นแรก (ข้อมูลสมมติ)
+// แบบ ๑๘ (คดีแพ่ง) ตรงตามแบบพิมพ์ศาลทีละบรรทัด · แบบ ๑๗ (คดีอาญา) ใช้โครงและถ้อยคำเดียวกัน · บัญชีพยาน: ผู้ระบุทุกแผ่น · (พลิก)/หมายเหตุ แผ่นแรก (ข้อมูลสมมติ)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { newCase, newParty, newWitness } from '../shared/model.js';
@@ -24,7 +24,11 @@ const html = docHtml(d, null);
 assert.match(html, /class="page f18"/); assert.ok(!/ลงชื่อ/.test(html), 'แบบ ๑๘ ไม่มีคำว่า “ลงชื่อ” หน้าเส้น');
 assert.equal((html.match(/\/๒๕</g) || []).length, 2, 'เลขคดีดำและแดงมี /๒๕ ให้เขียน');
 const [crim] = buildDocuments(makeCase(M, { type: 'criminal', form: 'item', level: 'typical' }), data, ['witnessSummons']);
-assert.ok(!crim.f18 && /ลงชื่อ/.test(docHtml(crim, null)), 'แบบ ๑๗ คงเดิม');
+const ctxt = crim.blocks.map(plain).join('\n');
+assert.ok(crim.f18 && !/ลงชื่อ/.test(docHtml(crim, null)), 'แบบ ๑๗ ใช้โครงเดียวกับแบบ ๑๘');
+assert.deepEqual([crim.blocks[0].formNo, crim.blocks[0].title], ['(๑๗)', 'คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)']);
+assert.match(ctxt, /^ถึง /m); assert.match(ctxt, /^ด้วย โจทก์ โดย .+ทนายความ โจทก์ อ้าง พยานเอกสาร\/วัตถุ$/m, 'อ้าง อยู่บรรทัดเดียวกับ ด้วย');
+assert.ok(!/หมายเรียก|หมายนี้|หมายถึง|ผู้รับหมาย/.test(ctxt) && /ใบรับคำสั่งเรียกพยานเอกสารหรือพยานวัตถุ/.test(ctxt), 'แบบ ๑๗ ใช้คำว่า “คำสั่งเรียก” ทั้งฉบับ');
 assert.ok((await renderDocx([d], 'x', null)).length > 5000);
 
 // บัญชีพยาน

@@ -1129,7 +1129,7 @@ function witnessExtraPanel() {
 function witnessSummonsPanel() {
   const c = S.c, on = c.docs.witnessSummons !== false, plan = witnessSummonsPlan(c);
   const civil = c.type === 'civil';
-  const formName = (g) => (g.kind === 'person' ? 'แบบ ๑๖ หมายเรียกพยานบุคคล' : civil ? 'แบบ ๑๘ คำสั่งเรียกพยานเอกสาร/วัตถุ (คดีแพ่ง)' : 'แบบ ๑๗ หมายเรียกพยานเอกสาร/วัตถุ (คดีอาญา)');
+  const formName = (g) => (g.kind === 'person' ? 'แบบ ๑๖ หมายเรียกพยานบุคคล' : civil ? 'แบบ ๑๘ คำสั่งเรียกพยานเอกสาร/วัตถุ (คดีแพ่ง)' : 'แบบ ๑๗ คำสั่งเรียกพยานเอกสาร/วัตถุ (คดีอาญา)');
   const E = () => ({ d: '', m: '', y: '' });
   const dates = (g) => {
     const o = ((c.wsDates ||= {})[g.id] ||= {}); o.date ||= E(); if (g.kind !== 'person') o.due ||= E();

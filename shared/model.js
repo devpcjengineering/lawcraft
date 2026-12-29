@@ -478,7 +478,7 @@ export function witnessSummonsPlan(c, force = false) {
     const nos = list.map((r) => r.no);
     plan.push({
       id: `witnessSummons-i-${list[0].w.id || list[0].no}`, kind: 'item', form: civil ? '18' : '17', rows: list, nos, name, holder, holderPos,
-      title: `${civil ? 'คำสั่งเรียก' : 'หมายเรียก'}${noun} – ${name} (ลำดับที่ ${nos.join(', ')})`,
+      title: `คำสั่งเรียก${noun} – ${name} (ลำดับที่ ${nos.join(', ')})`,
     });
   }
   return plan.sort((a, b) => a.nos[0] - b.nos[0]);
