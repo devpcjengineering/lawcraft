@@ -22,7 +22,7 @@ const M = { newCase, newParty, newWitness };
 const only = (cs) => (cs.form === 'summons' ? ['summons'] : ['witnessSummons']);
 const docsOf = (cs) => buildDocuments(makeCase(M, cs), data, only(cs));
 const plain = (b) => (b.cells ? b.cells.map((x) => [x.label, x.value, x.after].filter(Boolean).join(' ')).filter(Boolean).join(' ') : b.runs ? b.runs.map((r) => r.text || '').join('') : b.text || '');
-const REF = 'รายละเอียดปรากฏตามท้ายคำสั่งนี้';
+const MARK = { civil: 'คำสั่ง', criminal: 'หมาย' }; // แพ่ง = คำสั่งเรียก · อาญา = หมายเรียก
 
 // ---------- A1) ถ้อยคำแบบ ๑๗ (อาญา) — แบบ ๑๘ (แพ่ง) อยู่ใน test/form18-witfoot.mjs ----------
 for (const type of ['criminal']) {
@@ -31,9 +31,9 @@ for (const type of ['criminal']) {
   assert.ok(i > 0 && d.fitFront === true, `${type}: ต้องมี pagebreak และ fitFront`);
   const front = d.blocks.slice(0, i), back = d.blocks.slice(i + 1);
   const ft = front.map(plain).join('\n');
-  assert.equal((ft.match(new RegExp(REF, 'g')) || []).length, 1, `${type}: ด้านหน้าต้องมี “${REF}”`);
-  assert.match(ft, new RegExp(`อ้าง พยานเอกสาร/วัตถุ\\n${REF} ซึ่งมีอยู่ที่ท่านเป็นพยาน`));
-  assert.match(ft, new RegExp(`ให้ท่านจัดการส่ง พยานเอกสาร/วัตถุตามรายละเอียดท้ายคำสั่งนี้\\nดังกล่าวแล้วไปยังศาล .+ก่อนวันที่`), `${type}: ข้อความให้ส่ง`);
+  assert.equal((ft.match(new RegExp(`รายละเอียดปรากฏตามท้าย${MARK[type]}นี้`, 'g')) || []).length, 1, `${type}: ด้านหน้าต้องมี “รายละเอียดปรากฏตามท้าย${MARK[type]}นี้”`);
+  assert.match(ft, new RegExp(`อ้าง พยานเอกสาร/วัตถุ\\nรายละเอียดปรากฏตามท้าย${MARK[type]}นี้ ซึ่งมีอยู่ที่ท่านเป็นพยาน`));
+  assert.match(ft, new RegExp(`ให้ท่านจัดการส่ง พยานเอกสาร/วัตถุตามรายละเอียดท้าย${MARK[type]}นี้\\nดังกล่าวแล้วไปยังศาล .+ก่อนวันที่`), `${type}: ข้อความให้ส่ง`);
   // เส้นจุดตำแหน่งคงที่ (formrow): ทุกแถวกรอกของส่วนหน้าเป็น formrow ข้อมูลอยู่บนเส้น ไม่ใช่ข้อความไหลต่อกัน
   assert.ok(front.filter((b) => b.t === 'formrow').length >= 10, `${type}: แถวช่องกรอกคงที่`);
   assert.ok(!front.some((b) => b.t === 'p' && /^(หมายถึง|ถึง|ด้วย|อ้าง|ข้าพเจ้า)/.test(plain(b))), `${type}: ไม่มีย่อหน้าไหลแทนแถวช่องกรอก`);
@@ -45,7 +45,7 @@ for (const type of ['criminal']) {
   // ด้านหลัง: คำเตือน (ขีดเส้นใต้ ตัวหนา กลาง) → คำเตือน → หัวข้อรายละเอียด → รายการ (๑)… (กึ่งกลาง ไม่มีเส้นประ)
   assert.deepEqual([back[0].t, back[0].text, back[0].u, back[0].b], ['center', 'คำเตือน', true, true]);
   const head = back.find((b) => b.t === 'center' && /รายละเอียดที่ต้องจัดส่ง/.test(b.text));
-  assert.equal(head.text, 'รายละเอียดที่ต้องจัดส่งพยานหลักฐานตามคำสั่งเรียกฉบับนี้');
+  assert.equal(head.text, `รายละเอียดที่ต้องจัดส่งพยานหลักฐานตาม${MARK[type]}เรียกฉบับนี้`);
   assert.ok(head.b && !head.u, 'หัวเรื่องรายละเอียดท้ายหมายเรียก: ตัวหนา ไม่ขีดเส้นใต้');
   const items = back.filter((b) => b.t === 'p' && /^\(๑\)|^\(๒\)/.test(plain(b)));
   assert.equal(items.length, 2, `${type}: รายการ (๑) (๒)`);

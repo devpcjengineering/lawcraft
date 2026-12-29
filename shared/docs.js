@@ -1267,7 +1267,7 @@ function witnessSummonsDoc(c, data, g) {
   const w0 = g.rows[0].w;
   const courtVal = court ? val(court) : dots(18);
   const blocks = [
-    top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : `คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดี${crim ? 'อาญา' : 'แพ่ง'})`, { courtUse: true }),
+    top(c, person ? '๑๖' : crim ? '๑๗' : '๑๘', person ? 'หมายเรียก\nพยานบุคคล' : crim ? 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)' : 'คำสั่งเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีแพ่ง)', { courtUse: true }),
     ...writMarks(w0),
     { t: 'center', text: 'ในพระปรมาภิไธยพระมหากษัตริย์', b: true, big: true, royal: true },
     courtBlock(c, undefined, wsDateOf(c, g.id, 'date')),
@@ -1308,9 +1308,8 @@ function witnessSummonsDoc(c, data, g) {
   const holderPos = (g.holder && g.holderPos) || ''; // ตำแหน่งมีความหมายเมื่อมีชื่อผู้ครอบครองเท่านั้น
   const items = g.rows.map((r) => r.w.name.trim());
   const itemsText = items.length > 1 ? items.map((x, i) => `(${i + 1}) ${x}`).join(' ') : items[0];
-  const mark = 'คำสั่ง'; // ทั้งคดีอาญาและแพ่งใช้คำว่า “คำสั่งเรียก” (ตามที่ผู้ใช้กำหนด)
-  const kinds = new Set(g.rows.map((r) => r.w.kind));
-  const kindLabel = kinds.has('document') && kinds.has('object') ? 'พยานเอกสาร/วัตถุ' : kinds.has('object') ? 'พยานวัตถุ' : 'พยานเอกสาร';
+  const mark = crim ? 'หมาย' : 'คำสั่ง'; // คดีแพ่ง = “คำสั่งเรียก” · คดีอาญา = “หมายเรียก” (ตามแบบพิมพ์ศาล)
+  const kindLabel = 'พยานเอกสาร/วัตถุ'; // ใช้คำเดียวกันทุกฉบับ ไม่แยกตามชนิดของรายการ (ตามที่ผู้ใช้กำหนด)
   // ตามแบบพิมพ์ศาล: เส้นจุดตำแหน่งคงที่ทุกช่อง (formrow) ข้อมูลที่กรอกพิมพ์ทับบนเส้น — ช่องว่าง = เส้นจุดเปล่าให้เขียนเติม ; ค่ายาวเกินช่องย่อตัวอักษรเอง
   const row = (cells, x = {}) => ({ t: 'formrow', cells, snug: true, ...x });
   const s = (x) => String(x ?? '').trim();
@@ -1327,7 +1326,7 @@ function witnessSummonsDoc(c, data, g) {
         row([{ label: 'อยู่บ้านเลขที่', value: [s(a.no), s(a.building)].filter(Boolean).join(' '), w: 40 }, { label: 'หมู่ที่', value: s(a.moo), w: 20 }, { label: 'ถนน', value: s(a.road), w: 35 }, { label: 'ตรอก/ซอย', value: s(a.soi), w: 36 }, { label: 'ตำบล/แขวง', value: s(a.sub), w: 0 }]),
         row([{ label: 'อำเภอ/เขต', value: s(a.district), w: 46 }, { label: 'จังหวัด', value: s(a.province), w: 42 }, { label: 'รหัสไปรษณีย์', value: s(a.zip), w: 36 }, { label: 'โทรศัพท์', value: s(w0.phone), w: 0 }]),
       ];
-  const recv = 'คำสั่งเรียก';
+  const recv = `${mark}เรียก`;
   const back = [
     { t: 'pagebreak' },
     { t: 'center', text: 'คำเตือน', u: true, b: true },
@@ -1338,7 +1337,7 @@ function witnessSummonsDoc(c, data, g) {
   ];
   // ใบรับหมาย: ลงเฉพาะชื่อผู้ครอบครอง — ไม่ต่อด้วยตำแหน่ง/ที่อยู่ ; ชื่อนิติบุคคลที่พิมพ์ที่อยู่ต่อท้ายไว้ ตัดหลัง “จำกัด” / “จำกัด (มหาชน)”
   const recvName = holderName.replace(/^(.*?จำกัด(?:\s*\(มหาชน\))?)(?=\s).*$/, '$1');
-  // แบบ ๑๘ คดีแพ่ง: ลำดับบรรทัด ถ้อยคำ และตำแหน่งช่องตรงตามแบบพิมพ์ศาลทุกบรรทัด (w = มม. วัดจากแบบพิมพ์) ; แบบ ๑๗ คดีอาญาใช้โครงเดียวกัน (ตามที่ผู้ใช้กำหนด) ต่างกันที่เลขแบบ ชื่อคดี และคำเตือน
+  // แบบ ๑๘ คดีแพ่ง: ลำดับบรรทัด ถ้อยคำ และตำแหน่งช่องตรงตามแบบพิมพ์ศาลทุกบรรทัด (w = มม. วัดจากแบบพิมพ์) ; แบบ ๑๗ คดีอาญาใช้โครงเดียวกัน (ตามที่ผู้ใช้กำหนด) ต่างกันที่เลขแบบ ชื่อคดี คำว่า หมายเรียก/คำสั่งเรียก และคำเตือน
   const [pre, yr] = splitYear25(hp.y), year = { label: `พ.ศ. ${pre}`, value: yr, join: !!pre };
   const addr18 = addrRows.length === 1 ? addrRows : [
     row([{ label: 'อยู่บ้านเลขที่', value: [s(a.no), s(a.building)].filter(Boolean).join(' '), w: 37.6 }, { label: 'หมู่ที่', value: s(a.moo), w: 15.7 }, { label: 'ถนน', value: s(a.road), w: 36.1 }, { label: 'ตรอก/ซอย', value: s(a.soi), w: 38.1 }, { label: 'ตำบล/แขวง', value: s(a.sub), w: 0 }]),
@@ -1347,7 +1346,7 @@ function witnessSummonsDoc(c, data, g) {
   const front = blocks.map((b) => (b.royal ? { ...b, royal: false, f18: true } : ['top', 'court', 'between'].includes(b.t) ? { ...b, f18: true } : b));
   return { id: g.id, title: g.title, fitFront: true, f18: true, blocks: [
     ...front,
-    row([{ label: 'ถึง', value: who, w: 0, left: true }]),
+    row([{ label: crim ? 'หมายถึง' : 'ถึง', value: who, w: 0, left: true }]),
     ...addr18,
     row([{ label: 'ด้วย', value: side, w: 27 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 56.6 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 38.6 }, { label: 'อ้าง', value: kindLabel, w: 0 }]),
     row([{ label: '', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
