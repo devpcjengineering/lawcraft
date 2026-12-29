@@ -62,16 +62,18 @@ assert.equal(topA.black, 'ผบ.๑๐๐', 'เลขคดีดำบนห�
 const sA = textOf(A);
 assert.ok(sA.includes('ข้อหาหรือฐานความผิด') && sA.includes('ยืม ค้ำประกัน'), 'ข้อหา/มูลคดี');
 assert.ok(sA.includes('๓๗๑,๕๒๙') && sA.includes('๙๗'), 'ทุนทรัพย์เลขไทย');
-assert.ok(sA.includes('ข้าพเจ้า ') && sA.includes('นางสาวหนึ่ง ทายาทสมมติ') && sA.includes('จำเลยที่ ๑') && sA.includes('นางสาวสาม ทายาทสมมติ') && sA.includes('จำเลยที่ ๓') && sA.includes(' ผู้อุทธรณ์'), 'ผู้อุทธรณ์ 3 คนพร้อมฐานะ');
+assert.ok(sA.includes('นางสาวหนึ่ง ทายาทสมมติ จำเลยที่ ๑, นางสาวสอง ทายาทสมมติ จำเลยที่ ๒ และ นางสาวสาม ทายาทสมมติ จำเลยที่ ๓ ผู้อุทธรณ์'), 'ผู้อุทธรณ์ 3 คนพร้อมฐานะ');
 assert.ok(!sA.includes('นายสี่') && !sA.includes('นางสาวห้า'), 'จำเลยที่ไม่ได้เลือกไม่อยู่ในบรรทัดผู้อุทธรณ์');
 assert.ok(sA.includes('ขอยื่นอุทธรณ์คัดค้าน') && sA.includes('คำพิพากษาตามสัญญาประนีประนอมยอมความ') && sA.includes('ศาลจังหวัดสมมติ'), 'ประโยคนำ');
-assert.ok(sA.includes('๒ พฤศจิกายน ๒๕๖๙'), 'วันที่คำพิพากษา/วันอ่าน เป็นวันที่ไทย');
-assert.ok(sA.includes(' ต่อ') && sA.includes('ศาลอุทธรณ์ภาค ๓'), 'ยื่นต่อศาลอุทธรณ์');
+assert.equal((sA.match(/"พฤศจิกายน"/g) || []).length, 2, 'วันที่คำพิพากษา + วันอ่าน อยู่ในช่องของแบบพิมพ์');
+assert.ok(sA.includes('"พ.ศ. ๒๕"') && sA.includes('"๖๙"'), 'ปีต่อจาก ๒๕ ที่พิมพ์ไว้');
+assert.ok(sA.includes('"ต่อ"') && sA.includes('ศาลอุทธรณ์ภาค ๓'), 'ยื่นต่อศาลอุทธรณ์');
 assert.ok(sA.includes('มีข้อความตามที่จะกล่าวต่อไปนี้'));
-{ // ผู้อุทธรณ์ + ประโยคนำอยู่ย่อหน้าเดียวกัน (ไม่ขึ้นย่อหน้าใหม่)
-  const intro = A.blocks.find((b) => b.t === 'p' && J(b.runs).includes('ขอยื่นอุทธรณ์คัดค้าน'));
-  assert.ok(J(intro.runs).includes('ข้าพเจ้า ') && J(intro.runs).includes(' ผู้อุทธรณ์ ') && intro.indent === 1.5, 'ข้าพเจ้า … ผู้อุทธรณ์ ขอยื่นอุทธรณ์คัดค้าน… ย่อหน้าเดียว');
+{ // ตามแบบ ๓๒: “ข้าพเจ้า …” บนเส้นจุดถึงขอบขวา แล้ว “ขอยื่นอุทธรณ์คัดค้าน …” ขึ้นบรรทัดใหม่
+  const who = A.blocks.find((b) => b.t === 'p' && b.runs[0].text === 'ข้าพเจ้า ');
+  assert.ok(J(who.runs).includes(' ผู้อุทธรณ์"') && who.indent === 1.5 && who.tailFill);
 }
+assert.ok(A.ruled && !A.blocks.some((b) => b.foot), 'เส้นจุดเต็มหน้า ไม่มีหมายเหตุท้ายหน้า');
 assert.ok(sA.includes('"ข้อ ๑."') && sA.includes('"ข้อ ๒."') && sA.includes('"ข้อ ๓."'), 'เลขข้อ');
 assert.ok(sA.includes('ความเป็นมาแห่งคดี') && sA.includes('คำขอท้ายอุทธรณ์'));
 assert.ok(sA.includes('[ชื่อเจ้ามรดก]') && sA.includes('"kind":"ph"'), 'ช่อง {{…}} ที่ยังไม่กรอกเป็นแถบเหลือง');
@@ -84,7 +86,7 @@ assert.equal(ind('"ข้อ ๒."'), 1.5); assert.equal(ind('๒.๑ ข้อ�
 
 // ---- ท้ายอุทธรณ์ ----
 assert.equal(T.title, 'ท้ายอุทธรณ์');
-assert.equal(T.blocks[0].formNo, '(๓๓)'); assert.equal(T.blocks[0].noEmblem, true); assert.equal(T.blocks[0].showRed, false);
+assert.equal(T.blocks[0].formNo, '(๓๓)'); assert.equal(T.blocks[0].noEmblem, true); assert.equal(T.blocks[0].showRed, false); assert.equal(T.blocks[0].noCase, true, 'ท้ายอุทธรณ์ไม่มีเลขคดี');
 const sT = textOf(T);
 assert.ok(sT.includes('ได้ยื่นสำเนาอุทธรณ์') && sT.includes('"๑"') && sT.includes('ฉบับ'), 'สำเนาอุทธรณ์ ๑ ฉบับ');
 const sigs = T.blocks.filter((b) => b.t === 'sig');
@@ -173,9 +175,9 @@ assert.equal(appealDue(''), null);
   assert.deepEqual(d.map((x) => x.id), ['appeal', 'appeal-tail']);
   assert.equal(d[0].title, 'อุทธรณ์ (อาญา)');
   const s = textOf(d[0]);
-  assert.ok(s.includes('นายโจทก์ สมมติ') && s.includes('" โจทก์"') && s.includes(' ผู้อุทธรณ์'), 'โจทก์เป็นผู้อุทธรณ์');
+  assert.ok(s.includes('นายโจทก์ สมมติ โจทก์ ผู้อุทธรณ์'), 'โจทก์เป็นผู้อุทธรณ์');
   assert.ok(!s.includes('นายจำเลย สมมติ ผู้อุทธรณ์'));
-  assert.ok(s.includes('ขอยื่นอุทธรณ์คัดค้าน') && s.includes('"คำพิพากษา"') && s.includes('ศาลแขวงสมมติ'));
+  assert.ok(s.includes('ขอยื่นอุทธรณ์คัดค้าน') && s.includes('"คำพิพากษาของศาลแขวงสมมติ"'));
   const want = APPEALS.filter((x) => (x.caseType === 'any' || x.caseType === pc.type) && (x.side === 'any' || x.side === 'plaintiff'));
   assert.ok(want.some((x) => x.id === 'ap-generic') && !want.some((x) => x.id === 'ap-settlement-heir'));
   // สลับฝั่ง: อุทธรณ์แยกตามฝั่ง
@@ -249,8 +251,8 @@ assert.equal(appealDue(''), null);
   const e = { ...c, appeal: { ...newAppeal() }, counsel: { ...c.counsel, enabled: false } };
   const d = buildDocuments(e, data, ['appeal']);
   const s = textOf(d[0]);
-  assert.ok(s.includes('"kind":"dots"'), 'วันที่ว่าง = จุดไข่ปลา');
-  assert.ok(d[0].blocks.some((b) => b.t === 'lines'), 'ไม่มีข้อความ = เส้นให้เขียน');
+  assert.ok(d[0].blocks.some((b) => b.t === 'formrow' && b.cells.some((x) => /ลงวันที่/.test(x.label) && !x.value)), 'วันที่ว่าง = เส้นจุดเปล่า');
+  assert.ok(d[0].blocks.filter((b) => b.rl && b.t === 'p').length > 15, 'ไม่มีข้อความ = เส้นจุดให้เขียน');
   assert.ok(textOf(d[1]).includes('"kind":"dots"'), 'จำนวนสำเนาว่าง = จุดไข่ปลา');
 }
 
@@ -306,6 +308,31 @@ assert.equal(appealDue(''), null);
   const amt = apl.blocks.find((b) => b.t === 'amount');
   assert.equal(amt.baht, '๓๗๑,๕๒๙');
   assert.equal(amt.satang, '๙๗');
+}
+
+// ---------- คำแก้อุทธรณ์ ๓๔/๓๕ · ฎีกา ๓๖/๓๗ · คำแก้ฎีกา ๓๘/๓๙ ----------
+for (const [key, no, noun, signer] of [['appealReply', ['๓๔', '๓๕'], 'คำแก้อุทธรณ์', 'ผู้แก้อุทธรณ์'], ['supreme', ['๓๖', '๓๗'], 'ฎีกา', 'ผู้ฎีกา'], ['supremeReply', ['๓๘', '๓๙'], 'คำแก้ฎีกา', 'ผู้แก้ฎีกา']]) {
+  const x = newCaseFor('civil', 'defendant');
+  assert.equal(x.docs[key], false, key + ': ค่าเริ่มต้นยังไม่ออก');
+  x.court = 'ศาลจังหวัดสมมติ'; x.parties = [person('plaintiff', 'นาย', 'โจทก์', 'สมมติ'), person('defendant', 'นาย', 'จำเลย', 'สมมติ')];
+  x.docs[key] = true; x[key] = { ...x[key], copies: '1', text: 'ข้อแรก {{ช่องลอง}}', decisionDate: '2026-10-01', readDate: '2026-10-05' };
+  const d = buildDocuments(x, data, [key]);
+  assert.deepEqual(d.map((v) => v.id), [key, key + '-tail', key + '-copy1', key + '-tail-copy1']);
+  for (const v of d) { assert.equal(docKey(v), key); assert.equal(layoutKeyOf(v.id), 'appeal'); assert.equal(docStage(v), 'trial'); }
+  const [m, tl] = d, sm = textOf(m), st = textOf(tl);
+  assert.equal(m.blocks[0].formNo, `(${no[0]})`); assert.equal(tl.blocks[0].formNo, `(${no[1]})`); assert.equal(m.blocks[0].title, noun); assert.equal(tl.blocks[0].title, 'ท้าย' + noun);
+  assert.ok(sm.includes(`นายจำเลย สมมติ จำเลย ${signer}`), sm.slice(0, 400));
+  assert.equal(m.blocks.some((b) => b.t === 'amount'), key === 'supreme', key + ': ข้อหา/ทุนทรัพย์เฉพาะฎีกา');
+  if (key === 'supreme') assert.ok(sm.includes('ขอยื่นฎีกาคัดค้าน') && sm.includes('ศาลอุทธรณ์') && sm.includes('"ที่ได้อ่าน"'));
+  else assert.ok(sm.includes('ได้รับสำเนา' + noun.replace('คำแก้', '') + 'ของ') && sm.includes('นายโจทก์ สมมติ โจทก์'));
+  assert.ok(st.includes(`ได้ยื่นสำเนา${noun}`) && st.includes(`"${signer}"`) && st.includes(`${noun}ฉบับนี้ข้าพเจ้า`));
+  assert.ok(collectVars(x).includes('ช่องลอง'));
+  const html = docsHtml(d, { layout: {} }); assert.ok(!html.split('data-doc="' + key + '-tail"')[1].split('</section>')[0].includes('คดีหมายเลข'), 'ท้ายฉบับไม่มีเลขคดี');
+  assert.ok((await renderDocx(d, 'x')).length > 5000);
+}
+{ // คดีเดิมที่ไม่มีช่องใหม่ยังเปิดและออกเอกสารได้
+  const old = newCaseFor('civil', 'plaintiff'); for (const k of ['appealReply', 'supreme', 'supremeReply']) { delete old[k]; delete old.docs[k]; }
+  assert.ok(buildDocuments(old, data).length); assert.ok(Array.isArray(validateCase(old, { byId: {} }))); assert.ok(Array.isArray(collectVars(old)));
 }
 
 console.log('appeal OK');

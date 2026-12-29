@@ -1,6 +1,6 @@
 // ตัวสร้างเอกสารยื่นศาลจากข้อมูลคดี → "blocks" กลาง
 // แล้วให้ render-html (พรีวิว/พิมพ์ PDF) และ render-docx (ไฟล์ Word) แปลงต่อ จึงแก้เนื้อหาที่เดียวได้ผลทั้งสองแบบ
-import { ft, setFormTextOverrides } from './formtext.js';
+import { ft, defaultFormText, setFormTextOverrides } from './formtext.js';
 import { buildLetterDocs } from './letter-docs.js';
 import {
   thaiDigitsDoc, toNum, longDate, isoToThaiLong, formatCitizenId, toArabicDigits, addressText, isBkk, courtShort, THAI_MONTHS,
@@ -11,7 +11,7 @@ import {
   witnessList, witnessRounds, witnessSummonsPlan, witnessAddr, witnessHasAddr, witnessAddrText, witnessWantsSummons, witnessKind, isItemWitness, witnessWho, witnessDeliver,
   caseNoParts, caseKindLabel, MANDATE_ACTS, normMandate, counselOffice, ITEM_LINE_RE, textToItems,
 } from './model.js';
-import { textEm, splitYear25 } from './layout.js';
+import { textEm, splitYear25, formRowLayout, LAYOUT_DEFAULTS } from './layout.js';
 import { amendmentsOf, amendedView, originalView, amendMotionOf, amendTitle, fillAmendMotion } from './amend.js';
 import { parseFiler, filerStatusLabel, filerMatchesPartySide, filerOpeningParts, filerFullName, formatFilerPhone, emptyFilerAddress, DEFENDANT_SELF_COMPOSER, TYPIST_TITLE_ROLES, matchFilerPerson, fillFilerFrom } from './petition-filer.js';
 
@@ -82,6 +82,7 @@ function personRuns(p, label) {
 
 /** รายละเอียดคู่ความแบบช่องตำแหน่งคงที่ตามแบบพิมพ์ศาล (คำฟ้อง/คำร้อง): แถวละบล็อก formrow — w = ความกว้างช่อง (มม. บนเนื้อที่ 167 มม.) 0 = ที่เหลือ ; ทุกแถวตำแหน่งเดิมเสมอไม่ว่าข้อมูลสั้นหรือยาว
  *  o.complaint = แบบ ๔ คำฟ้อง (ป้ายโจทก์/จำเลยหลังช่องเลขบัตร) ; ไม่ตั้ง = แบบ ๗ คำร้อง/คำแถลง/คำขอ (ฐานะต่อท้ายชื่อ เลขบัตรแถวเดี่ยว)
+ *  o.answer = แบบ ๑๑ คำให้การจำเลย (ฐานะชิดขอบขวาท้ายเส้นจุดของชื่อ และเรียงช่องตามแบบ ๑๑)
  *  ทุกช่องที่ไม่ได้กรอกเว้นเป็นเส้นให้เขียน (ไม่มีข้อมูล = กรอก "-" เอง) */
 function personRows(p, role, o = {}) {
   const a = p.address || {};
@@ -93,11 +94,24 @@ function personRows(p, role, o = {}) {
   const road = { label: 'ถนน', value: v(a.road), w: 0 };
   const born = /^\d{4}-\d{2}-\d{2}/.test(p.birth || '') ? { y: +p.birth.slice(0, 4), m: +p.birth.slice(5, 7), d: +p.birth.slice(8, 10) } : null;
   const roleCell = role && !afterName ? [{ label: role, w: 15, plain: true }] : [];
-  const rows = [row([{ label: o.lead || 'ข้าพเจ้า', value: [named ? name : '', o.suffix].filter(Boolean).join(' '), w: 0, left: true, ...(afterName ? (named ? { tail: role } : { after: role }) : {}) }], o.indent ? { indent: o.indent } : {})];
+  const rows = [row([{ label: o.lead || 'ข้าพเจ้า', value: [named ? name : '', o.suffix].filter(Boolean).join(' '), w: 0, left: true, ...(afterName ? (named && !o.answer ? { tail: role } : { after: role }) : {}) }], o.indent ? { indent: o.indent } : {})];
   if (p.kind === 'juristic') {
     if (p.repName) rows.push(row([{ label: 'โดย', value: `${p.repName} ${p.repPosition || 'ผู้มีอำนาจกระทำการแทน'}`, w: 0, left: true }]));
     rows.push(row([{ label: 'เลขทะเบียนนิติบุคคล', value: v(p.regNo), w: 0 }, ...roleCell]));
     rows.push(row([{ label: 'สำนักงานตั้งอยู่เลขที่', value: v(a.no), w: 0 }, { label: 'หมู่ที่', value: v(a.moo), w: 45 }]));
+  } else if (o.answer) {
+    rows.push(
+      row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 112 }, { label: 'เชื้อชาติ', value: v(p.ethnicity), w: 0 }]),
+      row([{ label: 'สัญชาติ', value: v(p.nationality), w: 31 }, { label: 'อาชีพ', value: v(p.occupation), w: 39 }, { label: 'เกิดวันที่', value: v(born?.d), w: 23 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 29 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }, { label: 'อายุ', value: v(p.age), after: 'ปี', w: 0 }]),
+      row([{ label: 'อยู่บ้านเลขที่', value: v(a.no), w: 48 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, { ...road, w: 48 }, { label: 'ตรอก/ซอย', value: v(a.soi), w: 0 }]),
+    );
+    if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0, left: true }]));
+    rows.push(
+      row([{ label: 'ตำบล/แขวง', value: v(a.sub), w: 59 }, { label: 'อำเภอ/เขต', value: v(a.district), w: 57 }, { label: 'จังหวัด', value: v(a.province), w: 0 }]),
+      row([{ label: 'รหัสไปรษณีย์', value: v(a.zip), w: 45 }, { label: 'โทรศัพท์', value: v(p.phone), w: 60 }, { label: 'โทรสาร', value: v(p.fax), w: 0 }]),
+      row([{ label: 'ไปรษณีย์อิเล็กทรอนิกส์', value: v(p.email), w: 112 }, { label: '', w: 0, plain: true }]),
+    );
+    return rows;
   } else if (!o.complaint) {
     rows.push(
       row([{ label: 'เลขประจำตัวประชาชน', id: String(p.idCard || ''), w: 0 }]),
@@ -130,7 +144,7 @@ function top(c, formNo, title, o = {}) {
   // เลขคดีดำ/แดง + ปี ที่ศาลให้ — พิมพ์บนหัวเอกสารทุกฉบับ (เอกสารหลังยื่นฟ้องทั้งหมดผ่านฟังก์ชันนี้)
   // เลขดำและเลขแดงมีปีของตัวเองแยกกัน ; ไม่มีเลขคดี = ช่องจุดไข่ปลาให้เขียนเติม (ไม่บล็อกการออกเอกสาร)
   const no = caseNoParts(c);
-  return { t: 'top', formNo: formNo ? `(${formNo})` : '', title, black: no.black, yearBlack: no.yearBlack, red: no.red, yearRed: no.yearRed, showRed: o.showRed !== false, courtUse: !!o.courtUse, noEmblem: !!o.noEmblem, kinds: o.kinds || null };
+  return { t: 'top', formNo: formNo ? `(${formNo})` : '', title, black: no.black, yearBlack: no.yearBlack, red: no.red, yearRed: no.yearRed, showRed: o.showRed !== false, courtUse: !!o.courtUse, noEmblem: !!o.noEmblem, ...(o.noCase ? { noCase: true } : {}), kinds: o.kinds || null };
 }
 
 /** วันที่บนหัวเอกสาร: ใช้วันที่ของฉบับนั้นถ้ามีครบวัน/เดือน/ปี ไม่เช่นนั้นใช้วันที่ของคดี (c.date) — คดีเดิมที่ยังไม่มีวันที่รายฉบับจึงหน้าตาเหมือนเดิม */
@@ -148,7 +162,7 @@ export function docDate(c, own) {
 // fileDate / motionDate ว่าง = ใช้วันที่ยื่นเอกสาร — คดีเดิมจึงพิมพ์วันที่เหมือนเดิม
 export const filingDate = (c) => docDate(c, c?.fileDate);
 /** วันที่ของเอกสารรายฉบับ (c.docDates[key]: บัญชีพยาน หมายนัด หมายเรียก คำให้การ อุทธรณ์ ฯลฯ) — ว่าง = ใช้วันที่ยื่นเอกสาร */
-export const DOC_DATE_KEYS = ['witness', 'witnessExtra', 'summons', 'witnessSummons', 'answer', 'appeal', 'settlement', 'proxy'];
+export const DOC_DATE_KEYS = ['witness', 'witnessExtra', 'summons', 'witnessSummons', 'answer', 'appeal', 'appealReply', 'supreme', 'supremeReply', 'settlement', 'proxy'];
 const ownDate = (c, key) => c?.docDates?.[key];
 const filled = (o) => (o && ['d', 'm', 'y'].some((k) => String(o[k] ?? '').trim() !== '') ? o : null);
 /** วันที่ของหมายเรียกพยานฉบับหนึ่ง (c.wsDates[id].date / .due) — ว่าง = ค่ารวมเดิมของคดี (docDates.witnessSummons / witnessSummonsDue) */
@@ -522,8 +536,9 @@ function attachmentDoc(c) {
 function complaintDoc(c, idx) {
   const civil = c.type === 'civil';
   const pl = plaintiffs(c), df = defendants(c);
+  // แบบ ๔: มีเฉพาะคดีหมายเลขดำ · ข้อความอยู่บนเส้นจุดเต็มหน้า เลขหน้าตั้งแต่หน้าสอง ไม่มีหมายเหตุท้ายหน้า
   const blocks = [
-    top(c, '๔', 'คำฟ้อง'),
+    top(c, '๔', 'คำฟ้อง', { showRed: false }),
     courtBlock(c, undefined, filingDate(c)),
     betweenBlock(c),
     ...chargeAmountBlocks(c, idx),
@@ -532,13 +547,8 @@ function complaintDoc(c, idx) {
   blocks.push(p([t('มีข้อความตามที่จะกล่าวต่อไปนี้')], { indent: 0 }));
   // ข้อเท็จจริงแต่ละช่อง = หนึ่งข้อ ; ถ้าในช่องเดียวพิมพ์ “ข้อ ๒.” ขึ้นบรรทัดใหม่เอง ก็แยกเป็นข้อถัดไป เลขข้อเรียงต่อเนื่องทั้งคำฟ้อง
   const facts = [...c.facts.filter((f) => (f.text || '').trim()).flatMap((f) => textToItems(f.text)), ...tailFacts(c)];
-  if (facts.length) {
-    facts.forEach((text, i) => blocks.push(...itemParas(i + 1, text, c, idx)));
-  } else {
-    blocks.push(p([itemLabel(1), t(' '), dots(60)], { indent: 1.5 }), { t: 'lines', n: 12 });
-  }
-  blocks.push(p([t(ft('motion.closing.2'))], { align: 'right', gap: true }));
-  return { id: 'complaint', title: civil ? 'คำฟ้อง (แพ่ง)' : 'คำฟ้อง (อาญา)', blocks };
+  return ruledDoc({ id: 'complaint', title: civil ? 'คำฟ้อง (แพ่ง)' : 'คำฟ้อง (อาญา)' }, '', blocks,
+    [...(facts.length ? facts.flatMap((text, i) => itemParas(i + 1, text, c, idx)) : blankRuled()), p([t(ft('motion.closing.2'))], { align: 'right' })], [], { noFoot: true });
 }
 
 function prayerDoc(c, idx) {
@@ -547,26 +557,58 @@ function prayerDoc(c, idx) {
   const dfNames = df.length ? groupName(c, 'defendant') : '';
   const dfWord = df.length > 1 ? 'จำเลยทั้งหมด' : 'จำเลย';
   const prayers = c.prayers.filter((x) => (x.text || '').trim());
-  const blocks = [top(c, civil ? '๕' : '๖', civil ? 'คำขอท้ายคำฟ้องแพ่ง' : 'คำขอท้ายคำฟ้องอาญา', { showRed: false, noEmblem: true })];
+  const blocks = [top(c, civil ? '๕' : '๖', civil ? 'คำขอท้ายคำฟ้องแพ่ง' : 'คำขอท้ายคำฟ้องอาญา', { showRed: false, noEmblem: true, noCase: true })];
   if (civil) {
     blocks.push(p([t(ft('prayer.civil.intro', { def: dfWord }))], { indent: 1.5, justify: true }));
   } else {
     const secs = chargeSectionsText(c, idx);
     blocks.push(
-      p([t(ft('prayer.criminal.intro', { def: dfWord })), secs ? val(secs) : dots(50)], { indent: 1.5, justify: true }),
+      p([t(ft('prayer.criminal.intro', { def: dfWord })), ...(secs ? [val(secs)] : [])], { indent: 1.5, justify: true, tailFill: true }),
+      ...(secs ? [] : [dotLine(), dotLine(), dotLine()]),
       p(summonRuns(c, dfWord, dfNames), { indent: 1.5, justify: true }),
     );
   }
   if (prayers.length) {
-    prayers.forEach((x, i) => blocks.push(p([t(`${i + 1}. `), ...resolveRuns(x.text, c, idx)], { indent: 3, justify: true, hang: 0.9, hangNum: true })));
+    prayers.forEach((x, i) => blocks.push(p([t(`${i + 1}. `), ...asFilled(resolveRuns(x.text, c, idx))], { indent: 1.5, justify: true, tailFill: true })));
   } else {
-    for (let i = 1; i <= 4; i++) blocks.push(p([t(`${i}. `), dots(60)], { indent: 3 }));
+    for (let i = 1; i <= 4; i++) blocks.push(p([t(`${i}. `)], { indent: 1.5, tailFill: true }), dotLine(), ...(i === 4 ? [dotLine()] : []));
   }
   blocks.push(p([...nRuns('prayer.copies', c.copies)], { indent: 1.5, justify: true }));
   blocks.push({ ...sigBlock(plaintiffSigs(c)), grp: 'sign' }); // กลุ่มเดียวกับช่องผู้เรียง → เส้นลงชื่อ 2 จุดเริ่มตรงกัน
   // คำขอท้ายคำฟ้อง (แพ่ง/อาญา) ไม่พิมพ์ “(พลิก)” — ช่องผู้เรียงอยู่แผ่นเดียวกัน ไม่ได้พลิกไปด้านหลัง
-  blocks.push(...authorLine(c, 'คำฟ้อง'));
+  blocks.push(...composerBlocks(c, 'คำฟ้อง'));
   return { id: 'prayer', title: civil ? 'คำขอท้ายคำฟ้อง (แพ่ง)' : 'คำขอท้ายคำฟ้อง (อาญา)', blocks };
+}
+
+/** เส้นจุดเปล่าเต็มบรรทัดให้เขียนเติม */
+const dotLine = () => p([t('\u200b')], { tailFill: true });
+/** ข้อความที่ผู้ใช้กรอก → พิมพ์บนเส้นจุดตามแบบ (ช่องที่ยังไม่กรอกคงแถบเหลืองไว้) */
+const asFilled = (runs) => runs.map((r) => (r.kind ? r : { ...r, kind: 'val' }));
+/** แถวช่องกรอกที่ข้อความพอดีช่อง (ย่อไม่เกินร้อยละ 10) — ยาวกว่านั้นคืน null ให้ใช้แบบหลายบรรทัดแทน */
+function fitRow(cells, o = {}) {
+  const b = { t: 'formrow', cells, ...o };
+  return formRowLayout(b, LAYOUT_DEFAULTS).cells.every((x) => x.plain || x.scale >= 0.9) ? b : null;
+}
+
+/**
+ * ท้ายคำฟ้อง / ท้ายอุทธรณ์ / ท้ายฎีกา: “…ฉบับนี้ข้าพเจ้า …” ใบอนุญาต ที่อยู่ โทรศัพท์ ตามช่องของแบบศาล แล้วลงชื่อ
+ * ผู้เรียงและผู้เขียนหรือพิมพ์เป็นคนเดียวกัน จึงรวมเป็นช่องเดียว · มีทนาย = ทนายความ · ไม่มี = ชื่อที่ระบุไว้หรือคู่ความผู้ยื่นคนแรก
+ */
+function composerBlocks(c, noun, self = null) {
+  const cn = c.counsel, by = hasCounselTypist(c), name = by ? counselName(cn) : shortName(typistPartyName(c, '', self));
+  const who = by ? counselOffice(cn) : [self, ...filers(c)].find((x) => x && name && shortName(partyName(x)) === name) || {};
+  const a = who.address || {}, v = (s) => String(s ?? '').trim();
+  const road = [v(a.building), v(a.road)].filter(Boolean).join(' ');
+  const row = (cells, o) => ({ t: 'formrow', cells, ...o });
+  return [
+    row([{ label: `${noun}ฉบับนี้ข้าพเจ้า`, value: name, w: 0, left: true }], { indent: ITEM_INDENT }),
+    row([...(by ? [{ label: 'ทนายความใบอนุญาตที่', value: v(cn.license), w: 67 }] : []), { label: 'อยู่บ้านเลขที่', value: v(a.no), w: by ? 39 : 60 }, { label: 'หมู่ที่', value: v(a.moo), w: by ? 19 : 30 }, { label: 'ถนน', value: road, w: 0 }]),
+    row([{ label: 'ตรอก/ซอย', value: v(a.soi), w: 78 }, { label: 'ตำบล/แขวง', value: v(a.sub), w: 0 }]),
+    row([{ label: 'อำเภอ/เขต', value: v(a.district), w: 59 }, { label: 'จังหวัด', value: v(a.province), w: 60 }, { label: 'รหัสไปรษณีย์', value: v(a.zip), w: 0 }]),
+    row([{ label: 'โทรศัพท์', value: v(who.phone), w: 84 }, { label: 'โทรสาร', value: v(who.fax), w: 0 }]),
+    row([{ label: 'ไปรษณีย์อิเล็กทรอนิกส์', value: v(who.email), after: 'เป็นผู้เรียงและเขียนหรือพิมพ์', w: 0 }]),
+    sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: name ? `(${name})` : '' }]),
+  ].map((b) => ({ ...b, grp: 'sign' }));
 }
 
 /** คำฟ้อง (แก้ไขเพิ่มเติม) ครั้งที่ … พร้อมคำขอท้ายคำฟ้องและเอกสารแนบท้าย — วันที่ตามคำร้องขอแก้ไขของครั้งนั้น */
@@ -703,14 +745,17 @@ function motionSigLinesByRole(c, m) {
  * แบบ ๗: เนื้อหา ปิดท้าย ลงชื่อ และผู้เรียง อยู่บนเส้นจุดทุกบรรทัด (rl) เติมเส้นจนเต็มหน้า · ท้ายหน้าแรก = เส้นคั่น หมายเหตุ และช่องลงชื่อ “…… ผู้ร้อง / ผู้แถลง / ผู้ขอ”
  * (foot + first) · เลขหน้า -๒- ตั้งแต่หน้าสอง — วาดโดย js/paginate.js (PDF) และ shared/render-docx.js (Word)
  */
-function ruledDoc(doc, kind, head, body, sign) {
+function ruledDoc(doc, kind, head, body, sign, o = {}) {
   const rows = [...body, ...sign].map((b) => (b.t === 'p' && b.align === 'right' ? { ...b, align: 'center' } : b.t === 'p' && b.grp === 'sign' ? { ...b, align: undefined, fit: true } : b));
-  const foot = [
+  const foot = o.noFoot ? [] : [ // noFoot = แบบ ๔ ๓๒ ๓๔ ๓๖ ๓๘: ไม่มีหมายเหตุและช่องลงชื่อท้ายหน้าแรก
     { t: 'rule', tight: true },
     p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    kind === 'คำบอกกล่าว' ? { t: 'kindsig', all: [KIND_SIGNER[kind]], on: KIND_SIGNER[kind] } : { t: 'kindsig', all: MOTION_KINDS.map((k) => KIND_SIGNER[k]), on: KIND_SIGNER[kind] },
+    o.signer ? { t: 'kindsig', all: [o.signer], on: o.signer } : kind === 'คำบอกกล่าว' ? { t: 'kindsig', all: [KIND_SIGNER[kind]], on: KIND_SIGNER[kind] } : { t: 'kindsig', all: MOTION_KINDS.map((k) => KIND_SIGNER[k]), on: KIND_SIGNER[kind] },
+    ...(o.note ? [p([t(o.note)], { indent: 0, footNote: true })] : []),
   ].map((b) => ({ ...b, foot: true, first: true }));
-  return { ...doc, ruled: true, blocks: [...head, ...rows.map((b) => ({ ...b, rl: true })), ...foot] };
+  // คำฟ้อง คำให้การ อุทธรณ์ ฎีกา: เลขคดี ศาล วันที่ ความ พิมพ์บนเส้นจุดความยาวคงที่ตามแบบพิมพ์ (dh)
+  const top18 = o.noFoot || o.signer ? head.map((b) => (b.t === 'top' || b.t === 'court' ? { ...b, dh: true } : b)) : head;
+  return { ...doc, ruled: true, blocks: [...top18, ...rows.map((b) => ({ ...b, rl: true })), ...foot] };
 }
 /** ยังไม่พิมพ์ข้อความ: บรรทัดว่างบนเส้นจุดให้เขียนด้วยมือ */
 const blankRuled = () => [p([itemLabel(1)], { indent: 1.5 }), ...Array.from({ length: 18 }, () => p([t('\u00a0')]))];
@@ -1361,15 +1406,23 @@ function witnessSummonsDoc(c, data, g) {
     { ...sigBlock([{ label: 'ผู้พิพากษา', name: '' }], true), bare: true },
     row([{ label: 'ศาล', value: court, w: textEm(court) > 7 ? 110 : 53.7 }, { label: '(พลิก)', w: 0, plain: true, right: true }]),
     row([{ label: 'โทรศัพท์', value: phone, w: 53.7 }, { label: '', w: 0, plain: true }]),
-    row([{ label: '', value: '', w: 0 }]), // เส้นจุดเต็มบรรทัดคั่นใบรับ
+    ...(crim ? [{ t: 'rule' }] : [row([{ label: '', value: '', w: 0 }])]), // คั่นใบรับ: อาญา = เส้นทึบ · แพ่ง = เส้นจุดเต็มบรรทัด
     { t: 'center', text: `ใบรับ${recv}พยานเอกสารหรือพยานวัตถุ`, u: true },
-    row([{ label: 'วันที่', value: '', w: 16 }, { label: 'เดือน', value: '', w: 36 }, { label: 'พ.ศ. ๒๕', value: '', w: 21.7 }, { label: 'ข้าพเจ้า', value: recvName, w: 0 }], { indent: 2.1 }),
-    row([{ label: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของศาล`, value: court, w: 0, after: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง' }]),
-    row([{ label: '', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
-    row([{ label: '', value: '', w: 47 }, { label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, after: 'โจทก์' }]),
-    row([{ label: '', value: allD, w: 69, after: 'จำเลย' }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 24.8 }, { label: 'เดือน', value: hp.m, w: 39.4 }, { ...year, w: 0, after: 'ไว้แล้ว' }]),
+    ...(crim ? [ // ใบรับหมายคดีอาญา (ตามรูปที่ผู้ใช้กำหนด): วันที่ชิดขวา · ข้าพเจ้าขึ้นบรรทัดใหม่ · ปี พ.ศ. เต็มบนเส้น · มีคำว่า ลงชื่อ
+      row([{ label: '', w: 0, plain: true }, { label: 'วันที่', value: '', w: 30 }, { label: 'เดือน', value: '', w: 45 }, { label: 'พ.ศ.', value: '', w: 32 }]),
+      row([{ label: 'ข้าพเจ้า', value: recvName, w: 0, left: true, after: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของ` }]),
+      row([{ label: 'ศาล', value: court, w: 62 }, { label: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
+      row([{ label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, left: true, after: 'โจทก์' }]),
+      row([{ label: '', value: allD, w: 72, left: true, after: 'จำเลย' }, { label: 'ก่อนวันที่', value: hp.d, w: 27 }, { label: 'เดือน', value: hp.m, w: 33 }, { label: 'พ.ศ.', value: hp.y, w: 0, after: 'ไว้แล้ว' }]),
+    ] : [
+      row([{ label: 'วันที่', value: '', w: 16 }, { label: 'เดือน', value: '', w: 36 }, { label: 'พ.ศ. ๒๕', value: '', w: 21.7 }, { label: 'ข้าพเจ้า', value: recvName, w: 0 }], { indent: 2.1 }),
+      row([{ label: `ได้รับ${recv}พยานเอกสารหรือพยานวัตถุของศาล`, value: court, w: 0, after: 'ซึ่งได้กำหนดให้ข้าพเจ้าส่ง' }]),
+      row([{ label: '', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }]),
+      row([...(textEm(pName) > 9 ? [] : [{ label: '', value: '', w: 47 }]), { label: 'ไปประกอบการพิจารณา ในคดีระหว่าง', value: pName, w: 0, after: 'โจทก์' }]), // ชื่อยาว: ใช้ทั้งบรรทัด ไม่ย่อจนตกสองบรรทัด
+      row([{ label: '', value: allD, w: 69, after: 'จำเลย' }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 24.8 }, { label: 'เดือน', value: hp.m, w: 39.4 }, { ...year, w: 0, after: 'ไว้แล้ว' }]),
+    ]),
     ...writMarks(w0, 'sig'),
-    { ...sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true), bare: true },
+    { ...sigBlock([{ label: `ผู้รับ${mark}`, name: '' }, { label: `ผู้ส่ง${mark}`, name: '' }], true), ...(crim ? {} : { bare: true }) },
     ...back,
   ] };
 }
@@ -1404,30 +1457,24 @@ function freezeDoc(c, f, id) {
   };
 }
 
-/** คำให้การจำเลย (แบบ ๑๑) */
+/** คำให้การจำเลย (แบบ ๑๑) — ข้อความบนเส้นจุดเต็มหน้า หมายเหตุ/ลงชื่อท้ายหน้าแรก เลขหน้าตั้งแต่หน้าสอง (โครงเดียวกับแบบ ๗) */
 function answerDoc(c, idx) {
   const df = defendants(c);
   const d = df.find((x) => x.id === c.answer?.defendantId) || df[0];
   if (!d) return null;
   const items = textToItems(c.answer?.text);
-  const blocks = [
+  const role = df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย';
+  const head = [
     top(c, '๑๑', 'คำให้การจำเลย', { courtUse: true }),
     courtBlock(c, undefined, ownDate(c, 'answer')),
     betweenBlock(c),
-    p([t('ข้าพเจ้า '), ...personRuns(d, df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย')], { indent: 1.5, justify: true }),
+    ...personRows(d, role, { answer: true, indent: ITEM_INDENT }),
     p([t(ft('answer.intro'))], { indent: 0 }),
   ];
-  if (items.length) {
-    items.forEach((it, i) => blocks.push(...itemParas(i + 1, it, c, idx)));
-  } else blocks.push(p([itemLabel(1), t(' '), dots(60)], { indent: 1.5 }), { t: 'lines', n: 6 });
-  blocks.push(
-    p([t(ft('motion.closing.2'))], { align: 'right' }),
-    { t: 'rule' },
-    p([{ text: 'หมายเหตุ', b: true, u: true }, t('   ' + ft('note.waiting'))], { indent: 0 }),
-    { ...sigBlock([{ label: df.length > 1 || cleanRoleNo(d.roleNo) ? partyLabel(c, d) : 'จำเลย', name: `(${partyName(d)})` }]), grp: 'sign' },
-    ...authorLine(c, 'คำให้การ', d, c.answer),
-  );
-  return { id: 'answer', title: 'คำให้การจำเลย', blocks };
+  return ruledDoc({ id: 'answer', title: 'คำให้การจำเลย' }, 'คำให้การ', head,
+    [...(items.length ? items.flatMap((it, i) => itemParas(i + 1, it, c, idx)) : blankRuled()), p([t(ft('motion.closing.2'))], { align: 'right' })],
+    [{ ...sigBlock([{ label: role, name: `(${partyName(d)})` }]), grp: 'sign' }, ...authorLine(c, 'คำให้การ', d, c.answer)],
+    { signer: role, note: ft('answer.note') });
 }
 
 /** สัญญาประนีประนอมยอมความ (แบบ ๒๙) */
@@ -1472,69 +1519,97 @@ function ftRuns(key, vars) {
 
 /** สิ่งที่อุทธรณ์คัดค้านได้ (ตัวเลือกในหน้ากรอก — พิมพ์เองได้) */
 export const APPEAL_AGAINST = ['คำพิพากษา', 'คำสั่ง', 'คำพิพากษาตามสัญญาประนีประนอมยอมความ'];
-/** ผู้อุทธรณ์: คู่ความฝั่งที่เปิดอยู่ (เลือกบางคนด้วย appeal.partyIds — ไม่เลือก/เลือกไม่ตรง = ทุกคน) */
-export function appellants(c) {
-  const all = filers(c), ids = Array.isArray(c.appeal?.partyIds) ? c.appeal.partyIds : [];
+/** อุทธรณ์ คำแก้อุทธรณ์ ฎีกา คำแก้ฎีกา: เลขแบบ [ตัวฟ้อง, ท้าย] · ป้ายลงชื่อ · reply = เอกสารของอีกฝ่ายที่แก้ (ข้อมูลอยู่ที่ c[key]) */
+export const APPEAL_FORMS = {
+  appeal: { no: ['๓๒', '๓๓'], noun: 'อุทธรณ์', signer: 'ผู้อุทธรณ์' },
+  appealReply: { no: ['๓๔', '๓๕'], noun: 'คำแก้อุทธรณ์', signer: 'ผู้แก้อุทธรณ์', reply: 'อุทธรณ์' },
+  supreme: { no: ['๓๖', '๓๗'], noun: 'ฎีกา', signer: 'ผู้ฎีกา' },
+  supremeReply: { no: ['๓๘', '๓๙'], noun: 'คำแก้ฎีกา', signer: 'ผู้แก้ฎีกา', reply: 'ฎีกา' }, // แบบพิมพ์ ๓๙ พิมพ์ “ผู้ฎีกา” แต่ผู้ลงชื่อคือผู้แก้ฎีกา
+};
+/** ผู้อุทธรณ์/ผู้แก้/ผู้ฎีกา: คู่ความฝั่งที่เปิดอยู่ (เลือกบางคนด้วย partyIds — ไม่เลือก/เลือกไม่ตรง = ทุกคน) */
+export function appellants(c, key = 'appeal') {
+  const all = filers(c), ids = Array.isArray(c[key]?.partyIds) ? c[key].partyIds : [];
   const sel = all.filter((x) => ids.includes(x.id));
   return sel.length ? sel : all;
 }
+/** ชื่ออีกฝ่ายที่ยื่นอุทธรณ์/ฎีกา (ใช้ในคำแก้) — ไม่ได้พิมพ์เอง = คู่ความอีกฝั่งของสำนวน */
+export function appealOpponent(c, key) {
+  const own = String(c[key]?.of || '').trim();
+  if (own) return own;
+  const role = filerRole(c) === 'defendant' ? 'plaintiff' : 'defendant', name = groupName(c, role);
+  return name ? `${name} ${roleWord(c, role) || ''}`.trim() : '';
+}
+/** วันที่ (ISO) → ช่อง “วันที่ … เดือน … พ.ศ. ๒๕…” ของแบบพิมพ์ */
+function dateCells(iso, lead, w, last = {}) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''), [pre, yr] = splitYear25(m ? String(+m[1] + 543) : '');
+  return [{ label: lead, value: m ? String(+m[3]) : '', w: w[0] }, { label: 'เดือน', value: m ? THAI_MONTHS[+m[2] - 1] : '', w: w[1] }, { label: `พ.ศ. ${pre}`, value: yr, w: w[2], join: !!pre, ...last }];
+}
+/** ประโยคนำตามแบบพิมพ์แต่ละแบบ */
+function appealIntro(c, key, a) {
+  const F = APPEAL_FORMS[key], NEXT = 'มีข้อความตามที่จะกล่าวต่อไปนี้';
+  const row = (cells, o) => ({ t: 'formrow', cells, ...o }), line = (s) => p([t(s)], { indent: 0 });
+  if (F.reply) {
+    const of = appealOpponent(c, key), after = `แล้ว ขอทำ${F.noun}`;
+    const one = fitRow([{ label: `ได้รับสำเนา${F.reply}ของ`, value: of, after, w: 0 }]);
+    return one ? [one, line(`ยื่นต่อศาล ${NEXT}`)] : [p([t(`ได้รับสำเนา${F.reply}ของ `), val(of), t(` ${after}ยื่นต่อศาล ${NEXT}`)], { indent: 0, justify: true })];
+  }
+  const what = String(a.against || '').trim() || 'คำพิพากษา', W = [23, 36, 26];
+  if (key === 'supreme') {
+    const court = String(a.toCourt || '').trim() || 'ศาลอุทธรณ์', lead = 'ขอยื่นฎีกาคัดค้าน';
+    const one = fitRow([{ label: lead, value: what, after: court, w: 0 }, ...dateCells(a.decisionDate, 'ลงวันที่', W)]);
+    return [...(one ? [one] : [p([t(`${lead} `), val(what), t(court.startsWith('ศาล') ? ` ${court}` : ` ของ ${court}`)], { indent: 0, tailFill: true }), row([...dateCells(a.decisionDate, 'ลงวันที่', [35, 70, 0])])]),
+      row([{ label: 'ที่ได้อ่าน', value: String(a.readNote || '').trim(), w: 0 }, ...dateCells(a.readDate, 'เมื่อวันที่', [27, 40, 28])]), line(NEXT)];
+  }
+  const court = courtShort(c.court), full = what.includes('ศาล') ? what : `${what}ของศาล${court || 'ชั้นต้น'}`, lead = 'ขอยื่นอุทธรณ์คัดค้าน', to = String(a.toCourt || '').trim();
+  const one = fitRow([{ label: lead, value: full, w: 0 }, ...dateCells(a.decisionDate, 'ลงวันที่', W)]);
+  return [...(one ? [one] : [p([t(`${lead} `), val(full)], { indent: 0, tailFill: true }), row(dateCells(a.decisionDate, 'ลงวันที่', [35, 70, 0]))]),
+    ...(to ? [row(dateCells(a.readDate, 'ที่ได้อ่านเมื่อวันที่', [55, 65, 0])), p([t('ต่อ'), val(to), t(` ${NEXT}`)], { indent: 0 })]
+      : [row(dateCells(a.readDate, 'ที่ได้อ่านเมื่อวันที่', [47, 48, 0], { after: 'มีข้อความตาม' })), line('ที่จะกล่าวต่อไปนี้')])];
+}
 /**
- * อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓) — สองฉบับคู่กันเหมือนคำฟ้อง/คำขอท้ายคำฟ้อง (id 'appeal' และ 'appeal-tail' → ชนิดเดียวกัน 'appeal')
- * แบบ ๓๒: หัวเหมือนคำฟ้อง (ศาล วันที่ ความ ระหว่าง ข้อหา ทุนทรัพย์) → “ข้าพเจ้า <ผู้อุทธรณ์> ผู้อุทธรณ์” → ประโยคนำ (appeal.intro) → ข้อ ๑ ๒ …
- * แบบ ๓๓: สำเนาอุทธรณ์ {n} ฉบับ → ลงชื่อผู้อุทธรณ์ → ผู้เรียงและเขียนหรือพิมพ์ ช่องเดียว (ทนายความ: ใบอนุญาต ที่อยู่ โทรศัพท์ โทรสาร อีเมล · ไม่มีทนาย = c.author หรือผู้อุทธรณ์คนแรก)
+ * อุทธรณ์ (๓๒+๓๓) · คำแก้อุทธรณ์ (๓๔+๓๕) · ฎีกา (๓๖+๓๗) · คำแก้ฎีกา (๓๘+๓๙) — สองฉบับคู่กัน (id '<key>' และ '<key>-tail' → ชนิดเดียวกัน)
+ * ตัวฟ้อง: หัวแบบ (อุทธรณ์/ฎีกามีข้อหาและทุนทรัพย์ คำแก้ไม่มี) → “ข้าพเจ้า …” → ประโยคนำ → ข้อความบนเส้นจุดเต็มหน้า เลขหน้าตั้งแต่หน้าสอง
+ * ท้าย: ไม่มีเลขคดี · จำนวนสำเนา → ลงชื่อ → ผู้เรียงและเขียนหรือพิมพ์ช่องเดียว (composerBlocks)
  */
-function appealDocs(c, idx) {
-  const a = c.appeal || {};
-  const list = appellants(c);
+function appealDocs(c, idx, key = 'appeal') {
+  const F = APPEAL_FORMS[key], a = c[key] || {};
+  const list = appellants(c, key);
   if (!list.length) return [];
   const all = filers(c), word = filerWord(c);
-  const civil = c.type === 'civil';
   const label = (x) => (all.length > 1 || cleanRoleNo(x.roleNo) ? partyLabel(c, x) : word);
-  const nameRuns = [];
-  list.forEach((x, i) => { if (i) nameRuns.push(t(i === list.length - 1 ? ' และ' : ','), t(' ')); nameRuns.push(val(partyName(x)), t(' ' + label(x))); });
-  const court = courtShort(c.court);
+  const names = list.map((x, i) => `${i ? (i === list.length - 1 ? ' และ ' : ', ') : ''}${partyName(x)} ${label(x)}`).join('') + ` ${F.signer}`;
   const items = textToItems(a.text);
-  const blocks = [
-    top(c, '๓๒', 'อุทธรณ์'),
-    courtBlock(c, undefined, ownDate(c, 'appeal')),
+  // อุทธรณ์: แอดมินแก้ประโยคนำเอง (หน้าแก้ข้อความ) → ใช้ประโยคนั้นต่อท้ายชื่อเป็นย่อหน้าเดียวตามเดิม
+  const custom = key === 'appeal' && ft('appeal.intro') !== defaultFormText('appeal.intro');
+  const who = list.some((x) => partyName(x)) ? names : '';
+  const short = textEm('ข้าพเจ้า ' + who) * LAYOUT_DEFAULTS['font.size'] * 0.3528 < 167 - ITEM_INDENT * 10 - 4;
+  const court = courtShort(c.court);
+  const head = [
+    top(c, F.no[0], F.noun),
+    courtBlock(c, undefined, ownDate(c, key)),
     betweenBlock(c),
-    ...chargeAmountBlocks(c, idx, a),
-    // “ข้าพเจ้า <ผู้อุทธรณ์ทุกคน> ผู้อุทธรณ์ ขอยื่นอุทธรณ์คัดค้าน…” ต่อเนื่องเป็นย่อหน้าเดียว (ไม่ขึ้นย่อหน้าใหม่ที่ประโยคนำ)
-    p([t('ข้าพเจ้า '), ...nameRuns, t(' ผู้อุทธรณ์ '), ...ftRuns('appeal.intro', {
-      what: (a.against || '').trim() || 'คำพิพากษา',
-      court: court ? `ศาล${court}` : 'ศาลชั้นต้น',
-      date: isoToThaiLong(a.decisionDate),
-      read: isoToThaiLong(a.readDate),
-      to: (a.toCourt || '').trim() ? [t(' ต่อ'), val(String(a.toCourt).trim())] : [],
-    })], { indent: 1.5, justify: true }),
+    ...(F.reply ? [] : chargeAmountBlocks(c, idx, a)),
+    ...(custom ? [p([t('ข้าพเจ้า '), val(names), t(' '), ...ftRuns('appeal.intro', {
+      what: String(a.against || '').trim() || 'คำพิพากษา', court: court ? `ศาล${court}` : 'ศาลชั้นต้น', date: isoToThaiLong(a.decisionDate), read: isoToThaiLong(a.readDate),
+      to: String(a.toCourt || '').trim() ? [t(' ต่อ'), val(String(a.toCourt).trim())] : [],
+    })], { indent: ITEM_INDENT, justify: true })]
+      // แบบพิมพ์มีสองบรรทัดสำหรับชื่อ: ชื่อสั้น = บรรทัดที่สองเป็นเส้นจุดเปล่า
+      : [p([t('ข้าพเจ้า '), ...(who ? [val(who)] : [])], { indent: ITEM_INDENT, justify: true, tailFill: true }), ...(short ? [dotLine()] : []), ...appealIntro(c, key, a)]),
   ];
-  if (items.length) items.forEach((it, i) => blocks.push(...itemParas(i + 1, it, c, idx)));
-  else blocks.push(p([itemLabel(1), t(' '), dots(60)], { indent: 1.5 }), { t: 'lines', n: 12 });
-  blocks.push(p([t(ft('motion.closing.2'))], { align: 'right', gap: true }));
-  const main = { id: 'appeal', title: civil ? 'อุทธรณ์ (แพ่ง)' : 'อุทธรณ์ (อาญา)', blocks };
-
-  // ---- ท้ายอุทธรณ์ (แบบ ๓๓) ----
-  const cn = c.counsel || {};
-  const hasCounsel = !!(cn.enabled && (cn.first || cn.last));
-  // ผู้เรียงและผู้เขียนหรือพิมพ์เป็นคนเดียวกัน → รวมเป็นช่องเดียว “ผู้เรียงและเขียนหรือพิมพ์” (เหมือนท้ายคำฟ้อง/คำร้อง) ไม่แยกช่องผู้พิมพ์
-  const composer = hasCounsel ? counselName(cn) : (String(c.author || '').trim() || partyName(list[0]));
-  const tail = [
-    top(c, '๓๓', 'ท้ายอุทธรณ์', { showRed: false, noEmblem: true }),
-    p(ftRuns('appeal.copies', { n: String(a.copies || '').trim() }), { indent: 1.5, justify: true, gap: true }),
-    sigBlock(list.map((x) => ({ label: 'ผู้อุทธรณ์', name: `(${partyName(x)})` }))),
-    p([t('อุทธรณ์ฉบับนี้ข้าพเจ้า '), val(composer),
-      ...(hasCounsel ? (() => { const off = counselOffice(cn); return [t(' ทนายความใบอนุญาตที่ '), cn.license ? val(cn.license) : dots(10), ...(fields(addrPairs(off.address)).length ? [t(' '), ...fields(addrPairs(off.address))] : []),
-        ...(off.phone ? [t(' โทรศัพท์ '), val(off.phone)] : []), ...(off.fax ? [t(' โทรสาร '), val(off.fax)] : []), ...(off.email ? [t(' ไปรษณีย์อิเล็กทรอนิกส์ '), val(off.email)] : [])]; })() : []),
-      t(' เป็นผู้เรียงและเขียนหรือพิมพ์')], { indent: 0, justify: true, keep: true }),
-    sigBlock([{ label: 'ผู้เรียงและเขียนหรือพิมพ์', name: `(${composer})` }]),
-  ];
-  const tailDoc = { id: 'appeal-tail', title: 'ท้ายอุทธรณ์', blocks: tail };
-  // สำเนาอุทธรณ์ตามจำนวนในท้ายอุทธรณ์ (“ยื่นสำเนามาด้วย n ฉบับ”): ชุดที่ 2 ขึ้นไปพิมพ์ “สำเนาถูกต้อง” มุมซ้ายบนของหน้าแรกทั้งอุทธรณ์และท้ายอุทธรณ์ (ไม่เกิน 10 ชุด)
+  const main = ruledDoc({ id: key, title: `${F.noun} (${c.type === 'civil' ? 'แพ่ง' : 'อาญา'})` }, '', head,
+    [...(items.length ? items.flatMap((it, i) => itemParas(i + 1, it, c, idx)) : blankRuled()), p([t(ft('motion.closing.2'))], { align: 'right' })], [], { noFoot: true });
+  const tailDoc = { id: `${key}-tail`, title: `ท้าย${F.noun}`, blocks: [
+    top(c, F.no[1], `ท้าย${F.noun}`, { showRed: false, noEmblem: true, noCase: true }),
+    p(ftRuns(`${key}.copies`, { n: String(a.copies || '').trim() }), { indent: 1.5, justify: true, gap: true }),
+    { ...sigBlock(list.map((x) => ({ label: F.signer, name: `(${partyName(x)})` }))), grp: 'sign' },
+    ...composerBlocks(c, F.noun, list[0]),
+  ] };
+  // สำเนาตามจำนวนในแบบท้าย (“ยื่นสำเนามาด้วย n ฉบับ”): ชุดที่ 2 ขึ้นไปพิมพ์ “สำเนาถูกต้อง” มุมซ้ายบนของหน้าแรกทั้งสองฉบับ (ไม่เกิน 10 ชุด)
   const n = Math.min(10, Math.max(0, Math.floor(toNum(a.copies) || 0)));
   const out = [main, tailDoc];
   for (let k = 1; k <= n; k++) {
     const mark = (d) => ({ ...d, blocks: d.blocks.map((b, i) => (i === 0 && b.t === 'top' ? { ...b, copyMark: 'สำเนาถูกต้อง' } : b)) });
-    out.push({ ...mark(main), id: `appeal-copy${k}`, title: `${main.title} — สำเนาชุดที่ ${k + 1}` }, { ...mark(tailDoc), id: `appeal-tail-copy${k}`, title: `ท้ายอุทธรณ์ — สำเนาชุดที่ ${k + 1}` });
+    out.push({ ...mark(main), id: `${key}-copy${k}`, title: `${main.title} — สำเนาชุดที่ ${k + 1}` }, { ...mark(tailDoc), id: `${key}-tail-copy${k}`, title: `${tailDoc.title} — สำเนาชุดที่ ${k + 1}` });
   }
   return out;
 }
@@ -1634,6 +1709,9 @@ export const DOC_TYPES = [
   { key: 'answer', label: 'คำให้การจำเลย (แบบ ๑๑)' },
   { key: 'settlement', label: 'สัญญาประนีประนอมยอมความ (แบบ ๒๙)' },
   { key: 'appeal', label: 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)' },
+  { key: 'appealReply', label: 'คำแก้อุทธรณ์ + ท้ายคำแก้อุทธรณ์ (แบบ ๓๔ · ๓๕)' },
+  { key: 'supreme', label: 'ฎีกา + ท้ายฎีกา (แบบ ๓๖ · ๓๗)' },
+  { key: 'supremeReply', label: 'คำแก้ฎีกา + ท้ายคำแก้ฎีกา (แบบ ๓๘ · ๓๙)' },
 ];
 
 
@@ -1674,17 +1752,18 @@ export const isPostFilingDoc =(d) => /^(witnessSummons-|motion-|complaintAmend-)
  * ชั้น 'pre' / 'trial' ใช้จัดกลุ่มในเมนูและหน้าออกเอกสาร ไม่สลับลำดับมาตรฐานในชุดอีกต่อไป (คดีที่ฟ้องแล้วก็ใช้ลำดับเดียวกัน)
  */
 export const DOC_ORDER = ['complaint', 'prayer', 'attachment', 'witness', 'witnessExtra', 'summons', 'freeze', 'service',
-  'attorney', 'proxy', 'mandate', 'witnessRequest', 'witnessSummons', 'motions', 'complaintAmend', 'answer', 'settlement', 'appeal'];
+  'attorney', 'proxy', 'mandate', 'witnessRequest', 'witnessSummons', 'motions', 'complaintAmend', 'answer', 'settlement', 'appeal', 'appealReply', 'supreme', 'supremeReply'];
 export const DOC_STAGE = {
   complaint: 'pre', prayer: 'pre', attachment: 'pre', service: 'pre', witness: 'pre', summons: 'pre', freeze: 'pre', attorney: 'pre', proxy: 'pre', mandate: 'pre',
-  motions: 'trial', complaintAmend: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial',
+  motions: 'trial', complaintAmend: 'trial', witnessExtra: 'trial', witnessRequest: 'trial', witnessSummons: 'trial', answer: 'trial', settlement: 'trial', appeal: 'trial', appealReply: 'trial', supreme: 'trial', supremeReply: 'trial',
 };
 /** id เอกสาร (หรือ object เอกสาร) → คีย์ชนิดเอกสาร : 'motion-x' → 'motions' · 'witnessSummons-p-…' → 'witnessSummons' · 'summons-<id>' → 'summons' · 'appeal-tail' → 'appeal' */
 export function docKey(idOrDoc) {
   const id = String((idOrDoc && idOrDoc.id) ?? idOrDoc ?? '');
   if (id.startsWith('motion-')) return 'motions';
   if (id.startsWith('complaintAmend-')) return 'complaintAmend';
-  if (id.startsWith('appeal-')) return 'appeal';
+  const ap = /^(appeal|appealReply|supreme|supremeReply)-/.exec(id);
+  if (ap) return ap[1];
   if (id.startsWith('witnessSummons-')) return 'witnessSummons';
   if (id.startsWith('summons-')) return 'summons';
   if (id.startsWith('freeze-')) return 'freeze';
@@ -1821,7 +1900,7 @@ export function buildDocuments(c, data, only) {
   if (want('mandate')) docs.push(mandateDoc(c));
   if (want('answer')) { const a = answerDoc(c, idx); if (a) docs.push(a); }
   if (want('settlement')) docs.push(settlementDoc(c, idx));
-  if (want('appeal')) docs.push(...appealDocs(c, idx));
+  for (const k of Object.keys(APPEAL_FORMS)) if (want(k)) docs.push(...appealDocs(c, idx, k));
   // เรียงตามลำดับมาตรฐาน DOC_ORDER (คงลำดับเดิมของเอกสารชนิดเดียวกัน เช่น คำร้องหลายฉบับ/หมายเรียกหลายฉบับ) ;
   // ผู้ใช้จัดลำดับเองได้เป็นชุดเอกสาร (c.docOrder = รายการคีย์ชนิดเอกสาร) → ใช้ลำดับนั้นทั้งชุด
   const order = customDocOrder(c) || DOC_ORDER;

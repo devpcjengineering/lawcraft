@@ -19,6 +19,11 @@ export function newParty(role = 'plaintiff') {
 /** ข้อมูลอุทธรณ์เริ่มต้น: partyIds = ผู้อุทธรณ์ที่เลือก (ว่าง = คู่ความฝั่งที่เปิดอยู่ทุกคน) · against = สิ่งที่คัดค้าน · decisionDate/readDate = ISO · toCourt = ศาลที่ยื่นต่อ (ว่างได้)
  *  ผู้เรียงและเขียนหรือพิมพ์ท้ายอุทธรณ์ = ทนายความ หรือ c.author (ช่องเดียว คนเดียวกัน — ไม่มีช่องผู้พิมพ์แยก) */
 export const newAppeal = () => ({ partyIds: [], against: 'คำพิพากษา', decisionDate: '', readDate: '', toCourt: '', text: '', copies: '', templateId: '', chargeText: '', amount: { baht: '', satang: '' } });
+/** เอกสารชั้นอุทธรณ์/ฎีกาทุกแบบเก็บข้อมูลรูปเดียวกันที่ c[key] — คำแก้: of = ชื่ออีกฝ่ายที่ยื่น · ฎีกา: toCourt = ศาลอุทธรณ์ที่พิพากษา, readNote = ช่อง “ที่ได้อ่าน …” */
+export const APPEAL_KEYS = ['appeal', 'appealReply', 'supreme', 'supremeReply'];
+const newAppeals = () => ({ appeal: newAppeal(), appealReply: { ...newAppeal(), of: '' }, supreme: { ...newAppeal(), readNote: '' }, supremeReply: { ...newAppeal(), of: '' } });
+/** คดีเดิมที่ยังไม่มีช่องเหล่านี้ → เติมค่าเริ่มต้น */
+export const fillAppeals = (c) => Object.fromEntries(Object.entries(newAppeals()).map(([k, base]) => [k, { ...base, ...c?.[k] }]));
 
 /** หมายอายัดชั่วคราว (ถึงธนาคาร) หนึ่งฉบับ — ชื่อบัญชี/จำนวนเงินเติมจากจำเลยคนแรกและทุนทรัพย์ของคดีให้ก่อน (แก้ได้) */
 export function newFreeze(c = null) {
@@ -70,9 +75,9 @@ export function newCase(type = 'criminal') {
     freezes: [],                                  // หมายอายัดชั่วคราว (ถึงธนาคาร) คดีแพ่ง: [newFreeze()] — ฉบับละบัญชี
     answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, // คำให้การจำเลย (แบบ ๑๑) — typistRole ว่าง = อัตโนมัติ (มีทนาย=ทนายความ)
     settlement: { templateId: '', subject: '', clauses: [] },            // สัญญาประนีประนอมยอมความ (แบบ ๒๙)
-    appeal: newAppeal(),                                                 // อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓) — ผู้อุทธรณ์ = คู่ความฝั่งที่เปิดอยู่
+    ...newAppeals(),                                                     // คำแก้อุทธรณ์ ฎีกา คำแก้ฎีกา + อุทธรณ์ (แบบ ๓๒) + ท้ายอุทธรณ์ (แบบ ๓๓) — ผู้อุทธรณ์ = คู่ความฝั่งที่เปิดอยู่
     author: '',                                                          // ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายเอกสารเมื่อไม่มีทนายความ (ว่าง = โจทก์/จำเลยคนแรกของฝั่งที่ยื่น)
-    docs: { complaint: true, prayer: true, attachment: true, complaintAmend: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, freeze: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
+    docs: { complaint: true, prayer: true, attachment: true, complaintAmend: true, service: true, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: true, freeze: true, attorney: true, proxy: false, mandate: false, motions: true, answer: false, settlement: false, appeal: false, appealReply: false, supreme: false, supremeReply: false },   // attorney: ออกใบแต่งทนายความเมื่อเปิด “มีทนายความ” (counsel.enabled) — ทั้งฝั่งโจทก์และฝั่งจำเลย
     docOrder: [],                                 // ลำดับชนิดเอกสารในชุดที่ผู้ใช้จัดเอง (คีย์ใน DOC_ORDER) — ว่าง = ลำดับมาตรฐานตามชั้น (ดู docs.js docOrderKeys)
     docItemOrder: [],                             // ลำดับฉบับในชุด (id จาก buildDocuments) — ว่าง = ตามชนิดใน docOrder
     options: { thaiDigits: true, autoFill: true, selfWitness: true, duplex: true },   // duplex: เติมแผ่นเปล่าท้ายเอกสารหน้าคี่เมื่อพิมพ์/ออก PDF ทั้งชุด (พิมพ์หน้า-หลังแล้วทุกฉบับเริ่มหน้าใหม่)
@@ -95,11 +100,11 @@ export function slimCase(c) {
   return { ...c, attachments: list.map((a) => { if (!a || typeof a !== 'object') return a; const { pageImages, blobUrl, ...rest } = a; return rest; }) };
 }
 
-export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'witnessRequestDate', 'docDates', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', 'appeal', 'author', 'docs', 'docOrder', 'docItemOrder', 'docPick', 'options', 'vars', 'copies', 'proxy', 'team', 'mandate', 'powers', 'attachments'];
+export const SIDE_KEYS = ['court', 'caseNoBlack', 'caseYearBlack', 'caseNoRed', 'caseYearRed', 'date', 'fileDate', 'motionDate', 'witnessRequestDate', 'docDates', 'receivedDate', 'parties', 'counsel', 'witnesses', 'witnessExtraRound', 'motions', 'answer', ...APPEAL_KEYS, 'author', 'docs', 'docOrder', 'docItemOrder', 'docPick', 'options', 'vars', 'copies', 'proxy', 'team', 'mandate', 'powers', 'attachments'];
 export const SIDE_LABEL = { plaintiff: 'ฝั่งโจทก์', defendant: 'ฝั่งจำเลย' };
 export const sideOf = (c) => (c?.side === 'defendant' ? 'defendant' : 'plaintiff');
 /** ชุดเอกสารเริ่มต้นของฝั่งจำเลย: บัญชีพยานจำเลย · คำร้อง/คำแถลง · หมายเรียกพยาน · คำให้การ (ไม่มีคำฟ้อง/คำขอท้ายฟ้อง/หมายนัดไต่สวน) */
-const DEF_DOCS = { complaint: false, prayer: false, attachment: false, complaintAmend: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, freeze: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false };
+const DEF_DOCS = { complaint: false, prayer: false, attachment: false, complaintAmend: false, service: false, witness: true, witnessExtra: true, witnessRequest: true, witnessSummons: true, summons: false, freeze: false, attorney: true, proxy: false, mandate: false, motions: true, answer: true, settlement: false, appeal: false, appealReply: false, supreme: false, supremeReply: false };
 
 /** ข้อมูลฝั่งจำเลยเริ่มต้น: คัดชื่อโจทก์/จำเลย ศาล เลขคดีดำ จากฝั่งโจทก์มาให้ก่อน (แก้ได้) ; วันที่รับฟ้องว่างไว้ให้กรอก */
 export function defaultDefendantSlots(c) {
@@ -109,7 +114,7 @@ export function defaultDefendantSlots(c) {
     court: c.court || '', caseNoBlack: c.caseNoBlack || '', caseYearBlack: c.caseYearBlack || '', caseNoRed: '', caseYearRed: '',
     date: fresh.date, fileDate: fresh.fileDate, motionDate: fresh.motionDate, witnessRequestDate: fresh.witnessRequestDate, docDates: {}, receivedDate: '',
     parties: copy(c.parties || fresh.parties).map((p) => ({ ...p, id: uid() })),
-    counsel: fresh.counsel, witnesses: [], witnessExtraRound: '', motions: [], answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, appeal: newAppeal(), author: '',
+    counsel: fresh.counsel, witnesses: [], witnessExtraRound: '', motions: [], answer: { defendantId: '', templateId: '', text: '', typistRole: '' }, ...newAppeals(), author: '',
     docs: { ...fresh.docs, ...DEF_DOCS }, docOrder: [], docItemOrder: [], options: { ...fresh.options, ...(c.options || {}), selfWitness: true }, vars: {}, copies: '', proxy: fresh.proxy, team: [], mandate: fresh.mandate, powers: '',
     attachments: [],
   };
@@ -142,7 +147,7 @@ export function switchSide(c, side) {
   c.docDates = { ...(next.docDates || {}) };
   c.docPick = { ...(next.docPick || {}) };
   c.answer = { ...base.answer, ...c.answer };
-  c.appeal = { ...base.appeal, ...c.appeal };
+  Object.assign(c, fillAppeals(c));
   c.proxy = { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } };
   c.mandate = normMandate(c.mandate);
   c.witnesses = c.witnesses || []; c.motions = c.motions || []; c.team = next.team || [];
@@ -618,7 +623,7 @@ export function collectVars(c) {
   c.motions.forEach((m) => add(m.text));
   add(c.powers);
   add(c.answer?.text);
-  add(c.appeal?.text);
+  APPEAL_KEYS.forEach((k) => add(c[k]?.text));
   (c.settlement?.clauses || []).forEach((f) => add(f.text));
   return seen;
 }
@@ -632,6 +637,23 @@ export function appealDue(readDate) {
   d.setUTCMonth(d.getUTCMonth() + 1);
   if (d.getUTCDate() !== day) d.setUTCDate(0); // เดือนถัดไปสั้นกว่า (เช่น 31 ม.ค. → 28/29 ก.พ.) = วันสุดท้ายของเดือน
   return d.toISOString().slice(0, 10);
+}
+
+/** ข้อตรวจของคำแก้อุทธรณ์ ฎีกา คำแก้ฎีกา (เฉพาะฉบับที่เปิดออกในชุด): ข้อความ · ช่องที่ยังไม่กรอก · กำหนดฎีกา */
+function validateAppealOthers(c, add) {
+  for (const [k, n] of [['appealReply', 'คำแก้อุทธรณ์'], ['supreme', 'ฎีกา'], ['supremeReply', 'คำแก้ฎีกา']]) {
+    if (!c.docs?.[k]) continue;
+    const a = c[k] || {};
+    if (!String(a.text || '').trim()) add('warn', `${n}: ยังไม่มีข้อความ`, 'extras');
+    const miss = [...new Set(tokenize(a.text || '').filter((x) => x.v !== undefined && !isReserved(x.v) && !(c.vars?.[x.v] ?? '').trim()).map((x) => x.v))];
+    if (miss.length) add('warn', `${n}: ยังมีช่องที่ยังไม่ได้กรอก ${miss.length} ช่อง: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ' ...' : ''}`, 'extras');
+    if (k === 'supreme') {
+      const due = appealDue(a.readDate);
+      if (!due) add('warn', 'ฎีกา: ยังไม่ระบุวันที่อ่านคำพิพากษาศาลอุทธรณ์ — ใช้นับกำหนดยื่นหนึ่งเดือน', 'extras');
+      else if (due < new Date().toISOString().slice(0, 10)) add('error', `ฎีกา: พ้นกำหนดหนึ่งเดือนนับแต่วันอ่าน (ครบ ${new Date(due + 'T00:00:00').toLocaleDateString('th-TH')}) — ต้องขอขยายระยะเวลาหรือตรวจวันอ่านอีกครั้ง`, 'extras');
+    }
+    if (!filledStr(a.copies)) add('info', `${n}: ยังไม่ระบุจำนวนสำเนาในท้าย${n}`, 'extras');
+  }
 }
 
 /** ข้อตรวจของอุทธรณ์ (เฉพาะเมื่อเปิดออกในชุดเอกสาร): ข้อความ · วันที่ · กำหนดหนึ่งเดือน */
@@ -677,7 +699,7 @@ export function validateCase(c, idx) {
         if (g.kind === 'item' && !wFilled(r.w.holder) && !witnessAddrText(r.w)) add('warn', `${lbl}: ยังไม่ระบุผู้ครอบครอง/ที่อยู่ — หมายเรียกจะเว้นไว้ให้เขียนเติมเอง`, 'witness');
       }
     }
-    validateAppeal(c, add);
+    validateAppeal(c, add); validateAppealOthers(c, add);
     return out;
   }
   if (!c.court) add('error', 'ยังไม่ได้เลือกศาล', 'case');
@@ -720,7 +742,7 @@ export function validateCase(c, idx) {
   }
   if (c.counsel?.enabled && String(c.counsel.idCard || '').trim() && !validCitizenId(c.counsel.idCard)) add('error', 'เลขประจำตัวประชาชนของทนายความไม่ถูกต้อง', 'counsel');
   if (c.docs.attorney && !c.counsel.enabled) add('warn', 'เลือกออกใบแต่งทนายความ แต่ยังไม่ได้กรอกข้อมูลทนายความ', 'counsel');
-  validateAppeal(c, add);
+  validateAppeal(c, add); validateAppealOthers(c, add);
   // พยาน: หมายเรียกที่ระบบสร้างให้ต้องมีชื่อ/ที่อยู่ — เป็นข้อควรตรวจ ไม่ขวางการออกเอกสาร
   const unnamedW = (c.witnesses || []).filter((w) => !wFilled(w.name));
   if (unnamedW.length) add('warn', `มีพยาน ${unnamedW.length} รายการที่ยังไม่ระบุชื่อ/รายการ — ยังไม่อยู่ในบัญชีพยานและไม่มีหมายเรียก`, 'witness');

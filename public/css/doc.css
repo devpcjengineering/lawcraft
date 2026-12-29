@@ -192,6 +192,9 @@
 .page .fc:last-child .fc-fill:last-child { margin-right: 0; }
 .page .fc-fill.l { text-align: left; }
 .page .fc-fill.l .fc-v { padding-left: 1.5mm; }
+.page .fc-fill.j { margin-left: 0; } /* ปีต่อจาก “๒๕” ที่พิมพ์ไว้ ไม่เว้นช่อง */
+.page .fc-fill.j .fc-v { padding-left: 0; }
+.page .court.dh .formrow { margin-bottom: 0; }
 .page .fc-fill .strut { display: inline-block; width: 0; }
 .page .idboxes.sm { flex: none; flex-wrap: nowrap; margin-left: 1.2mm; align-self: center; }
 .page .idboxes.sm .idb { width: var(--idb, 4.2mm); height: 5.4mm; margin: 0; font-size: .95em; border-width: 1px; }
@@ -237,7 +240,7 @@
 .page .sig[data-grp="sign"] .sig-line > span:last-child { max-width: none; white-space: nowrap; }
 /* เส้นลงชื่อยาวเท่ากันทั้งช่องผู้ยื่นและช่องผู้เรียง → ป้าย “ผู้ร้อง …” กับ “ผู้เรียงและเขียนหรือพิมพ์” เริ่มตรงกัน ; ชื่อในวงเล็บอยู่กึ่งกลางใต้เส้น */
 .page .sig[data-grp="sign"] .sig-dots { flex: 0 1 55mm; }
-.page .sig[data-grp="sign"] .sig-name { margin-left: 12mm; width: 55mm; }
+.page .sig[data-grp="sign"] .sig-name { margin-left: 39.5mm; width: max-content; max-width: 160mm; transform: translateX(-50%); } /* กึ่งกลางใต้เส้น 55 มม. ชื่อยาวไม่ตกบรรทัด */
 .page .sig.sig-c { margin-left: auto; margin-right: auto; width: 62%; }
 .page .sig.compact .sig-row { margin-bottom: 1mm; }
 
@@ -302,11 +305,11 @@
 .page.f18 .top-l.t18 { flex-direction: row; gap: 5.5mm; font-size: var(--fs, 18pt); line-height: 1.28; transform: translate(var(--ti-x, 0mm), var(--ti-y, 0mm)); }
 .page.f18 .t18 .circle { width: 4.6mm; height: 4.6mm; box-sizing: border-box; margin: 1.6mm 0 0 1.5mm; }
 .page.f18 .t18-t { white-space: nowrap; }
-.page.f18 .top-cases.c18 { display: block; }
-.page.f18 .c18-r { display: flex; align-items: baseline; }
-.page.f18 .c18-f { flex: 1 1 0; min-width: 0; margin: 0 .3mm; border-bottom: 1px dotted #000; line-height: .86; text-align: center; }
-.page.f18 .c18-f.l { text-align: left; margin-left: 0; }
-.page.f18 .c18-y { flex: 0 0 15mm; margin-left: 2mm; display: flex; align-items: baseline; }
+.page .top-cases.c18 { display: block; }
+.page .c18-r { display: flex; align-items: baseline; }
+.page .c18-f { flex: 1 1 0; min-width: 0; margin: 0 .3mm; border-bottom: 1px dotted #000; line-height: .86; text-align: center; }
+.page .c18-f.l { text-align: left; margin-left: 0; }
+.page .c18-y { flex: 0 0 15mm; margin-left: 2mm; display: flex; align-items: baseline; }
 .page.f18 .p.r18 { padding-right: 7mm; } /* กึ่งกลางใต้ตราครุฑ (กึ่งกลางหน้ากระดาษ) */
 .page.f18 .court { line-height: 1.2; }
 .page.f18 .bt-gap { height: 11mm; }
@@ -328,6 +331,7 @@
 .page.sheet .flow > .rl-dot { left: 0; right: 0; }
 .page.sheet > .pgno { position: absolute; top: calc(var(--pt, 18mm) - 9mm); left: var(--pl, 25mm); right: var(--pr, 18mm); text-align: center; line-height: 1.2; font-size: var(--fs, 18pt); }
 .page.ruled .pgfoot .rule { margin: 2mm 0 1mm; }
+.page.ruled .pgfoot .foot-note { margin-top: 4mm; }
 .page .kindsig { display: flex; justify-content: flex-end; align-items: baseline; gap: 1mm; margin-top: 7mm; }
 .page .ks-dots { flex: 0 0 31%; border-bottom: 1px dotted #000; }
 

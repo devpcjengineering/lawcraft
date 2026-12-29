@@ -25,7 +25,10 @@ assert.match(html, /class="page f18"/); assert.ok(!/ลงชื่อ/.test(htm
 assert.equal((html.match(/\/๒๕</g) || []).length, 2, 'เลขคดีดำและแดงมี /๒๕ ให้เขียน');
 const [crim] = buildDocuments(makeCase(M, { type: 'criminal', form: 'item', level: 'typical' }), data, ['witnessSummons']);
 const ctxt = crim.blocks.map(plain).join('\n');
-assert.ok(crim.f18 && !/ลงชื่อ/.test(docHtml(crim, null)), 'แบบ ๑๗ ใช้โครงเดียวกับแบบ ๑๘');
+assert.ok(crim.f18 && (docHtml(crim, null).match(/ลงชื่อ/g) || []).length === 2, 'แบบ ๑๗: “ลงชื่อ” เฉพาะผู้รับหมายกับผู้ส่งหมายในใบรับ');
+assert.match(ctxt, /^วันที่ เดือน พ\.ศ\.\nข้าพเจ้า .*ได้รับหมายเรียกพยานเอกสารหรือพยานวัตถุของ\nศาล .+ซึ่งได้กำหนดให้ข้าพเจ้าส่ง พยานเอกสาร\/วัตถุตามรายละเอียดท้ายหมายนี้\nไปประกอบการพิจารณา ในคดีระหว่าง .+โจทก์\n.+จำเลย ก่อนวันที่ .+ พ\.ศ\. (?:25|๒๕)\S\S ไว้แล้ว$/m, 'แบบ ๑๗: ใบรับหมายตามรูปที่ผู้ใช้กำหนด');
+{ const lc = makeCase(M, { type: 'civil', form: 'item', level: 'typical' }); Object.assign(lc.parties[0], { kind: 'person', prefix: 'นาย', first: 'สมมติชื่อยาวมากเป็นพิเศษ', last: 'นามสกุลยาวมากเป็นพิเศษตัวอย่างระบบ' });
+  const [ld] = buildDocuments(lc, data, ['witnessSummons']); const r = ld.blocks.find((b) => b.cells?.some((x) => /ในคดีระหว่าง/.test(x.label))); assert.equal(r.cells.length, 1, 'ชื่อโจทก์ยาว: ใช้ทั้งบรรทัด'); }
 assert.deepEqual([crim.blocks[0].formNo, crim.blocks[0].title], ['(๑๗)', 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)']);
 assert.match(ctxt, /^หมายถึง /m); assert.match(ctxt, /^ด้วย โจทก์ โดย .+ทนายความ โจทก์\nอ้าง พยานเอกสาร\/วัตถุ รายละเอียดปรากฏตามท้ายหมายนี้ ซึ่งมีอยู่ที่ท่านเป็นพยาน$/m, 'แบบ ๑๗: อ้าง ขึ้นบรรทัดใหม่');
 assert.ok(!/คำสั่ง/.test(ctxt) && /ใบรับหมายเรียกพยานเอกสารหรือพยานวัตถุ/.test(ctxt) && /ผู้รับหมาย/.test(docHtml(crim, null)), 'แบบ ๑๗ (อาญา) ใช้คำว่า “หมายเรียก” ทั้งฉบับ');

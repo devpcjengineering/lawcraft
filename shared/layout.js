@@ -62,7 +62,7 @@ export const LAYOUT_GROUPS = [
 ];
 
 /** ชื่อหน้า → คีย์สำหรับค่าเฉพาะแบบ (motion-xxxx รวมเป็น motion) */
-export const layoutKeyOf = (docId) => String(docId || '').replace(/^complaintAmend-.*?(?:-(prayer|attachment))?$/, (_, part) => part || 'complaint').replace(/^(motion|summons|freeze|witnessSummons|witnessExtra|appeal)-.*$/, '$1');
+export const layoutKeyOf = (docId) => String(docId || '').replace(/^complaintAmend-.*?(?:-(prayer|attachment))?$/, (_, part) => part || 'complaint').replace(/^(motion|summons|freeze|witnessSummons|witnessExtra|appeal)-.*$/, '$1').replace(/^(appealReply|supreme|supremeReply)(-.*)?$/, 'appeal'); // คำแก้อุทธรณ์/ฎีกา/คำแก้ฎีกา ใช้ค่าจัดหน้าชุดเดียวกับอุทธรณ์
 
 /** สัดส่วนสูง/กว้างของ public/garuda.png (หลังตัดขอบโปร่ง) */
 export const EMBLEM_ASPECT = 1737 / 1587; // สัดส่วนครุฑลายเส้นคม (สูง/กว้าง) หลังตัดพื้นโปร่ง ขยาย 3 เท่า
@@ -180,12 +180,12 @@ export function form18Court(b) {
   return [
     row(7.7, wide ? [{ label: 'ศาล', value: b.court, w: 0, left: true }] : [{ label: 'ศาล', value: b.court || '', w: 50 }, { label: '', w: 0, plain: true }]),
     row(6.1, [{ label: 'วันที่', value: b.day || '', w: 18 }, { label: 'เดือน', value: b.month || '', w: 49.5 }, { label: `พุทธศักราช ${pre}`, value: yr, w: 0, join: !!pre }]),
-    row(6.8, [{ label: `ความ${b.kind || ''}`, w: 0, plain: true }]),
+    b.dh ? row(7.7, [{ label: 'ความ', value: b.kind || '', w: 50 }, { label: '', w: 0, plain: true }]) : row(6.8, [{ label: `ความ${b.kind || ''}`, w: 0, plain: true }]),
   ];
 }
 /** แถวเลขคดีดำ/แดงของแบบ ๑๘ : ป้าย…… /๒๕…… (ช่องปีกว้าง 15 มม.) */
 export function form18Cases(b) {
-  return [['คดีหมายเลขดำที่', b.black, b.yearBlack], ['คดีหมายเลขแดงที่', b.red, b.yearRed]].map(([label, no, year]) => {
+  return [['คดีหมายเลขดำที่', b.black, b.yearBlack], ...(b.showRed === false ? [] : [['คดีหมายเลขแดงที่', b.red, b.yearRed]])].map(([label, no, year]) => {
     const [pre, yr] = splitYear25(year);
     return { label, no: no || '', yearLabel: `/${pre}`, year: yr };
   });

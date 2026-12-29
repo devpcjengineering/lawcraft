@@ -252,7 +252,7 @@ function blockToDocx(b) {
         cell([yearCell(year, plainEmpty)], { w: 21, margins: CASE_CM }),
       ] });
       const caseRows = [];
-      if (!(b.noEmblem && !b.black && !b.showRed)) {
+      if (!b.noCase && !(b.noEmblem && !b.black && !b.showRed)) {
         caseRows.push(caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack));
         if (b.showRed && !b.noEmblem) caseRows.push(caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true));
       }
@@ -262,7 +262,7 @@ function blockToDocx(b) {
       }) : null;
       // แบบ ๑๘: ป้าย…… /๒๕…… เส้นจุดถึงท้ายช่องทั้งเลขคดีและปี
       const wR = (textWidthMm() * rightW) / 100, yx = wR - 17;
-      const case18 = b.f18 ? form18Cases(b).map((x) => { const kids = [], tabs = [], em1 = L['font.size'] * FIT * 0.3528, mk = (label, value, x0, w, o = {}) => { const labelMm = textEm(label) * em1, need = textEm(value) * em1, room = w - labelMm - 1.6, scale = need > room ? Math.max(0.5, room / need) : 1; return { label, value, x: x0, w, labelMm, afterMm: 0, scale, slack: room - need * scale, snug: true, ...o }; };
+      const case18 = b.f18 || b.dh ? form18Cases(b).map((x) => { const kids = [], tabs = [], em1 = L['font.size'] * FIT * 0.3528, mk = (label, value, x0, w, o = {}) => { const labelMm = textEm(label) * em1, need = textEm(value) * em1, room = w - labelMm - 1.6, scale = need > room ? Math.max(0.5, room / need) : 1; return { label, value, x: x0, w, labelMm, afterMm: 0, scale, slack: room - need * scale, snug: true, ...o }; };
         formCellRuns(mk(x.label, x.no, 0, yx), 0, fz(), kids, tabs); tabs.push({ type: TabStopType.LEFT, position: mmToTwip(yx + 2) }); kids.push(txt('\t')); formCellRuns(mk(x.yearLabel, x.year, yx + 2, 15, { join: true, last: true }), 0, fz(), kids, tabs);
         return new Paragraph({ tabStops: tabs, spacing: { before: 0, after: 0, line: lineSp() }, children: kids }); }) : null;
       const midKids = [new Paragraph({
@@ -311,7 +311,7 @@ function blockToDocx(b) {
     }
     case 'subtitle': return [new Paragraph({ alignment: AlignmentType.CENTER, children: [txt(b.text, { bold: true, size: fzTitle() })] })];
     case 'court': {
-      if (b.f18) return [gap(L['court.before']), ...form18Court(b).flatMap(formRowDocx), gap(L['court.after'])];
+      if (b.f18 || b.dh) return [gap(L['court.before']), ...form18Court(b).flatMap(formRowDocx), gap(L['court.after'])];
       const ind = shiftIndent(L['court.x'], true);
       const sk = courtSkIndent(b);
       return [
@@ -356,7 +356,7 @@ function blockToDocx(b) {
       if (b.fit) { const size = b.small ? fzSmall() : fz(), need = textEm(runsText(b.runs)) * size / 2 * 0.3528; base.size = Math.floor(size * Math.min(1, Math.max(0.5, (textWidthMm() * 0.97) / (need || 1)))); delete opts.indent; delete opts.alignment; }
       if (b.rl) return [ruledPara([...(b.anchor ? dotLines(b.anchor, 0, false, (b.indent || 0) * 10 + L['body.indent'] * 10 + textEm(TD(b.runs[0]?.text || '')) * L['font.size'] * 0.3528 + 0.8) : []), ...(b.runs || []).map((r) => (r.kind === 'dots' ? txt('\u00a0'.repeat(Math.round((r.len || 20) * 0.28 / 0.23))) : run(r.kind === 'val' ? { ...r, kind: undefined } : r, base)))], opts)];
       const kids = (b.runs || []).map((r) => run(r, base));
-      if (b.foot && b.xl) return [new Paragraph({ children: kids, spacing: { before: 0, after: 0, line: FOOT_LINE, lineRule: 'exact' } })];
+      if (b.foot && b.xl) return [new Paragraph({ children: kids, spacing: { before: b.footNote ? mmToTwip(4) : 0, after: 0, line: FOOT_LINE, lineRule: 'exact' } })];
       // tailFill: แท็บจุดนำไปถึงขอบขวา ต่อจากคำสุดท้าย
       if (b.tailFill) { kids.push(txt('\t', base)); opts.tabStops = [{ type: TabStopType.RIGHT, position: mmToTwip(textWidthMm()), leader: LeaderType.DOT }]; }
       // fillEdge: จุดเฉพาะใต้ข้อความ (ขีดเส้นใต้แบบ dotted ของค่าที่กรอก) — ไม่ยืดจุดท้ายบรรทัดสุดท้ายถึงขอบ และไม่จุดในรอยย่อหน้า
@@ -382,7 +382,7 @@ function blockToDocx(b) {
         out.push(new Paragraph({ indent: { left: mmToTwip(x0), right: mmToTwip(W - x1) }, spacing: { before, after: l.name ? 0 : last, line: lineSp() }, keepNext: KEEP || !!l.name || i < b.lines.length - 1,
           tabStops: [{ type: fixed ? TabStopType.LEFT : TabStopType.RIGHT, position: mmToTwip(fixed ? dotsEnd : x1), leader: LeaderType.DOT }],
           children: [txt('ลงชื่อ '), txt('\t'), txt(' ' + l.label)] }));
-        if (l.name) out.push(new Paragraph({ keepNext: KEEP || i < b.lines.length - 1, alignment: AlignmentType.CENTER, indent: { left: mmToTwip(x0 + 12), right: mmToTwip(sign ? Math.max(0, W - x0 - 67) : W - x1) }, spacing: { before: 0, after: last, line: lineSp() }, children: [txt(l.name)] }));
+        if (l.name) out.push(new Paragraph({ keepNext: KEEP || i < b.lines.length - 1, alignment: AlignmentType.CENTER, indent: sigNameIndent(l.name, x0, x1, W, sign), spacing: { before: 0, after: last, line: lineSp() }, children: [txt(l.name)] }));
       });
       return out;
     }
@@ -466,6 +466,12 @@ function blockToDocx(b) {
 const COMBINING = /[ัิ-ฺ็-๎]/;
 /** จำนวนบรรทัดของข้อความ text ที่ความกว้าง w (มม.) — Word ตัดระหว่างคำไทยได้ จึงคิดจากความกว้างรวม เผื่อท้ายบรรทัด 3% ; pt = ขนาดตัวอักษร, first = ย่อหน้าบรรทัดแรก (มม.) */
 const wrapLines = (text, w, pt, first = 0) => Math.max(1, Math.ceil((first + textEm(text) * pt * 0.3528) / (w * 0.97)));
+/** ชื่อในวงเล็บใต้ลายเซ็น: กึ่งกลางใต้เส้น — ยาวกว่าเส้นให้ขยายช่องออกสองข้างเท่ากัน ชื่อจึงไม่ตกบรรทัด */
+function sigNameIndent(name, x0, x1, W, sign) {
+  if (!sign) return { left: mmToTwip(x0 + 12), right: mmToTwip(W - x1) };
+  const mid = x0 + 39.5, half = Math.min(mid, W - mid, Math.max(27.5, (textEm(name) * fz() / 2 * 0.3528) / 2 + 2));
+  return { left: mmToTwip(mid - half), right: mmToTwip(W - mid - half) };
+}
 const runsText = (runs) => (runs || []).map((r) => (r.kind === 'dots' ? '.'.repeat(Math.round((r.len || 20) * 1.1)) : TD(r.text || ''))).join('');
 
 /** ความสูง (มม.) โดยประมาณของบล็อกเดียวที่สเกล k */
@@ -480,10 +486,10 @@ function estimateBlockMm(b, k) {
   const nl = (text, w = W, first = 0) => wrapLines(text, w, pt, first);
   const sp = (twip) => (twip / 56.693) * k;
   switch (b.t) {
-    case 'top': return Math.max((L['emblem.width'] * EMBLEM_ASPECT - EM_FEET + Math.max(0, L['emblem.y'])) * k, 20 * 0.3528 * 1.15 * k * (1 + (b.title ? String(b.title).split('\n').reduce((n, x) => n + wrapLines(x, (W - 33) / 2, 20 * k), 0) : 0) + (b.kinds ? 1 : 0)) + (b.copyMark ? lineMm : 0) + Math.max(0, L['title.dy']) * k, b.noEmblem && !b.black && !b.showRed ? 0 : lineMm * (1 + (b.showRed && !b.noEmblem ? 1 : 0)) + (CASE_TOP + 1.5 + Math.max(0, L['caseNo.y'])) * k) + 0.4;
+    case 'top': return Math.max((L['emblem.width'] * EMBLEM_ASPECT - EM_FEET + Math.max(0, L['emblem.y'])) * k, 20 * 0.3528 * 1.15 * k * (1 + (b.title ? String(b.title).split('\n').reduce((n, x) => n + wrapLines(x, (W - 33) / 2, 20 * k), 0) : 0) + (b.kinds ? 1 : 0)) + (b.copyMark ? lineMm : 0) + Math.max(0, L['title.dy']) * k, b.noCase || (b.noEmblem && !b.black && !b.showRed) ? 0 : lineMm * (1 + (b.showRed && !b.noEmblem ? 1 : 0)) + (CASE_TOP + 1.5 + Math.max(0, L['caseNo.y'])) * k) + 0.4;
     case 'subtitle': return titleMm + sp(60);
     case 'center': return (b.royal ? titleMm * 1.2 : b.big ? titleMm : b.mid ? formTitleMm : lineMm) * 1.11;
-    case 'court': if (b.f18) return 3 * (lineMm + sp(14)) + (L['court.before'] + L['court.after']) * k; return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.x']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
+    case 'court': if (b.f18 || b.dh) return 3 * (lineMm + sp(14)) + (L['court.before'] + L['court.after']) * k; return lineMm * (nl('ศาล ' + (b.court || ''), W - Math.abs(L['court.x']) * 2) + 2) + (L['court.before'] + L['court.after']) * k;
     case 'between': {
       const side = (list) => (list.length ? list : [{ name: '' }]).reduce((h, x) => h + Math.max(1, Math.ceil(textEm(x.name) * pt * 0.3528 * 0.6 / (W * 0.7))) * (betweenMm + 0.5), 0);
       return side(b.pl) + (b.single && !b.df.length ? 0 : (b.f18 ? 11 : 6) * k + side(b.df)) + (L['between.before'] + L['between.after']) * k + 0.8;
@@ -534,9 +540,9 @@ const frontCount = (d) => { const i = d.blocks.findIndex((b) => b.t === 'pagebre
 const toDocx = (list) => list.flatMap((b, i) => { KEEP = !!b.grp && list[i + 1]?.grp === b.grp; try { return blockToDocx(b); } finally { KEEP = false; } });
 
 /** แบบ ๗: หัวเอกสารหน้าแรกอยู่ในแถวตารางที่สูงพอดี ให้บรรทัดเส้นจุดที่เหลือของหน้าแรกเป็นจำนวนเต็ม (ระบบจึงรู้จำนวนเส้นแน่นอน) */
-function ruledChildren(d) {
-  const at = d.blocks.findIndex((b) => b.rl), head = d.blocks.slice(0, at);
-  const footMm = 3 + 0.36 + 7 + 2 * FOOT_LINE / 56.693;
+function ruledChildren(d, foot) {
+  const at = d.blocks.findIndex((b) => b.rl), head = d.blocks.slice(0, at).map((b) => (b.courtUse ? { ...b, courtUse: false } : b)); // “สำหรับศาลใช้” อยู่ในหัวกระดาษหน้าแรก (กรอบลอยในตารางทำให้ Word ลอยทั้งตาราง)
+  const footMm = !foot.length ? 0 : 3 + 0.36 + 7 + foot.filter((b) => b.t !== 'rule').length * FOOT_LINE / 56.693 + (foot.some((b) => b.footNote) ? 4 : 0);
   const avail = 297 - L['page.top'] - L['page.bottom'] - footMm;
   const est = head.reduce((h, b) => h + estimateBlockMm(b, 1), 0) + 1;
   const n = Math.max(0, Math.floor((avail - est) / RULED_MM));
@@ -559,15 +565,15 @@ function buildDocx(docs, title = 'เอกสารยื่นศาล', layo
     L = docLayout(layout, d);
     const n = frontCount(d);
     let children;
-    if (d.ruled) children = ruledChildren(d);
+    if (d.ruled) children = ruledChildren(d, foot);
     else if (n) {
       FIT = fitFactor(d.blocks.slice(0, n), layout, d.id); // ส่วนหน้าย่อให้พอดีแผ่นเดียว; ส่วนหลัง (คำเตือน/รายการ) ขนาดปกติ ต่อกี่แผ่นก็ได้
       try { children = toDocx(d.blocks.slice(0, n)); } finally { FIT = 1; }
       children.push(...toDocx(d.blocks.slice(n)));
     } else children = toDocx(d.blocks);
     return {
-      properties: { ...(foot.length ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom']) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : hf ? { header: 0 } : {}) }, ...(d.ruled ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
-      ...(d.ruled ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: ruledHeader() } } : hf ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: new docx.Header({ children: [thinPara()] }) } } : {}),
+      properties: { ...(foot.length || d.ruled ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom']) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : hf ? { header: 0 } : {}) }, ...(d.ruled ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
+      ...(d.ruled ? { headers: { first: new docx.Header({ children: [...(d.blocks[0]?.courtUse ? [blockToDocx(d.blocks[0])[0]] : []), thinPara()] }), default: ruledHeader() } } : hf ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: new docx.Header({ children: [thinPara()] }) } } : {}),
       ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: new docx.Footer({ children: foot.some((b) => !b.first) ? toDocx(foot.filter((b) => !b.first)) : [thinPara()] }) } } : hf ? { footers: { first: new docx.Footer({ children: [thinPara()] }), default: new docx.Footer({ children: [thinPara()] }) } } : {}),
       children,
     };

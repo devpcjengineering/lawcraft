@@ -3,7 +3,7 @@ import { S, esc, actions, hooks, getPath, setPath } from './store.js';
 import { NAV, TABS, postFilingState, syncTrackHearing } from './tabs.js';
 import { copyUses, copyFlag, markCopyHtml, copyCount } from './copy-mark.js';
 import { provinceList, refreshGeo, idStateHtml } from './ui.js';
-import { syncWitnessSummons, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
+import { syncWitnessSummons, fillAppeals, newCase, indexLaw, caseTitle, caseLabel, validateCase, newParty, uid, applyServiceAuto, isFiled, filedBadge, newWitness, splitCaseNo, migrateCaseYears, newCaseFor, sideOf, slimCase } from '/shared/model.js';
 import { buildDocuments, movedDocItemOrder, alwaysDuplexDoc } from '/shared/docs.js';
 import { lastAmendment } from '/shared/amend.js';
 import { resolveLayout, layoutCssVars } from '/shared/layout.js';
@@ -12,6 +12,7 @@ import { ageFromBirth, validCitizenId, maskCitizenId, toThaiDigits } from '/shar
 import { selectBackend } from './api.js';
 import { wordFile } from './word-export.js';
 import { showBook, leaveBook } from './book.js';
+import { syncCounsel, markOwnCase, counselSettled } from './counsel-sync.js';
 import { showLetterNew, showLetter, leaveLetter } from './letters-ui.js';
 import { showSiteAdmin, leaveSiteAdmin } from './site-admin.js';
 import { showContentAdmin, contentGoto, contentOpen, leaveContentAdmin } from './content-admin.js';
@@ -382,7 +383,7 @@ function normalizeCase(c) {
   const merged = {
     ...base, ...c, options: { ...base.options, ...c.options }, counsel: { ...base.counsel, ...c.counsel, address: { ...base.counsel.address, ...c.counsel?.address } },
     service: { ...base.service, ...c.service }, docs: { ...base.docs, ...c.docs }, proxy: { ...base.proxy, ...c.proxy, holder: { ...base.proxy.holder, ...c.proxy?.holder } },
-    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, appeal: { ...base.appeal, ...c.appeal }, date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }, witnessRequestDate: { ...base.witnessRequestDate, ...c.witnessRequestDate }, docDates: { ...(c.docDates && typeof c.docDates === 'object' ? c.docDates : {}) }
+    hearing: { ...base.hearing, ...c.hearing }, answer: { ...base.answer, ...c.answer }, settlement: { ...base.settlement, ...c.settlement }, ...fillAppeals(c), date: { ...base.date, ...c.date }, fileDate: { ...base.fileDate, ...c.fileDate }, motionDate: { ...base.motionDate, ...c.motionDate }, witnessRequestDate: { ...base.witnessRequestDate, ...c.witnessRequestDate }, docDates: { ...(c.docDates && typeof c.docDates === 'object' ? c.docDates : {}) }
   };
   // ข้อมูลเก่า: crossDistrict/postNotice (boolean) → mode
   if (c.service && !c.service.mode) {
@@ -431,6 +432,7 @@ function createCase(type, charge = '', side = 'plaintiff') {
   if (type === 'civil') c.docs = { ...c.docs, summons: false };
   const hasCharge = charge && S.data.items.some((x) => x.id === charge);
   if (hasCharge) c.charges.push({ itemId: charge, related: [] });
+  markOwnCase(c.id);
   S.c = c; S.tab = 'case'; S.ui.pvDoc = ''; alerted.clear(); hooks.changed();
   replaceUrl(urls.caseTab(c.id, 'case')); setTitle(TAB_NAMES.case);
   showWorkspace();
@@ -1043,12 +1045,13 @@ function handleBind(el) {
     }
   }
   // อุทธรณ์: ครั้งแรกที่แก้ข้อหา/ทุนทรัพย์ของฉบับ ให้คัดลอกค่าของคดีมาก่อน แล้วจึงทับค่าที่แก้ (ช่องว่างยังใช้ค่าของคดี)
-  if (/^appeal\.chargeText$/.test(path || '')) {
-    const a = S.c.appeal || (S.c.appeal = {});
+  const apKey = /^(appeal|supreme)\.(chargeText$|amount\.(baht|satang)$)/.exec(path || '');
+  if (apKey && apKey[2] === 'chargeText') {
+    const a = S.c[apKey[1]] || (S.c[apKey[1]] = {});
     if (a.chargeText == null || String(a.chargeText).trim() === '') a.chargeText = S.c.chargeText || '';
   }
-  if (/^appeal\.amount\.(baht|satang)$/.test(path || '')) {
-    const a = S.c.appeal || (S.c.appeal = {});
+  if (apKey && apKey[2] !== 'chargeText') {
+    const a = S.c[apKey[1]] || (S.c[apKey[1]] = {});
     if (!a.amount || typeof a.amount !== 'object') a.amount = { baht: '', satang: '' };
     const hasOwn = String(a.amount.baht || '').trim() !== '' || String(a.amount.satang || '').trim() !== '';
     if (!hasOwn) a.amount = { baht: S.c.amount?.baht || '', satang: S.c.amount?.satang || '' };
@@ -1100,6 +1103,7 @@ document.addEventListener('change', (e) => {
   if (el.dataset.wwho !== undefined && actions.witAutofill) { actions.witAutofill(el); } // ชื่อผู้รับหมายซ้ำรายการอื่น → เติมที่อยู่
   hooks.changed();
   if (el.dataset.rerender) hooks.rerender();
+  if (view === 'case' && el.dataset.bind.startsWith('counsel.')) syncCounsel(el.dataset.bind); // กรอกทนายในคดี → เก็บลงสมุดรายชื่อให้เอง
 });
 
 function geoChanged(el) {
@@ -1208,7 +1212,7 @@ async function runRoute(r, seq) {
         return;
       }
       if (stale(seq)) return;
-      openCase(c, r.tab); return;
+      openCase(c, r.tab); syncCounsel(); return; // คดีเดิมที่กรอกทนายไว้แล้ว → มีในสมุดด้วย
     }
     case 'new':
       await leaveCurrent(); if (stale(seq)) return;
@@ -1218,6 +1222,7 @@ async function runRoute(r, seq) {
       showPickSide(r.type); return;
     case 'contacts':
       await leaveCurrent(); if (stale(seq)) return;
+      await counselSettled(); if (stale(seq)) return;
       view = 'book'; showBook(app); return;
     case 'letterNew':
       await leaveCurrent(); if (stale(seq)) return;

@@ -1,4 +1,4 @@
-// ทดสอบคำร้องแบบ ๗ บนเส้นจุด: หมายเหตุ/ช่องลงชื่อเฉพาะหน้าแรก · เลขหน้า -๒- ตั้งแต่หน้าสอง · ข้อความไม่ทับหมายเหตุ ไม่หาย ไม่ซ้ำข้ามหน้า · ทุกระดับซูม
+// ทดสอบคำร้องแบบ ๗ และคำให้การแบบ ๑๑ บนเส้นจุด: หมายเหตุ/ช่องลงชื่อเฉพาะหน้าแรก · เลขหน้า -๒- ตั้งแต่หน้าสอง · ข้อความไม่ทับหมายเหตุ ไม่หาย ไม่ซ้ำข้ามหน้า · ทุกระดับซูม
 // ใช้ Edge จริง + เซิร์ฟเวอร์ในเครื่อง (ข้ามถ้าไม่มี Edge หรือตั้ง TABLECUT_NO_BROWSER=1)   ใช้: node test/motion-ruled.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,7 +43,9 @@ c.parties = [mk('plaintiff', 'สมมติ', 'ทดสอบ'), mk('defendan
 const T = 'จำเลยขอเรียนว่า คดีนี้ศาลนัดสืบพยานโจทก์ในวันนี้ แต่ทนายความจำเลยติดว่าความที่ศาลอื่นซึ่งนัดไว้ก่อนแล้ว จึงไม่อาจมาว่าความในคดีนี้ได้ ';
 const M = (id, text) => ({ id, kind: 'คำร้อง', title: 'ขอเลื่อนคดี', filerRole: 'ทนายจำเลย', filerPrefix: 'นางสาว', filerFirst: 'เอ', filerLast: 'ทดสอบ', text });
 c.motions = [M('blank', ''), M('long', Array.from({ length: 6 }, (_, i) => 'ข้อ ' + (i + 1) + '. ' + T.repeat(3)).join('\\n')), M('one', 'ข้อ 1. ' + T.repeat(9))];
-const docs = buildDocuments(c, { laws: [], items: [], formText: {} }).filter((d) => /^motion-/.test(d.id));
+c.docs = { ...c.docs, answer: true };
+c.answer = { defendantId: c.parties[1].id, text: Array.from({ length: 7 }, (_, i) => 'ข้อ ' + (i + 1) + '. ' + T.repeat(3)).join('\\n') };
+const docs = buildDocuments(c, { laws: [], items: [], formText: {} }).filter((d) => /^motion-|^answer$/.test(d.id));
 await documentFontsReady();
 const html = docs.map((d) => paginateHtml(docHtml(d, {}))).join('');
 document.open();
@@ -79,15 +81,16 @@ return JSON.stringify(out);`;
     for (const s of sheets) {
       const at = `ซูม ${zm} ${s.doc} หน้า ${s.pg}`;
       count[s.doc] = Math.max(count[s.doc] || 0, s.pg);
-      assert.equal(/หมายเหตุ/.test(s.foot) && /ผู้ร้อง/.test(s.foot), s.pg === 1, at + ': หมายเหตุ + ช่องลงชื่อ เฉพาะหน้าแรก');
+      assert.equal(/หมายเหตุ/.test(s.foot) && (s.doc === 'answer' ? /จำเลย/.test(s.foot) && /กรณีจำเลยหลายคน/.test(s.foot) : /ผู้ร้อง/.test(s.foot)), s.pg === 1, at + ': หมายเหตุ + ช่องลงชื่อ เฉพาะหน้าแรก');
       assert.equal(s.no, s.pg === 1 ? '' : `-${'๐๑๒๓๔๕๖๗๘๙'[s.pg]}-`, at + ': เลขหน้า');
       assert.ok(s.dots >= (s.pg === 1 ? 5 : 20), `${at}: เส้นจุดเต็มหน้า (${s.dots})`);
       if (s.footTop) assert.ok(s.maxLine < s.footTop, `${at}: ข้อความทับหมายเหตุ (${s.maxLine} ≥ ${s.footTop})`);
     }
-    for (const id of ['motion-blank', 'motion-long', 'motion-one']) assert.ok(count[id] >= 2, `ซูม ${zm} ${id}: อย่างน้อย 2 หน้า (${JSON.stringify(count)})`);
+    for (const id of ['motion-blank', 'motion-long', 'motion-one', 'answer']) assert.ok(count[id] >= 2, `ซูม ${zm} ${id}: อย่างน้อย 2 หน้า (${JSON.stringify(count)})`);
     // ข้อความครบ ไม่หาย ไม่ซ้ำตรงรอยต่อหน้า
     const cnt = (id) => sheets.filter((s) => s.doc === id).map((s) => s.text).join('').replace(/\s|\u200b|\u2060/g, '').split('จึงไม่อาจมาว่าความในคดีนี้ได้').length - 1;
     assert.equal(cnt('motion-long'), 18, `ซูม ${zm}: ข้อความครบทุกบรรทัด`);
+    assert.equal(cnt('answer'), 21, `ซูม ${zm}: คำให้การครบทุกบรรทัด`);
     assert.equal(cnt('motion-one'), 9, `ซูม ${zm}: ข้อเดียวยาวข้ามหน้าครบทุกบรรทัด`);
   }
   console.log('motion-ruled ผ่าน: หน้าแรกมีหมายเหตุ หน้าถัดไปมีเลขหน้า ข้อความไม่ทับไม่หาย ที่ซูม', Object.keys(res).join(' / '));

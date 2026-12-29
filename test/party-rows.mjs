@@ -29,6 +29,21 @@ assert.equal(rowsOf(short[1])[0].cells[0].tail, 'โจทก์');
 assert.deepEqual(rowsOf(short[1])[3].cells.slice(0, 3).map((x) => x.value), ['๙', 'พฤษภาคม', '๒๕๓๓']);
 assert.equal(rowsOf(short[0])[3].cells[1].value, '', 'ช่องที่ไม่ได้กรอกเว้นเส้นให้เขียน');
 assert.equal(rowsOf(blank[0])[0].cells[0].value, '', 'ยังไม่มีชื่อ = เส้นจุดว่าง');
+// คำให้การ (แบบ ๑๑): เรียงช่องตามแบบพิมพ์ ฐานะชิดขอบขวาท้ายเส้นจุดของชื่อ
+{
+  const c = make({ occupation: 'ครู', address: addr });
+  c.docs = { ...c.docs, answer: true }; c.answer = { defendantId: c.parties.find((x) => x.role === 'defendant').id, text: '' };
+  const d = buildDocuments(c, data).find((x) => x.id === 'answer');
+  assert.deepEqual(labels(d).map((s) => s.trim()), ['ข้าพเจ้า', 'เลขประจำตัวประชาชน เชื้อชาติ', 'สัญชาติ อาชีพ เกิดวันที่ เดือน พ.ศ. อายุ', 'อยู่บ้านเลขที่ หมู่ที่ ถนน ตรอก/ซอย', 'ตำบล/แขวง อำเภอ/เขต จังหวัด', 'รหัสไปรษณีย์ โทรศัพท์ โทรสาร', 'ไปรษณีย์อิเล็กทรอนิกส์']);
+  assert.equal(rowsOf(d)[0].cells[0].after, 'จำเลย');
+  for (const b of rowsOf(d)) { const r = formRowLayout(b, resolveLayout(null, 'answer')), z = r.cells.at(-1); assert.ok(z.x + z.w <= r.width + 0.01); }
+  // Word: “สำหรับศาลใช้” ต้องอยู่ในหัวกระดาษหน้าแรก ไม่ใช่ในตาราง (กรอบลอยในตารางทำให้หน้าแรกพัง)
+  const { default: JSZip } = await import('jszip');
+  const z = await JSZip.loadAsync(await renderDocx([d], {}));
+  assert.ok(!(await z.file('word/document.xml').async('string')).includes('w:framePr'));
+  const heads = await Promise.all(Object.keys(z.files).filter((n) => /word\/header\d+\.xml$/.test(n)).map((n) => z.file(n).async('string')));
+  assert.equal(heads.filter((x) => x.includes('w:framePr') && x.includes('สำหรับศาลใช้')).length, 1);
+}
 // ทุกแถวกว้างพอดีเนื้อที่ ไม่ล้นขอบขวา
 for (const d of [...long, ...blank]) for (const b of rowsOf(d)) { const r = formRowLayout(b, resolveLayout(null, d.id)); const z = r.cells.at(-1); assert.ok(z.x + z.w <= r.width + 0.01); }
 for (const set of [short, long, blank]) assert.ok((await renderDocx(set, {})).length > 1000);

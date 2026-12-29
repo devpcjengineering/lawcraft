@@ -234,6 +234,11 @@ export const supabaseBackend = {
   // ---------- แชร์คดี: ผู้แก้ไขที่เชิญด้วยอีเมล · PDF ชุดเอกสาร · ลิงก์ดู PDF ----------
   canShare: true,
   /** เจ้าของคดีหรือแอดมิน (เชิญ/ถอนผู้แก้ไข ลบคดีได้) — ผู้แก้ไขที่ถูกเชิญได้ false */
+  /** คดีนี้เป็นของบัญชีที่ใช้อยู่จริง (ต่างจาก isCaseOwner ที่แอดมินได้ true ทุกคดี) */
+  async caseIsMine(id) {
+    const row = must(await sb.from('cases').select('user_id').eq('id', id).maybeSingle());
+    return !row || (!!row.user_id && row.user_id === (await this.sessionUserId()));
+  },
   async isCaseOwner(caseId) { const { data, error } = await sb.rpc('is_case_owner', { cid: caseId }); if (error) fail(error); return data === true; },
   async listMembers(caseId) {
     return must(await sb.from('case_members').select('email,created_at,notified_at').eq('case_id', caseId).order('created_at', { ascending: true }));

@@ -48,6 +48,8 @@ function idBoxesHtml(value, small = false) {
   return `<span class="idboxes${small ? ' sm' : ''}"${small ? ` style="--idb:${ID_BOX_MM}mm;--idh:${ID_DASH_MM}mm"` : ''}>${cells.join('')}</span>`;
 }
 
+/** แถวเลขคดีบนเส้นจุด “……/๒๕……” (แบบ ๑๗/๑๘ และหัวแบบ dh) */
+const rows18 = (b) => form18Cases(b).map((x) => `<div class="c18-r"><span>${esc(x.label)}</span><span class="c18-f">${esc(x.no) || '\u200b'}</span><span class="c18-y"><span>${esc(x.yearLabel)}</span><span class="c18-f l">${esc(x.year) || '\u200b'}</span></span></div>`).join('');
 const runsHtml = (runs, o = {}) => (runs || []).map((r) => runHtml(r, o)).join('');
 const dotField = (v, w = 8) => (v ? `<span class="val">${esc(v)}</span>` : `<span class="dots" style="min-width:${w}em"></span>`);
 
@@ -71,7 +73,7 @@ function blockHtml(b, doc, L) {
       if (b.f18) { // แบบ ๑๘: วงกลมนำหน้า เลขแบบกับชื่อแบบตั้งแนวเดียวกัน · เลขคดีดำ/แดงเป็นเส้นจุด “……/๒๕……”
         return `<div class="top"><div class="top-l t18"><span class="circle" aria-hidden="true"></span><div class="t18-t">${esc(b.formNo)}<br>${esc(b.title).replace(/\n/g, '<br>')}</div></div>
         <div class="top-c"><img src="/garuda.png" alt="ตราครุฑ"></div>
-        <div class="top-cases c18">${form18Cases(b).map((x) => `<div class="c18-r"><span>${esc(x.label)}</span><span class="c18-f">${esc(x.no) || '​'}</span><span class="c18-y"><span>${esc(x.yearLabel)}</span><span class="c18-f l">${esc(x.year) || '​'}</span></span></div>`).join('')}</div>
+        <div class="top-cases c18">${rows18(b)}</div>
         <div class="court-use">สำหรับศาลใช้</div></div>`;
       }
       const kinds = b.kinds
@@ -82,7 +84,7 @@ function blockHtml(b, doc, L) {
       const caseYr = (year, plainEmpty = false) => (year ? `/${esc(year)}` : (plainEmpty ? '' : '/<span class="dots" style="min-width:2.4em"></span>'));
       const caseRow = (lab, no, year, plainEmpty = false) => `<span class="top-case-lab">${esc(lab)}</span><span class="top-case-no">${caseNo(no)}</span><span class="top-case-yr">${caseYr(year, plainEmpty)}</span>`;
       // “สำหรับศาลใช้” อยู่ใต้เลขคดีในคอลัมน์ขวา — ไม่ดันเลขแบบ/ตราครุฑ/เลขคดีลง ทุกแบบฟอร์มจึงอยู่ตำแหน่งเดียวกัน
-      const cases = (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true) : ''}</div>`;
+      const cases = b.dh ? `<div class="top-cases c18">${rows18(b)}</div>` : b.noCase || (b.noEmblem && !b.black && !b.showRed) ? '' : `<div class="top-cases">${caseRow('คดีหมายเลขดำที่', b.black, b.yearBlack)}${(b.showRed && !b.noEmblem) ? caseRow('คดีหมายเลขแดงที่', b.red, b.yearRed, true) : ''}</div>`;
       const cls = `top${b.kinds ? ' kinds' : ''}${b.noEmblem ? ' no-em' : ''}`;
       return `<div class="${cls}">
         <div class="top-l">
@@ -99,7 +101,7 @@ function blockHtml(b, doc, L) {
     case 'amount': return `<div class="ldr"><span>จำนวนทุนทรัพย์</span><span class="ldr-fill">${esc(b.baht)}</span><span>บาท</span><span class="ldr-fill s">${esc(b.satang)}</span><span>สตางค์</span></div>`;
     case 'subtitle': return `<div class="subtitle">${esc(b.text)}</div>`;
     case 'court':
-      if (b.f18) return `<div class="court">${form18Court(b).map((r) => blockHtml(r, doc, L)).join('')}</div>`;
+      if (b.f18 || b.dh) return `<div class="court${b.dh ? ' dh' : ''}">${form18Court(b).map((r) => blockHtml(r, doc, L)).join('')}</div>`;
       return `<div class="court"><div class="court-stack">
         <div class="court-sk">ศาล ${dotField(b.court, 9)}</div>
         <div class="court-date"><span class="court-date-m">วันที่ ${dotField(b.day, 1.5)} เดือน ${dotField(b.month, 6)} พุทธศักราช ${dotField(b.year, 3)}</span></div>
@@ -130,6 +132,7 @@ function blockHtml(b, doc, L) {
         ? `<span class="ind" style="width:calc(${b.indent}cm + var(--ind-add, 0cm))"></span>`
         : '';
       if (b.tailFill) cls.push('tail-fill');
+      if (b.footNote) cls.push('foot-note');
       // tailFill: เส้นจุดต่อจากคำสุดท้ายไปถึงขอบขวาของบรรทัดสุดท้าย (ตัดที่ขอบย่อหน้า)
       const tail = b.tailFill ? '<span class="tail-dots" aria-hidden="true"><span></span></span>' : '';
       const body = b.fillEdge

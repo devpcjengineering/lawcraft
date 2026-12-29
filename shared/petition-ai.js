@@ -142,6 +142,9 @@ export function caseDocuments(c = {}, extraTexts = [], filer = null) {
   if (c.answer?.text) add('คำให้การ', c.answer.text);
   (c.motions || []).forEach((m, i) => add(`${m.kind || 'คำร้อง'} ${m.title || ''} ฉบับที่ ${i + 1}`, m.text));
   if (c.appeal?.text) add('คำอุทธรณ์', c.appeal.text);
+  if (c.appealReply?.text) add('คำแก้อุทธรณ์', c.appealReply.text);
+  if (c.supreme?.text) add('ฎีกา', c.supreme.text);
+  if (c.supremeReply?.text) add('คำแก้ฎีกา', c.supremeReply.text);
   for (const r of witnessList(c)) {
     const kind = witnessKind(r.w) === 'person' ? 'พยานบุคคล' : witnessKind(r.w) === 'document' ? 'พยานเอกสาร' : 'พยานวัตถุ';
     const addr = witnessAddrText(r.w);

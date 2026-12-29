@@ -113,6 +113,7 @@ function namesOf(s) {
   return found;
 }
 
+const OPENER = /[([{“‘]/, CLOSER = /[)\]}”’.,;:!?ฯๆ]/;
 /**
  * @param {string} s ข้อความทั้งย่อหน้า
  * @param {boolean} [all] ห่อทุกคำ แม้ตัวตัดคำในเครื่องเห็นตรงกันแล้ว (Safari ตัดบรรทัดไม่ตรงกับ Intl.Segmenter เสมอไป)
@@ -136,6 +137,11 @@ export function thaiWrapPoints(s, all = false) {
   let at = 0;
   for (const [a, b] of namesOf(s)) { plain(at, a); word(a, b); at = b; }
   plain(at, s.length);
+  // วงเล็บ/เครื่องหมายที่ติดกับคำต้องอยู่บรรทัดเดียวกับคำ: ในช่องตารางคำเป็นกล่อง (inline-block) เบราว์เซอร์จึงตัดหลัง “(” หรือก่อน “)” ได้
+  for (const k of keep) {
+    while (k[0] > 0 && OPENER.test(s[k[0] - 1])) k[0]--;
+    while (k[1] < s.length && CLOSER.test(s[k[1]])) k[1]++;
+  }
   return { keep, brk: [...brk].sort((x, y) => x - y) };
 }
 

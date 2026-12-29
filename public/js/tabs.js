@@ -10,7 +10,7 @@ import {
   MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
 } from '/shared/model.js';
 import { DEF_MOTIONS, APPEALS } from '/shared/def-templates.js';
-import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, movedKindItemOrder, hasCustomDocOrder, mandateGrantor, WRIT_KINDS, WRIT_SERVES, motionSignerLabel, motionFilerCounsel } from '/shared/docs.js';
+import { serviceMotionText, serviceMode, DOC_TYPES, MOTION_KINDS_ALL, POST_FILING_KEYS, buildDocuments, docKey, docOrderKeys, motionDateOf, APPEAL_AGAINST, APPEAL_FORMS, appealOpponent, movedKindItemOrder, hasCustomDocOrder, mandateGrantor, WRIT_KINDS, WRIT_SERVES, motionSignerLabel, motionFilerCounsel } from '/shared/docs.js';
 import { amendmentsOf, lastAmendment, amendMotionOf, amendTitle, startAmendment, addAmendMotion, cancelLastAmendment, fillAmendMotion } from '/shared/amend.js';
 import { openViewer } from './viewer.js';
 import { isSubmitNote } from '/shared/wit-stamp.js';
@@ -21,6 +21,7 @@ import { caseEvents, newEvent, EVENT_SUGGEST, sortMotionsByDate } from '/shared/
 import { FILER_ROLES, isLegalRep, emptyFilerAddress, FILER_PERSON_KIND, FILER_LIMITS, SIG_ROLE_CHOICES, TYPIST_ROLE_CHOICES, DEFENDANT_SELF_COMPOSER, filerNeedsPrincipal, defaultFilerNameFor, defaultPrincipalFor, defaultFilerFromCase, defaultFilerCaption, firstPartyForRole, detailsFromParty, parseFiler, filerOpeningText, filerFullName, filerHasDetails, filerToMotionFields, personFromFiler, filerFromPerson, listFilerPeople, maskFilerId, matchFilerPerson, fillFilerFrom } from '/shared/petition-filer.js';
 import { caseRoster, rosterPerson, rosterData, filerFromRoster, rosterByName, rosterOfFiler } from '/shared/roster.js';
 import { tabPeople } from './people-tab.js';
+import { saveCounselNow, noteDropped } from './counsel-sync.js';
 import { confirmBox } from './modal.js';
 import { icon } from './icons.js';
 import { notify } from './notify.js';
@@ -29,7 +30,7 @@ import { LAYOUT_GROUPS, resolveLayout, layoutCssVars } from '/shared/layout.js';
 import { loadPlaceRows, lookupServiceFee, setServiceFeeBackend } from '/shared/service-fee.js';
 import feeAppConfig from './config.js';
 setServiceFeeBackend(feeAppConfig?.supabase);   // ตั้ง Supabase ไว้ = ค้นค่านำหมายจากฐานข้อมูล ; ไม่ตั้ง (โหมด local) = ไฟล์ static /data/service-fees/
-import { newFreeze, officerFeeOf, suggestDeliver, caseNoParts, partyDeliver, DELIVER_LABEL } from '/shared/model.js';
+import { newCase, newFreeze, officerFeeOf, suggestDeliver, caseNoParts, partyDeliver, DELIVER_LABEL } from '/shared/model.js';
 import { bangkokCourtNames } from '/shared/courts-bkk.js';
 import { tabFiles, filesSummary } from './files-tab.js';
 import { COPY_USE_CHOICES, copyUseNorm, copyCount, copyUses, copySets } from './copy-mark.js';
@@ -225,6 +226,7 @@ function docDateFields() {
     ...(!def ? [['summons', crim ? 'หมายนัดไต่สวนมูลฟ้อง' : 'หมายเรียกจำเลย']] : []),
     ['witnessSummons', 'หมายเรียกพยาน'],
     ...(def ? [['answer', 'คำให้การ'], ['appeal', 'อุทธรณ์']] : []),
+    ...[['appealReply', 'คำแก้อุทธรณ์'], ['supreme', 'ฎีกา'], ['supremeReply', 'คำแก้ฎีกา']].filter(([k]) => c.docs?.[k]),
     ...(!crim ? [['settlement', 'สัญญาประนีประนอมยอมความ']] : []),
     ['proxy', 'ใบมอบอำนาจ'],
   ];
@@ -531,6 +533,7 @@ actions.delBook = async (el) => {
   if (!rec) return;
   if (!(await confirmBox(`ลบ “${rec.label}” ออกจากสมุดรายชื่อ? (คดีที่ใช้ข้อมูลนี้ไปแล้วไม่ได้รับผลกระทบ)`, { title: 'ลบออกจากสมุดรายชื่อ', okText: 'ลบ', danger: true }))) return;
   try { await hooks.api.deletePerson(rec.id); } catch (e) { return hooks.toast('ลบไม่สำเร็จ: ' + e.message); }
+  noteDropped(rec);
   S.people = S.people.filter((x) => x.id !== rec.id);
   rerender();
 };
@@ -566,7 +569,7 @@ function tabCounsel() {
     ${cn.enabled ? check('ออกใบแต่งทนายความ (แบบ ๙) ในชุดเอกสาร', 'docs.attorney', { rerender: true, sw: true }) : ''}
     <span class="grow"></span>
     ${cn.enabled ? `${mine.length ? `<select class="sel-inline" data-onchange="useCounsel" aria-label="เลือกจากสมุดรายชื่อ"><option value="">เลือกจากสมุดรายชื่อ…</option>${mine.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')}</select>` : ''}
-    <button class="btn sm outline" data-act="saveCounsel">${icon('bookmark', { size: 15 })}บันทึกลงสมุดรายชื่อ</button>` : ''}</div>
+    <button class="btn sm outline" data-act="saveCounsel" title="ระบบเก็บลงสมุดให้เองเมื่อกรอกชื่อ นามสกุล และใบอนุญาตครบ">${icon('bookmark', { size: 15 })}บันทึกลงสมุดรายชื่อ</button>` : ''}</div>
     ${cn.enabled ? '' : `<div class="panel-body">${group('ผู้เรียงและเขียนหรือพิมพ์', field(`ชื่อผู้เรียงและเขียนหรือพิมพ์ท้ายเอกสาร (ว่าง = ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}คนแรก)`, 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: 'พิมพ์ในบรรทัด “…ฉบับนี้ ข้าพเจ้า … ผู้เรียงและเขียนหรือพิมพ์” และใต้ช่องลงชื่อของคำฟ้อง คำร้อง คำให้การ และท้ายอุทธรณ์' }))}</div>`}
     ${cn.enabled ? `<div class="panel-body">
       ${c.docs.attorney ? dateFields('counsel.date', 'วันที่ใบแต่งทนายความ', { cls: 's12', fallback: 'date', hint: 'ว่างไว้ = ใช้วันที่ยื่นเอกสารของคดี — พิมพ์บนหัวใบแต่งทนายความ (แบบ ๙)' }) : ''}
@@ -666,15 +669,14 @@ actions.pickProxy = (el) => {
   S.c.proxy.holder = { prefix: src.prefix || '', first: src.first || '', last: src.last || '', idCard: src.idCard || '', phone: src.phone || '', address: { ...base.address, ...structuredClone(src.address || {}) } };
   rerender(); hooks.changed();
 };
-actions.saveCounsel = async () => {
-  const cn = S.c.counsel, label = `ทนาย ${cn.first} ${cn.last}`.trim();
-  const rec = { id: uid(), kind: 'counsel', label, data: structuredClone(cn) };
-  await hooks.api.savePerson(rec);
-  S.people.push(rec); hooks.toast('บันทึกทนายความแล้ว'); rerender();
-};
+actions.saveCounsel = () => saveCounselNow();
 actions.useCounsel = (el) => {
   const rec = S.people.find((x) => x.id === el.value);
-  if (rec) { S.c.counsel = { ...structuredClone(rec.data), enabled: true }; rerender(); hooks.changed(); }
+  if (!rec) return;
+  const base = newCase(S.c.type).counsel, d = structuredClone(rec.data || {});
+  // วันที่ใบแต่งทนายเป็นของคดี ไม่เอาของคดีอื่นที่ติดมากับรายการเก่า
+  S.c.counsel = { ...base, ...d, enabled: true, date: S.c.counsel?.date || base.date, address: { ...base.address, ...d.address }, home: { ...base.home, ...d.home } };
+  rerender(); hooks.changed();
 };
 
 // ===================== 4) ข้อหา / มูลคดี =====================
@@ -2022,7 +2024,7 @@ function tabExtras() {
   const sets = (T.settlements || []).filter((x) => x.caseType === c.type);
   const dfs = defendants(c);
   const hasAns = !!(c.answer?.text || '').trim(), nCl = (c.settlement?.clauses || []).filter((x) => (x.text || '').trim()).length;
-  return `${pageHead('คำให้การ · สัญญาประนีประนอม · อุทธรณ์', 'เปิดสวิตช์เฉพาะเอกสารที่จะใช้ในคดีนี้ กล่องที่ปิดอยู่จะยุบเหลือหัวข้อ — คำให้การจำเลย (แบบ ๑๑) สัญญาประนีประนอมยอมความ (แบบ ๒๙) อุทธรณ์ (แบบ ๓๒ + ท้ายอุทธรณ์ แบบ ๓๓)')}
+  return `${pageHead('คำให้การ · สัญญาประนีประนอม · อุทธรณ์ · ฎีกา', 'เปิดสวิตช์เฉพาะเอกสารที่จะใช้ในคดีนี้ กล่องที่ปิดอยู่จะยุบเหลือหัวข้อ — คำให้การจำเลย (แบบ ๑๑) สัญญาประนีประนอมยอมความ (แบบ ๒๙) อุทธรณ์ (๓๒ + ๓๓) คำแก้อุทธรณ์ (๓๔ + ๓๕) ฎีกา (๓๖ + ๓๗) คำแก้ฎีกา (๓๘ + ๓๙)')}
   ${varsPanel(true)}
   ${docPanel(c, 'answer', 'คำให้การจำเลย (แบบ ๑๑)', hasAns ? 'มีข้อความคำให้การอยู่แล้ว แต่ยังไม่ออกในชุด' : 'ยังไม่ได้ใช้', `
     ${group('จำเลยและแม่แบบ', `
@@ -2040,7 +2042,8 @@ function tabExtras() {
       ${docDateField('settlement', 'วันที่ทำสัญญา')}`)}
     <section class="grp"><div class="grp-t">ข้อตกลง</div>${itemEditor('settlement.clauses', 'ข้อ', 'ยังไม่มีข้อตกลง — เลือกแม่แบบด้านบน หรือกด “เพิ่มข้อตกลง”')}
       <div class="toolbar foot"><button class="btn outline" data-act="addItem" data-list="settlement.clauses">${icon('plus', { size: 16 })}เพิ่มข้อตกลง</button></div></section>`)}
-  ${appealPanel(c)}`;
+  ${appealPanel(c)}
+  ${['appealReply', 'supreme', 'supremeReply'].map((k) => appealOtherPanel(c, k)).join('')}`;
 }
 /** กล่องเอกสารที่มีสวิตช์ “ออกในชุดเอกสาร”: ปิดอยู่ = ยุบเหลือหัวข้อ + สถานะสั้น ๆ (เปิดสวิตช์แล้วค่อยกางฟอร์ม) — จอมือถือไม่ต้องเลื่อนผ่านฟอร์มที่ไม่ใช้ */
 function docPanel(c, key, title, offNote, body) {
@@ -2083,6 +2086,32 @@ function appealPanel(c) {
     ${group('ข้อความ', field('ข้อความอุทธรณ์ (แยกข้อด้วยบรรทัดว่าง — บรรทัดแรกของแต่ละข้อใช้เป็นหัวข้อได้ · ข้อย่อย 3.1 / (1) ขึ้นบรรทัดใหม่)', 'appeal.text', { cls: 's12', type: 'textarea', rows: 16 }))}
     <p class="hint">ท้ายอุทธรณ์ (แบบ ๓๓) ใช้ชื่อทนายความจากหน้า “ผู้เรียงพิมพ์ / ทนายความ” เป็นผู้เรียง (ไม่มีทนาย = ชื่อผู้เรียงที่ระบุไว้ในหน้านั้น หรือผู้อุทธรณ์คนแรก) และระบบออกให้พร้อมกันเป็นอีกหนึ่งหน้า</p>`);
 }
+/** ตัวเลือกผู้ยื่น (เมื่อฝั่งนี้มีหลายคน) — ใช้ร่วมกันทุกแบบชั้นอุทธรณ์/ฎีกา */
+const appealWho = (c, key, title) => {
+  const list = sideOf(c) === 'defendant' ? defendants(c) : plaintiffs(c), ids = Array.isArray(c[key]?.partyIds) ? c[key].partyIds : [];
+  return list.length > 1 ? group(`${title} (ไม่เลือก = ทุกคน)`, list.map((d) => `<div class="f s4"><label class="chk"><input type="checkbox" data-act="toggleAppellant" data-key="${key}" data-id="${esc(d.id)}" ${ids.includes(d.id) ? 'checked' : ''}><span>${esc(partyLabel(c, d))}: ${esc(partyName(d))}</span></label></div>`).join('')) : '';
+};
+/** คำแก้อุทธรณ์ (๓๔+๓๕) · ฎีกา (๓๖+๓๗) · คำแก้ฎีกา (๓๘+๓๙) */
+function appealOtherPanel(c, key) {
+  const F = APPEAL_FORMS[key], n = F.noun, a = c[key] || {}, due = key === 'supreme' ? appealDue(a.readDate) : null;
+  const text = (a.text || '').trim();
+  return docPanel(c, key, `${n} (แบบ ${F.no[0]}) + ท้าย${n} (แบบ ${F.no[1]})`, text ? `มีข้อความ${n}อยู่แล้ว แต่ยังไม่ออกในชุด` : 'ยังไม่ได้ใช้', `
+    <p class="hint panel-note">${F.signer}คือ${sideOf(c) === 'defendant' ? 'จำเลย' : 'โจทก์'}ในคดีนี้${key === 'supreme' ? ` · กำหนดยื่นหนึ่งเดือนนับแต่วันอ่านคำพิพากษาศาลอุทธรณ์${due ? ` — <b>ครบกำหนด ${esc(thDateLong(due))}</b>` : ''}` : ' · ตรวจกำหนดยื่นจากวันที่ได้รับสำเนา'}</p>
+    ${F.reply ? group(`${F.reply}ที่แก้`, field(`ได้รับสำเนา${F.reply}ของ`, `${key}.of`, { cls: 's12', ph: appealOpponent({ ...c, [key]: {} }, key), hint: 'ว่างไว้ = ชื่ออีกฝ่ายในสำนวน' }))
+    : `${chargeAmountFields(key, { title: `ข้อหาและทุนทรัพย์ใน${n}`, amountHint: 'ว่างไว้ = ใช้ค่าจากหน้าข้อมูลคดี · สตางค์แสดงสองหลัก' })}
+    ${group('คัดค้านอะไร', `
+      ${field('คัดค้าน', `${key}.against`, { cls: 's6', ph: 'คำพิพากษา / คำสั่ง' })}
+      ${field('ของศาล', `${key}.toCourt`, { cls: 's6', ph: 'ศาลอุทธรณ์ / ศาลอุทธรณ์ภาค 5', hint: 'ว่างไว้ = พิมพ์ “ศาลอุทธรณ์” ตามแบบ' })}
+      ${field('ลงวันที่ (วันที่คำพิพากษา/คำสั่ง)', `${key}.decisionDate`, { cls: 's4', type: 'date' })}
+      ${field('ที่ได้อ่าน (เว้นว่างได้)', `${key}.readNote`, { cls: 's4', ph: 'เช่น ให้คู่ความฟัง' })}
+      ${field('เมื่อวันที่', `${key}.readDate`, { cls: 's4', type: 'date', rerender: true, hint: 'ใช้นับกำหนดยื่นหนึ่งเดือน' })}`)}`}
+    ${group('วันที่และสำเนา', `${docDateField(key, `วันที่ยื่น${n}`)}
+      ${field(`จำนวนสำเนา${n}`, `${key}.copies`, { cls: 's4', inputmode: 'numeric', hint: 'ระบบออกชุดสำเนาให้ตามจำนวนนี้' })}
+      ${c.counsel?.enabled ? '' : field('ผู้เรียงและเขียนหรือพิมพ์', 'author', { cls: 's8', ph: 'เช่น นายสมชาย ใจดี', hint: `ว่าง = ${F.signer}คนแรก · ใช้ร่วมกับเอกสารอื่นในคดี` })}`)}
+    ${appealWho(c, key, F.signer)}
+    ${group('ข้อความ', field(`ข้อความ${n} (แยกข้อด้วยบรรทัดว่าง · ข้อย่อย 3.1 / (1) ขึ้นบรรทัดใหม่)`, `${key}.text`, { cls: 's12', type: 'textarea', rows: 14 }))}
+    <p class="hint">ท้าย${n} (แบบ ${F.no[1]}) ออกให้พร้อมกันเป็นอีกหนึ่งหน้า</p>`);
+}
 actions.useAppealTpl = () => {
   const tpl = appealTemplates(S.c).find((x) => x.id === document.getElementById('apl-tpl')?.value);
   if (!tpl) return hooks.toast('เลือกแม่แบบก่อน');
@@ -2092,7 +2121,7 @@ actions.useAppealTpl = () => {
   S.c.docs.appeal = true; rerender(); hooks.changed(); hooks.toast('ใส่ข้อความอุทธรณ์แล้ว — กรอกช่องสีเหลืองในกล่อง “ช่องข้อมูลที่ต้องกรอก”');
 };
 actions.toggleAppellant = (el) => {
-  const id = el.dataset.id, a = S.c.appeal;
+  const id = el.dataset.id, a = S.c[el.dataset.key || 'appeal'];
   a.partyIds = Array.isArray(a.partyIds) ? a.partyIds : [];
   a.partyIds = a.partyIds.includes(id) ? a.partyIds.filter((x) => x !== id) : [...a.partyIds, id];
   rerender(); hooks.changed();
@@ -2630,7 +2659,7 @@ const LAYOUT_FORMS = [
   ['all', 'ทุกแบบ (ค่ากลาง)', ''], ['complaint', 'คำฟ้อง (แบบ ๔)', 'complaint'], ['prayer', 'คำขอท้ายคำฟ้อง', 'prayer'],
   ['attachment', 'เอกสารแนบท้ายคำฟ้อง', 'attachment'], ['service', 'คำร้องส่งหมาย / ปิดหมาย', 'service'], ['motion', 'คำร้อง / คำแถลงอื่น', 'motion'],
   ['witness', 'บัญชีพยาน', 'witness'], ['witnessExtra', 'บัญชีพยาน (เพิ่มเติม) ครั้งที่ …', 'witnessExtra'], ['witnessRequest', 'คำร้องขอให้ศาลออกหมายเรียกพยาน', 'witnessRequest'], ['witnessSummons', 'หมายเรียกพยาน (แบบ ๑๖ · ๑๗ · ๑๘)', 'witnessSummons'], ['summons', 'หมายนัดไต่สวนมูลฟ้อง', 'summons'], ['freeze', 'หมายอายัดชั่วคราว (ถึงธนาคาร)', 'freeze'], ['attorney', 'ใบแต่งทนายความ', 'attorney'],
-  ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['mandate', 'ใบมอบฉันทะ', 'mandate'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ + ท้ายอุทธรณ์ (แบบ ๓๒ · ๓๓)', 'appeal'],
+  ['proxy', 'ใบมอบอำนาจ', 'proxy'], ['mandate', 'ใบมอบฉันทะ', 'mandate'], ['answer', 'คำให้การจำเลย', 'answer'], ['settlement', 'สัญญาประนีประนอมยอมความ', 'settlement'], ['appeal', 'อุทธรณ์ · คำแก้อุทธรณ์ · ฎีกา · คำแก้ฎีกา (แบบ ๓๒–๓๙)', 'appeal'],
 ];
 const LAYOUT_PRESETS = {
   'emblem.width': [['เล็ก', 22], ['มาตรฐาน', 27], ['ใหญ่', 34]],
@@ -2766,7 +2795,7 @@ export const NAV = [
   ] },
   { group: 'เพิ่มเติม', items: [
     { key: 'motions', label: 'คำร้อง/คำแถลง', ico: 'file', render: tabMotions, doc: 'motions', count: () => S.c.motions.length },
-    { key: 'extras', label: 'คำให้การ/อุทธรณ์', ico: 'pen', render: tabExtras, doc: 'answer', status: () => (S.c.docs.appeal && !(S.c.appeal?.text || '').trim() ? 'todo' : undefined) },
+    { key: 'extras', label: 'คำให้การ/อุทธรณ์/ฎีกา', ico: 'pen', render: tabExtras, doc: 'answer', status: () => (Object.keys(APPEAL_FORMS).some((k) => S.c.docs[k] && !(S.c[k]?.text || '').trim()) ? 'todo' : undefined) },
   ] },
   { group: 'ออกเอกสาร', items: [
     { key: 'files', label: 'แฟ้มเอกสาร', ico: 'folder', render: tabFiles, status: () => { const f = filesSummary(); return !f || !f.rows ? undefined : f.missing.length ? 'todo' : 'ok'; } },

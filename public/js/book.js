@@ -9,6 +9,7 @@ import { morphInto } from './morph.js';
 import { isAdmin } from './auth-ui.js';
 import { brandHtml, tbBtn } from './chrome.js';
 import { icon } from './icons.js';
+import { noteDropped } from './counsel-sync.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const KIND_TXT = { party: 'บุคคลธรรมดา', juristic: 'นิติบุคคล', counsel: 'ทนายความ' };
@@ -142,7 +143,8 @@ function renderEditor() {
         ${field('ชื่อ', 'counsel.first', { cls: 's4', required: true })}
         ${field('นามสกุล', 'counsel.last', { cls: 's5' })}
         ${field('ใบอนุญาตทนายความเลขที่', 'counsel.license', { cls: 's6' })}
-        ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}`)}
+        ${idField('เลขประจำตัวประชาชน', 'counsel.idCard', { cls: 's6' })}
+        ${field('ได้รับอนุญาตให้ว่าความ', 'counsel.practice', { cls: 's6', ph: 'เช่น ทั่วราชอาณาจักร', hint: 'ช่องด้านหลังใบแต่งทนายความ (คำรับเป็นทนายความ)' })}`)}
       ${counselBioFields()}
       ${counselContactFields(S.c.counsel)}
       ${group('อำนาจที่มอบ', field('อำนาจที่มอบให้ทนายความเพิ่มเติม (ช่อง * ในใบแต่งทนายความ)', 'counsel.powers', { cls: 's12', type: 'textarea', rows: 2, hint: 'ตาม ป.วิ.พ. มาตรา 62 ต้องระบุชัดแจ้ง — ไม่ระบุหากไม่ให้อำนาจ' }))}`;
@@ -192,6 +194,7 @@ actions.bookDel = async () => {
   const rec = sel.rec;
   if (!(await confirmBox(`ลบ “${rec.label}” ออกจากสมุดรายชื่อ? (คดีที่ใช้ข้อมูลนี้ไปแล้วไม่ได้รับผลกระทบ)`, { title: 'ลบออกจากสมุดรายชื่อ', okText: 'ลบ', danger: true }))) return;
   try { await hooks.api.deletePerson(rec.id); } catch (e) { return hooks.toast('ลบไม่สำเร็จ: ' + e.message); }
+  noteDropped(rec);
   S.people = S.people.filter((x) => x.id !== rec.id);
   sel = null; S.c = null;
   renderList(); renderEditor();

@@ -12,6 +12,8 @@ export function caseEvents(c, today = new Date().toISOString().slice(0, 10)) {
   if (ISO.test(c.hearing?.date || '')) out.push({ id: 'auto:hearing', date: c.hearing.date, time: c.hearing.time || '', title: c.type === 'criminal' ? 'นัดไต่สวนมูลฟ้อง' : 'วันนัด', auto: 'case' });
   const due = appealDue(c.appeal?.readDate);
   if (due) out.push({ id: 'auto:appeal', date: due, time: '', title: 'ครบกำหนดยื่นอุทธรณ์ (หนึ่งเดือนนับแต่วันอ่านคำพิพากษา)', auto: 'extras' });
+  const due2 = appealDue(c.supreme?.readDate);
+  if (due2) out.push({ id: 'auto:supreme', date: due2, time: '', title: 'ครบกำหนดยื่นฎีกา (หนึ่งเดือนนับแต่วันอ่านคำพิพากษาศาลอุทธรณ์)', auto: 'extras' });
   const key = (e) => (ISO.test(e.date || '') ? e.date : '9999') + ' ' + (e.time || '');
   out.sort((a, b) => key(a).localeCompare(key(b)));
   return out.map((e) => ({ ...e, past: ISO.test(e.date || '') && e.date < today, days: ISO.test(e.date || '') ? Math.round((Date.parse(e.date) - Date.parse(today)) / 864e5) : null }));
