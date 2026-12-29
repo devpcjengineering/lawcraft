@@ -1348,8 +1348,13 @@ function witnessSummonsDoc(c, data, g) {
     ...front,
     row([{ label: crim ? 'หมายถึง' : 'ถึง', value: who, w: 0, left: true }]),
     ...addr18,
-    row([{ label: 'ด้วย', value: side, w: 27 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 56.6 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 38.6 }, { label: 'อ้าง', value: kindLabel, w: 0 }]),
-    row([{ label: '', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
+    ...(crim ? [ // แบบ ๑๗: “อ้าง” ขึ้นบรรทัดใหม่
+      row([{ label: 'ด้วย', value: side, w: 33 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 90 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 0 }]),
+      row([{ label: 'อ้าง', value: `${kindLabel} รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
+    ] : [ // แบบ ๑๘: “อ้าง” อยู่บรรทัดเดียวกับ “ด้วย”
+      row([{ label: 'ด้วย', value: side, w: 27 }, { label: 'โดย', value: hasCn ? counselName(cn) : '', w: 56.6 }, { label: 'ทนายความ', value: hasCn ? side : '', w: 38.6 }, { label: 'อ้าง', value: kindLabel, w: 0 }]),
+      row([{ label: '', value: `รายละเอียดปรากฏตามท้าย${mark}นี้`, w: 0, after: 'ซึ่งมีอยู่ที่ท่านเป็นพยาน' }]),
+    ]),
     row([{ label: 'เพราะฉะนั้น ให้ท่านจัดการส่ง', value: `${kindLabel}ตามรายละเอียดท้าย${mark}นี้`, w: 0 }], { indent: 1.97 }),
     row([{ label: 'ดังกล่าวแล้วไปยังศาล', value: court, w: 83.7 }, { label: '\u00a0ก่อนวันที่', value: hp.d, w: 23.4 }, { label: 'เดือน', value: hp.m, w: 37.9 }, { ...year, w: 0 }]),
     p([t(`เพื่อประกอบการพิจารณาต่อไป (ให้ดูคำเตือนหลัง${mark}นี้)`)], { indent: 0 }),

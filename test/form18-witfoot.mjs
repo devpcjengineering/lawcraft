@@ -27,8 +27,8 @@ const [crim] = buildDocuments(makeCase(M, { type: 'criminal', form: 'item', leve
 const ctxt = crim.blocks.map(plain).join('\n');
 assert.ok(crim.f18 && !/ลงชื่อ/.test(docHtml(crim, null)), 'แบบ ๑๗ ใช้โครงเดียวกับแบบ ๑๘');
 assert.deepEqual([crim.blocks[0].formNo, crim.blocks[0].title], ['(๑๗)', 'หมายเรียกพยานเอกสาร\nหรือพยานวัตถุ (คดีอาญา)']);
-assert.match(ctxt, /^หมายถึง /m); assert.match(ctxt, /^ด้วย โจทก์ โดย .+ทนายความ โจทก์ อ้าง พยานเอกสาร\/วัตถุ$/m, 'อ้าง อยู่บรรทัดเดียวกับ ด้วย');
-assert.ok(!/คำสั่ง/.test(ctxt) && /ใบรับหมายเรียกพยานเอกสารหรือพยานวัตถุ/.test(ctxt) && /ผู้รับหมาย/.test(ctxt), 'แบบ ๑๗ (อาญา) ใช้คำว่า “หมายเรียก” ทั้งฉบับ');
+assert.match(ctxt, /^หมายถึง /m); assert.match(ctxt, /^ด้วย โจทก์ โดย .+ทนายความ โจทก์\nอ้าง พยานเอกสาร\/วัตถุ รายละเอียดปรากฏตามท้ายหมายนี้ ซึ่งมีอยู่ที่ท่านเป็นพยาน$/m, 'แบบ ๑๗: อ้าง ขึ้นบรรทัดใหม่');
+assert.ok(!/คำสั่ง/.test(ctxt) && /ใบรับหมายเรียกพยานเอกสารหรือพยานวัตถุ/.test(ctxt) && /ผู้รับหมาย/.test(docHtml(crim, null)), 'แบบ ๑๗ (อาญา) ใช้คำว่า “หมายเรียก” ทั้งฉบับ');
 assert.ok(!/หมายเรียก|หมายนี้|หมายถึง|ผู้รับหมาย/.test(txt) && /ใบรับคำสั่งเรียก/.test(txt), 'แบบ ๑๘ (แพ่ง) ใช้คำว่า “คำสั่งเรียก” ทั้งฉบับ');
 assert.ok((await renderDocx([d], 'x', null)).length > 5000);
 
