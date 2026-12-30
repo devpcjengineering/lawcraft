@@ -105,7 +105,7 @@ function personRows(p, role, o = {}) {
       row([{ label: 'สัญชาติ', value: v(p.nationality), w: 31 }, { label: 'อาชีพ', value: v(p.occupation), w: 39 }, { label: 'เกิดวันที่', value: v(born?.d), w: 23 }, { label: 'เดือน', value: v(born && THAI_MONTHS[born.m - 1]), w: 29 }, { label: 'พ.ศ.', value: v(born && String(born.y + 543)), w: 23 }, { label: 'อายุ', value: v(p.age), after: 'ปี', w: 0 }]),
       row([{ label: 'อยู่บ้านเลขที่', value: v(a.no), w: 48 }, { label: 'หมู่ที่', value: v(a.moo), w: 23 }, { ...road, w: 48 }, { label: 'ตรอก/ซอย', value: v(a.soi), w: 0 }]),
     );
-    if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0, left: true }]));
+    if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0 }]));
     rows.push(
       row([{ label: 'ตำบล/แขวง', value: v(a.sub), w: 59 }, { label: 'อำเภอ/เขต', value: v(a.district), w: 57 }, { label: 'จังหวัด', value: v(a.province), w: 0 }]),
       row([{ label: 'รหัสไปรษณีย์', value: v(a.zip), w: 45 }, { label: 'โทรศัพท์', value: v(p.phone), w: 60 }, { label: 'โทรสาร', value: v(p.fax), w: 0 }]),
@@ -124,7 +124,7 @@ function personRows(p, role, o = {}) {
     rows.push(row([{ label: 'สัญชาติ', value: v(p.nationality), w: 32 }, { label: 'อาชีพ', value: v(p.occupation), w: 46 }, { label: 'อายุ', value: v(p.age), after: 'ปี', w: 23 }, { label: 'อยู่บ้านเลขที่', value: v(a.no), w: 45 }, { label: 'หมู่ที่', value: v(a.moo), w: 0 }]));
   }
   const roadDone = !o.complaint && p.kind !== 'juristic';
-  if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0, left: true }]));
+  if (String(a.building || '').trim()) rows.push(row([{ label: 'อาคาร', value: a.building, w: 0 }]));
   rows.push(
     row([...(roadDone ? [] : [{ ...road, w: 40 }, { label: 'ตรอก/ซอย', value: v(a.soi), w: 43 }]), { label: 'ตำบล/แขวง', value: v(a.sub), w: roadDone ? 82 : 42 }, { label: 'อำเภอ/เขต', value: v(a.district), w: 0 }]),
     row([{ label: 'จังหวัด', value: v(a.province), w: 61 }, { label: 'รหัสไปรษณีย์', value: v(a.zip), w: roadDone ? 47 : 50 }, { label: 'โทรศัพท์', value: v(p.phone), w: 0 }]),

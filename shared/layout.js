@@ -158,6 +158,12 @@ export function formRowLayout(b, L) {
 // ---------- แบบ ๗ คำร้อง / คำแถลง / คำขอ: ข้อความทุกบรรทัดอยู่บนเส้นจุดระยะเท่ากันจนเต็มหน้า ----------
 /** ระยะห่างของเส้นจุด (twip / มม.) ≈ 10.2 มม. ตามแบบที่ใช้จริง */
 export const RULED_TWIP = 578, RULED_MM = RULED_TWIP / 56.693;
+/** แบบ ๗ หน้าแรก: เพิ่มเนื้อหาอีกหนึ่งแถว — ที่ที่ขาด (need มม.) เอาจากช่องไฟเหนือช่องลงชื่อก่อน (ไม่เกิน ๓ มม.) ที่เหลือเลื่อนท้ายหน้าลงไปในขอบล่าง โดยขอบล่างต้องเหลือไม่น้อยกว่า ๙.๕ มม. ; ไม่พอ = คงเดิม */
+export const RULED_SIGN_GAP = 7;
+export function ruledExtraRow(need, bottom) {
+  const cut = Math.min(3, need), drop = need - cut;
+  return need > 0 && bottom - drop >= 9.5 ? { cut, drop } : { cut: 0, drop: 0 };
+}
 /** ช่องลงชื่อบนเส้นจุด (% ของความกว้างเนื้อหา): “ลงชื่อ” เริ่มที่ x · ป้ายอยู่กึ่งกลางช่วง [from, to] */
 export const RULED_SIG = { x: 31, from: 52, to: 96 };
 

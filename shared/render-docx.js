@@ -1,6 +1,6 @@
 // แปลง blocks → ไฟล์ .docx (แก้ไขต่อใน Word ได้) ใช้ฟอนต์ TH Sarabun IT๙ ขนาด 18 (ปรับได้ที่หน้า "ขนาดตัวหนังสือ & การจัดหน้า") — ชื่อแบบพิมพ์คง 20 pt, บล็อกระหว่างคง 16 pt
 // ใช้ร่วมกันทั้งเบราว์เซอร์ (public/js/word-export.js) และ Node (server/render-docx.js) — ห้ามใช้ fs / Buffer / process ในไฟล์นี้
-import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, form18Court, form18Cases, FORM18_LINE, FORM18_SIG, ID_BOX_MM, ID_DASH_MM, ID_GROUPS, RULED_TWIP, RULED_MM, RULED_SIG, textEm } from './layout.js';
+import { resolveLayout, mmToTwip, mmToPx, EMBLEM_ASPECT, FORM_TITLE_PT, formRowLayout, form18Court, form18Cases, FORM18_LINE, FORM18_SIG, ID_BOX_MM, ID_DASH_MM, ID_GROUPS, RULED_TWIP, RULED_MM, RULED_SIG, RULED_SIGN_GAP, ruledExtraRow, textEm } from './layout.js';
 import { thaiDigitsDoc as TD, toArabicDigits, toThaiDigits } from './thai.js';
 import BRACE_PNG from './brace-fallback.js';
 /**
@@ -197,7 +197,7 @@ function blockToDocx(b) {
   switch (b.t) {
     case 'kindsig': {
       const W = textWidthMm(), lab = textEm(b.all.join(' / ')) * L['font.size'] * 0.3528, x0 = Math.max(0, W - lab - 1 - W * 0.31);
-      return [new Paragraph({ spacing: { before: mmToTwip(7), after: 0, line: FOOT_LINE, lineRule: 'exact' }, tabStops: [{ type: TabStopType.LEFT, position: mmToTwip(x0) }, { type: TabStopType.RIGHT, position: mmToTwip(W), leader: LeaderType.DOT }],
+      return [new Paragraph({ spacing: { before: mmToTwip(b.gap ?? RULED_SIGN_GAP), after: 0, line: FOOT_LINE, lineRule: 'exact' }, tabStops: [{ type: TabStopType.LEFT, position: mmToTwip(x0) }, { type: TabStopType.RIGHT, position: mmToTwip(W), leader: LeaderType.DOT }],
         children: [txt('\t'), txt('\t'), ...b.all.flatMap((k, i) => [txt(i ? ' / ' : ' '), txt(k, k === b.on ? {} : { strike: true })])] })];
     }
     case 'formrow': return formRowDocx(b);
@@ -542,14 +542,19 @@ const toDocx = (list) => list.flatMap((b, i) => { KEEP = !!b.grp && list[i + 1]?
 /** แบบ ๗: หัวเอกสารหน้าแรกอยู่ในแถวตารางที่สูงพอดี ให้บรรทัดเส้นจุดที่เหลือของหน้าแรกเป็นจำนวนเต็ม (ระบบจึงรู้จำนวนเส้นแน่นอน) */
 function ruledChildren(d, foot) {
   const at = d.blocks.findIndex((b) => b.rl), head = d.blocks.slice(0, at).map((b) => (b.courtUse ? { ...b, courtUse: false } : b)); // “สำหรับศาลใช้” อยู่ในหัวกระดาษหน้าแรก (กรอบลอยในตารางทำให้ Word ลอยทั้งตาราง)
-  const footMm = !foot.length ? 0 : 3 + 0.36 + 7 + foot.filter((b) => b.t !== 'rule').length * FOOT_LINE / 56.693 + (foot.some((b) => b.footNote) ? 4 : 0);
-  const avail = 297 - L['page.top'] - L['page.bottom'] - footMm;
+  const footMm = !foot.length ? 0 : 3 + 0.36 + RULED_SIGN_GAP + foot.filter((b) => b.t !== 'rule').length * FOOT_LINE / 56.693 + (foot.some((b) => b.footNote) ? 4 : 0);
+  let avail = 297 - L['page.top'] - L['page.bottom'] - footMm, drop = 0;
   const est = head.reduce((h, b) => h + estimateBlockMm(b, 1), 0) + 1;
-  const n = Math.max(0, Math.floor((avail - est) / RULED_MM));
+  let n = Math.max(0, Math.floor((avail - est) / RULED_MM));
+  const sign = foot.findIndex((b) => b.t === 'kindsig');
+  if (sign >= 0 && avail > est) { // หน้าแรกได้เนื้อหาอีกหนึ่งแถว (เหมือน PDF)
+    const x = ruledExtraRow(est + (n + 1) * RULED_MM - avail + 0.5, L['page.bottom']);
+    if (x.cut) { n++; avail += x.cut + x.drop; drop = x.drop; foot = foot.map((b, i) => (i === sign ? { ...b, gap: RULED_SIGN_GAP - x.cut } : b)); }
+  }
   const table = new Table({ width: { size: mmToTwip(textWidthMm()), type: WidthType.DXA }, columnWidths: [mmToTwip(textWidthMm())], layout: TableLayoutType.FIXED, borders: NOBORDERS,
     rows: [new TableRow({ height: { value: mmToTwip(n ? avail - n * RULED_MM - 0.5 : est), rule: 'atLeast' }, children: [new TableCell({ width: { size: mmToTwip(textWidthMm()), type: WidthType.DXA }, margins: { top: 0, bottom: 0, left: 0, right: 0 }, borders: { top: NONE, bottom: NONE, left: NONE, right: NONE }, children: toDocx(head) })] })] });
   const first = { ...d.blocks[at], anchor: n };
-  return [table, ...toDocx([first, ...d.blocks.slice(at + 1)])];
+  return { children: [table, ...toDocx([first, ...d.blocks.slice(at + 1)])], foot, drop };
 }
 /** หัวกระดาษหน้า ๒ เป็นต้นไปของแบบ ๗: เลขหน้า -๒- และเส้นจุดเต็มหน้า */
 const ruledHeader = () => new docx.Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 400, lineRule: 'exact' }, children: [
@@ -561,18 +566,18 @@ function buildDocx(docs, title = 'เอกสารยื่นศาล', layo
   const hf = docs.length > 1 && docs.some((d) => d.ruled || d.blocks.some((b) => b.foot)); // เอกสารที่ไม่มีหัว/ท้ายกระดาษต้องใส่แบบว่างไว้ ไม่งั้น Word ใช้ของเอกสารก่อนหน้า
   const sections = docs.map((d0) => {
     // b.foot = ท้ายกระดาษ (footer) ของ Word พิมพ์ซ้ำทุกหน้า
-    const foot = d0.blocks.filter((b) => b.foot).map((b) => (d0.ruled ? { ...b, xl: true } : b)), d = foot.length ? { ...d0, blocks: d0.blocks.filter((b) => !b.foot) } : d0;
+    let foot = d0.blocks.filter((b) => b.foot).map((b) => (d0.ruled ? { ...b, xl: true } : b)), d = foot.length ? { ...d0, blocks: d0.blocks.filter((b) => !b.foot) } : d0;
     L = docLayout(layout, d);
     const n = frontCount(d);
-    let children;
-    if (d.ruled) children = ruledChildren(d, foot);
+    let children, drop = 0;
+    if (d.ruled) ({ children, foot, drop } = ruledChildren(d, foot));
     else if (n) {
       FIT = fitFactor(d.blocks.slice(0, n), layout, d.id); // ส่วนหน้าย่อให้พอดีแผ่นเดียว; ส่วนหลัง (คำเตือน/รายการ) ขนาดปกติ ต่อกี่แผ่นก็ได้
       try { children = toDocx(d.blocks.slice(0, n)); } finally { FIT = 1; }
       children.push(...toDocx(d.blocks.slice(n)));
     } else children = toDocx(d.blocks);
     return {
-      properties: { ...(foot.length || d.ruled ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom']) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : hf ? { header: 0 } : {}) }, ...(d.ruled ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
+      properties: { ...(foot.length || d.ruled ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom'] - drop) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : hf ? { header: 0 } : {}) }, ...(d.ruled ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
       ...(d.ruled ? { headers: { first: new docx.Header({ children: [...(d.blocks[0]?.courtUse ? [blockToDocx(d.blocks[0])[0]] : []), thinPara()] }), default: ruledHeader() } } : hf ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: new docx.Header({ children: [thinPara()] }) } } : {}),
       ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: new docx.Footer({ children: foot.some((b) => !b.first) ? toDocx(foot.filter((b) => !b.first)) : [thinPara()] }) } } : hf ? { footers: { first: new docx.Footer({ children: [thinPara()] }), default: new docx.Footer({ children: [thinPara()] }) } } : {}),
       children,

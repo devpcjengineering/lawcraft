@@ -68,7 +68,7 @@ for (const zm of [1, 0.7, 1.25]) {
       if (!n.parentElement.closest('.rl')) continue;
       for (let i = 0; i < n.nodeValue.length; i++) { rg.setStart(n, i); rg.setEnd(n, i + 1); const q = rg.getClientRects()[0]; if (!q) continue; const m = (q.top + q.bottom) / 2; if (m > top && m < bottom) { const k = Math.round(m); lines.set(k, (lines.get(k) || '') + n.nodeValue[i]); } }
     }
-    return { doc: sh.dataset.doc, pg: +sh.dataset.pg, no: sh.querySelector('.pgno')?.textContent.trim() || '', foot: foot ? foot.textContent : '', footTop: fr?.top, maxLine: Math.max(0, ...lines.keys()), dots: sh.querySelectorAll('.rl-dot').length, text: [...lines.values()].join(''), z: zm };
+    return { doc: sh.dataset.doc, pg: +sh.dataset.pg, no: sh.querySelector('.pgno')?.textContent.trim() || '', foot: foot ? foot.textContent : '', footTop: fr?.top, lastDot: Math.max(...[...sh.querySelectorAll('.rl-dot')].map((d) => d.getBoundingClientRect().top)), left: (sh.getBoundingClientRect().top + 297 * 96 / 25.4 * zm - (fr?.bottom || 0)) / zm * 25.4 / 96, maxLine: Math.max(0, ...lines.keys()), dots: sh.querySelectorAll('.rl-dot').length, text: [...lines.values()].join(''), z: zm };
   });
 }
 return JSON.stringify(out);`;
@@ -86,6 +86,8 @@ return JSON.stringify(out);`;
       assert.ok(s.dots >= (s.pg === 1 ? 5 : 20), `${at}: เส้นจุดเต็มหน้า (${s.dots})`);
       if (s.footTop) assert.ok(s.maxLine < s.footTop, `${at}: ข้อความทับหมายเหตุ (${s.maxLine} ≥ ${s.footTop})`);
     }
+    // หน้าแรกเต็มทุกแถว: เส้นจุดสุดท้ายชิดเส้นคั่นท้ายหน้า ไม่เหลือที่ว่างหนึ่งแถว และท้ายหน้ายังห่างขอบกระดาษ
+    for (const s of sheets.filter((x) => x.pg === 1)) { const gap = (s.footTop - s.lastDot) / zm; assert.ok(gap > -1 && gap < 4, `ซูม ${zm} ${s.doc}: ช่องว่างเหนือเส้นคั่นหน้าแรก ${gap}px`); assert.ok(s.left > 9, `ซูม ${zm} ${s.doc}: ขอบล่างหน้าแรก ${s.left} มม.`); }
     for (const id of ['motion-blank', 'motion-long', 'motion-one', 'answer']) assert.ok(count[id] >= 2, `ซูม ${zm} ${id}: อย่างน้อย 2 หน้า (${JSON.stringify(count)})`);
     // ข้อความครบ ไม่หาย ไม่ซ้ำตรงรอยต่อหน้า
     const cnt = (id) => sheets.filter((s) => s.doc === id).map((s) => s.text).join('').replace(/\s|\u200b|\u2060/g, '').split('จึงไม่อาจมาว่าความในคดีนี้ได้').length - 1;

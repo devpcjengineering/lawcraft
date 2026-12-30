@@ -3,6 +3,7 @@
 // “ไม่ตัดกลางบรรทัด/ตาราง/ช่องลงชื่อ” → สร้างแผ่น A4 แต่ละแผ่นที่เปิดหน้าต่างมองเนื้อหาชุดเดียวกันคนละช่วง
 // ใช้ทั้งในตัวอย่างข้างฟอร์มและในตัวดู/พิมพ์ PDF จึงเห็นตรงกัน จำนวนแผ่นเท่ากับที่พิมพ์ออกมาจริง
 import { keepThaiWords, loadThaiWords } from './thai-wrap.js';
+import { ruledExtraRow, RULED_SIGN_GAP } from '/shared/layout.js';
 
 const PX_PER_MM = 96 / 25.4;
 const PAGE_H = 297 * PX_PER_MM;
@@ -137,15 +138,23 @@ function sheetsOf(sec, doc) {
   const foot = sec.lastElementChild?.classList.contains('pgfoot') ? sec.lastElementChild : null;
   const firstOnly = foot ? [...foot.querySelectorAll('[data-first]')] : []; // (พลิก) เส้นคั่น หมายเหตุ: มีเฉพาะแผ่นแรก
   const footNow = () => (foot ? foot.getBoundingClientRect().height + PAD + CLOSE_PX : 0);
-  const footH = footNow();
+  let footH = footNow();
   for (const e of firstOnly) e.style.display = 'none';
   const footH2 = footNow();
   for (const e of firstOnly) e.style.display = '';
-  const H = PAGE_H - padT - padB - footH;
+  const H2 = PAGE_H - padT - padB - footH2;
   const { atoms, kids } = atomsOf(sec, base, doc, foot ? sec.children.length - 1 : Infinity);
-  const pages = breakPoints(atoms, H, H + footH - footH2);
   const round2 = (v) => Math.round(v * 100) / 100;
   const ruled = sec.classList.contains('ruled') ? atoms.find((a) => a.rl) : null; // แบบ ๗: เส้นจุดทุกบรรทัดจนเต็มหน้า
+  let drop = 0; // ท้ายหน้าแรกเลื่อนลงไปในขอบล่างเท่านี้ (px) ให้เนื้อหาหน้าแรกได้อีกหนึ่งแถว
+  const sign = ruled && foot?.querySelector('.kindsig');
+  if (sign) {
+    const y0 = ruled.base + 0.27 * ruled.fs, room = PAGE_H - padT - padB - footH;
+    const x = ruledExtraRow((y0 + (Math.floor((room - y0) / ruled.lh) + 1) * ruled.lh - room + 0.5) / PX_PER_MM, padB / PX_PER_MM);
+    if (x.cut) { sign.style.marginTop = `${round2(RULED_SIGN_GAP - x.cut)}mm`; footH = footNow(); drop = x.drop * PX_PER_MM; }
+  }
+  const H = PAGE_H - padT - padB - footH + drop;
+  const pages = breakPoints(atoms, H, H2);
   // บรรทัด “ข้อ ๑”: ไม่มีเส้นจุดนำหน้า เส้นเริ่มหลังเลขข้อ
   const lab1 = ruled ? kids.length && sec.querySelector('.p.rl .b') : null;
   const skip = lab1 ? round2(lab1.getBoundingClientRect().right - lab1.closest('.p').getBoundingClientRect().left + 2) : 0;
@@ -197,7 +206,7 @@ function sheetsOf(sec, doc) {
     }
     if (ruled) {
       // เส้นจุดเริ่มที่บรรทัดแรกของแผ่น (แผ่นแรก = บรรทัด “ข้อ ๑”) ห่างเท่าระยะบรรทัด จนสุดเนื้อที่ของแผ่น — ข้อความจึงอยู่บนเส้นพอดีทุกบรรทัด
-      const at0 = (i ? atoms[pg.b] : ruled), y0 = at0.base + 0.27 * at0.fs - pg.start, room = PAGE_H - padT - padB - (i ? footH2 : footH);
+      const at0 = (i ? atoms[pg.b] : ruled), y0 = at0.base + 0.27 * at0.fs - pg.start, room = i ? H2 : H;
       for (let y = y0; y <= room; y += at0.lh) { const d = doc.createElement('div'); d.className = 'rl-dot'; d.style.top = `${round2(y)}px`; if (!i && y === y0 && skip > 0) d.style.left = `${skip}px`; flow.appendChild(d); }
       if (i) { const no = doc.createElement('div'); no.className = 'pgno'; no.textContent = `-${String(i + 1).replace(/\d/g, (x) => '๐๑๒๓๔๕๖๗๘๙'[x])}-`; sheet.appendChild(no); }
     }
@@ -208,7 +217,7 @@ function sheetsOf(sec, doc) {
       if (closes) cl.style.position = 'static'; else cl.style.top = `${round2(ruled ? H : pg.end - pg.start + hdr)}px`; // แบบ ๗: ชิดขอบล่างของหน้าแรก · แผ่นที่จบกลางตาราง: ตารางไหลตามปกติ ท้ายหน้าจึงต่อจากตารางเอง
       flow.appendChild(cl);
     }
-    const bodyH = Math.max(1, round2(ruled ? PAGE_H - padT - padB : pg.end - pg.start + hdr + (i ? footH2 : footH))); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
+    const bodyH = Math.max(1, round2(ruled ? PAGE_H - padT - padB + (i ? 0 : drop) : pg.end - pg.start + hdr + (i ? footH2 : footH))); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
     if (closes) {
       // แผ่นที่จบกลางตาราง: เส้นปิดท้าย (ขอบล่างแถวสุดท้าย) เดิมคร่อมอยู่บนขอบหน้าต่างพอดีจึงถูกตัด ตารางดูขาด → ความสูงหน้าต่างตามตาราง + CLOSE_PX ให้ครึ่งเส้นล่างอยู่ในหน้าต่าง
       // (ใต้แถวสุดท้ายไม่มีเนื้อหาอื่นในแผ่นนี้ — แถวถัดไปถูกตัดออกจากสำเนาแล้ว; ส่วนที่เพิ่มอยู่ในขอบล่างของกระดาษ)
