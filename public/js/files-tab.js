@@ -405,6 +405,11 @@ actions.lfPreview = async (el) => {
   finally { st.busy = ''; rerender(); }
 };
 
+/** เติมหน้าเปล่าเมื่อจำนวนหน้าเป็นเลขคี่ — หน้าถัดไปจึงขึ้นหน้าหน้าของกระดาษเมื่อพิมพ์หน้า-หลัง */
+const padOddPage = (out) => { const n = out.getPageCount(); if (n % 2) { const z = out.getPage(n - 1).getSize(); out.addPage([z.width, z.height]); } };
+/** เอกสารแนบท้ายคำร้อง/คำแถลง/คำขอ พิมพ์หน้าเดียว (หลังว่างทุกหน้า) · แนบท้ายคำฟ้อง/คำให้การ ต่อกันหน้า-หลังตามเดิม */
+const oneSided = (pid) => String(pid).startsWith('motion:');
+
 /** PDF เดียว: คำร้อง (หรือคำฟ้อง + คำขอท้ายฟ้อง / คำให้การ) ต่อด้วยเอกสารแนบท้ายทุกฉบับตามลำดับหมายเลข — ประทับที่ยังไม่ได้ทำก่อน */
 actions.lfAttBundle = async (el) => {
   if (st.busy) return;
@@ -427,8 +432,8 @@ actions.lfAttBundle = async (el) => {
     for (let i = 0; i < parts.length; i++) {
       const src = await PDFDocument.load(parts[i], { ignoreEncryption: true });
       const pages = await out.copyPages(src, src.getPageIndices());
-      pages.forEach((p) => out.addPage(p));
-      // พิมพ์หน้า-หลัง: ตัวคำร้อง/คำฟ้องที่มีหน้าเลขคี่ เติมแผ่นเปล่าให้เอกสารแนบท้ายเริ่มแผ่นใหม่ (เอกสารแนบท้ายต่อกันตามปกติ)
+      pages.forEach((p) => { if (i >= nMain && oneSided(pid)) padOddPage(out); out.addPage(p); });
+      // พิมพ์หน้า-หลัง: ตัวคำร้อง/คำฟ้องที่มีหน้าเลขคี่ เติมแผ่นเปล่าให้เอกสารแนบท้ายเริ่มแผ่นใหม่
       if (i < nMain && pages.length % 2 === 1 && i < parts.length - 1) { const last = pages[pages.length - 1].getSize(); out.addPage([last.width, last.height]); }
     }
     const bytes = await out.save();
@@ -475,14 +480,14 @@ actions.lfAttCopies = async (el) => {
     const out = await PDFDocument.create();
     const cache = new Map();
     const loadSrc = async (bytes) => { if (!cache.has(bytes)) cache.set(bytes, await PDFDocument.load(bytes, { ignoreEncryption: true })); return cache.get(bytes); };
-    const addPart = async (bytes) => { const src = await loadSrc(bytes); const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach((p) => out.addPage(p)); return pages; };
-    const padOdd = () => { if (out.getPageCount() % 2 === 1) { const last = out.getPage(out.getPageCount() - 1).getSize(); out.addPage([last.width, last.height]); } };
+    const addPart = async (bytes, solo = false) => { const src = await loadSrc(bytes); const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach((p) => { if (solo) padOddPage(out); out.addPage(p); }); return pages; };
+    const padOdd = () => padOddPage(out);
     for (let i = 0; i <= n; i++) {
       const f = i === 0 ? null : copyFlag(use, i);
       const main = docs.map((d, k) => (k === 0 && f ? vPdf.get(JSON.stringify(f)) : g.byId.get(d.id))).filter(Boolean);
       for (const b of main) await addPart(b);
       if (stamped.length) padOdd(); // เอกสารแนบท้ายเริ่มแผ่นใหม่
-      for (const b of stamped) await addPart(b);
+      for (const b of stamped) await addPart(b, oneSided(pid));
       if (i < n) padOdd(); // ชุดถัดไปเริ่มแผ่นใหม่
     }
     const bytes = await out.save();

@@ -2330,7 +2330,7 @@ function tabExport() {
     : `<ul class="rows"><li><span class="st-ico ok" aria-hidden="true">${ix('check')}</span><span class="r-main">ข้อมูลครบถ้วน ไม่พบประเด็นที่ต้องแก้</span></li></ul>`}</div>
   <div class="panel"><h3>${sideOf(c) === 'defendant' ? 'เลือกเอกสารฝั่งจำเลย' : filed ? 'เลือกเอกสารในชุดคำฟ้อง' : 'เลือกเอกสารในชุด'}</h3>
     <div class="doc-pick">${packTypes.map((d) => check(esc(sideOf(c) === 'defendant' && d.key === 'witness' ? 'บัญชีพยานจำเลย (แบบ ๑๕)' : d.label), `docs.${d.key}`, { rerender: true })).join('')}</div>
-    <div class="panel-foot">${check('เอกสารที่มีจำนวนหน้าคี่ เติมกระดาษเปล่าปิดท้าย 1 แผ่น — สั่งพิมพ์หน้า-หลังทั้งชุดแล้วทุกฉบับเริ่มหน้าใหม่ (PDF ทั้งชุด / พิมพ์ทั้งชุด) · คำฟ้อง บัญชีพยาน และคำร้อง เติมให้เสมอแม้ปิดสวิตช์นี้', 'options.duplex', { sw: true })}</div></div>
+    <div class="panel-foot">${check('เอกสารที่มีจำนวนหน้าคี่ เติมกระดาษเปล่าปิดท้าย 1 แผ่น — สั่งพิมพ์หน้า-หลังทั้งชุดแล้วทุกฉบับเริ่มหน้าใหม่ (PDF ทั้งชุด / พิมพ์ทั้งชุด) · คำฟ้อง บัญชีพยาน และคำร้อง เติมให้เสมอแม้ปิดสวิตช์นี้ · เอกสารแนบท้ายคำร้องพิมพ์หน้าเดียว ระบบเว้นด้านหลังว่างให้ทุกหน้า', 'options.duplex', { sw: true })}</div></div>
   ${docOrderPanel(c)}
   <div class="panel"><h3>ดาวน์โหลด</h3>
     <div class="dl-main"><div class="btn-group"><button class="btn primary" data-act="printAll">${ix('print')}<span>ดู PDF ทั้งชุด</span></button>

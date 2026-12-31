@@ -26,7 +26,7 @@ export function composeSheets(ids, sheets, { duplex = true, always = [], has = (
   return { html, cuts };
 }
 
-/** แทรกไฟล์แนบท้ายลงใน PDF ชุดเอกสาร : ฉบับที่ซ้ำ (ต้นฉบับ + สำเนา) ใช้ภาพชุดเดียวกัน ไฟล์จึงไม่โตตามจำนวนชุด */
+/** แทรกไฟล์แนบท้ายลงใน PDF ชุดเอกสาร — เอกสารแนบท้ายคำร้องพิมพ์หน้าเดียว: หน้าเปล่าต่อท้ายทุกหน้า (ท้ายสุดของไฟล์ไม่เติม) : ฉบับที่ซ้ำ (ต้นฉบับ + สำเนา) ใช้ภาพชุดเดียวกัน ไฟล์จึงไม่โตตามจำนวนชุด */
 export async function insertAttachments(PDFDocument, baseBytes, cuts, filesOf) {
   const out = await PDFDocument.load(baseBytes), pagesOf = new Map();
   for (const id of new Set(cuts.map((c) => c.id))) {
@@ -40,8 +40,11 @@ export async function insertAttachments(PDFDocument, baseBytes, cuts, filesOf) {
   }
   for (const c of [...cuts].reverse()) { // จากท้ายไปหน้า ตำแหน่งที่เหลือจึงไม่เลื่อน
     const pages = pagesOf.get(c.id).pop();
-    pages.forEach((p, k) => out.insertPage(c.at + k, p));
-    if (pages.length % 2 && !c.last) { const z = pages[pages.length - 1].getSize(); out.insertPage(c.at + pages.length, [z.width, z.height]); } // ฉบับถัดไปเริ่มแผ่นใหม่
+    pages.forEach((p, k) => {
+      out.insertPage(c.at + k * 2, p);
+      if (c.last && k === pages.length - 1) return;
+      const z = p.getSize(); out.insertPage(c.at + k * 2 + 1, [z.width, z.height]); // หลังกระดาษว่าง
+    });
   }
   return out;
 }
