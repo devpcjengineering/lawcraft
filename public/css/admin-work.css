@@ -570,6 +570,11 @@ input[type=date]::-webkit-datetime-edit, input[type=time]::-webkit-datetime-edit
 .do-act { flex: none; display: flex; gap: 4px; }
 .do-act .btn.icon { min-width: 36px; min-height: 36px; }
 @media (max-width: 760px) { .do-act .btn.icon { min-width: 44px; min-height: 44px; } }
+/* เลื่อนลำดับพยาน (บัญชีพยาน): ช่องอันดับพิมพ์เลขได้ + ลูกศร */
+.wit-order { margin-top: 10px; }
+.wo-no { flex: none; width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.main .wit-order input.wo-no { width: 3.4em; min-width: 0; max-width: none; min-height: 36px; padding: 4px; }
+@media (max-width: 760px) { .main .wit-order input.wo-no { min-height: 44px; font-size: 16px; } }
 
 /* ===== มือถือ: ปุ่มในพื้นที่ทำงานกว้างเต็มแถว (ปุ่มละแถว ตัวหนังสือกึ่งกลาง สูง ≥ 46px) =====
    ครอบคลุมแถบปุ่ม (.toolbar / .item-toolbar / .btn-group / .row) ปุ่มไปหน้าอื่นในการ์ดเลขคดี (.pf-go) ปุ่มดาวน์โหลด (.dl-main)

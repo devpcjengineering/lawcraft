@@ -1,6 +1,6 @@
 // บัญชีพยาน (เพิ่มเติม) หลายครั้ง: เลขอันดับต่อเนื่องข้ามครั้ง · เอกสารแยกครั้งละฉบับ · ข้อมูลเดิม (ไม่มี w.round) ยังออกฉบับเดียว
 import assert from 'node:assert/strict';
-import { newCase, newParty, newWitness, uid, witnessList, witnessRounds, witnessSummonsPlan } from '../shared/model.js';
+import { newCase, newParty, newWitness, uid, witnessList, witnessRounds, witnessSummonsPlan, moveWitness } from '../shared/model.js';
 import { buildDocuments, isPostFilingDoc, docKey, docStage } from '../shared/docs.js';
 
 const data = { laws: [], items: [], formText: {} };
@@ -16,6 +16,32 @@ function mk() {
 }
 const rowsOf = (d) => d.blocks.find((b) => b.t === 'table').rows.filter((r) => r[0] !== '');
 const xdocs = (c) => buildDocuments(c, data).filter((d) => /^witnessExtra/.test(d.id));
+
+// เลื่อนลำดับ: พิมพ์อันดับ (รวมอันดับ 10) · เกินช่วง = ท้ายบัญชี · ไม่ข้ามบัญชีเดิม/เพิ่มเติม · คู่ความที่อ้างตนเองอยู่ต้นบัญชี · รายการยังไม่มีชื่อไม่นับ
+{
+  const c = mk();
+  c.witnesses = Array.from({ length: 12 }, (_, i) => wit('พ' + (i + 1)));
+  c.witnesses.splice(4, 0, wit(''), wit('ต1', { extra: true }), wit('ต2', { extra: true }));
+  const names = () => witnessList(c).map((r) => r.w.name).join(' '), by = (n) => c.witnesses.find((w) => w.name === n);
+  assert.ok(moveWitness(c, by('พ2'), 10));
+  assert.equal(names(), 'พ1 พ3 พ4 พ5 พ6 พ7 พ8 พ9 พ10 พ2 พ11 พ12 ต1 ต2');
+  assert.ok(moveWitness(c, by('พ12'), 1));
+  assert.equal(names(), 'พ12 พ1 พ3 พ4 พ5 พ6 พ7 พ8 พ9 พ10 พ2 พ11 ต1 ต2');
+  assert.ok(moveWitness(c, by('พ12'), 99));
+  assert.equal(names(), 'พ1 พ3 พ4 พ5 พ6 พ7 พ8 พ9 พ10 พ2 พ11 พ12 ต1 ต2');
+  assert.ok(moveWitness(c, by('ต2'), 1));
+  assert.equal(names(), 'พ1 พ3 พ4 พ5 พ6 พ7 พ8 พ9 พ10 พ2 พ11 พ12 ต2 ต1');
+  assert.equal(moveWitness(c, by('พ2'), 10), false);
+  assert.equal(moveWitness(c, by('พ2'), NaN), false);
+  assert.equal(moveWitness(c, by(''), 1), false);
+  assert.equal(c.witnesses.length, 15);
+  c.options.selfWitness = true; // โจทก์อ้างตนเอง = อันดับ ๑
+  assert.ok(moveWitness(c, by('พ2'), 1));
+  assert.deepEqual(witnessList(c).slice(0, 3).map((r) => [r.no, r.self, r.w.name]).map((x) => x.slice(0, 2).join()), ['1,true', '2,false', '3,false']);
+  assert.equal(witnessList(c)[1].w.name, 'พ2');
+  const doc = buildDocuments(c, data).find((d) => d.id === 'witness');
+  assert.ok(JSON.stringify(rowsOf(doc)[1]).includes('พ๒'));
+}
 
 // 3 พยานเดิม + 2 พยานครั้งที่ 1 + 1 พยานครั้งที่ 2 (ใส่สลับลำดับ) → 1-3, 4-5, 6
 {

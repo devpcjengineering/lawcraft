@@ -4,7 +4,7 @@ import { idField, idStateHtml, field, select, check, seg, dateFields, addressFie
 import {
   newParty, uid, plaintiffs, defendants, partyLabel, partyName, slimCase, collectVars, validateCase, chargeItem, chargeSectionsText, chargeNamesText, serviceAdvice, ensureBasePrayer, tailFacts, resolveRuns, serviceFeeInfo,
   WITNESS_KINDS, newWitness, emptyAddress, witnessKind, witnessSummonsPlan, witnessWantsSummons, witnessAddrText, witnessWho,
-  witnessList, witnessRounds, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
+  witnessList, witnessRounds, witnessPeers, moveWitness, isFiled, filedBadge, sideOf, witnessNoteKeyword, appealDue,
   applyWitnessAutofill, witnessAutofillRows, witnessWhoOptions,
   PARTY_PRESETS, PARTY_TITLES, partyPreset, roleWord, singleSided, roleTakesNo,
   MANDATE_ACTS, MANDATE_ACT_LABELS, normMandate,
@@ -1290,6 +1290,7 @@ function tabWitness() {
   ${witFilesLink()}
   ${w.length ? `<p class="hint list-count">${w.length} รายการที่เพิ่มเอง · พยานบุคคล ${nPerson} · เอกสาร/วัตถุ ${w.length - nPerson}${nExtra ? ` · เพิ่มเติมภายหลังยื่นฟ้อง ${nExtra}` : ''}${unnamed ? ` · ยังไม่ระบุชื่อ ${unnamed} (ยังไม่นับในบัญชีและไม่ออกหมาย)` : ''}</p>` : ''}
   ${witKindSorted(w) ? '' : `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witSortKind">${icon('arrowDown', { size: 15 })}<span>จัดลำดับ: พยานบุคคล → พยานที่นำ/อ้างส่ง → พยานที่ขอหมายเรียก</span></button></div>`}
+  ${witOrderPanel()}
   ${nFill ? `<div class="wit-autofill"><button type="button" class="btn sm outline" data-act="witAutofillAll">${icon('check', { size: 15 })}<span>เติมที่อยู่/โทรศัพท์จากรายการชื่อเดียวกัน (${nFill} รายการที่ยังว่าง)</span></button></div>` : ''}
   ${w.length ? w.map((x, i) => disclose(`w:${x.id || i}`, `<span class="sum-main">${witSummary(x)}</span>
       <span class="sum-act"><button class="btn sm danger" data-act="delWit" data-i="${i}" aria-label="ลบพยานลำดับที่ ${i + 1}">${icon('trash', { size: 15 })}ลบ</button></span>`,
@@ -1303,6 +1304,40 @@ function tabWitness() {
   </div>
   ${witGenFold()}`;
 }
+/** กล่อง “เลื่อนลำดับพยาน”: พิมพ์อันดับที่ต้องการ (เช่น 10) หรือกดลูกศร — เลขเดียวกับอันดับในบัญชีพยาน */
+function witOrderPanel() {
+  const c = S.c, rows = witnessList(c);
+  if (rows.filter((r) => !r.self).length < 2) return '';
+  const li = (r) => {
+    const name = esc(r.w.name.trim()), sub = r.self ? 'อ้างตนเอง' : r.w.extra ? `เพิ่มเติม${r.round ? ` ครั้งที่ ${esc(r.round)}` : ''}` : '';
+    const t = `<span class="do-t">${name}${sub ? ` <small>(${sub})</small>` : ''}</span>`;
+    if (r.self) return `<li><span class="wo-no">${r.no}</span>${t}</li>`;
+    const i = c.witnesses.indexOf(r.w), peers = witnessPeers(c, r.w), first = peers[0].no, last = peers[peers.length - 1].no;
+    const arrow = (d, label, off) => `<button type="button" class="btn sm icon outline" data-act="witMove" data-i="${i}" data-d="${d}" aria-label="เลื่อน ${name} ${label}"${off ? ' disabled' : ''}>${icon(d < 0 ? 'arrowUp' : 'arrowDown', { size: 15 })}</button>`;
+    return `<li><input class="wo-no" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${r.no}" data-onchange="witMoveTo" data-i="${i}" aria-label="อันดับของ ${name} (${first} ถึง ${last})"${first === last ? ' disabled' : ''}>${t}
+      <span class="do-act">${arrow(-1, 'ขึ้น', r.no === first)}${arrow(1, 'ลง', r.no === last)}</span></li>`;
+  };
+  return disclose('wit:order', `<span class="more-t">เลื่อนลำดับพยาน</span><span class="more-n">${rows.length} อันดับ</span>`,
+    `<p class="hint">พิมพ์อันดับที่ต้องการในช่องตัวเลข เช่น 10 หรือกดลูกศร รายการอื่นขยับตามให้ · เลขพยานเอกสาร/วัตถุและลำดับในหมายเรียกเปลี่ยนตาม${rows.some((r) => r.self) ? ' · คู่ความที่อ้างตนเองอยู่ต้นบัญชีเสมอ' : ''}</p><ol class="do-list wit-order">${rows.map(li).join('')}</ol>`, { cls: 'more' });
+}
+/** ย้ายแล้ววาดใหม่ และคงโฟกัสไว้ที่รายการที่ย้าย เพื่อกดเลื่อนต่อได้ */
+function witMoveNow(w, no, focus) {
+  if (!moveWitness(S.c, w, no)) return false;
+  rerender(); hooks.changed();
+  const box = document.querySelector('.wit-order'), i = S.c.witnesses.indexOf(w);
+  box?.querySelectorAll('input.wo-no').forEach((e) => { e.value = e.defaultValue; });
+  const el = box?.querySelector(`${focus}[data-i="${i}"]:not(:disabled)`) || box?.querySelector(`input.wo-no[data-i="${i}"]`);
+  el?.focus({ preventScroll: true }); el?.closest('li')?.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+actions.witMove = (el) => {
+  const w = S.c.witnesses[+el.dataset.i], d = +el.dataset.d, at = witnessPeers(S.c, w).find((r) => r.w === w);
+  if (at) witMoveNow(w, at.no + d, `[data-act="witMove"][data-d="${d}"]`);
+};
+actions.witMoveTo = (el) => {
+  const no = /[0-9๐-๙]/.test(el.value) ? toNum(el.value.trim()) : NaN;
+  if (!witMoveNow(S.c.witnesses[+el.dataset.i], no, 'input.wo-no')) el.value = el.defaultValue; // เลขเดิม/ไม่ใช่ตัวเลข
+};
 // จัดลำดับบัญชีพยาน: พยานบุคคล → พยานเอกสาร/วัตถุที่ นำ/อ้างส่ง → พยานเอกสาร/วัตถุที่ขอหมายเรียก (ในแต่ละกลุ่ม เอกสารก่อนวัตถุ ลำดับเดิมคงไว้)
 // เลข จ./ล. · วจ./วล. นับตามลำดับใหม่ — รายการ นำ/อ้างส่ง จึงได้เลขต้น ๆ ต่อเนื่องกัน
 const witRank = (x) => { const k = witnessKind(x); return k === 'person' ? 0 : (isSubmitNote(x.note) ? 1 : 3) + (k === 'object' ? 1 : 0); };

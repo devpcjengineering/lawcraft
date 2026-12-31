@@ -427,6 +427,23 @@ export function witnessList(c, which = 'all') {
   return which === 'base' ? all.filter((r) => !r.w.extra) : which === 'extra' ? all.filter((r) => r.w.extra) : all;
 }
 
+/** พยานที่สลับอันดับกันได้กับรายการ w: บัญชีเดียวกัน (บัญชีเดิม หรือบัญชีเพิ่มเติมครั้งเดียวกัน) เรียงตามอันดับ — ไม่รวมคู่ความที่อ้างตนเอง (อยู่ต้นบัญชีเสมอ) */
+export function witnessPeers(c, w) {
+  const all = witnessList(c), me = all.find((r) => r.w === w);
+  return me && !me.self ? all.filter((r) => !r.self && !!r.w.extra === !!w.extra && r.round === me.round) : [];
+}
+/** ย้ายพยานไปอันดับที่ no (เลขอันดับในบัญชีพยาน) รายการอื่นขยับตาม ; เกินช่วง = ต้น/ท้ายบัญชีของตัวเอง ; คืน true เมื่อมีการย้าย */
+export function moveWitness(c, w, no) {
+  const peers = witnessPeers(c, w), from = peers.findIndex((r) => r.w === w);
+  if (from < 0 || !Number.isFinite(no)) return false;
+  const to = Math.max(0, Math.min(peers.length - 1, Math.trunc(no) - peers[0].no));
+  if (to === from) return false;
+  const list = c.witnesses;
+  list.splice(list.indexOf(w), 1);
+  list.splice(list.indexOf(peers[to].w) + (to > from ? 1 : 0), 0, w);
+  return true;
+}
+
 /** ป้ายครั้งที่ของพยานเพิ่มเติม: w.round (ถ้ากรอก) ไม่เช่นนั้น c.witnessExtraRound (ครั้งเริ่มต้น) ; ว่าง = จุดไข่ปลาในเอกสาร */
 export const witnessRoundLabel = (c, w) => String(w.round ?? '').trim() || String(c.witnessExtraRound ?? '').trim();
 function cmpRound(a, b) {
