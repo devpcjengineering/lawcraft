@@ -32,7 +32,7 @@ try {
   await sleep(1000);
 
   const SCRIPT = `
-const { newCase, newParty } = await import('/shared/model.js');
+const { newCase, newParty, newWitness } = await import('/shared/model.js');
 const { buildDocuments } = await import('/shared/docs.js');
 const { docHtml } = await import('/js/render-html.js');
 const { paginateHtml, documentFontsReady } = await import('/js/paginate.js');
@@ -44,8 +44,9 @@ const T = 'จำเลยขอเรียนว่า คดีนี้ศ�
 const M = (id, text) => ({ id, kind: 'คำร้อง', title: 'ขอเลื่อนคดี', filerRole: 'ทนายจำเลย', filerPrefix: 'นางสาว', filerFirst: 'เอ', filerLast: 'ทดสอบ', text });
 c.motions = [M('blank', ''), M('long', Array.from({ length: 6 }, (_, i) => 'ข้อ ' + (i + 1) + '. ' + T.repeat(3)).join('\\n')), M('one', 'ข้อ 1. ' + T.repeat(9))];
 c.docs = { ...c.docs, answer: true };
+c.witnesses = Array.from({ length: 60 }, (_, i) => ({ ...newWitness('person'), name: 'นายพยาน คนที่ ' + (i + 1) }));
 c.answer = { defendantId: c.parties[1].id, text: Array.from({ length: 7 }, (_, i) => 'ข้อ ' + (i + 1) + '. ' + T.repeat(3)).join('\\n') };
-const docs = buildDocuments(c, { laws: [], items: [], formText: {} }).filter((d) => /^motion-|^answer$/.test(d.id));
+const docs = buildDocuments(c, { laws: [], items: [], formText: {} }).filter((d) => /^motion-|^answer$|^witness$/.test(d.id));
 await documentFontsReady();
 const html = docs.map((d) => paginateHtml(docHtml(d, {}))).join('');
 document.open();
@@ -68,7 +69,7 @@ for (const zm of [1, 0.7, 1.25]) {
       if (!n.parentElement.closest('.rl')) continue;
       for (let i = 0; i < n.nodeValue.length; i++) { rg.setStart(n, i); rg.setEnd(n, i + 1); const q = rg.getClientRects()[0]; if (!q) continue; const m = (q.top + q.bottom) / 2; if (m > top && m < bottom) { const k = Math.round(m); lines.set(k, (lines.get(k) || '') + n.nodeValue[i]); } }
     }
-    return { doc: sh.dataset.doc, pg: +sh.dataset.pg, no: sh.querySelector('.pgno')?.textContent.trim() || '', foot: foot ? foot.textContent : '', footTop: fr?.top, lastDot: Math.max(...[...sh.querySelectorAll('.rl-dot')].map((d) => d.getBoundingClientRect().top)), left: (sh.getBoundingClientRect().top + 297 * 96 / 25.4 * zm - (fr?.bottom || 0)) / zm * 25.4 / 96, maxLine: Math.max(0, ...lines.keys()), dots: sh.querySelectorAll('.rl-dot').length, text: [...lines.values()].join(''), z: zm };
+    return { doc: sh.dataset.doc, pg: +sh.dataset.pg, cells: [...sh.querySelectorAll('.tbl tbody td:first-child')].map((x) => x.textContent.trim()).filter(Boolean), odd: sh.querySelector('.oddtop')?.textContent.replace(/\\s+/g, ' ').trim() || '', gap: (() => { const o = sh.querySelector('.oddtop'), t = sh.querySelector('.tbl'); return o && t ? (t.getBoundingClientRect().top - o.getBoundingClientRect().bottom) / zm : 0; })(), no: sh.querySelector('.pgno')?.textContent.trim() || '', foot: foot ? foot.textContent : '', footTop: fr?.top, lastDot: Math.max(...[...sh.querySelectorAll('.rl-dot')].map((d) => d.getBoundingClientRect().top)), left: (sh.getBoundingClientRect().top + 297 * 96 / 25.4 * zm - (fr?.bottom || 0)) / zm * 25.4 / 96, maxLine: Math.max(0, ...lines.keys()), dots: sh.querySelectorAll('.rl-dot').length, text: [...lines.values()].join(''), z: zm };
   });
 }
 return JSON.stringify(out);`;
@@ -78,7 +79,16 @@ return JSON.stringify(out);`;
   const res = JSON.parse(val);
   for (const [zm, sheets] of Object.entries(res)) {
     const count = {};
-    for (const s of sheets) {
+    const wit = sheets.filter((s) => s.doc === 'witness'); // บัญชีพยาน: ไม่มีเลขหน้า · หน้าคี่ตั้งแต่หน้า ๓ = แบบ ๑๕ ทวิ (หัว + พลิก) หน้าคู่มีแต่ตารางกับผู้ระบุ
+    assert.ok(wit.length >= 5, `ซูม ${zm} บัญชีพยานหลายหน้า (${wit.length})`);
+    for (const s of wit) {
+      const at = `ซูม ${zm} บัญชีพยานหน้า ${s.pg}`, odd = s.pg > 1 && s.pg % 2 === 1;
+      assert.deepEqual([s.no, s.dots, /๑๕ ทวิ.*บัญชีพยาน.*คดีหมายเลขดำที่.*คดีหมายเลขแดงที่/.test(s.odd), /พลิก/.test(s.foot), /หมายเหตุ/.test(s.foot), /ผู้ระบุ/.test(s.foot)], ['', 0, odd, s.pg % 2 === 1, s.pg === 1, true], at);
+      assert.ok(Math.abs(s.gap) < 3, `${at}: ตารางชิดใต้หัว (${s.gap}px)`); assert.ok(s.left > 9, `${at}: ขอบล่าง ${s.left} มม.`);
+    }
+    assert.deepEqual(wit.flatMap((s) => s.cells), Array.from({ length: wit.flatMap((s) => s.cells).length }, (_, i) => String(i + 1).replace(/\d/g, (x) => '๐๑๒๓๔๕๖๗๘๙'[x])), `ซูม ${zm} อันดับพยานครบ เรียงต่อเนื่อง`);
+    assert.ok(wit.flatMap((s) => s.cells).length >= 60, `ซูม ${zm} พยานครบทุกคน`);
+    for (const s of sheets.filter((x) => x.doc !== 'witness')) {
       const at = `ซูม ${zm} ${s.doc} หน้า ${s.pg}`;
       count[s.doc] = Math.max(count[s.doc] || 0, s.pg);
       assert.equal(/หมายเหตุ/.test(s.foot) && (s.doc === 'answer' ? /จำเลย/.test(s.foot) && /กรณีจำเลยหลายคน/.test(s.foot) : /ผู้ร้อง/.test(s.foot)), s.pg === 1, at + ': หมายเหตุ + ช่องลงชื่อ เฉพาะหน้าแรก');
@@ -87,7 +97,7 @@ return JSON.stringify(out);`;
       if (s.footTop) assert.ok(s.maxLine < s.footTop, `${at}: ข้อความทับหมายเหตุ (${s.maxLine} ≥ ${s.footTop})`);
     }
     // หน้าแรกเต็มทุกแถว: เส้นจุดสุดท้ายชิดเส้นคั่นท้ายหน้า ไม่เหลือที่ว่างหนึ่งแถว และท้ายหน้ายังห่างขอบกระดาษ
-    for (const s of sheets.filter((x) => x.pg === 1)) { const gap = (s.footTop - s.lastDot) / zm; assert.ok(gap > -1 && gap < 4, `ซูม ${zm} ${s.doc}: ช่องว่างเหนือเส้นคั่นหน้าแรก ${gap}px`); assert.ok(s.left > 9, `ซูม ${zm} ${s.doc}: ขอบล่างหน้าแรก ${s.left} มม.`); }
+    for (const s of sheets.filter((x) => x.pg === 1 && x.doc !== 'witness')) { const gap = (s.footTop - s.lastDot) / zm; assert.ok(gap > -1 && gap < 4, `ซูม ${zm} ${s.doc}: ช่องว่างเหนือเส้นคั่นหน้าแรก ${gap}px`); assert.ok(s.left > 9, `ซูม ${zm} ${s.doc}: ขอบล่างหน้าแรก ${s.left} มม.`); }
     for (const id of ['motion-blank', 'motion-long', 'motion-one', 'answer']) assert.ok(count[id] >= 2, `ซูม ${zm} ${id}: อย่างน้อย 2 หน้า (${JSON.stringify(count)})`);
     // ข้อความครบ ไม่หาย ไม่ซ้ำตรงรอยต่อหน้า
     const cnt = (id) => sheets.filter((s) => s.doc === id).map((s) => s.text).join('').replace(/\s|\u200b|\u2060/g, '').split('จึงไม่อาจมาว่าความในคดีนี้ได้').length - 1;

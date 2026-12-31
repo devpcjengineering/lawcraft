@@ -330,6 +330,8 @@
 .page .rl-dot { height: 0; border-top: 1px dotted #000; }
 .page.sheet .flow > .rl-dot { left: 0; right: 0; }
 .page.sheet > .pgno { position: absolute; top: calc(var(--pt, 18mm) - 9mm); left: var(--pl, 25mm); right: var(--pr, 18mm); text-align: center; line-height: 1.2; font-size: var(--fs, 18pt); }
+.page.sheet > .oddtop { position: absolute; top: var(--pt, 18mm); left: var(--pl, 25mm); right: var(--pr, 18mm); } /* หัวแบบ ๑๕ ทวิ บนหน้าคี่ตั้งแต่หน้า ๓ */
+.page .oddtop { display: flow-root; }
 .page.ruled .pgfoot .rule { margin: 2mm 0 1mm; }
 .page.ruled .pgfoot .foot-note { margin-top: 4mm; }
 .page .kindsig { display: flex; justify-content: flex-end; align-items: baseline; gap: 1mm; margin-top: 7mm; }

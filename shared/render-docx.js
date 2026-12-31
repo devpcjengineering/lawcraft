@@ -560,10 +560,13 @@ function ruledChildren(d, foot) {
 const ruledHeader = () => new docx.Header({ children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 400, lineRule: 'exact' }, children: [
   ...dotLines(Math.floor((297 - L['page.top'] - L['page.bottom']) / RULED_MM), L['page.top'], true), new TextRun({ font: FONT, size: fz(), children: ['-', docx.PageNumber.CURRENT, '-'] })] })] });
 const thinPara = () => new Paragraph({ children: [], spacing: { before: 0, after: 0, line: 20, lineRule: 'exact' } });
+const thinHeader = () => new docx.Header({ children: [thinPara()] }), thinFooter = () => new docx.Footer({ children: [thinPara()] });
 
 /** layout = ค่าจาก data/layout.json ({all, forms}) — แต่ละเอกสารใช้ค่าของแบบตัวเอง */
 function buildDocx(docs, title = 'เอกสารยื่นศาล', layout = null) {
   const hf = docs.length > 1 && docs.some((d) => d.ruled || d.blocks.some((b) => b.foot)); // เอกสารที่ไม่มีหัว/ท้ายกระดาษต้องใส่แบบว่างไว้ ไม่งั้น Word ใช้ของเอกสารก่อนหน้า
+  // บัญชีพยาน (oddTop): หน้าคี่ตั้งแต่หน้า ๓ มีหัวแบบ ๑๕ ทวิ + (พลิก) หน้าคู่ไม่มี — Word เปิดหัว/ท้ายกระดาษแยกคี่คู่ทั้งไฟล์ เอกสารอื่นในไฟล์จึงต้องใส่ของหน้าคู่ให้เหมือนหน้าคี่
+  const oe = docs.some((d) => d.oddTop);
   const sections = docs.map((d0) => {
     // b.foot = ท้ายกระดาษ (footer) ของ Word พิมพ์ซ้ำทุกหน้า
     let foot = d0.blocks.filter((b) => b.foot).map((b) => (d0.ruled ? { ...b, xl: true } : b)), d = foot.length ? { ...d0, blocks: d0.blocks.filter((b) => !b.foot) } : d0;
@@ -576,10 +579,11 @@ function buildDocx(docs, title = 'เอกสารยื่นศาล', layo
       try { children = toDocx(d.blocks.slice(0, n)); } finally { FIT = 1; }
       children.push(...toDocx(d.blocks.slice(n)));
     } else children = toDocx(d.blocks);
+    const footOf = (keep) => (foot.some(keep) ? new docx.Footer({ children: toDocx(foot.filter(keep)) }) : thinFooter());
     return {
-      properties: { ...(foot.length || d.ruled ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom'] - drop) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : hf ? { header: 0 } : {}) }, ...(d.ruled ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
-      ...(d.ruled ? { headers: { first: new docx.Header({ children: [...(d.blocks[0]?.courtUse ? [blockToDocx(d.blocks[0])[0]] : []), thinPara()] }), default: ruledHeader() } } : hf ? { headers: { first: new docx.Header({ children: [thinPara()] }), default: new docx.Header({ children: [thinPara()] }) } } : {}),
-      ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: new docx.Footer({ children: foot.some((b) => !b.first) ? toDocx(foot.filter((b) => !b.first)) : [thinPara()] }) } } : hf ? { footers: { first: new docx.Footer({ children: [thinPara()] }), default: new docx.Footer({ children: [thinPara()] }) } } : {}),
+      properties: { ...(foot.length || d.ruled || d.oddTop ? { titlePage: true } : {}), page: { size: { width: 11906, height: 16838 }, margin: { top: mmToTwip(L['page.top']), bottom: mmToTwip(L['page.bottom']), left: mmToTwip(L['page.left']), right: mmToTwip(L['page.right']), ...(foot.length ? { footer: mmToTwip(L['page.bottom'] - drop) } : hf ? { footer: 0 } : {}), ...(d.ruled ? { header: mmToTwip(Math.max(2, L['page.top'] - 9)) } : d.oddTop ? { header: mmToTwip(L['page.top'] - 0.4) } : hf ? { header: 0 } : {}) }, ...(d.ruled || d.oddTop ? { pageNumbers: { start: 1, formatType: docx.NumberFormat.THAI_NUMBERS } } : {}) } },
+      ...(d.ruled ? { headers: { first: new docx.Header({ children: [...(d.blocks[0]?.courtUse ? [blockToDocx(d.blocks[0])[0]] : []), thinPara()] }), default: ruledHeader(), ...(oe ? { even: ruledHeader() } : {}) } } : d.oddTop ? { headers: { first: thinHeader(), even: thinHeader(), default: new docx.Header({ children: [...blockToDocx(d.oddTop), thinPara()] }) } } : hf ? { headers: { first: thinHeader(), default: thinHeader(), ...(oe ? { even: thinHeader() } : {}) } } : {}),
+      ...(foot.length ? { footers: { first: new docx.Footer({ children: toDocx(foot) }), default: footOf((b) => !b.first || b.odd), ...(oe ? { even: footOf((b) => !b.first) } : {}) } } : hf ? { footers: { first: thinFooter(), default: thinFooter(), ...(oe ? { even: thinFooter() } : {}) } } : {}),
       children,
     };
   });
@@ -587,6 +591,7 @@ function buildDocx(docs, title = 'เอกสารยื่นศาล', layo
   return new Document({
     title,
     creator: 'ระบบสร้างเอกสารยื่นศาล',
+    ...(oe ? { evenAndOddHeaderAndFooters: true } : {}),
     styles: { default: { document: { run: { font: FONT, size: fz(), language: { value: 'th-TH', eastAsia: 'th-TH', bidirectional: 'th-TH' } } } } },
     sections,
   });

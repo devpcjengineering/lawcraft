@@ -39,11 +39,13 @@ assert.ok((await renderDocx([d], 'x', null)).length > 5000);
 const [w] = buildDocuments(c, data, ['witness']);
 assert.deepEqual(w.blocks.slice(-4).map((b) => [b.t, b.foot]), [['sig', true], ['flip', true], ['rule', true], ['p', true]]);
 const wh = docHtml(w, null), foot = wh.slice(wh.indexOf('class="pgfoot"'));
-assert.match(foot, /ผู้ระบุ[\s\S]*\(พลิก\)[\s\S]*กรณีเด็กอายุไม่เกิน ๑๘ ปี ให้ระบุด้วย เพื่อประสานงานในการสืบพยานเด็ก[\s\S]*<\/section>$/);
+assert.match(foot, /ผู้ระบุ[\s\S]*\(พลิก\)[\s\S]*กรณีเด็กอายุไม่เกิน ๑๘ ปี ให้ระบุด้วย เพื่อประสานงานในการสืบพยานเด็ก[\s\S]*class="oddtop"[\s\S]*๑๕ ทวิ[\s\S]*<\/section>$/);
 const { default: JSZip } = await import('jszip').catch(() => ({}));
 if (JSZip) {
   const z = await JSZip.loadAsync(await renderDocx([w], 'x', null)), fs2 = await Promise.all(Object.keys(z.files).filter((n) => /footer\d*\.xml$/.test(n)).map((n) => z.file(n).async('string')));
-  assert.equal(fs2.length, 2); assert.ok(fs2.every((x) => /ผู้ระบุ/.test(x)) && fs2.filter((x) => /สืบพยานเด็ก/.test(x)).length === 1); assert.equal(fs2.filter((x) => /\(พลิก\)/.test(x)).length, 1, '(พลิก) เฉพาะหน้าแรก');
+  assert.equal(fs2.length, 3, 'ท้ายหน้าแรก / หน้าคี่ / หน้าคู่'); assert.ok(fs2.every((x) => /ผู้ระบุ/.test(x)) && fs2.filter((x) => /สืบพยานเด็ก/.test(x)).length === 1); assert.equal(fs2.filter((x) => /\(พลิก\)/.test(x)).length, 2, '(พลิก) เฉพาะหน้าแรกและหน้าคี่');
+  const hs = await Promise.all(Object.keys(z.files).filter((n) => /header\d*\.xml$/.test(n)).map((n) => z.file(n).async('string')));
+  assert.equal(hs.filter((x) => /๑๕ ทวิ/.test(x) && /คดีหมายเลขแดงที่/.test(x)).length, 1, 'หัวแบบ ๑๕ ทวิ เฉพาะหน้าคี่'); assert.match(await z.file('word/settings.xml').async('string'), /evenAndOddHeaders/);
   assert.match(await z.file('word/document.xml').async('string'), /<w:titlePg/);
   assert.ok(!/ผู้ระบุ/.test(await z.file('word/document.xml').async('string')), 'Word: ผู้ระบุอยู่ในท้ายกระดาษ ไม่ซ้ำในเนื้อหา');
 }

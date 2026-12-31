@@ -922,14 +922,17 @@ function witnessSigName(c, sub, pl) {
 const witnessMinRows = (rows) => (rows.length <= 5 ? 3 : 6);
 const WITNESS_TABLE_HEAD = ['อันดับ', 'ชื่อและสกุลพยาน', 'บ้านเลขที่ หมู่ที่ ถนน ซอย ตำบล/แขวง อำเภอ/เขต จังหวัด', 'หมายเหตุ'];
 
-/** ท้ายหน้าของบัญชีพยาน (แบบ ๑๕): ผู้ระบุ · (พลิก) · หมายเหตุพยานเด็ก — foot = ท้ายหน้า: ผู้ระบุมีทุกแผ่น ส่วน (พลิก) และหมายเหตุมีเฉพาะหน้าแรก (PDF: js/paginate.js · Word: ท้ายกระดาษ) */
+/** หัวแบบ ๑๕ ทวิ (ใบต่อ): หน้าคี่ตั้งแต่หน้า ๓ — เลขแบบ ชื่อแบบ เลขคดีดำ/แดง ไม่มีตราครุฑ (PDF: js/paginate.js · Word: หัวกระดาษหน้าคี่) */
+const witnessOddTop = (c, title) => ({ ...top(c, '๑๕ ทวิ', title, { noEmblem: true }), dh: true });
+
+/** ท้ายหน้าของบัญชีพยาน (แบบ ๑๕): ผู้ระบุ · (พลิก) · หมายเหตุพยานเด็ก — foot = ท้ายหน้า: ผู้ระบุมีทุกแผ่น หมายเหตุมีเฉพาะหน้าแรก (พลิก) มีทุกหน้าคี่ (PDF: js/paginate.js · Word: ท้ายกระดาษ) */
 function witnessFoot(c, sub, pl) {
   return [
     { ...sigBlock([{ label: 'ผู้ระบุ', name: witnessSigName(c, sub, pl) }]), tight: true },
-    { t: 'flip' },
+    { t: 'flip', odd: true },
     { t: 'rule', tight: true },
     p([{ text: 'หมายเหตุ', u: true }, t(' ' + ft('witness.child'))], { indent: 0, small: true }),
-  ].map((b, i) => ({ ...b, foot: true, ...(i ? { first: true } : {}) })); // first = เฉพาะหน้าแรก
+  ].map((b, i) => ({ ...b, foot: true, ...(i ? { first: true } : {}) })); // first = เฉพาะหน้าแรก (odd = และหน้าคี่ถัดไป)
 }
 
 function witnessDoc(c, idx) {
@@ -948,7 +951,7 @@ function witnessDoc(c, idx) {
     { t: 'table', head: WITNESS_TABLE_HEAD, widths: [9, 34, 39, 18], rows, minRows: witnessMinRows(rows), tightAfter: rows.length <= 5 },
     ...witnessFoot(c, sub, pl),
   ];
-  return { id: 'witness', title: wtitle, blocks };
+  return { id: 'witness', title: wtitle, oddTop: witnessOddTop(c, wtitle), blocks };
 }
 
 /**
@@ -975,7 +978,7 @@ function witnessExtraDoc(c, idx, g) {
     { t: 'table', head: WITNESS_TABLE_HEAD, widths: [9, 34, 39, 18], rows, minRows: witnessMinRows(rows), tightAfter: rows.length <= 5 },
     ...witnessFoot(c, sub, pl),
   ];
-  return { id: g.id, title, blocks };
+  return { id: g.id, title, oddTop: witnessOddTop(c, title), blocks };
 }
 
 /** ค่าว่าง / เครื่องหมายขีดหรือจุดอย่างเดียว = ยังไม่กรอก (ไม่พิมพ์เป็นค่า) */

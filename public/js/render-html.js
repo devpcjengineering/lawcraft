@@ -201,10 +201,11 @@ export function docHtml(doc, layout) {
   const bi = doc.blocks.findIndex((b) => b.t === 'pagebreak');
   const n = bi > 0 ? bi : bi < 0 && doc.fitFront ? doc.blocks.length : 0;
   // b.grp = กลุ่มที่ต้องอยู่แผ่นเดียวกัน (เช่น ช่องลงชื่อ + บรรทัดผู้เรียงพิมพ์ + ลงชื่อผู้เรียง) — paginate.js ไม่ตัดแผ่นกลางกลุ่ม
-  const parts = doc.blocks.map((b) => { const h = blockHtml(b, doc, L); const at = `${b.grp ? ` data-grp="${escRaw(b.grp)}"` : ''}${b.first ? ' data-first="1"' : ''}`; return at && typeof h === 'string' ? (b.rl && b.t === 'sig' ? h.replace(/<p /g, `<p${at} `) : h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1${at}`)) : h; });
+  const parts = doc.blocks.map((b) => { const h = blockHtml(b, doc, L); const at = `${b.grp ? ` data-grp="${escRaw(b.grp)}"` : ''}${b.first ? ' data-first="1"' : ''}${b.odd ? ' data-odd="1"' : ''}`; return at && typeof h === 'string' ? (b.rl && b.t === 'sig' ? h.replace(/<p /g, `<p${at} `) : h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1${at}`)) : h; });
   // b.foot = ท้ายหน้าที่ต้องมีทุกแผ่น (บัญชีพยาน) — paginate.js ทำซ้ำท้ายเนื้อหาของแต่ละแผ่น
   const fi = doc.blocks.findIndex((b) => b.foot);
   if (fi >= 0) parts.push(`<div class="pgfoot">${parts.splice(fi).join('')}</div>`);
+  if (doc.oddTop) parts.push(`<div class="oddtop">${blockHtml(doc.oddTop, doc, L)}</div>`); // หัวของหน้าคี่ตั้งแต่หน้า ๓ (บัญชีพยาน แบบ ๑๕ ทวิ)
   const body = n ? `<div class="fitseg">${parts.slice(0, n).join('')}</div>${parts.slice(n).join('')}` : parts.join('');
   return `<section class="page${doc.f18 ? ' f18' : ''}${doc.ruled ? ' ruled' : ''}" data-doc="${escRaw(doc.id)}" style="${style}">${body}</section>`;
 }

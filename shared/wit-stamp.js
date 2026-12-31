@@ -27,6 +27,8 @@ export function prefixOf(numberText) {
   return m ? m[1].trim() : '';
 }
 
+/** เลขหน้าใต้กรอบหมายเลขพยาน: “หน้า ๑/๑๓” = หน้าที่ ๑ จากทั้งหมด ๑๓ หน้าของหมายเลขนั้น */
+export const stampPageText = (page, total) => `หน้า ${toThaiDigits(String(page))}/${toThaiDigits(String(total))}`;
 /** ข้อความประทับ (หัว = หมายเลข · ท้าย = ชื่อพยาน) */
 export const stampParts = (number, name, word = 'พยานเอกสาร') => ({ head: `${word}หมายเลข ${String(number ?? '').trim() || '……'}`, tail: `ชื่อพยาน ${String(name ?? '').trim() || '……'}` });
 /** ข้อความประทับบรรทัดเดียว (หัวกับท้ายคั่นด้วยช่องว่างสองช่อง) */

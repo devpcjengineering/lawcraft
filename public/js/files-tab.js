@@ -66,7 +66,7 @@ function jobs() {
   }
   return out;
 }
-const sigOf = (j) => { const o = opts(); return JSON.stringify([j.text, j.ev || null, j.certify, !!j.certifyPlain, j.files.map((f) => `${f.id}:${f.size}`), o.every, o.preset, o.gray, o.pos]); };
+const sigOf = (j) => { const o = opts(); return JSON.stringify([j.text, j.ev || null, j.certify, !!j.certifyPlain, j.files.map((f) => `${f.id}:${f.size}`), o.every, o.preset, o.gray, o.pos, ...(j.ev ? ['หน้า'] : [])]); }; // 'หน้า' = ตรามีเลขหน้าใต้กรอบ (ไฟล์ที่ประทับก่อนมีเลขหน้าขึ้น “ต้องประทับใหม่”)
 const stateOf = (j) => { const s = st.stamped.get(j.key); return !s ? 'todo' : s.sig === sigOf(j) ? 'done' : 'stale'; };
 
 async function runJob(j, say) {

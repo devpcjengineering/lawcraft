@@ -1,7 +1,7 @@
 // ประทับหมายเลขพยานเอกสาร + ย่อไฟล์: ส่วนที่ทดสอบด้วย node (รายการเลือก ชื่อไฟล์ ตัวประกอบ PDF)
 import assert from 'node:assert/strict';
 import { newCase, newWitness } from '../shared/model.js';
-import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote, fitStampLine, stampLine, STAMP_SMALL_PT } from '../shared/wit-stamp.js';
+import { stampDocRows, stampNumber, prefixOf, defaultStampPrefix, stampParts, safeFileBase, stampFileName, cleanTypedFileName, caseFileLabel, fmtBytes, buildPdfFromJpegs, isSubmitNote, fitStampLine, stampLine, stampPageText, STAMP_SMALL_PT } from '../shared/wit-stamp.js';
 
 const d = (name, note = '', o = {}) => ({ ...newWitness('document'), name, note, ...o });
 const c = newCase('criminal'); c.side = 'defendant';
@@ -22,6 +22,7 @@ assert.equal(isSubmitNote('อ้างส่ง'), true); assert.equal(isSubmit
 assert.equal(defaultStampPrefix(c), 'ล.'); assert.equal(defaultStampPrefix(newCase('criminal')), 'จ.');
 assert.equal(stampNumber('ล.', 7), 'ล.๗'); assert.equal(stampNumber('', 12), '๑๒');
 assert.equal(prefixOf('จ.ล.๗'), 'จ.ล.'); assert.equal(prefixOf('๗'), ''); assert.equal(prefixOf('abc'), '');
+assert.equal(stampPageText(1, 13), 'หน้า ๑/๑๓');
 assert.deepEqual(stampParts('ล.๗', 'สำเนา'), { head: 'พยานเอกสารหมายเลข ล.๗', tail: 'ชื่อพยาน สำเนา' });
 assert.match(stampParts('', '').head, /……/);
 

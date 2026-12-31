@@ -33,7 +33,7 @@ function tinyPng(w = 300, h = 200) {
   const raw = Buffer.alloc((w * 3 + 1) * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = 200; raw[o + 1] = (x * 255 / w) | 0; raw[o + 2] = 90; }
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
-const files = { 'จ2 สัญญา.pdf': tinyPdf(), 'รายการเดินบัญชี.pdf': tinyPdf(842, 595), 'หนังสือทวงถาม.png': tinyPng() };
+const files = { 'จ1 สัญญา.pdf': tinyPdf(), 'รายการเดินบัญชี.pdf': tinyPdf(842, 595), 'หนังสือทวงถาม.png': tinyPng() };
 for (const [n, b] of Object.entries(files)) fs.writeFileSync(path.join(tmp, n), b);
 
 const id = 'e2efiles' + Date.now().toString(36);
@@ -67,9 +67,9 @@ try {
   await p.waitForSelector('.lf-review');
   const picks = await p.$$eval('.lf-review li', (ls) => ls.map((l) => [l.querySelector('.lf-fn').firstChild.textContent, l.querySelector('select').selectedOptions[0].textContent]));
   const pick = Object.fromEntries(picks);
-  assert.match(pick['จ2 สัญญา.pdf'], /^จ\.๒ /, 'เลขในชื่อไฟล์');
-  assert.match(pick['หนังสือทวงถาม.png'], /^จ\.๔ หนังสือ/, 'ชื่อคล้ายกัน');
-  assert.match(pick['รายการเดินบัญชี.pdf'], /^จ\.๓ /, 'ชื่ออยู่ในชื่อพยาน');
+  assert.match(pick['จ1 สัญญา.pdf'], /^จ\.๑ /, 'เลขในชื่อไฟล์');
+  assert.match(pick['หนังสือทวงถาม.png'], /^จ\.๓ หนังสือ/, 'ชื่อคล้ายกัน');
+  assert.match(pick['รายการเดินบัญชี.pdf'], /^จ\.๒ /, 'ชื่ออยู่ในชื่อพยาน');
   await stableClick(p, '[data-act="lfReviewApply"]');
   await p.waitForFunction(() => !document.querySelector('.lf-review') && document.querySelectorAll('.lf-file').length === 3);
   await stableClick(p, '[data-act="lfStampAll"]');
@@ -90,7 +90,7 @@ try {
   has(/\/00_สารบัญ\.pdf$/, 'สารบัญ');
   has(/\/01_ชุดคำฟ้อง\/๐๑_.+\.pdf$/, 'PDF เอกสารในชุดแยกรายฉบับ');
   has(/\/03_พยานเอกสาร\/๐๒_พยานเอกสารหมายเลข จ\.๒\.pdf$/, 'พยานเอกสาร จ.๒');
-  has(/\/03_พยานเอกสาร\/๐๔_พยานเอกสารหมายเลข จ\.๔\.pdf$/, 'พยานเอกสาร จ.๔');
+  has(/\/03_พยานเอกสาร\/๐๓_พยานเอกสารหมายเลข จ\.๓\.pdf$/, 'พยานเอกสาร จ.๓');
   has(/\/06_Word \(แก้ไขได้\)\/.+\.docx$/, 'Word');
   has(/\/07_ต้นฉบับก่อนประทับ\/.+\/หนังสือทวงถาม\.png$/, 'ต้นฉบับ');
   execFileSync('unzip', ['-tq', path.join(dl, zip)]);

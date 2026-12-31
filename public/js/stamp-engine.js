@@ -1,7 +1,7 @@
 // ตัวประทับเอกสารชุดเดียวของระบบ (พยานเอกสาร · เอกสารแนบท้าย): ย่อไฟล์ + ประทับข้อความบรรทัดเดียวกึ่งกลางหัวกระดาษ
 // ทำในเบราว์เซอร์ทั้งหมด: pdf.js วาดทีละหน้าลง canvas → ประทับ (ฟอนต์ไทยที่เว็บมีอยู่แล้ว) → JPEG → ประกอบ PDF เอง
 // ไม่มีการส่งไฟล์ออกนอกเครื่อง
-import { fitStampLine, buildPdfFromJpegs, STAMP_SMALL_PT } from '/shared/wit-stamp.js';
+import { fitStampLine, buildPdfFromJpegs, stampPageText, STAMP_SMALL_PT } from '/shared/wit-stamp.js';
 
 export const PRESETS = { small: { label: 'เล็กที่สุด', dpi: 110, q: 0.5 }, balanced: { label: 'สมดุล (แนะนำ)', dpi: 150, q: 0.65 }, sharp: { label: 'คมชัด', dpi: 200, q: 0.8 } };
 export const A4 = [595.28, 841.89];
@@ -48,11 +48,17 @@ export async function measureStamp(text, wPt = A4[0], hPt = wPt > 700 ? A4[0] : 
 }
 /**
  * ตราพยานเอกสาร/วัตถุ: “ชื่อพยาน …” กึ่งกลางหน้า · มุมขวาบน “หมาย ล.” เหนือกรอบสี่เหลี่ยมที่มีเลขไทยตัวใหญ่ (๗ / ๗/๒)
+ * ใต้กรอบ = เลขหน้า “หน้า ๑/๑๓” (page = [หน้าที่, จำนวนหน้าทั้งหมดของหมายเลขนี้])
  * ev = { name, mark: 'ล.' | 'วล.' | 'จ.', num: '๗' } — ชื่อยาวเกินที่ว่าง = ลดขนาดเฉพาะชื่อ
  */
 /** แบ่งชื่อพยานเป็นไม่เกิน 2 บรรทัด ภายในกว้าง avail: ขนาด fs → ย่อทีละ 5% ถึง 80% ของ fs → ยังเกินตัดท้ายบรรทัดที่สองด้วย “…” */
 export function wrapName(text, avail, fs, meas) {
-  const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(text)].map((s) => s.segment) : String(text).split(/(\s+)/);
+  const raw = typeof Intl !== 'undefined' && Intl.Segmenter ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(text)].map((s) => s.segment) : String(text).split(/(\s+)/);
+  const seg = []; // วงเล็บ/เครื่องหมายคำพูดติดกับข้อความเสมอ ไม่ค้างท้ายหรือต้นบรรทัด
+  for (const w of raw) {
+    const last = seg[seg.length - 1];
+    if (last && (/[([{“‘]$/.test(last) || /^[)\]}”’%,.;:ๆฯ]/.test(w))) seg[seg.length - 1] = last + w; else seg.push(w);
+  }
   const split = (px) => {
     const out = ['']; for (const w of seg) { const cur = out[out.length - 1]; if (cur && meas(cur + w, px) > avail) out.push(w.trimStart()); else out[out.length - 1] = cur + w; }
     return out.map((s) => s.trim()).filter(Boolean);
@@ -62,7 +68,7 @@ export function wrapName(text, avail, fs, meas) {
   while (second && meas(second + '…', px) > avail) second = [...second].slice(0, -1).join('');
   return { lines: [l[0], second.trim() + '…'], px };
 }
-export function layoutEv(mctx, fam, ev, wPt, scale, hPt = wPt * 1.414) {
+export function layoutEv(mctx, fam, ev, wPt, scale, hPt = wPt * 1.414, page = null) {
   const fs = clamp(18 * (Math.min(wPt, hPt) / A4[0]), 14, 30) * scale, side = 24 * scale, right = 28 * scale;
   const font = (px, b = 400) => `${b} ${px}px ${fam}`;
   const meas = (t, f) => { mctx.font = f; return mctx.measureText(t).width; };
@@ -72,13 +78,14 @@ export function layoutEv(mctx, fam, ev, wPt, scale, hPt = wPt * 1.414) {
   const num = String(ev.num || ''), box = Math.max(2.8 * fs, markW * 0.9);
   let nfs = 2.1 * fs; const nW = (px) => meas(num, font(px, 700));
   while (nfs > fs && nW(nfs) > box - 0.3 * fs) nfs *= 0.95;
-  const colW = Math.max(markW, box), colX = wPt * scale - right - colW; // คอลัมน์ “หมาย” + กรอบ ชิดขวา
+  const pgT = page ? stampPageText(page[0], page[1]) : '', pgfs = 0.85 * fs, pgH = pgT ? 1.15 * pgfs : 0;
+  const colW = Math.max(markW, box, page ? meas(stampPageText(page[1], page[1]), font(pgfs)) : 0), colX = wPt * scale - right - colW; // คอลัมน์ “หมาย” + กรอบ ชิดขวา
   const nameT = `ชื่อพยาน ${ev.name || ''}`.trim(), gap = 2 * fs, mid = wPt * scale / 2, avail = 2 * Math.max(side, colX - gap - mid); // ชื่อพยาน = กึ่งกลางหน้ากระดาษ ไม่ล้ำคอลัมน์หมาย
   // ชื่อยาว: ขึ้นบรรทัดที่สองได้ (ตัดตามคำ) · ย่อได้ไม่ต่ำกว่า 80% · ยังไม่พอ = ตัดท้ายด้วย “…” ไม่ให้ตัวหนังสือเล็กจนอ่านไม่ออก
   const { lines: nameLines, px: nmfs } = wrapName(nameT, avail, fs, (t, px) => meas(t, font(px)));
-  const nameW = Math.max(...nameLines.map((t) => meas(t, font(nmfs)))), padY = 0.2 * fs, h = padY + lh + 0.25 * fs + box + padY;
+  const nameW = Math.max(...nameLines.map((t) => meas(t, font(nmfs)))), padY = 0.2 * fs, h = padY + lh + 0.25 * fs + box + pgH + padY;
   const x0 = mid - nameW / 2 - 0.3 * fs;
-  return { kind: 'ev', fs, asc, lh, padY, box, nfs, nmfs, markT, num, nameT, nameLines, mid, colX, colW, nameW, x0: Math.max(0, x0), w: wPt * scale - right - Math.max(0, x0) + 0.3 * fs, h, margin: 8 * scale, small: nmfs < STAMP_SMALL_PT * scale, font, fam };
+  return { kind: 'ev', fs, asc, lh, padY, box, pgT, pgfs, nfs, nmfs, markT, num, nameT, nameLines, mid, colX, colW, nameW, x0: Math.max(0, x0), w: wPt * scale - right - Math.max(0, x0) + 0.3 * fs, h, margin: 8 * scale, small: nmfs < STAMP_SMALL_PT * scale, font, fam };
 }
 function drawEv(ctx, L, wPx, topPx) {
   const base = topPx + L.padY + L.asc, cx = L.colX + L.colW / 2;
@@ -91,6 +98,7 @@ function drawEv(ctx, L, wPx, topPx) {
   const by = topPx + L.padY + L.lh + 0.25 * L.fs, bx = cx - L.box / 2;
   ctx.lineWidth = Math.max(1, L.fs / 14); ctx.strokeStyle = '#000'; ctx.strokeRect(bx, by, L.box, L.box);
   ctx.font = L.font(L.nfs, 700); ctx.textBaseline = 'middle'; ctx.fillText(L.num, cx, by + L.box / 2 + L.nfs * 0.05);
+  if (L.pgT) { ctx.font = L.font(L.pgfs); ctx.textBaseline = 'alphabetic'; ctx.fillText(L.pgT, cx, by + L.box + 0.95 * L.pgfs); }
   ctx.restore();
 }
 function drawStamp(ctx, L, wPx, topPx) {
@@ -140,12 +148,14 @@ export async function stampToPdf(files, o = {}) {
   try {
     const fam = await loadFont();
     const pdfjs = files.some(isPdf) ? await loadPdfJs() : null;
+    let total = 0; // จำนวนหน้ารวมทุกไฟล์ของหมายเลขนี้ (ใช้พิมพ์ “หน้า ๑/๑๓”) — ไฟล์ที่เปิดไม่ได้จะแจ้งข้อผิดพลาดในรอบประทับด้านล่าง
+    if (o.ev) for (const f of files) total += await pageCount(f);
     for (let fi = 0; fi < files.length; fi++) {
       const f = files[fi], tag = files.length > 1 ? `ไฟล์ ${fi + 1}/${files.length} · ` : '';
       const emit = async (renderInto, wPt, hPt) => {
         const first = out.length === 0, willStamp = every || first, cert = first && o.certify != null;
         const base = dpi / 72;
-        const lay = (sc) => (o.ev ? layoutEv(mctx, fam, o.ev, wPt, sc, hPt) : layoutStamp(mctx, fam, o.text, wPt, sc, hPt));
+        const lay = (sc) => (o.ev ? layoutEv(mctx, fam, o.ev, wPt, sc, hPt, [out.length + 1, total]) : layoutStamp(mctx, fam, o.text, wPt, sc, hPt));
         const probe = lay(base), pc = cert ? certifyLayout(mctx, fam, o.certify, base, !!o.certifyPlain) : null;
         const stripFull = (probe.h + 2 * probe.margin + (pc ? pc.h : 0)) / base;
         const paint = async (withStrip) => {

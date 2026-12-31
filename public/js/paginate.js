@@ -96,7 +96,8 @@ function cutBetween(p, a) {
 }
 
 /** คืนช่วงเนื้อหาของแต่ละแผ่น [{start,end}] (px จากขอบบนของเนื้อหา) — ควบคุมบรรทัดเดี่ยว: ไม่ทิ้งบรรทัดแรก/บรรทัดสุดท้ายของย่อหน้าไว้โดดเดี่ยวต่างหน้า */
-function breakPoints(atoms, H, H2 = H) { // H = เนื้อที่แผ่นแรก · H2 = แผ่นถัดไป
+function breakPoints(atoms, H, H2 = H, H3 = H2) { // H = เนื้อที่แผ่นแรก · H2 = แผ่นถัดไป · H3 = แผ่นคี่ตั้งแต่แผ่น ๓
+  const room = (s) => (!s ? H : s % 2 ? H2 : H3);
   if (!atoms.length) return [{ start: 0, end: H }];
   const startOf = (ps) => (ps === 0 ? 0 : cutBetween(atoms[ps - 1], atoms[ps]));
   const hdrOf = (ps) => (atoms[ps].ri > 0 ? atoms[ps].hdr : 0); // แผ่นที่เริ่มกลางตาราง ต้องเผื่อที่ซ้ำแถวหัวตาราง
@@ -106,7 +107,7 @@ function breakPoints(atoms, H, H2 = H) { // H = เนื้อที่แผ�
   while (i < atoms.length) {
     if (i - 1 > ps && atoms[i - 1].brk) { starts.push(i); ps = i; continue; } // ตัวคั่นหน้า: อะตอมนี้ขึ้นแผ่นใหม่
     // แผ่นที่ลงถึงอะตอม i ยังพอดีหรือไม่
-    if (i > ps && endOf(i) - startOf(ps) + hdrOf(ps) > (starts.length > 1 ? H2 : H)) {
+    if (i > ps && endOf(i) - startOf(ps) + hdrOf(ps) > room(starts.length - 1)) {
       let b = i; // อะตอม i ต้องขึ้นแผ่นใหม่
       const a = atoms[b], prev = atoms[b - 1];
       if (prev && a.pid === prev.pid && a.n >= 3 && b - 1 > ps && !a.rl) { // แบบ ๗ (เส้นจุดเต็มหน้า) ข้อความไหลต่อหน้าได้ทุกบรรทัด
@@ -126,7 +127,7 @@ function breakPoints(atoms, H, H2 = H) { // H = เนื้อที่แผ�
   return starts.map((b, s) => {
     const e = (starts[s + 1] ?? atoms.length) - 1;
     const top = startOf(b);
-    return { start: top, end: Math.min(endOf(e), top + (s ? H2 : H) - hdrOf(b)), b, e, hdr: hdrOf(b) }; // b..e = ช่วงอะตอมของแผ่นนี้
+    return { start: top, end: Math.min(endOf(e), top + room(s) - hdrOf(b)), b, e, hdr: hdrOf(b) }; // b..e = ช่วงอะตอมของแผ่นนี้
   });
 }
 
@@ -134,15 +135,22 @@ function sheetsOf(sec, doc) {
   const cs = doc.defaultView.getComputedStyle(sec);
   const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
   const base = sec.getBoundingClientRect().top + padT;
+  // หัวของหน้าคี่ตั้งแต่หน้า ๓ (.oddtop: บัญชีพยาน แบบ ๑๕ ทวิ): วัดความสูงแล้วถอดออกจากเนื้อหา ไปวางบนแผ่นเหล่านั้น เนื้อหาเริ่มใต้หัว
+  const oddTop = sec.lastElementChild?.classList.contains('oddtop') ? sec.lastElementChild : null;
+  const oddH = oddTop ? oddTop.getBoundingClientRect().height : 0;
+  oddTop?.remove();
+  const isOdd = (i) => !!oddTop && i > 1 && i % 2 === 0;
   // ท้ายหน้าที่ต้องมีทุกแผ่น (.pgfoot: ผู้ระบุ / พลิก / หมายเหตุ ของบัญชีพยาน): กันที่ไว้ทุกแผ่น แล้ววางสำเนาต่อท้ายเนื้อหาของแผ่นนั้น
   const foot = sec.lastElementChild?.classList.contains('pgfoot') ? sec.lastElementChild : null;
-  const firstOnly = foot ? [...foot.querySelectorAll('[data-first]')] : []; // (พลิก) เส้นคั่น หมายเหตุ: มีเฉพาะแผ่นแรก
+  const firstOnly = foot ? [...foot.querySelectorAll('[data-first]')] : []; // เส้นคั่น หมายเหตุ: มีเฉพาะแผ่นแรก · data-odd = (พลิก) มีบนแผ่นคี่ถัดไปด้วย
   const footNow = () => (foot ? foot.getBoundingClientRect().height + PAD + CLOSE_PX : 0);
   let footH = footNow();
   for (const e of firstOnly) e.style.display = 'none';
   const footH2 = footNow();
+  for (const e of firstOnly) if (e.dataset.odd) e.style.display = '';
+  const footH3 = oddTop ? footNow() : footH2;
   for (const e of firstOnly) e.style.display = '';
-  const H2 = PAGE_H - padT - padB - footH2;
+  const H2 = PAGE_H - padT - padB - footH2, H3 = oddTop ? PAGE_H - padT - padB - footH3 - oddH : H2;
   const { atoms, kids } = atomsOf(sec, base, doc, foot ? sec.children.length - 1 : Infinity);
   const round2 = (v) => Math.round(v * 100) / 100;
   const ruled = sec.classList.contains('ruled') ? atoms.find((a) => a.rl) : null; // แบบ ๗: เส้นจุดทุกบรรทัดจนเต็มหน้า
@@ -154,7 +162,7 @@ function sheetsOf(sec, doc) {
     if (x.cut) { sign.style.marginTop = `${round2(RULED_SIGN_GAP - x.cut)}mm`; footH = footNow(); drop = x.drop * PX_PER_MM; }
   }
   const H = PAGE_H - padT - padB - footH + drop;
-  const pages = breakPoints(atoms, H, H2);
+  const pages = breakPoints(atoms, H, H2, H3);
   // บรรทัด “ข้อ ๑”: ไม่มีเส้นจุดนำหน้า เส้นเริ่มหลังเลขข้อ
   const lab1 = ruled ? kids.length && sec.querySelector('.p.rl .b') : null;
   const skip = lab1 ? round2(lab1.getBoundingClientRect().right - lab1.closest('.p').getBoundingClientRect().left + 2) : 0;
@@ -210,14 +218,15 @@ function sheetsOf(sec, doc) {
       for (let y = y0; y <= room; y += at0.lh) { const d = doc.createElement('div'); d.className = 'rl-dot'; d.style.top = `${round2(y)}px`; if (!i && y === y0 && skip > 0) d.style.left = `${skip}px`; flow.appendChild(d); }
       if (i) { const no = doc.createElement('div'); no.className = 'pgno'; no.textContent = `-${String(i + 1).replace(/\d/g, (x) => '๐๑๒๓๔๕๖๗๘๙'[x])}-`; sheet.appendChild(no); }
     }
+    if (isOdd(i)) { sheet.appendChild(oddTop.cloneNode(true)); clip.style.top = `${round2(padT + oddH)}px`; }
     if (foot && !(i && firstOnly.length === foot.children.length)) {
       const cl = foot.cloneNode(true);
-      if (i) cl.querySelectorAll('[data-first]').forEach((e) => e.remove());
+      if (i) cl.querySelectorAll(isOdd(i) ? '[data-first]:not([data-odd])' : '[data-first]').forEach((e) => e.remove());
       if (!i) cl.dataset.mh = String(round2(contentBottom(foot)));
       if (closes) cl.style.position = 'static'; else cl.style.top = `${round2(ruled ? H : pg.end - pg.start + hdr)}px`; // แบบ ๗: ชิดขอบล่างของหน้าแรก · แผ่นที่จบกลางตาราง: ตารางไหลตามปกติ ท้ายหน้าจึงต่อจากตารางเอง
       flow.appendChild(cl);
     }
-    const bodyH = Math.max(1, round2(ruled ? PAGE_H - padT - padB + (i ? 0 : drop) : pg.end - pg.start + hdr + (i ? footH2 : footH))); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
+    const bodyH = Math.max(1, round2(ruled ? PAGE_H - padT - padB + (i ? 0 : drop) : pg.end - pg.start + hdr + (!i ? footH : isOdd(i) ? footH3 : footH2))); //ไม่ปัดเป็นจำนวนเต็ม: ปัดแล้วหน้าต่างตัดเลื่อนได้ถึง 0.5px ซึ่งกินช่องว่างระหว่างบรรทัดที่มีแค่ ~5px
     if (closes) {
       // แผ่นที่จบกลางตาราง: เส้นปิดท้าย (ขอบล่างแถวสุดท้าย) เดิมคร่อมอยู่บนขอบหน้าต่างพอดีจึงถูกตัด ตารางดูขาด → ความสูงหน้าต่างตามตาราง + CLOSE_PX ให้ครึ่งเส้นล่างอยู่ในหน้าต่าง
       // (ใต้แถวสุดท้ายไม่มีเนื้อหาอื่นในแผ่นนี้ — แถวถัดไปถูกตัดออกจากสำเนาแล้ว; ส่วนที่เพิ่มอยู่ในขอบล่างของกระดาษ)
