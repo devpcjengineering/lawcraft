@@ -47,6 +47,9 @@ c.charges = [{ itemId: it.id, related: [] }];
 c.incidentDate = '2026-05-01'; c.knownDate = '2026-05-02';
 c.facts = [{ id: 'f1', text: 'เมื่อวันที่ ๑ พฤษภาคม ๒๕๖๙ จำเลยได้บังอาจพูดจาดูหมิ่นโจทก์ต่อหน้าผู้อื่น ณ ถนนสมมติ ตำบลสมมติ อำเภอสมมติ จังหวัดเชียงราย อันเป็นการเหยียดหยามและดูถูกโจทก์ผู้เป็นเจ้าพนักงาน ฐานะผู้ปฏิบัติหน้าที่ตามกฎหมาย จำเลยกระทำโดยเจตนาให้โจทก์เสียหายและเสื่อมเสียเกียรติ เหตุเกิดที่ตำบลสมมติ อำเภอสมมติ จังหวัดเชียงราย ขอให้ศาลลงโทษจำเลยตามกฎหมาย', src: 'x' }];
 c.motions = [{ id: 'm1', title: 'ขอเลื่อนนัดสืบพยาน', kind: 'คำแถลง', text: 'โจทก์ขอยื่นคำแถลงนี้เพื่อประกอบการพิจารณาของศาล เนื่องจากพยานโจทก์ติดภารกิจสำคัญ ไม่สามารถมาเบิกความได้ในวันนัด จึงขอศาลได้โปรดอนุญาตให้เลื่อนนัดสืบพยานออกไป\\n\\nขอศาลได้โปรดพิจารณา' }]; // ใช้ตัวขีดฆ่า (.strike) ในหัวเอกสาร
+// คำร้องหลายหน้า (เลขหน้า -๒-) และบัญชีพยานตั้งแต่ ๓ หน้า (หัวแบบ ๑๕ ทวิ): อยู่นอกหน้าต่างเนื้อหาของแผ่น ต้องลงไฟล์ PDF ด้วย
+c.motions.push({ id: 'm2', title: 'ขอเลื่อนคดี', kind: 'คำร้อง', text: Array.from({ length: 6 }, () => 'จำเลยขอเรียนว่า คดีนี้ศาลนัดสืบพยานโจทก์ในวันนี้ แต่ทนายความจำเลยติดว่าความที่ศาลอื่นซึ่งนัดไว้ก่อนแล้ว จึงไม่อาจมาว่าความในคดีนี้ได้ '.repeat(3)).join('\\n\\n') });
+for (let i = 1; i <= 20; i++) c.witnesses.push(Object.assign(mkPerson('นายพยาน คนที่ ' + i, '', A, ''), { summons: false }));
 ${process.env.PDFEXPORT_SCEN || ''}
 const docs = buildDocuments(c, data);
 await documentFontsReady();
@@ -69,7 +72,7 @@ document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><base
 document.close();
 await new Promise((r) => setTimeout(r, 1000));
 await document.fonts.ready;
-const rects = [...document.querySelectorAll('section.sheet')].map((s) => { const r = s.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, doc: s.dataset.doc, pg: s.dataset.pg + '/' + s.dataset.of }; });
+const rects = [...document.querySelectorAll('section.sheet')].map((s) => { const r = s.getBoundingClientRect(); return { x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height, doc: s.dataset.doc, pg: s.dataset.pg + '/' + s.dataset.of, over: [...s.children].filter((e) => !e.classList.contains('flow-clip')).map((e) => e.textContent).join('') }; });
 return JSON.stringify({ b64: btoa(bin), ms, ms2, size2, type: blob.type, stats, lastProgress, errors, rects, nDocs: docs.length, docIds: docs.map((x) => x.id) });`;
 
 // pdf.js ในหน้าเปล่า: เรนเดอร์หน้า PDF ที่สเกล 2 แล้วเทียบกับภาพ HTML (สเกล 1.5 ของ px CSS = กว้างเท่ากัน)
@@ -167,7 +170,7 @@ try {
     let ok = true;
     try { await evalPage(`(async()=>{${COMPARE_SCRIPT}})()`); await evalPage(`window.__cmp(${JSON.stringify(r.b64)}, -1)`); } catch (e) { ok = false; console.log('ข้ามส่วนเทียบภาพ: โหลด pdf.js ไม่ได้ (' + String(e.message).split('\n')[0] + ')'); }
     if (ok) {
-      const worst = [];
+      const worst = [], overs = [];
       for (const [i, q] of r.rects.entries()) {
         const c = await evalPage(`window.__cmp(null, ${i}, ${JSON.stringify(shots[i])})`);
         const n = String(i + 1).padStart(2, '0');
@@ -175,8 +178,11 @@ try {
         fs.writeFileSync(path.join(outDir, `diff-${n}.png`), Buffer.from(c.overlay, 'base64'));
         console.log(`  หน้า ${n} (${q.doc} ${q.pg}): หมึกหายไป ${(c.missing * 100).toFixed(2)}% · หมึกเกิน ${(c.extra * 100).toFixed(2)}%`);
         worst.push(Math.max(c.missing, c.extra));
+        const flat = (s) => s.replace(/[\s\u200b\u2060]/g, '');
+        if (q.over) { overs.push(q.doc); const head = flat(q.over).slice(0, 12); assert.ok(flat(c.text).includes(head), `หน้า ${n} (${q.doc} ${q.pg}): PDF ไม่มี “${head}” ที่อยู่นอกหน้าต่างเนื้อหา`); }
         if (i === 0) assert.ok(c.text.replace(/\s/g, '').includes('ศาล'), 'PDF ต้องมีข้อความที่เลือก/ค้นหาได้ (หน้า 1 ไม่มี “ศาล”)');
       }
+      assert.ok(overs.includes('motion-m2') && overs.includes('witness'), 'ชุดทดสอบต้องมีคำร้องหลายหน้าและบัญชีพยานตั้งแต่ ๓ หน้า');
       const mx = Math.max(...worst);
       assert.ok(mx < 0.05, `ภาพ PDF ต่างจากตัวอย่างมากเกินไป (สูงสุด ${(mx * 100).toFixed(1)}%)`);
     }

@@ -423,6 +423,8 @@ function createRenderer({ doc, d, ascentOf, emblem, stats }) {
       doc.rect(X(clipR.left), Y(clipR.top), clipR.width * PT, clipR.height * PT).clip(); // เหมือน overflow:hidden ของหน้าต่างมองเนื้อหา
       for (const c of clip.childNodes) visit(c, 1);
       doc.restore();
+      clipR = sr; // ส่วนที่วางบนแผ่นนอกหน้าต่างเนื้อหา: เลขหน้า -๒- · หัวแบบ ๑๕ ทวิ บนหน้าคี่ · ป้ายสำเนามุมซ้ายบน
+      for (const c of sheet.children) if (c !== clip) visit(c, 1);
     },
   };
 }
